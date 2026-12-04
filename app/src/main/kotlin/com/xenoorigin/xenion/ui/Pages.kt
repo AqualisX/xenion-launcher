@@ -1,0 +1,245 @@
+package com.xenoorigin.xenion.ui
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.xenoorigin.xenion.core.XenionCore
+import com.xenoorigin.xenion.ui.skin.SkinView
+import dev.chrisbanes.haze.HazeState
+
+// ------------------------------------------------------------------ Settings
+
+private val TAB_NAMES = mapOf(Tab2.APPEARANCE to "Appearance", Tab2.GAME to "Game", Tab2.GRAPHICS to "Graphics", Tab2.TOUCH to "Touch", Tab2.JAVA to "Java")
+
+@Composable
+fun SettingsPage(vm: LauncherViewModel) {
+    var tab by rememberSaveable { mutableStateOf(Tab2.APPEARANCE) }
+    val ctx = LocalContext.current
+    val totalRamMb = remember {
+        ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }.totalMem / 1_048_576
+    }
+    vm.settingsRev.let { } // อ่านเพื่อให้หน้านี้วาดใหม่เมื่อค่าเปลี่ยน
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Chips(TAB_NAMES.values.toList(), TAB_NAMES.getValue(tab), { n -> tab = TAB_NAMES.entries.first { it.value == n }.key },
+            Modifier.horizontalScroll(rememberScrollState()))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (tab == Tab2.GAME) { UpdateRow(vm); Divider() }
+            Setting.all.filter { it.tab == tab }.forEach { s ->
+                SettingRow(vm, s, totalRamMb)
+                Divider()
+            }
+            if (tab == Tab2.JAVA) InfoRows(totalRamMb)
+            if (tab == Tab2.APPEARANCE) {
+                BasicText("Fonts: Inter, JetBrains Mono, Pixelify Sans — SIL Open Font License 1.1", style = Type.Small, modifier = Modifier.padding(top = 10.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingRow(vm: LauncherViewModel, s: Setting, totalRamMb: Long) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            BasicText(s.title, style = Type.Body.copy(fontSize = 15.sp))
+            BasicText(s.help, style = Type.Small)
+            if (!s.live) PendingBadge()
+        }
+        when (s) {
+            is Setting.Toggle -> XSwitch(vm.settings.bool(s)) { vm.settings.set(s, it) }
+            is Setting.Slider -> {
+                val range = if (s === Setting.JavaMemory) Setting.javaMemoryRange(totalRamMb) else s.min..s.max
+                XSlider(vm.settings.int(s).coerceIn(range), range.first, range.last, s.step, s.unit) { vm.settings.set(s, it) }
+            }
+            is Setting.Choice -> Chips(s.options, vm.settings.choice(s), { vm.settings.set(s, it) })
+        }
+    }
+}
+
+@Composable
+private fun UpdateRow(vm: LauncherViewModel) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
+            BasicText("Updates", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText(vm.updateStatus.ifEmpty { "Xenion updates itself from its official release page." }, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        val u = vm.update
+        Box(
+            Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (u != null) Xc.Text else Color.White.copy(alpha = 0.1f))
+                .pressable(!vm.updateBusy) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }.padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center,
+        ) { BasicText(if (u != null) "Update" else "Check now", style = Type.Body.copy(color = if (u != null) Xc.Ground else Xc.Text)) }
+    }
+}
+
+@Composable
+private fun InfoRows(totalRamMb: Long) {
+    val ctx = LocalContext.current
+    val rows = listOf(
+        "device ram" to "$totalRamMb MB",
+        "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+        "app" to (ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"),
+        "core" to XenionCore.coreVersion(),
+    )
+    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        rows.forEach { (k, v) -> Row { BasicText(k, style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Muted), modifier = Modifier.width(130.dp)); BasicText(v, style = Type.Body) } }
+    }
+}
+
+// ------------------------------------------------------------------ Versions
+
+@Composable
+fun VersionsPage(vm: LauncherViewModel) {
+    var kind by rememberSaveable { mutableStateOf("Release") }
+    LaunchedEffect(Unit) { if (vm.versions == null) vm.loadVersions() }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Chips(listOf("Release", "Snapshot", "Installed"), kind, { kind = it })
+        val list = vm.versions
+        val ids: List<String> = when (kind) {
+            "Release" -> list?.releases ?: emptyList()
+            "Snapshot" -> list?.snapshots ?: emptyList()
+            else -> InstalledVersions.list(LocalContext.current.filesDir).also { vm.installedRev.let { } }
+        }
+        when {
+            kind != "Installed" && vm.versionsLoading -> BasicText("Loading versions from Mojang…", style = Type.Small)
+            kind != "Installed" && list?.error != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BasicText("Couldn't load versions: ${list.error}", style = Type.Small, modifier = Modifier.weight(1f))
+                Box(Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.1f)).pressable { vm.loadVersions() }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    BasicText("Retry", style = Type.Body)
+                }
+            }
+            ids.isEmpty() && kind == "Installed" -> BasicText("Nothing installed yet. Pick a release and tap Install.", style = Type.Small)
+        }
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(ids, key = { it }) { id -> VersionItem(vm, id) }
+        }
+    }
+}
+
+@Composable
+private fun VersionItem(vm: LauncherViewModel, id: String) {
+    val installed = vm.isInstalled(id)
+    val installing = vm.installingId == id
+    val sel = vm.selectedVersion == id
+    val a by animateFloatAsState(if (sel) 0.13f else 0.05f, tween(220), label = "ver")
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = a))
+            .pressable(installed) { vm.selectVersion(id) }.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                BasicText(id, style = Type.Mono.copy(fontSize = 16.sp))
+                BasicText(
+                    when { installing -> vm.progress?.label ?: "installing…"; installed && sel -> "installed · selected"; installed -> "installed"; else -> "not installed" },
+                    style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!installed && !installing) {
+                Box(
+                    Modifier.size(104.dp, 48.dp).clip(RoundedCornerShape(16.dp)).background(if (vm.installingId == null) Xc.Text else Color.White.copy(alpha = 0.1f))
+                        .pressable(vm.installingId == null) { vm.installVersion(id) },
+                    contentAlignment = Alignment.Center,
+                ) { BasicText("Install", style = Type.Body.copy(color = if (vm.installingId == null) Xc.Ground else Xc.Muted)) }
+            } else Box(Modifier.size(1.dp, 48.dp))
+        }
+        if (installing) {
+            val f by animateFloatAsState(vm.progress?.fraction ?: 0f, tween(400), label = "p")
+            Box(Modifier.padding(top = 4.dp, end = 8.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.1f))) {
+                Box(Modifier.fillMaxWidth(if (vm.progress?.fraction == null) 0.15f else f).fillMaxHeight().background(Xc.Accent))
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Accounts
+
+@Composable
+fun AccountsPage(vm: LauncherViewModel) {
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        SkinView(Modifier.width(200.dp).fillMaxHeight())
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
+            BasicText("Sign in with the Microsoft account that owns Minecraft: Java Edition. Your skin will appear on the left.", style = Type.Small)
+            Box(
+                Modifier.height(52.dp).clip(RoundedCornerShape(18.dp)).background(Xc.Text)
+                    .pressable { vm.notice = "Microsoft sign-in arrives in the next milestone." }.padding(horizontal = 22.dp),
+                contentAlignment = Alignment.Center,
+            ) { BasicText("Add Microsoft account", style = Type.Body.copy(color = Xc.Ground)) }
+            BasicText("Coming with Microsoft sign-in", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent))
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Launch overlay
+
+@Composable
+fun LaunchOverlay(vm: LauncherViewModel, haze: HazeState) {
+    val ctx = LocalContext.current
+    AnimatedVisibility(vm.launching, enter = fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.97f), exit = fadeOut(tween(160))) {
+        val totalRamMb = remember {
+            ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }.totalMem / 1_048_576
+        }
+        val p = vm.selected
+        val mem = vm.settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pressable { }, contentAlignment = Alignment.Center) {
+            Column(Modifier.width(520.dp).glass(haze, 28.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BasicText("~/launch", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
+                BasicText("Minecraft ${p.title}", style = Type.Body.copy(fontSize = 22.sp))
+                listOf(
+                    "renderer" to vm.settings.choice(Setting.Renderer),
+                    "memory" to "$mem MB of $totalRamMb MB",
+                    "resolution" to "${vm.settings.int(Setting.ResolutionScale)}%",
+                    "java" to "${p.javaMajor}",
+                    "device" to "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}",
+                ).forEach { (k, v) -> Row { BasicText(k, style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Muted), modifier = Modifier.width(110.dp)); BasicText(v, style = Type.Body) } }
+                Divider()
+                BasicText("The game engine isn't in this build yet, so Xenion can't start Minecraft. Everything above is ready for when it lands.", style = Type.Small)
+                Box(
+                    Modifier.align(Alignment.End).height(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f))
+                        .pressable { vm.launching = false }.padding(horizontal = 22.dp),
+                    contentAlignment = Alignment.Center,
+                ) { BasicText("Close", style = Type.Body) }
+            }
+        }
+    }
+}

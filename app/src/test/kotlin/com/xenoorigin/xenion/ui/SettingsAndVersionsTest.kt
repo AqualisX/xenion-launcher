@@ -1,0 +1,84 @@
+package com.xenoorigin.xenion.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class SettingsAndVersionsTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    // ---------- Settings ----------
+    private class MapStore : KeyValue {
+        val m = HashMap<String, String>()
+        override fun get(key: String) = m[key]
+        override fun put(key: String, value: String) { m[key] = value }
+    }
+
+    @Test fun unsetSettingReturnsItsDefault() {
+        val s = Settings(MapStore())
+        assertEquals(100, s.int(Setting.ButtonSize))
+        assertTrue(s.bool(Setting.AsciiBackground))
+    }
+
+    @Test fun numbersAreClampedToTheirRange() {
+        val s = Settings(MapStore())
+        s.set(Setting.ButtonSize, 999)
+        assertEquals(Setting.ButtonSize.max, s.int(Setting.ButtonSize))
+        s.set(Setting.ButtonSize, -5)
+        assertEquals(Setting.ButtonSize.min, s.int(Setting.ButtonSize))
+    }
+
+    @Test fun valuesPersistAcrossInstances() {
+        val store = MapStore()
+        Settings(store).set(Setting.ReduceMotion, true)
+        assertTrue(Settings(store).bool(Setting.ReduceMotion))
+    }
+
+    @Test fun corruptStoredValueFallsBackToDefault() {
+        val store = MapStore().apply { m[Setting.BlurStrength.key] = "banana" }
+        assertEquals(Setting.BlurStrength.default, Settings(store).int(Setting.BlurStrength))
+    }
+
+    @Test fun choiceOutsideOptionsFallsBackToDefault() {
+        val store = MapStore().apply { m[Setting.Renderer.key] = "nonsense" }
+        assertEquals(Setting.Renderer.defaultChoice, Settings(store).choice(Setting.Renderer))
+    }
+
+    @Test fun javaMemoryRangeFollowsDeviceRam() {
+        val r = Setting.javaMemoryRange(totalRamMb = 3700)
+        assertEquals(512, r.first)
+        assertTrue(r.last <= 3700 / 2)
+    }
+
+    // ---------- Versions ----------
+    @Test fun versionListSplitsReleasesAndSnapshots() {
+        val v = VersionList.parse("26.4-rc-1\tsnapshot\n26.3\trelease\nb1.7\told_beta\n1.21.11\trelease")
+        assertEquals(listOf("26.3", "1.21.11"), v.releases)
+        assertEquals(listOf("26.4-rc-1"), v.snapshots)
+    }
+
+    @Test fun errorAnswerGivesEmptyListsAndMessage() {
+        val v = VersionList.parse("ERR:no internet")
+        assertTrue(v.releases.isEmpty())
+        assertEquals("no internet", v.error)
+    }
+
+    @Test fun installedNeedsMarkerAndJava() {
+        val files = tmp.root
+        assertFalse(InstalledVersions.isInstalled(files, "1.21.11"))
+        InstalledVersions.markInstalled(files, "1.21.11", javaMajor = 21)
+        assertFalse("java missing", InstalledVersions.isInstalled(files, "1.21.11"))
+        File(files, "runtimes/jre21").mkdirs(); File(files, "runtimes/jre21/.installed").writeText("21")
+        assertTrue(InstalledVersions.isInstalled(files, "1.21.11"))
+        assertEquals(listOf("1.21.11"), InstalledVersions.list(files))
+    }
+
+    @Test fun markerRejectsUnsafeVersionIds() {
+        assertFalse(InstalledVersions.markInstalled(tmp.root, "../evil", 21))
+        assertFalse(File(tmp.root, "evil").exists())
+    }
+}

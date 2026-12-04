@@ -5,7 +5,7 @@ use sha1::{Digest, Sha1};
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use xenion_core::mojang::{
-    download_game_with, fetch_latest_release, fetch_manifest, fetch_version, required_java_major, VersionJson,
+    download_game_with, fetch_latest_release, fetch_manifest, fetch_version_list, fetch_version, required_java_major, VersionJson,
     VersionRef,
 };
 use xenion_core::CoreError;
@@ -245,4 +245,17 @@ fn download_game_rejects_traversal_in_version_id() {
     let err = download_game_with(&f.version, &game, 10_000, &format!("{}/res", f.base), &|_| {}).unwrap_err();
     assert!(matches!(err, CoreError::Corrupt(_)), "got {err:?}");
     assert!(!tmp.path().join("escape").exists());
+}
+
+#[test]
+fn fetch_version_list_keeps_kind_and_order() {
+    let body = br#"{"latest":{"release":"2","snapshot":"3"},"versions":[
+        {"id":"3","type":"snapshot","url":"u","sha1":"a"},
+        {"id":"2","type":"release","url":"u","sha1":"b"},
+        {"id":"b1.7","type":"old_beta","url":"u","sha1":"c"}]}"#;
+    let mut routes = HashMap::new();
+    routes.insert("/m.json".to_string(), route(body));
+    let srv = serve(routes);
+    let list = fetch_version_list(&format!("{}/m.json", srv.base)).unwrap();
+    assert_eq!(list, vec![("3".to_string(), "snapshot".to_string()), ("2".to_string(), "release".to_string()), ("b1.7".to_string(), "old_beta".to_string())]);
 }

@@ -138,3 +138,13 @@ pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_exitMessage(
     }));
     to_jstring(&env, out.strip_prefix("ERR:").unwrap_or(&out))
 }
+
+/// รายชื่อเวอร์ชัน: บรรทัดละ "id\ttype" หรือ "ERR:<ข้อความ>"
+#[no_mangle]
+pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_listVersions(env: JNIEnv, _class: JClass) -> jstring {
+    let out = run_guarded(AssertUnwindSafe(|| match mojang::fetch_version_list(mojang::MOJANG_MANIFEST_URL) {
+        Ok(v) => v.into_iter().map(|(id, t)| format!("{id}\t{t}")).collect::<Vec<_>>().join("\n"),
+        Err(e) => format!("ERR:{e}"),
+    }));
+    to_jstring(&env, &out)
+}

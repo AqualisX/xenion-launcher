@@ -32,6 +32,79 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val statusFile = File(files, "status.txt")
 
     var tab by mutableStateOf(Tab.HOME)
+
+    // ---- ตั้งค่า (SharedPreferences) ----
+    private val prefs = app.getSharedPreferences("xenion", 0)
+    val settings = Settings(object : KeyValue {
+        override fun get(key: String) = prefs.getString(key, null)
+        override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply(); settingsRev++ }
+    })
+    var settingsRev by mutableStateOf(0)
+        private set
+
+    // ---- รายชื่อเวอร์ชันจาก Mojang ----
+    var versions by mutableStateOf<VersionList?>(null)
+        private set
+    var versionsLoading by mutableStateOf(false)
+        private set
+    var installingId by mutableStateOf<String?>(null)
+        private set
+    var installedRev by mutableStateOf(0)
+        private set
+
+    fun loadVersions() {
+        if (versionsLoading) return
+        versionsLoading = true
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.IO) { XenionCore.listVersions() }
+            versions = VersionList.parse(text)
+            versionsLoading = false
+        }
+    }
+
+    fun isInstalled(id: String): Boolean {
+        installedRev.let { } // อ่านค่าเพื่อให้หน้าจออัปเดตเมื่อสถานะเปลี่ยน
+        return InstalledVersions.isInstalled(files, id) ||
+            (id == M1_VERSION && ProfileScanner.vanillaState(files, M1_VERSION, 21) == InstallState.INSTALLED)
+    }
+
+    fun selectVersion(id: String) { selectedVersion = id; prefs.edit().putString("selected_version", id).apply() }
+    var selectedVersion by mutableStateOf(prefs.getString("selected_version", null) ?: M1_VERSION)
+        private set
+
+    fun installVersion(id: String) {
+        if (installingId != null) return
+        installingId = id
+        statusFile.delete()
+        progress = InstallProgress("Starting…", null)
+        val poll = viewModelScope.launch {
+            while (isActive) {
+                val text = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
+                ProgressParser.parse(text)?.let { progress = it }
+                delay(300)
+            }
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                fun free() = StatFs(files.path).availableBytes / 1_000_000
+                val g = XenionCore.downloadGame(id, File(files, "game").absolutePath, free(), statusFile.absolutePath)
+                if (!g.startsWith("OK:")) return@withContext g
+                val major = g.substringAfterLast(':').toIntOrNull() ?: 21
+                val j = XenionCore.ensureJre(major, File(files, "runtimes/jre$major").absolutePath, free(), statusFile.absolutePath)
+                if (j.startsWith("OK:")) InstalledVersions.markInstalled(files, id, major)
+                j
+            }
+            poll.cancel()
+            progress = null
+            installingId = null
+            installedRev++
+            profiles = scanProfiles()
+            notice = if (result.startsWith("OK:")) "$id is installed." else result.removePrefix("ERR:")
+            if (result.startsWith("OK:")) selectVersion(id)
+        }
+    }
+
+    var launching by mutableStateOf(false)
     var profiles by mutableStateOf(scanProfiles())
         private set
     var selectedId by mutableStateOf(profiles.first().id)
@@ -86,7 +159,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    val selected: Profile get() = profiles.first { it.id == selectedId }
+    val selected: Profile get() {
+        val id = selectedVersion
+        val state = when {
+            installingId == id -> InstallState.INSTALLING
+            isInstalled(id) -> InstallState.INSTALLED
+            else -> InstallState.NOT_INSTALLED
+        }
+        return Profile(id, id, "Vanilla", id, InstalledVersions.javaFor(files, id) ?: 21, state)
+    }
     val installing: Boolean get() = profiles.any { it.state == InstallState.INSTALLING }
 
     private fun scanProfiles() = listOf(
@@ -100,10 +181,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun play(p: Profile = selected) {
         notice = when (p.state) {
-            InstallState.INSTALLED -> "The game engine isn't in this build yet. PLAY will start Minecraft in a later update."
+            InstallState.INSTALLED -> { launching = true; return }
             InstallState.INSTALLING -> "Still installing — hang on."
             InstallState.UNAVAILABLE -> "${p.loader} profiles are coming with the mods update."
-            InstallState.NOT_INSTALLED -> "Install ${p.title} first."
+            InstallState.NOT_INSTALLED -> { tab = Tab.PROFILES; "Install ${p.title} first." }
         }
     }
 

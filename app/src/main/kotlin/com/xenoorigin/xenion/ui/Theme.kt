@@ -35,6 +35,7 @@ enum class XTheme(
 
 object Xc {
     var theme by mutableStateOf(XTheme.PLAIN)
+    var blurDp by mutableStateOf(22)
     val Ground get() = theme.bg
     val Rail get() = theme.rail
     val RailLine get() = theme.line

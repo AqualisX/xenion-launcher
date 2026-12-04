@@ -68,16 +68,19 @@ private val Ease = tween<Float>(320, easing = FastOutSlowInEasing)
 @Composable
 fun XenionApp(vm: LauncherViewModel) {
     val context = LocalContext.current
-    val reduced = remember {
+    val systemReduced = remember {
         MotionPolicy.reduced(
             android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f),
         )
     }
+    vm.settingsRev.let { }
+    val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
+    Xc.blurDp = vm.settings.int(Setting.BlurStrength)
     val haze = remember { HazeState() }
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
         // ชั้นหลัง: โลก ASCII (กระจกจะเบลอชั้นนี้)
         Box(Modifier.fillMaxSize().haze(haze)) {
-            AsciiBackground(Modifier.fillMaxSize(), reduced)
+            if (vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize(), reduced)
         }
         AnimatedContent(
             targetState = vm.tab,
@@ -89,15 +92,16 @@ fun XenionApp(vm: LauncherViewModel) {
         ) { tab ->
             when (tab) {
                 Tab.HOME -> HomeScreen(vm, haze)
-                Tab.PROFILES -> Page(haze, "versions") { ProfilesScreen(vm, haze) }
-                Tab.SKINS -> Page(haze, "accounts") {
-                    InfoBlock("Sign in with your Microsoft account to play online and wear your own skin.", "Coming with Microsoft sign-in.")
+                Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
+                Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
+                Tab.MODS -> Page(haze, "mods") {
+                    BasicText("Install Fabric and Forge mods inside the app — coming with the mods update.", style = Type.Body)
                 }
-                Tab.MODS -> Page(haze, "mods") { InfoBlock("Install Fabric and Forge mods inside the app.", "Coming with the mods update.") }
-                Tab.SETTINGS -> Page(haze, "settings") { SettingsScreen(vm) }
+                Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
             }
         }
         TopBar(vm, haze)
+        LaunchOverlay(vm, haze)
         NoticeBar(vm, haze)
     }
 }
@@ -154,7 +158,8 @@ private fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
         val steveH = maxHeight * 0.72f
         val steveW = steveH * 0.62f
         val freeW = maxWidth - panelW - 14.dp
-        SkinView(
+        // พื้นผิว OpenGL ลอยอยู่บนสุดเสมอ จึงซ่อนตอนหน้าเปิดเกมขึ้นมา ไม่ให้ทับหน้าต่างนั้น
+        if (!vm.launching) SkinView(
             Modifier.align(Alignment.BottomStart)
                 .offset(x = freeW * 0.62f - steveW / 2, y = (-10).dp)
                 .size(steveW, steveH),
@@ -252,72 +257,8 @@ private fun PlayButton(vm: LauncherViewModel) {
     }
 }
 
-@Composable
-private fun ProfilesScreen(vm: LauncherViewModel, haze: HazeState) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Install a version, then tap it to use it on the home screen.", style = Type.Small)
-        vm.profiles.forEach { p ->
-            val sel = p.id == vm.selectedId
-            val a by animateFloatAsState(if (sel) 0.12f else 0.05f, Ease, label = "row")
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = a))
-                    .pressable { vm.selectedId = p.id }.padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    BasicText(p.title, style = Type.Mono.copy(fontSize = 16.sp))
-                    BasicText(
-                        when (p.state) {
-                            InstallState.INSTALLED -> "${p.loader} · installed"
-                            InstallState.INSTALLING -> vm.progress?.label ?: "installing…"
-                            InstallState.NOT_INSTALLED -> "${p.loader} · not installed"
-                            InstallState.UNAVAILABLE -> "${p.loader} · coming soon"
-                        },
-                        style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                when (p.state) {
-                    InstallState.NOT_INSTALLED -> Box(
-                        Modifier.size(104.dp, 48.dp).clip(RoundedCornerShape(16.dp)).background(Xc.Text)
-                            .pressable(!vm.installing) { vm.install(p) },
-                        contentAlignment = Alignment.Center,
-                    ) { BasicText("Install", style = Type.Body.copy(color = Xc.Ground)) }
-                    InstallState.INSTALLED -> if (sel) BasicText("selected", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent), modifier = Modifier.padding(12.dp))
-                    else -> {}
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun InfoBlock(body: String, status: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicText(body, style = Type.Body.copy(fontSize = 15.sp))
-        BasicText(status, style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent))
-    }
-}
 
-@Composable
-private fun SettingsScreen(vm: LauncherViewModel) {
-    val ctx = LocalContext.current
-    val mem = ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
-    val freeMb = StatFs(ctx.filesDir.path).availableBytes / 1_000_000
-    val rows = listOf(
-        "app" to (ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"),
-        "core" to XenionCore.coreVersion(),
-        "ram" to "${mem.totalMem / 1_048_576} MB",
-        "storage free" to "$freeMb MB",
-        "fonts" to "Inter, JetBrains Mono, Pixelify Sans (SIL OFL 1.1)",
-    )
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        UpdateCard(vm)
-        Box(Modifier.height(6.dp))
-        rows.forEach { (k, v) ->
-            Row { BasicText(k, style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Muted), modifier = Modifier.width(150.dp)); BasicText(v, style = Type.Body) }
-        }
-    }
-}
 
 @Composable
 private fun NoticeBar(vm: LauncherViewModel, haze: HazeState) {
@@ -338,22 +279,3 @@ private fun NoticeBar(vm: LauncherViewModel, haze: HazeState) {
     }
 }
 
-@Composable
-private fun UpdateCard(vm: LauncherViewModel) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f)).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            BasicText("Updates", style = Type.Body.copy(fontSize = 15.sp))
-            BasicText(vm.updateStatus.ifEmpty { "Xenion updates itself from the official release page." }, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        val u = vm.update
-        Box(
-            Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (u != null) Xc.Text else Color.White.copy(alpha = 0.1f))
-                .pressable(!vm.updateBusy) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }
-                .padding(horizontal = 18.dp),
-            contentAlignment = Alignment.Center,
-        ) { BasicText(if (u != null) "Update" else "Check", style = Type.Body.copy(color = if (u != null) Xc.Ground else Xc.Text)) }
-    }
-}

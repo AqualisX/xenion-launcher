@@ -1,0 +1,84 @@
+package com.xenoorigin.xenion.ui
+
+import java.io.File
+
+/** ที่เก็บค่าแบบ key/value (ในแอปคือ SharedPreferences; ในเทสต์คือ Map) */
+interface KeyValue {
+    fun get(key: String): String?
+    fun put(key: String, value: String)
+}
+
+enum class Tab2 { APPEARANCE, GAME, GRAPHICS, TOUCH, JAVA }
+
+/** รายการตั้งค่าทั้งหมด: ชนิด, ค่าเริ่มต้น, ช่วงค่า, และมีผลแล้วหรือรอเครื่องยนต์เกม */
+sealed class Setting(val key: String, val tab: Tab2, val title: String, val help: String, val live: Boolean) {
+    class Toggle(key: String, tab: Tab2, title: String, help: String, val default: Boolean, live: Boolean = true) : Setting(key, tab, title, help, live)
+    class Slider(key: String, tab: Tab2, title: String, help: String, val min: Int, val max: Int, val default: Int, val unit: String, val step: Int = 1, live: Boolean = true) : Setting(key, tab, title, help, live)
+    class Choice(key: String, tab: Tab2, title: String, help: String, val options: List<String>, val defaultChoice: String, live: Boolean = true) : Setting(key, tab, title, help, live)
+
+    companion object {
+        val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Stop the spinning Earth and Steve's idle movement.", false)
+        val AsciiBackground = Toggle("ascii_bg", Tab2.APPEARANCE, "ASCII Earth", "Show the animated ASCII planet behind the glass.", true)
+        val BlurStrength = Slider("blur", Tab2.APPEARANCE, "Glass blur", "How strongly glass panels blur what is behind them.", 0, 40, 22, "dp", 2)
+        val AutoUpdate = Toggle("auto_update", Tab2.GAME, "Check for updates on launch", "Look for a new Xenion build each time the app opens.", true)
+        val KeepOpen = Toggle("keep_open", Tab2.GAME, "Keep launcher in memory", "Faster return after closing the game, uses more RAM.", false, live = false)
+        val Renderer = Choice("renderer", Tab2.GRAPHICS, "Renderer", "How Minecraft's OpenGL is translated for your phone.", listOf("Auto", "GL4ES", "MobileGlues", "Zink (Vulkan)"), "Auto", live = false)
+        val ResolutionScale = Slider("res_scale", Tab2.GRAPHICS, "Resolution", "Lower renders faster and runs cooler.", 25, 100, 75, "%", 5, live = false)
+        val FpsLimit = Choice("fps", Tab2.GRAPHICS, "Frame rate limit", "Cap the frame rate to save battery and heat.", listOf("30", "60", "Unlimited"), "60", live = false)
+        val ButtonSize = Slider("btn_size", Tab2.TOUCH, "Button size", "Size of the on-screen game buttons.", 50, 200, 100, "%", 5, live = false)
+        val ButtonOpacity = Slider("btn_alpha", Tab2.TOUCH, "Button opacity", "How see-through the game buttons are.", 10, 100, 60, "%", 5, live = false)
+        val LookSensitivity = Slider("look", Tab2.TOUCH, "Look sensitivity", "How fast the camera turns when you drag.", 25, 300, 100, "%", 5, live = false)
+        val Vibrate = Toggle("vibrate", Tab2.TOUCH, "Vibrate on press", "A short buzz when you press a game button.", true, live = false)
+        val JavaMemory = Slider("java_mb", Tab2.JAVA, "Memory for Minecraft", "RAM given to Java. Too much can get the app closed by Android.", 512, 4096, 1024, "MB", 64, live = false)
+
+        val all: List<Setting> by lazy {
+            listOf(ReduceMotion, AsciiBackground, BlurStrength, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FpsLimit,
+                ButtonSize, ButtonOpacity, LookSensitivity, Vibrate, JavaMemory)
+        }
+
+        /** ช่วงหน่วยความจำ Java ตามแรมเครื่อง: 512 MB ถึงครึ่งหนึ่งของแรม (ไม่เกิน 4096) */
+        fun javaMemoryRange(totalRamMb: Long): IntRange = 512..maxOf(512, minOf(4096L, totalRamMb / 2).toInt())
+    }
+}
+
+class Settings(private val kv: KeyValue) {
+    fun bool(s: Setting.Toggle) = kv.get(s.key)?.toBooleanStrictOrNull() ?: s.default
+    fun int(s: Setting.Slider) = kv.get(s.key)?.toIntOrNull()?.coerceIn(s.min, s.max) ?: s.default
+    fun choice(s: Setting.Choice) = kv.get(s.key)?.takeIf { it in s.options } ?: s.defaultChoice
+    fun set(s: Setting.Toggle, v: Boolean) = kv.put(s.key, v.toString())
+    fun set(s: Setting.Slider, v: Int) = kv.put(s.key, v.coerceIn(s.min, s.max).toString())
+    fun set(s: Setting.Choice, v: String) { if (v in s.options) kv.put(s.key, v) }
+}
+
+/** รายชื่อเวอร์ชันจาก Rust core ("id\ttype" ต่อบรรทัด หรือ "ERR:…") */
+class VersionList(val releases: List<String>, val snapshots: List<String>, val error: String?) {
+    companion object {
+        fun parse(text: String): VersionList {
+            if (text.startsWith("ERR:")) return VersionList(emptyList(), emptyList(), text.removePrefix("ERR:"))
+            val rows = text.lines().mapNotNull { l -> l.split('\t').takeIf { it.size == 2 } }
+            return VersionList(rows.filter { it[1] == "release" }.map { it[0] }, rows.filter { it[1] == "snapshot" }.map { it[0] }, null)
+        }
+    }
+}
+
+/** เวอร์ชันที่ติดตั้งครบ = มีเครื่องหมาย .xenion-ok (บอกรุ่น Java) และ Java รุ่นนั้นติดตั้งแล้ว */
+object InstalledVersions {
+    private val SAFE = Regex("""^[A-Za-z0-9._+-]+$""")
+
+    private fun marker(files: File, id: String) = File(files, "game/versions/$id/.xenion-ok")
+
+    fun markInstalled(files: File, id: String, javaMajor: Int): Boolean {
+        if (!SAFE.matches(id) || id == "." || id == "..") return false
+        val m = marker(files, id); m.parentFile?.mkdirs(); m.writeText(javaMajor.toString()); return true
+    }
+
+    fun javaFor(files: File, id: String): Int? = if (SAFE.matches(id)) marker(files, id).takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull() else null
+
+    fun isInstalled(files: File, id: String): Boolean {
+        val j = javaFor(files, id) ?: return false
+        return File(files, "runtimes/jre$j/.installed").isFile
+    }
+
+    fun list(files: File): List<String> =
+        File(files, "game/versions").listFiles()?.map { it.name }?.filter { isInstalled(files, it) }?.sorted() ?: emptyList()
+}

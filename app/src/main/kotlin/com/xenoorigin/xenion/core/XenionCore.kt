@@ -14,4 +14,7 @@ object XenionCore {
 
     /** ข้อความไทยอธิบายสาเหตุที่เกมจบ; exitCode = Int.MIN_VALUE เมื่อไม่มีรหัส (process หายไป) */
     external fun exitMessage(logTail: String, exitCode: Int): String
+
+    /** รายชื่อเวอร์ชัน: บรรทัดละ "id\ttype" หรือ "ERR:<ข้อความ>" */
+    external fun listVersions(): String
 }

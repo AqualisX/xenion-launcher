@@ -233,6 +233,23 @@ pub fn fetch_manifest(url: &str) -> Result<Vec<VersionRef>, CoreError> {
     Ok(m.versions.into_iter().map(|e| VersionRef { id: e.id, url: e.url, sha1: e.sha1 }).collect())
 }
 
+/// รายการ (id, type) ตามลำดับใน manifest — type เช่น release, snapshot, old_beta
+pub fn fetch_version_list(url: &str) -> Result<Vec<(String, String)>, CoreError> {
+    #[derive(Deserialize)]
+    struct M {
+        versions: Vec<E>,
+    }
+    #[derive(Deserialize)]
+    struct E {
+        id: String,
+        #[serde(rename = "type")]
+        kind: String,
+    }
+    let body = get_bytes(&client()?, url)?;
+    let m: M = serde_json::from_slice(&body).map_err(|e| CoreError::Corrupt(format!("manifest: {e}")))?;
+    Ok(m.versions.into_iter().map(|e| (e.id, e.kind)).collect())
+}
+
 /// id ของ release ล่าสุดตามที่ Mojang ประกาศใน manifest
 pub fn fetch_latest_release(url: &str) -> Result<String, CoreError> {
     #[derive(Deserialize)]

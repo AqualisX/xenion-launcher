@@ -35,7 +35,7 @@ fun Modifier.glass(state: HazeState, radius: Dp = 24.dp): Modifier {
             HazeStyle(
                 backgroundColor = Xc.Ground,
                 tints = listOf(HazeTint(Color.White.copy(alpha = 0.07f))),
-                blurRadius = 22.dp,
+                blurRadius = Xc.blurDp.dp,
                 noiseFactor = 0.04f,
             ),
         )

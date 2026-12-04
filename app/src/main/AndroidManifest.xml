@@ -24,6 +24,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The engine's own restart/notification paths open these launcher screens by name;
+             Xenion doesn't ship them, so they open Xenion's home screen instead of crashing. -->
+        <activity-alias
+            android:name="net.kdt.pojavlaunch.LauncherActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="false" />
+        <activity-alias
+            android:name="net.kdt.pojavlaunch.TestStorageActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="false" />
         <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
     </application>
 </manifest>

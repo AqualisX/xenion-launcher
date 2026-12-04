@@ -85,6 +85,21 @@ object InstalledVersions {
         return parent != id && isInstalled(gameDir, parent, javaOk)
     }
 
+    /**
+     * เครื่องยนต์ใส่ versions/<id>/<id>.jar ลง classpath เสมอ แม้เวอร์ชัน Fabric ไม่มีเกมของตัวเอง
+     * จึงคัดลอก jar ของเวอร์ชันแม่มาไว้ (แบบเดียวกับที่ PojavLauncher/Amethyst ทำ) คืน false ถ้าทำไม่ได้
+     */
+    fun ensureClientJar(gameDir: File, id: String): Boolean {
+        if (!SAFE.matches(id)) return false
+        val target = File(gameDir, "versions/$id/$id.jar")
+        if (target.isFile) return true
+        val json = File(gameDir, "versions/$id/$id.json").takeIf { it.isFile } ?: return false
+        val parent = parentOf(json.readText())?.takeIf { SAFE.matches(it) && it != id } ?: return false
+        val source = File(gameDir, "versions/$parent/$parent.jar").takeIf { it.isFile } ?: return false
+        val tmp = File(target.parentFile, "$id.jar.part")
+        return runCatching { source.copyTo(tmp, overwrite = true); tmp.renameTo(target) }.getOrDefault(false).also { if (!it) tmp.delete() }
+    }
+
     private val INHERITS = Regex(""""inheritsFrom"\s*:\s*"([^"]+)"""")
     fun parentOf(json: String): String? = INHERITS.find(json)?.groupValues?.get(1)
 

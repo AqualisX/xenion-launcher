@@ -78,4 +78,17 @@ class FabricAndModsTest {
         assertNull(Mods.safeName(null))
         assertNull(Mods.safeName("a\\b.jar"))
     }
+
+    @Test fun fabricGetsACopyOfTheParentJar() {
+        val g = tmp.root
+        val fid = "fabric-loader-0.20.1-1.21.11"
+        install(g, "1.21.11")
+        install(g, fid, """{"id":"$fid","inheritsFrom":"1.21.11"}""")
+        assertFalse(InstalledVersions.ensureClientJar(g, fid))
+        File(g, "versions/1.21.11/1.21.11.jar").writeText("game")
+        assertTrue(InstalledVersions.ensureClientJar(g, fid))
+        assertEquals("game", File(g, "versions/$fid/$fid.jar").readText())
+        assertFalse(File(g, "versions/$fid/$fid.jar.part").exists())
+        assertFalse(InstalledVersions.ensureClientJar(g, "1.21.11".replace("1", "9")))
+    }
 }

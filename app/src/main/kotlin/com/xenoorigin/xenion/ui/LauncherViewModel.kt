@@ -129,6 +129,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 val r = XenionCore.installFabric(id, gameDir.absolutePath, free, statusFile.absolutePath)
                 if (!r.startsWith("OK:")) return@withContext r
                 val fid = r.removePrefix("OK:")
+                if (!InstalledVersions.ensureClientJar(gameDir, fid)) return@withContext "ERR:Couldn't copy the game for Fabric. Check free space and try again."
                 InstalledVersions.markInstalled(gameDir, fid, InstalledVersions.javaFor(gameDir, id) ?: 21)
                 r
             }

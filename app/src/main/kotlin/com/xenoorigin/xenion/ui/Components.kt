@@ -139,10 +139,12 @@ fun RailButton(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Un
     Box(
         Modifier
             .size(44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Xc.Orange else Color.Transparent)
+            .background(Color.Transparent)
             .semantics { contentDescription = label }
             .clickable(role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { GlyphIcon(glyph, if (selected) Xc.Ink else Color(0xFFB9B4AC)) }
+    ) {
+        if (selected) Box(Modifier.align(Alignment.CenterStart).offset(x = (-10).dp).size(3.dp, 24.dp).background(Xc.theme.bar))
+        GlyphIcon(glyph, if (selected) Xc.Text else Xc.theme.idle)
+    }
 }

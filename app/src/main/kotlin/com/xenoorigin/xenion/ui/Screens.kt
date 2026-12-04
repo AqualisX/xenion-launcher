@@ -33,24 +33,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.imageResource
 import com.xenoorigin.xenion.core.XenionCore
 import kotlinx.coroutines.delay
 
 @Composable
 fun XenionApp(vm: LauncherViewModel) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        Row(Modifier.fillMaxSize()) {
-            NavRail(vm)
-            Box(Modifier.weight(1f).fillMaxHeight().padding(14.dp)) {
+        if (vm.tab == Tab.HOME) {
+            HomeScreen(vm)
+        } else {
+            Box(Modifier.fillMaxSize().padding(start = 78.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
                 when (vm.tab) {
-                    Tab.HOME -> HomeScreen(vm)
                     Tab.PROFILES -> ProfilesScreen(vm)
                     Tab.MODS -> InfoScreen("MODS", "Install Fabric and Forge mods right inside the app.", "Coming with the mods update.")
                     Tab.SKINS -> InfoScreen("SKINS", "Sign in with your Minecraft account to see and change your skin.", "Coming with Microsoft sign-in.")
-                    Tab.SETTINGS -> SettingsScreen()
+                    else -> SettingsScreen()
                 }
             }
         }
+        NavRail(vm)
         NoticeBar(vm)
     }
 }
@@ -58,16 +60,15 @@ fun XenionApp(vm: LauncherViewModel) {
 @Composable
 private fun NavRail(vm: LauncherViewModel) {
     Column(
-        Modifier.width(64.dp).fillMaxHeight().background(Xc.Rail).padding(vertical = 12.dp),
+        Modifier.width(64.dp).fillMaxHeight().background(Xc.Rail).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Xc.OrangeLip).padding(bottom = 4.dp)
-                .clip(RoundedCornerShape(6.dp)).background(Xc.Orange).semantics { contentDescription = "Xenion" },
-            contentAlignment = Alignment.Center,
-        ) { BasicText("X", style = Type.Title.copy(color = Xc.Ink, fontSize = 24.sp)) }
-        Box(Modifier.height(6.dp))
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.graphics.ImageBitmap.imageResource(com.xenoorigin.xenion.R.mipmap.ic_launcher), "Xenion",
+            Modifier.size(36.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+        )
+        Box(Modifier.height(12.dp))
         RailButton(Glyph.HOME, "Home", vm.tab == Tab.HOME) { vm.tab = Tab.HOME }
         RailButton(Glyph.PROFILES, "Profiles", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
         RailButton(Glyph.MODS, "Mods", vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
@@ -79,39 +80,89 @@ private fun NavRail(vm: LauncherViewModel) {
 
 @Composable
 private fun HomeScreen(vm: LauncherViewModel) {
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).border(2.dp, Xc.CardLine, RoundedCornerShape(12.dp)),
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // ฉากพิกเซล 422×195 ขยายเต็มจอแบบ crop; หาตำแหน่งเกาะ (x=165, y=103) เพื่อวาง Steve ให้ยืนบนเกาะพอดี
+        val sw = 422f; val sh = 195f
+        val scale = maxOf(maxWidth.value / sw, maxHeight.value / sh)
+        val ox = (maxWidth.value - sw * scale) / 2f; val oy = (maxHeight.value - sh * scale) / 2f
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.graphics.ImageBitmap.imageResource(Xc.theme.scene), null, Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+        )
+        val islandX = ox + 165f * scale; val islandY = oy + 103f * scale
+        val steveH = 46f * scale; val steveW = steveH * 0.8f
+        com.xenoorigin.xenion.ui.skin.SkinView(
+            Modifier.padding(start = (islandX - steveW / 2).dp, top = (islandY - steveH).dp).size(steveW.dp, steveH.dp),
+        )
+        BasicText("XENION", style = Type.Title.copy(fontSize = 18.sp, letterSpacing = 3.sp, color = Xc.theme.logo),
+            modifier = Modifier.padding(start = 84.dp, top = 16.dp))
+        // แผงขวา
+        Column(
+            Modifier.align(Alignment.CenterEnd).width(268.dp).fillMaxHeight().background(Xc.theme.panel)
+                .border(1.dp, Xc.theme.line).padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            PixelScene(Modifier.fillMaxSize())
-            Column(Modifier.padding(16.dp)) {
-                BasicText("Welcome to Xenion", style = Type.Title.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xFF3B2A1A), androidx.compose.ui.geometry.Offset(4f, 4f))))
-                BasicText("Not signed in · offline preview", style = Type.Body.copy(color = Color(0xFF3B2A1A)))
-            }
-            com.xenoorigin.xenion.ui.skin.SkinView(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 74.dp).size(170.dp, 215.dp),
-            )
-            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val p = vm.selected
-                ChunkyButton(Xc.Orange, Xc.OrangeLip, { vm.play() }, Modifier.size(210.dp, 58.dp), outline = Xc.Ink) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        BasicText("PLAY", style = Type.Title.copy(color = Xc.Ink, fontSize = 24.sp, letterSpacing = 1.5.sp))
-                        BasicText("${p.title} · ${p.loader}", style = Type.Small.copy(color = Xc.Ink, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(32.dp).background(Xc.theme.line))
+                Column(Modifier.weight(1f)) {
+                    BasicText("Not signed in", style = Type.Body)
+                    BasicText("Your skin shows up after sign-in", style = Type.Small)
                 }
-                ChunkyButton(Xc.Orange, Xc.OrangeLip, { vm.tab = Tab.PROFILES }, Modifier.size(50.dp, 58.dp), outline = Xc.Ink, description = "Choose profile") {
-                    GlyphIcon(Glyph.UP, Xc.Ink, Modifier.size(18.dp))
+                BasicText("Sign in", style = Type.Body.copy(color = Xc.theme.link),
+                    modifier = Modifier.clickable { vm.notice = "Microsoft sign-in arrives in the next milestone." }.padding(vertical = 12.dp, horizontal = 4.dp))
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Xc.theme.line))
+            BasicText("PROFILES", style = Type.Small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = 1.5.sp))
+            vm.profiles.forEach { ProfileRow(vm, it) }
+        }
+        // ปุ่ม PLAY กลางพื้นที่ว่าง
+        val freeCenter = (64f + (maxWidth.value - 268f)) / 2f
+        val p = vm.selected
+        ChunkyButton(Xc.theme.face, Xc.theme.lip, { vm.play() },
+            Modifier.padding(start = (freeCenter - 118f).dp).align(Alignment.BottomStart).padding(bottom = 22.dp).size(236.dp, 52.dp),
+            lipDepth = 4.dp) {
+            Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp).background(Xc.theme.ink), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Xc.theme.face, Modifier.size(14.dp)) }
+                Column {
+                    BasicText("PLAY", style = Type.Title.copy(fontSize = 20.sp, letterSpacing = 1.6.sp, color = Xc.theme.ink))
+                    BasicText("${p.title} · ${p.loader}", style = Type.Small.copy(color = Xc.theme.sub))
                 }
             }
         }
-        Column(Modifier.width(248.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AccountCard()
-            BasicText("PROFILES", style = Type.Label.copy(color = Color(0xFFD8D2C8)))
-            vm.profiles.forEach { ProfileCard(vm, it) }
-            Box(Modifier.weight(1f))
-            ChunkyButton(Xc.Card, Xc.CardLine, { vm.tab = Tab.PROFILES }, Modifier.fillMaxWidth().height(44.dp), lipDepth = 3.dp) {
-                BasicText("MANAGE PROFILES", style = Type.Label.copy(color = Xc.Orange))
+    }
+}
+
+@Composable
+private fun ProfileRow(vm: LauncherViewModel, p: Profile) {
+    val selected = p.id == vm.selectedId
+    Column(
+        Modifier.fillMaxWidth().background(if (selected) Xc.theme.sel else Color.Transparent)
+            .clickable { vm.selectedId = p.id }.padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                BasicText(p.title, style = Type.Body)
+                BasicText(
+                    when (p.state) {
+                        InstallState.INSTALLED -> "${p.loader} · ready"
+                        InstallState.INSTALLING -> "${p.loader} · installing…"
+                        InstallState.NOT_INSTALLED -> "${p.loader} · not installed"
+                        InstallState.UNAVAILABLE -> "Coming with mods"
+                    }, style = Type.Small,
+                )
             }
+            when (p.state) {
+                InstallState.NOT_INSTALLED -> BasicText("INSTALL", style = Type.Label.copy(color = Xc.theme.link),
+                    modifier = Modifier.clickable(enabled = !vm.installing) { vm.install(p) }.padding(8.dp))
+                InstallState.INSTALLED -> if (selected) BasicText("SELECTED", style = Type.Small)
+                else -> {}
+            }
+        }
+        if (p.state == InstallState.INSTALLING) {
+            Box(Modifier.height(6.dp))
+            PixelProgress(vm.progress?.fraction, Modifier.fillMaxWidth())
+            BasicText(vm.progress?.label ?: "Starting…", style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -221,6 +272,17 @@ private fun SettingsScreen() {
                 rows.forEach { (k, v) ->
                     Row { BasicText(k, style = Type.Small, modifier = Modifier.width(140.dp)); BasicText(v, style = Type.Body) }
                 }
+            }
+        }
+        BasicText("THEME", style = Type.Label)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            XTheme.values().forEach { t ->
+                val on = Xc.theme == t
+                Box(
+                    Modifier.height(44.dp).width(110.dp).background(if (on) Xc.theme.face else Xc.theme.sel)
+                        .clickable { Xc.theme = t; ctx.getSharedPreferences("xenion", 0).edit().putString("theme", t.name).apply() },
+                    contentAlignment = Alignment.Center,
+                ) { BasicText(t.label, style = Type.Label.copy(color = if (on) Xc.theme.ink else Xc.Text)) }
             }
         }
         BasicText("Renderer, Java memory and controls settings arrive with the game engine.", style = Type.Small)

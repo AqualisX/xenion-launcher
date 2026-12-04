@@ -12,8 +12,8 @@ android {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.4.0-clean"
+        versionCode = 5
+        versionName = "0.5.0-plain"
         ndk { abiFilters += "arm64-v8a" }
     }
 

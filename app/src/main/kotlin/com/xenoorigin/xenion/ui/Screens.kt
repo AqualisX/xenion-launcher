@@ -39,95 +39,102 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun XenionApp(vm: LauncherViewModel) {
-    Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        if (vm.tab == Tab.HOME) {
-            HomeScreen(vm)
-        } else {
-            Box(Modifier.fillMaxSize().padding(start = 78.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
-                when (vm.tab) {
-                    Tab.PROFILES -> ProfilesScreen(vm)
-                    Tab.MODS -> InfoScreen("MODS", "Install Fabric and Forge mods right inside the app.", "Coming with the mods update.")
-                    Tab.SKINS -> InfoScreen("SKINS", "Sign in with your Minecraft account to see and change your skin.", "Coming with Microsoft sign-in.")
-                    else -> SettingsScreen()
-                }
+    Column(Modifier.fillMaxSize().background(Xc.Ground)) {
+        TopBar(vm)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
+            when (vm.tab) {
+                Tab.HOME -> HomeScreen(vm)
+                Tab.PROFILES -> ProfilesScreen(vm)
+                Tab.MODS -> InfoScreen("Mods", "Install Fabric and Forge mods right inside the app.", "Coming with the mods update.")
+                Tab.SKINS -> InfoScreen("Accounts", "Sign in with your Microsoft account to play and to see your skin.", "Coming with Microsoft sign-in.")
+                Tab.SETTINGS -> SettingsScreen()
             }
         }
-        NavRail(vm)
-        NoticeBar(vm)
+    }
+    NoticeBar(vm)
+}
+
+@Composable
+private fun TopIcon(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(52.dp).clip(RoundedCornerShape(26.dp))
+            .background(if (selected) Color(0xFF2E2E2E) else Color.Transparent)
+            .semantics { contentDescription = label }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(glyph, Xc.Text, Modifier.size(26.dp)) }
+}
+
+@Composable
+private fun TopBar(vm: LauncherViewModel) {
+    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.clip(RoundedCornerShape(12.dp)).clickable { vm.tab = Tab.HOME }.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.graphics.ImageBitmap.imageResource(com.xenoorigin.xenion.R.mipmap.ic_launcher), null,
+                Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+            )
+            BasicText("Xenion", style = Type.Body.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
+        }
+        Box(Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TopIcon(Glyph.FOLDER, "Game folder", false) { vm.notice = "Game files live in the app's private storage for now." }
+            TopIcon(Glyph.ACCOUNTS, "Accounts", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
+            TopIcon(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
+            TopIcon(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
+        }
     }
 }
 
 @Composable
-private fun NavRail(vm: LauncherViewModel) {
-    Column(
-        Modifier.width(64.dp).fillMaxHeight().background(Xc.Rail).padding(vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.graphics.ImageBitmap.imageResource(com.xenoorigin.xenion.R.mipmap.ic_launcher), "Xenion",
-            Modifier.size(36.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
-        )
-        Box(Modifier.height(12.dp))
-        RailButton(Glyph.HOME, "Home", vm.tab == Tab.HOME) { vm.tab = Tab.HOME }
-        RailButton(Glyph.PROFILES, "Profiles", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
-        RailButton(Glyph.MODS, "Mods", vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
-        RailButton(Glyph.SKINS, "Skins", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
-        Box(Modifier.weight(1f))
-        RailButton(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
-    }
+private fun PillCard(onClick: () -> Unit, top: Boolean, bottom: Boolean, content: @Composable () -> Unit) {
+    val big = 28.dp; val small = 6.dp
+    Box(
+        Modifier.fillMaxWidth().height(64.dp)
+            .clip(RoundedCornerShape(if (top) big else small, if (top) big else small, if (bottom) big else small, if (bottom) big else small))
+            .background(Color(0xFF353535)).clickable(onClick = onClick).padding(horizontal = 22.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) { content() }
 }
 
 @Composable
 private fun HomeScreen(vm: LauncherViewModel) {
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        // ฉากพิกเซล 422×195 ขยายเต็มจอแบบ crop; หาตำแหน่งเกาะ (x=165, y=103) เพื่อวาง Steve ให้ยืนบนเกาะพอดี
-        val sw = 422f; val sh = 195f
-        val scale = maxOf(maxWidth.value / sw, maxHeight.value / sh)
-        val ox = (maxWidth.value - sw * scale) / 2f; val oy = (maxHeight.value - sh * scale) / 2f
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.graphics.ImageBitmap.imageResource(Xc.theme.scene), null, Modifier.fillMaxSize(),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
-        )
-        val islandX = ox + 165f * scale; val islandY = oy + 103f * scale
-        val steveH = 46f * scale; val steveW = steveH * 0.8f
-        com.xenoorigin.xenion.ui.skin.SkinView(
-            Modifier.padding(start = (islandX - steveW / 2).dp, top = (islandY - steveH).dp).size(steveW.dp, steveH.dp),
-        )
-        BasicText("XENION", style = Type.Title.copy(fontSize = 18.sp, letterSpacing = 3.sp, color = Xc.theme.logo),
-            modifier = Modifier.padding(start = 84.dp, top = 16.dp))
-        // แผงขวา
-        Column(
-            Modifier.align(Alignment.CenterEnd).width(268.dp).fillMaxHeight().background(Xc.theme.panel)
-                .border(1.dp, Xc.theme.line).padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(32.dp).background(Xc.theme.line))
-                Column(Modifier.weight(1f)) {
-                    BasicText("Not signed in", style = Type.Body)
-                    BasicText("Your skin shows up after sign-in", style = Type.Small)
+    Row(Modifier.fillMaxSize().padding(bottom = 18.dp)) {
+        Box(Modifier.weight(1f))
+        Column(Modifier.width(290.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            com.xenoorigin.xenion.ui.skin.SkinView(Modifier.weight(1f).fillMaxWidth())
+            Box(Modifier.height(10.dp))
+            val p = vm.selected
+            PillCard({ vm.notice = "Microsoft sign-in arrives in the next milestone." }, top = true, bottom = false) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    GlyphIcon(Glyph.PLUS, Xc.Text, Modifier.size(26.dp))
+                    BasicText("Add Account", style = Type.Body.copy(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
                 }
-                BasicText("Sign in", style = Type.Body.copy(color = Xc.theme.link),
-                    modifier = Modifier.clickable { vm.notice = "Microsoft sign-in arrives in the next milestone." }.padding(vertical = 12.dp, horizontal = 4.dp))
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Xc.theme.line))
-            BasicText("PROFILES", style = Type.Small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = 1.5.sp))
-            vm.profiles.forEach { ProfileRow(vm, it) }
-        }
-        // ปุ่ม PLAY กลางพื้นที่ว่าง
-        val freeCenter = (64f + (maxWidth.value - 268f)) / 2f
-        val p = vm.selected
-        ChunkyButton(Xc.theme.face, Xc.theme.lip, { vm.play() },
-            Modifier.padding(start = (freeCenter - 118f).dp).align(Alignment.BottomStart).padding(bottom = 22.dp).size(236.dp, 52.dp),
-            lipDepth = 4.dp) {
-            Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(40.dp).background(Xc.theme.ink), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Xc.theme.face, Modifier.size(14.dp)) }
-                Column {
-                    BasicText("PLAY", style = Type.Title.copy(fontSize = 20.sp, letterSpacing = 1.6.sp, color = Xc.theme.ink))
-                    BasicText("${p.title} · ${p.loader}", style = Type.Small.copy(color = Xc.theme.sub))
+            Box(Modifier.height(4.dp))
+            PillCard({ vm.tab = Tab.PROFILES }, top = false, bottom = p.state != InstallState.INSTALLED) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        when (p.state) {
+                            InstallState.INSTALLED -> "${p.title} · ${p.loader}"
+                            InstallState.INSTALLING -> "Installing ${p.title}…"
+                            else -> "No installed versions"
+                        },
+                        style = Type.Body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                        modifier = Modifier.weight(1f),
+                    )
+                    GlyphIcon(Glyph.RIGHT, Xc.Text, Modifier.size(18.dp))
                 }
+            }
+            if (p.state == InstallState.INSTALLED) {
+                Box(Modifier.height(4.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(56.dp)
+                        .clip(RoundedCornerShape(6.dp, 6.dp, 28.dp, 28.dp)).background(Xc.Text).clickable { vm.play() },
+                    contentAlignment = Alignment.Center,
+                ) { BasicText("Play", style = Type.Body.copy(fontSize = 17.sp, color = Xc.Ground)) }
             }
         }
     }
@@ -229,8 +236,8 @@ private fun ProfileCard(vm: LauncherViewModel, p: Profile) {
 @Composable
 private fun ProfilesScreen(vm: LauncherViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("PROFILES", style = Type.Title.copy(fontSize = 22.sp))
-        BasicText("Tap PLAY or INSTALL. The selected profile is used by the big PLAY button on Home.", style = Type.Small)
+        BasicText("Versions", style = Type.Body.copy(fontSize = 22.sp))
+        BasicText("Install a version, then tap it to use it on the home screen.", style = Type.Small)
         vm.profiles.forEach { p ->
             Box(
                 Modifier.fillMaxWidth().clickable { vm.selectedId = p.id }
@@ -243,7 +250,7 @@ private fun ProfilesScreen(vm: LauncherViewModel) {
 @Composable
 private fun InfoScreen(title: String, body: String, status: String) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText(title, style = Type.Title.copy(fontSize = 22.sp))
+        BasicText(title, style = Type.Body.copy(fontSize = 22.sp))
         XCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BasicText(body, style = Type.Body)
@@ -266,23 +273,12 @@ private fun SettingsScreen() {
         "Fonts" to "Pixelify Sans, Inter (SIL Open Font License 1.1)",
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("SETTINGS", style = Type.Title.copy(fontSize = 22.sp))
+        BasicText("Settings", style = Type.Body.copy(fontSize = 22.sp))
         XCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEach { (k, v) ->
                     Row { BasicText(k, style = Type.Small, modifier = Modifier.width(140.dp)); BasicText(v, style = Type.Body) }
                 }
-            }
-        }
-        BasicText("THEME", style = Type.Label)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            XTheme.values().forEach { t ->
-                val on = Xc.theme == t
-                Box(
-                    Modifier.height(44.dp).width(110.dp).background(if (on) Xc.theme.face else Xc.theme.sel)
-                        .clickable { Xc.theme = t; ctx.getSharedPreferences("xenion", 0).edit().putString("theme", t.name).apply() },
-                    contentAlignment = Alignment.Center,
-                ) { BasicText(t.label, style = Type.Label.copy(color = if (on) Xc.theme.ink else Xc.Text)) }
             }
         }
         BasicText("Renderer, Java memory and controls settings arrive with the game engine.", style = Type.Small)

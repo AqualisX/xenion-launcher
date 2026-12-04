@@ -19,6 +19,9 @@ enum class XTheme(
     val text: Color, val muted: Color, val sel: Color, val link: Color,
     val face: Color, val lip: Color, val ink: Color, val sub: Color, val logo: Color,
 ) {
+    PLAIN("Plain", R.drawable.scene_muted, Color(0xFF1E1E1E), Color(0x00000000), Color(0xFFEDEDED), Color(0xFFBDBDBD),
+        Color(0xFF333333), Color(0xFF2B2B2B), Color(0xFFEDEDED), Color(0xFF9E9E9E), Color(0xFF3A3A3A), Color(0xFFEDEDED),
+        Color(0xFFEDEDED), Color(0xFFBDBDBD), Color(0xFF1E1E1E), Color(0xFF5A5A5A), Color(0xFFEDEDED)),
     MONO("Mono", R.drawable.scene_mono, Color(0xFF0B0B0D), Color(0x990A0A0C), Color.White, Color(0xFF7A7C82),
         Color(0xE60E0E10), Color(0xFF26272B), Color(0xFFF2F2F2), Color(0xFF8A8C92), Color(0xFF1C1D21), Color.White,
         Color(0xFFF2F2F2), Color(0xFFA8AAB0), Color(0xFF111214), Color(0xFF4A4C52), Color(0xFFF2F2F2)),
@@ -31,7 +34,7 @@ enum class XTheme(
 }
 
 object Xc {
-    var theme by mutableStateOf(XTheme.MUTED)
+    var theme by mutableStateOf(XTheme.PLAIN)
     val Ground get() = theme.bg
     val Rail get() = theme.rail
     val RailLine get() = theme.line

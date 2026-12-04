@@ -98,7 +98,7 @@ fun PixelProgress(fraction: Float?, modifier: Modifier = Modifier, segments: Int
     }
 }
 
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS }
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT }
 
 /** ไอคอนลายเส้นหนา วาดด้วย Canvas (ไม่ใช้ชุดไอคอนภายนอก) */
 @Composable
@@ -131,6 +131,22 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             drawPath(path, c)
         }
         Glyph.PLUS -> { line(12f, 5f, 12f, 19f); line(5f, 12f, 19f, 12f) }
+        Glyph.FOLDER -> {
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(3f * u, 6f * u); lineTo(10f * u, 6f * u); lineTo(12f * u, 8f * u); lineTo(21f * u, 8f * u)
+                lineTo(21f * u, 19f * u); lineTo(3f * u, 19f * u); close()
+            }
+            drawPath(path, c)
+        }
+        Glyph.ACCOUNTS -> {
+            drawCircle(c, 3.6f * u, p(9f, 8f)); drawCircle(c, 3f * u, p(16.5f, 8.5f))
+            drawRect(c, p(3f, 14f), Size(12f * u, 5.5f * u)); drawRect(c, p(14f, 14.5f), Size(7f * u, 5f * u))
+        }
+        Glyph.DOWNLOAD -> { line(12f, 3f, 12f, 14f); line(7f, 10f, 12f, 15f); line(17f, 10f, 12f, 15f); line(5f, 20f, 19f, 20f) }
+        Glyph.RIGHT -> {
+            val path = androidx.compose.ui.graphics.Path().apply { moveTo(9f * u, 6f * u); lineTo(16f * u, 12f * u); lineTo(9f * u, 18f * u); close() }
+            drawPath(path, c)
+        }
     }
 }
 

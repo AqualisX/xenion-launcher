@@ -21,9 +21,6 @@ class MainActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        getSharedPreferences("xenion", 0).getString("theme", null)
-            ?.let { n -> com.xenoorigin.xenion.ui.XTheme.values().firstOrNull { it.name == n } }
-            ?.let { com.xenoorigin.xenion.ui.Xc.theme = it }
         setContent { XenionApp(vm) }
     }
 }

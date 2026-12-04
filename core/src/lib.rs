@@ -1,6 +1,7 @@
 //! Xenion core — งานจัดการทั้งหมดของ launcher (เขียนด้วย Rust)
 
 pub mod error;
+pub mod jre;
 mod jni_bridge;
 
 pub use error::CoreError;

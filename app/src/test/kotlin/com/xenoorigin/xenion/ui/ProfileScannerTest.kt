@@ -11,18 +11,20 @@ class ProfileScannerTest {
 
     private fun touch(root: File, path: String) = File(root, path).apply { parentFile!!.mkdirs(); writeText("x") }
 
+    private val java21 = { major: Int -> major == 21 }
+    private val noJava = { _: Int -> false }
+
     @Test fun nothingOnDiskIsNotInstalled() {
-        assertEquals(InstallState.NOT_INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21))
+        assertEquals(InstallState.NOT_INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21, java21))
     }
 
     @Test fun gameAndJavaPresentIsInstalled() {
-        touch(tmp.root, "game/versions/1.21.11/1.21.11.jar")
-        touch(tmp.root, "runtimes/jre21/.installed")
-        assertEquals(InstallState.INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21))
+        touch(tmp.root, "versions/1.21.11/1.21.11.jar")
+        assertEquals(InstallState.INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21, java21))
     }
 
     @Test fun gameWithoutJavaIsNotInstalled() {
-        touch(tmp.root, "game/versions/1.21.11/1.21.11.jar")
-        assertEquals(InstallState.NOT_INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21))
+        touch(tmp.root, "versions/1.21.11/1.21.11.jar")
+        assertEquals(InstallState.NOT_INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21, noJava))
     }
 }

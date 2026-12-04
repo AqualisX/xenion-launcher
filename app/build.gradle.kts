@@ -1,19 +1,18 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "com.xenoorigin.xenion"
-    compileSdk = 34
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 24
         targetSdk = 34
-        versionCode = 11
-        versionName = "0.9.0"
+        versionCode = 12
+        versionName = "0.10.0"
         ndk { abiFilters += "arm64-v8a" }
         // Client ID ของแอปบน Azure (ไม่ใช่ความลับ) — ใส่ผ่าน env XENION_MS_CLIENT_ID หรือ gradle property xenion.msClientId
         val msClientId = System.getenv("XENION_MS_CLIENT_ID") ?: (project.findProperty("xenion.msClientId") as String?) ?: ""
@@ -40,10 +39,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
     packaging {
-        jniLibs { useLegacyPackaging = true }
+        jniLibs {
+            useLegacyPackaging = true
+            pickFirsts += listOf("**/libbytehook.so", "**/libc++_shared.so", "**/libglxshim.so")
+        }
     }
 }
 
@@ -56,6 +57,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("dev.chrisbanes.haze:haze:1.0.2")
+    implementation(project(":engine")) // เครื่องยนต์เกม (Amethyst, LGPLv3)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // org.json จริงสำหรับเทสต์ (ของ Android ใน unit test เป็นแค่ stub)
 }
@@ -83,6 +85,6 @@ val copyRustCore = tasks.register<Copy>("copyRustCore") {
     into(layout.buildDirectory.dir("rustJniLibs/arm64-v8a"))
 }
 
-android.sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("rustJniLibs"))
+android.sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("rustJniLibs").get().asFile)
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
     .configureEach { dependsOn(copyRustCore) }

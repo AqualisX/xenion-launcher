@@ -1,0 +1,180 @@
+package com.xenoorigin.xenion.engine
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import net.kdt.pojavlaunch.MainActivity as EngineActivity
+import net.kdt.pojavlaunch.PojavProfile
+import net.kdt.pojavlaunch.Tools
+import net.kdt.pojavlaunch.multirt.MultiRTUtils
+import net.kdt.pojavlaunch.prefs.LauncherPreferences
+import net.kdt.pojavlaunch.progresskeeper.ProgressKeeper
+import net.kdt.pojavlaunch.tasks.AsyncAssetManager
+import net.kdt.pojavlaunch.value.MinecraftAccount
+import net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles
+import net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile
+import java.io.File
+import java.io.FileInputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Who plays: what the engine needs to know about the signed-in player. */
+data class Player(val name: String, val uuid: String, val accessToken: String?, val microsoft: Boolean)
+
+/** Xenion settings handed to the engine. renderer: Xenion's choice label ("Auto" lets the engine pick). */
+data class EngineSettings(val memoryMb: Int, val resolutionPercent: Int, val renderer: String)
+
+/**
+ * Hands a downloaded version to the game engine (Amethyst, LGPLv3) and opens its game screen.
+ * Xenion downloads the game files itself; this writes the account and profile the engine
+ * reads, makes sure a Java runtime is installed, unpacks the engine's own components and
+ * then starts the engine's game activity in its own process.
+ */
+object GameBridge {
+    /** Fixed key of Xenion's profile inside the engine's launcher_profiles.json (must be a UUID). */
+    private const val PROFILE_KEY = "6f3c1a9e-58d2-4b7a-9e41-0c5e7d1a2b3f"
+
+    /** Where the engine looks for versions, libraries and assets (.minecraft). */
+    fun gameDir(ctx: Context): File {
+        ensureConstants(ctx)
+        return File(Tools.DIR_GAME_NEW)
+    }
+
+    private fun ensureConstants(ctx: Context) {
+        if (Tools.DIR_GAME_NEW == null || LauncherPreferences.DEFAULT_PREF == null) LauncherPreferences.loadPreferences(ctx.applicationContext)
+        Tools.switchDemo(false)
+    }
+
+    /**
+     * Runs on a background thread. Returns null when the game screen was started,
+     * or a short English message saying what went wrong.
+     */
+    fun launch(activity: Activity, versionId: String, javaMajor: Int, player: Player, settings: EngineSettings, status: (String) -> Unit): String? {
+        return try {
+            ensureConstants(activity)
+            status("Preparing the engine…")
+            unpackComponents(activity)
+            status("Checking Java $javaMajor…")
+            val runtime = installJava(javaMajor, status)
+            writeAccount(activity, player)
+            writeSettings(settings)
+            writeProfile(versionId, runtime, rendererId(settings.renderer))
+            status("Starting Minecraft $versionId…")
+            activity.startActivity(
+                Intent(activity, EngineActivity::class.java)
+                    .putExtra(EngineActivity.INTENT_MINECRAFT_VERSION, versionId)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+            null
+        } catch (t: Throwable) {
+            android.util.Log.e("XenionEngine", "launch failed", t)
+            t.message ?: t.javaClass.simpleName
+        }
+    }
+
+    /** The engine unpacks LWJGL and helper jars from its assets; wait until that is done. */
+    private fun unpackComponents(ctx: Context) {
+        AsyncAssetManager.unpackComponents(ctx)
+        AsyncAssetManager.unpackSingleFiles(ctx)
+        val done = CountDownLatch(1)
+        ProgressKeeper.waitUntilDone { done.countDown() }
+        if (!done.await(3, TimeUnit.MINUTES)) error("The engine took too long to unpack its files.")
+    }
+
+    /** True when the engine already has a Java runtime of exactly this major version. */
+    fun javaInstalled(ctx: Context, major: Int): Boolean {
+        ensureConstants(ctx)
+        return MultiRTUtils.getExactJreName(major) != null
+    }
+
+    /** Returns the runtime name; downloads the Java build the engine is made for when missing. Background thread only. */
+    fun installJava(major: Int, status: (String) -> Unit): String {
+        MultiRTUtils.getExactJreName(major)?.let { return it }
+        val name = "External-$major"
+        val url = "https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download_jre$major/jre$major-android-arm64.tar.xz"
+        val tmp = File(Tools.DIR_CACHE, "jre$major-android-arm64.tar.xz")
+        download(url, tmp) { pct -> status("Downloading Java $major $pct%") }
+        status("Installing Java $major…")
+        FileInputStream(tmp).use { MultiRTUtils.installRuntimeNamed(Tools.NATIVE_LIB_DIR, it, name) }
+        MultiRTUtils.postPrepare(name)
+        tmp.delete()
+        if (MultiRTUtils.forceReread(name).javaVersion == 0) error("Java $major did not install correctly.")
+        return name
+    }
+
+    private fun download(url: String, dest: File, progress: (Int) -> Unit) {
+        dest.parentFile?.mkdirs()
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 30_000
+        conn.instanceFollowRedirects = true
+        try {
+            if (conn.responseCode !in 200..299) error("Java download failed (HTTP ${conn.responseCode}).")
+            val total = conn.contentLengthLong
+            var got = 0L
+            var last = -1
+            conn.inputStream.use { input ->
+                dest.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        got += n
+                        if (total > 0) {
+                            val pct = (got * 100 / total).toInt()
+                            if (pct != last) { last = pct; progress(pct) }
+                        }
+                    }
+                }
+            }
+            if (total > 0 && got != total) error("Java download was cut off. Try again.")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun writeAccount(ctx: Context, player: Player) {
+        File(Tools.DIR_ACCOUNT_NEW).mkdirs()
+        val acc = MinecraftAccount().apply {
+            username = player.name
+            profileId = dashed(player.uuid)
+            accessToken = player.accessToken ?: "0"
+            isMicrosoft = player.microsoft
+        }
+        acc.save()
+        PojavProfile.setCurrentProfile(ctx, acc.username)
+    }
+
+    /** Xenion's renderer labels to the engine's renderer ids; null = engine default. */
+    fun rendererId(label: String): String? = when (label) {
+        "GL4ES" -> "opengles2"
+        "MobileGlues" -> "opengles_mobileglues"
+        "Zink (Vulkan)" -> "vulkan_zink"
+        else -> null
+    }
+
+    private fun writeSettings(s: EngineSettings) {
+        LauncherPreferences.DEFAULT_PREF.edit()
+            .putInt("allocation", s.memoryMb)
+            .putInt("resolutionRatio", s.resolutionPercent.coerceIn(25, 100))
+            .commit()
+    }
+
+    private fun writeProfile(versionId: String, runtime: String, renderer: String?) {
+        LauncherProfiles.load()
+        val profiles = LauncherProfiles.mainProfileJson.profiles
+        val p = profiles[PROFILE_KEY] ?: MinecraftProfile().also { profiles[PROFILE_KEY] = it }
+        p.name = "Xenion"
+        p.lastVersionId = versionId
+        p.javaDir = Tools.LAUNCHERPROFILES_RTPREFIX + runtime
+        p.pojavRendererName = renderer
+        LauncherProfiles.write()
+        LauncherPreferences.DEFAULT_PREF.edit().putString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, PROFILE_KEY).commit()
+    }
+
+    private fun dashed(u: String): String = if (u.length == 32)
+        "${u.substring(0, 8)}-${u.substring(8, 12)}-${u.substring(12, 16)}-${u.substring(16, 20)}-${u.substring(20)}" else u
+}

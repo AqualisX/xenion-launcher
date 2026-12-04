@@ -27,11 +27,10 @@ object ProgressParser {
 enum class InstallState { NOT_INSTALLED, INSTALLING, INSTALLED, UNAVAILABLE }
 
 object ProfileScanner {
-    /** ติดตั้งแล้ว = มี client jar ของเวอร์ชันนี้ และ Java รุ่นที่ต้องใช้ติดตั้งเสร็จสมบูรณ์ */
-    fun vanillaState(filesDir: File, versionId: String, javaMajor: Int): InstallState {
-        val jar = File(filesDir, "game/versions/$versionId/$versionId.jar")
-        val java = File(filesDir, "runtimes/jre$javaMajor/.installed")
-        return if (jar.isFile && java.isFile) InstallState.INSTALLED else InstallState.NOT_INSTALLED
+    /** ติดตั้งแล้ว = มี client jar ของเวอร์ชันนี้ใน .minecraft และเครื่องยนต์มี Java รุ่นที่ต้องใช้แล้ว */
+    fun vanillaState(gameDir: File, versionId: String, javaMajor: Int, javaOk: (Int) -> Boolean): InstallState {
+        val jar = File(gameDir, "versions/$versionId/$versionId.jar")
+        return if (jar.isFile && javaOk(javaMajor)) InstallState.INSTALLED else InstallState.NOT_INSTALLED
     }
 }
 

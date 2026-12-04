@@ -2,7 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- PojavApplication sets up the game engine's folders and crash reports in every process. -->
     <application
+        android:name="net.kdt.pojavlaunch.PojavApplication"
         android:label="Xenion Launcher"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Xenion"

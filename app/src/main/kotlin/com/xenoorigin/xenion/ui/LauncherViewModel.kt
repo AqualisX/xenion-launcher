@@ -8,6 +8,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.xenoorigin.xenion.core.XenionCore
+import com.xenoorigin.xenion.engine.EngineSettings
+import com.xenoorigin.xenion.engine.GameBridge
+import com.xenoorigin.xenion.engine.Player
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -30,6 +33,9 @@ data class Profile(
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val files = app.filesDir
     private val statusFile = File(files, "status.txt")
+    /** .minecraft ของเครื่องยนต์: ไฟล์เกมที่ Xenion โหลดมาจะอยู่ที่นี่ */
+    val gameDir: File = GameBridge.gameDir(app)
+    val javaOk: (Int) -> Boolean = { GameBridge.javaInstalled(app, it) }
 
     var tab by mutableStateOf(Tab.HOME)
 
@@ -64,8 +70,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun isInstalled(id: String): Boolean {
         installedRev.let { } // อ่านค่าเพื่อให้หน้าจออัปเดตเมื่อสถานะเปลี่ยน
-        return InstalledVersions.isInstalled(files, id) ||
-            (id == M1_VERSION && ProfileScanner.vanillaState(files, M1_VERSION, 21) == InstallState.INSTALLED)
+        return InstalledVersions.isInstalled(gameDir, id, javaOk) ||
+            (id == M1_VERSION && ProfileScanner.vanillaState(gameDir, M1_VERSION, 21, javaOk) == InstallState.INSTALLED)
     }
 
     fun selectVersion(id: String) { selectedVersion = id; prefs.edit().putString("selected_version", id).apply() }
@@ -87,12 +93,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 fun free() = StatFs(files.path).availableBytes / 1_000_000
-                val g = XenionCore.downloadGame(id, File(files, "game").absolutePath, free(), statusFile.absolutePath)
+                val g = XenionCore.downloadGame(id, gameDir.absolutePath, free(), statusFile.absolutePath)
                 if (!g.startsWith("OK:")) return@withContext g
                 val major = g.substringAfterLast(':').toIntOrNull() ?: 21
-                val j = XenionCore.ensureJre(major, File(files, "runtimes/jre$major").absolutePath, free(), statusFile.absolutePath)
-                if (j.startsWith("OK:")) InstalledVersions.markInstalled(files, id, major)
-                j
+                installJavaFor(major)?.let { return@withContext it }
+                InstalledVersions.markInstalled(gameDir, id, major)
+                "OK:$id"
             }
             poll.cancel()
             progress = null
@@ -104,7 +110,63 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** ติดตั้ง Java ในรูปแบบที่เครื่องยนต์ใช้ (เธรดเบื้องหลัง); null = สำเร็จ, ไม่งั้นคือ "ERR:ข้อความ" */
+    private fun installJavaFor(major: Int): String? = runCatching {
+        if (!javaOk(major)) GameBridge.installJava(major) { statusFile.writeText(it) }
+        null
+    }.getOrElse { "ERR:Java $major couldn't be installed: ${it.message}" }
+
     var launching by mutableStateOf(false)
+    /** ข้อความสถานะระหว่างเปิดเกม; null = ยังไม่เริ่ม */
+    var launchStatus by mutableStateOf<String?>(null)
+        private set
+    var launchError by mutableStateOf<String?>(null)
+        private set
+
+    /** เรียกจากหน้าจอ (ต้องมี Activity เพื่อเปิดหน้าเกม) */
+    fun startGame(activity: android.app.Activity, totalRamMb: Long) {
+        if (launchStatus != null) return
+        val p = selected
+        val acc = accounts.activeAccount
+        if (acc == null) { launchError = "Add an account first (Accounts → Offline)."; return }
+        launchError = null
+        launchStatus = "Getting ready…"
+        val mem = settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb))
+        val engine = EngineSettings(mem, settings.int(Setting.ResolutionScale), settings.choice(Setting.Renderer))
+        viewModelScope.launch {
+            val err = withContext(Dispatchers.IO) {
+                val player = playerFor(acc) ?: return@withContext "Couldn't sign in to Microsoft again. Sign in once more in Accounts."
+                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine) { launchStatus = it }
+            }
+            if (err == null) {
+                launchStatus = "Minecraft is starting…"
+                if (!settings.bool(Setting.KeepOpen)) activity.finish()
+            } else {
+                launchError = err
+            }
+            launchStatus = null
+        }
+    }
+
+    fun closeLaunch() { if (launchStatus == null) { launching = false; launchError = null } }
+
+    /** บัญชีออฟไลน์ใช้ได้ทันที; บัญชี Microsoft ต้องขอ token ใหม่ก่อนเล่นทุกครั้ง */
+    private fun playerFor(acc: com.xenoorigin.xenion.account.Account): Player? {
+        if (acc.type == com.xenoorigin.xenion.account.AccountType.OFFLINE) return Player(acc.name, acc.uuid, null, false)
+        val refresh = acc.sealedRefresh?.let { com.xenoorigin.xenion.account.TokenVault.open(it) } ?: return null
+        if (msClientId.isBlank()) return null
+        val r = XenionCore.msRefresh(msClientId, refresh)
+        if (!r.startsWith("OK:")) return null
+        val (access, newRefresh) = r.removePrefix("OK:").split('\t').let { it[0] to it.getOrElse(1) { "" } }
+        val mc = XenionCore.msLogin(access)
+        if (!mc.startsWith("OK:")) return null
+        val f = mc.removePrefix("OK:").split('\t')
+        if (newRefresh.isNotBlank()) {
+            val sealed = com.xenoorigin.xenion.account.TokenVault.seal(newRefresh)
+            viewModelScope.launch { saveAccounts(accounts.add(acc.copy(sealedRefresh = sealed))) }
+        }
+        return Player(f[1], f[0], f[2], true)
+    }
 
     // ---- บัญชีผู้เล่น ----
     private val accountsFile = File(files, "accounts.json")
@@ -239,12 +301,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             isInstalled(id) -> InstallState.INSTALLED
             else -> InstallState.NOT_INSTALLED
         }
-        return Profile(id, id, "Vanilla", id, InstalledVersions.javaFor(files, id) ?: 21, state)
+        return Profile(id, id, "Vanilla", id, InstalledVersions.javaFor(gameDir, id) ?: 21, state)
     }
     val installing: Boolean get() = profiles.any { it.state == InstallState.INSTALLING }
 
     private fun scanProfiles() = listOf(
-        Profile("vanilla-1.21.11", "1.21.11", "Vanilla", M1_VERSION, 21, ProfileScanner.vanillaState(files, M1_VERSION, 21)),
+        Profile("vanilla-1.21.11", "1.21.11", "Vanilla", M1_VERSION, 21, ProfileScanner.vanillaState(gameDir, M1_VERSION, 21, javaOk)),
         Profile("fabric-1.21.11", "1.21.11 Fabric", "Fabric", M1_VERSION, 21, InstallState.UNAVAILABLE),
     )
 
@@ -276,10 +338,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 fun free() = StatFs(files.path).availableBytes / 1_000_000
-                val g = XenionCore.downloadGame(p.versionId, File(files, "game").absolutePath, free(), statusFile.absolutePath)
+                val g = XenionCore.downloadGame(p.versionId, gameDir.absolutePath, free(), statusFile.absolutePath)
                 if (!g.startsWith("OK:")) return@withContext g
                 val major = g.substringAfterLast(':').toIntOrNull() ?: p.javaMajor
-                XenionCore.ensureJre(major, File(files, "runtimes/jre$major").absolutePath, free(), statusFile.absolutePath)
+                installJavaFor(major)?.let { return@withContext it }
+                InstalledVersions.markInstalled(gameDir, p.versionId, major)
+                "OK:${p.versionId}"
             }
             poll.cancel()
             progress = null

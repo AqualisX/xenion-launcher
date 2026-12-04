@@ -65,22 +65,23 @@ class VersionList(val releases: List<String>, val snapshots: List<String>, val e
 object InstalledVersions {
     private val SAFE = Regex("""^[A-Za-z0-9._+-]+$""")
 
-    private fun marker(files: File, id: String) = File(files, "game/versions/$id/.xenion-ok")
+    /** gameDir = โฟลเดอร์ .minecraft ที่เครื่องยนต์อ่าน */
+    private fun marker(gameDir: File, id: String) = File(gameDir, "versions/$id/.xenion-ok")
 
-    fun markInstalled(files: File, id: String, javaMajor: Int): Boolean {
+    fun markInstalled(gameDir: File, id: String, javaMajor: Int): Boolean {
         if (!SAFE.matches(id) || id == "." || id == "..") return false
-        val m = marker(files, id); m.parentFile?.mkdirs(); m.writeText(javaMajor.toString()); return true
+        val m = marker(gameDir, id); m.parentFile?.mkdirs(); m.writeText(javaMajor.toString()); return true
     }
 
-    fun javaFor(files: File, id: String): Int? = if (SAFE.matches(id)) marker(files, id).takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull() else null
+    fun javaFor(gameDir: File, id: String): Int? = if (SAFE.matches(id)) marker(gameDir, id).takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull() else null
 
-    fun isInstalled(files: File, id: String): Boolean {
-        val j = javaFor(files, id) ?: return false
-        return File(files, "runtimes/jre$j/.installed").isFile
+    fun isInstalled(gameDir: File, id: String, javaOk: (Int) -> Boolean): Boolean {
+        val j = javaFor(gameDir, id) ?: return false
+        return javaOk(j)
     }
 
-    fun list(files: File): List<String> =
-        File(files, "game/versions").listFiles()?.map { it.name }?.filter { isInstalled(files, it) }?.sorted() ?: emptyList()
+    fun list(gameDir: File, javaOk: (Int) -> Boolean): List<String> =
+        File(gameDir, "versions").listFiles()?.map { it.name }?.filter { isInstalled(gameDir, it, javaOk) }?.sorted() ?: emptyList()
 }
 
 /**

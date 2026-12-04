@@ -141,7 +141,7 @@ fun VersionsPage(vm: LauncherViewModel) {
         val ids: List<String> = when (kind) {
             "Release" -> list?.releases ?: emptyList()
             "Snapshot" -> list?.snapshots ?: emptyList()
-            else -> InstalledVersions.list(LocalContext.current.filesDir).also { vm.installedRev.let { } }
+            else -> InstalledVersions.list(vm.gameDir, vm.javaOk).also { vm.installedRev.let { } }
         }
         when {
             kind != "Installed" && vm.versionsLoading -> BasicText("Loading versions from Mojang…", style = Type.Small)
@@ -335,13 +335,20 @@ fun LaunchOverlay(vm: LauncherViewModel, haze: HazeState) {
                     "device" to "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}",
                 ).forEach { (k, v) -> Row { BasicText(k, style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Muted), modifier = Modifier.width(110.dp)); BasicText(v, style = Type.Body) } }
                 Divider()
-                BasicText("The game engine isn't in this build yet, so Xenion can't start Minecraft. Everything above is ready for when it lands.", style = Type.Small)
-                Box(
+                val err = vm.launchError
+                val st = vm.launchStatus
+                when {
+                    err != null -> BasicText("Couldn't start: $err", style = Type.Small.copy(color = Color(0xFFFF9A8F)))
+                    st != null -> BasicText(st, style = Type.Small)
+                    else -> BasicText("Opening the game screen…", style = Type.Small)
+                }
+                if (st == null) Box(
                     Modifier.align(Alignment.End).height(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f))
-                        .pressable { vm.launching = false }.padding(horizontal = 22.dp),
+                        .pressable { vm.closeLaunch() }.padding(horizontal = 22.dp),
                     contentAlignment = Alignment.Center,
                 ) { BasicText("Close", style = Type.Body) }
             }
         }
+        LaunchedEffect(Unit) { (ctx as? android.app.Activity)?.let { vm.startGame(it, totalRamMb) } }
     }
 }

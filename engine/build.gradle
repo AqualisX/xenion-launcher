@@ -1,0 +1,69 @@
+// Game engine module: builds Amethyst's game runtime (LGPLv3) straight from the pinned
+// submodule in third_party/amethyst. Upstream files are used as-is; only this build
+// file and the manifest next to it belong to Xenion.
+plugins {
+    id 'com.android.library'
+}
+
+def upstream = rootProject.file('third_party/amethyst/app_pojavlauncher')
+
+android {
+    namespace 'net.kdt.pojavlaunch'
+    compileSdk = 37
+    ndkVersion = '27.3.13750724'
+
+    defaultConfig {
+        minSdkVersion 24
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild { ndkBuild { arguments 'APP_SHORT_COMMANDS=true' } }
+        resValue 'string', 'curseforge_api_key', 'DUMMY'
+        resValue 'string', 'app_short_name', 'Xenion'
+        resValue 'string', 'application_package', 'com.xenoorigin.xenion'
+        resValue 'string', 'storageProviderAuthorities', 'com.xenoorigin.xenion.scoped.gamefolder'
+        resValue 'string', 'shareProviderAuthority', 'com.xenoorigin.xenion.scoped.controlfolder'
+        buildConfigField 'String', 'VERSION_NAME', '"engine-amethyst-9423d60"'
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'src/main/AndroidManifest.xml'
+            java.srcDirs = [new File(upstream, 'src/main/java'), 'src/patched/java']
+            java.exclude 'net/kdt/pojavlaunch/JavaGUILauncherActivity.java'
+            res.srcDirs = [new File(upstream, 'src/main/res')]
+            assets.srcDirs = [new File(upstream, 'src/main/assets')]
+            jniLibs.srcDirs = [new File(upstream, 'src/main/jniLibs')]
+        }
+    }
+
+    externalNativeBuild { ndkBuild { path new File(upstream, 'src/main/jni/Android.mk') } }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    buildFeatures { prefab true; buildConfig true; resValues true }
+    lint { abortOnError false }
+}
+
+dependencies {
+    api 'javax.annotation:javax.annotation-api:1.3.2'
+    api 'commons-codec:commons-codec:1.15'
+    api 'androidx.preference:preference:1.2.0'
+    api 'androidx.drawerlayout:drawerlayout:1.2.0'
+    api 'androidx.viewpager2:viewpager2:1.1.0-beta01'
+    api 'androidx.annotation:annotation:1.5.0'
+    api 'androidx.constraintlayout:constraintlayout:2.1.4'
+    api 'com.github.duanhong169:checkerboarddrawable:1.0.2'
+    api 'com.github.PojavLauncherTeam:portrait-sdp:ed33e89cbc'
+    api 'com.github.PojavLauncherTeam:portrait-ssp:6c02fd739b'
+    api 'com.github.Mathias-Boulay:ExtendedView:1.0.0'
+    api 'com.github.Mathias-Boulay:android_gamepad_remapper:2.0.3'
+    api 'com.github.Mathias-Boulay:virtual-joystick-android:1.14'
+    api 'org.tukaani:xz:1.8'
+    api 'net.sourceforge.htmlcleaner:htmlcleaner:2.6.1'
+    api 'com.bytedance:bytehook:1.0.10'
+    api 'top.fifthlight.touchcontroller:proxy-client-android:0.0.4'
+    api fileTree(dir: new File(upstream, 'libs'), include: ['*.jar', '*.aar'])
+    api 'net.java.dev.jna:jna:5.14.0@aar'
+    api project(':androidnsbypass')
+}

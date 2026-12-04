@@ -14,10 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the game engine (Amethyst submodule, shallow)
+        run: |
+          git submodule update --init --depth 1 third_party/amethyst
+          git -C third_party/amethyst submodule update --init --depth 1 androidnsbypass
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
+        with: { distribution: temurin, java-version: "21" }
       - uses: android-actions/setup-android@v3
-      - run: sdkmanager "ndk;27.2.12479018" "platforms;android-34" "build-tools;34.0.0"
+      - run: sdkmanager "ndk;27.3.13750724" "platforms;android-37.0" "build-tools;36.0.0" "cmake;3.22.1"
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: aarch64-linux-android }
       - name: Restore signing key
@@ -30,7 +34,7 @@ jobs:
       - name: Build signed release APK
         if: steps.key.outputs.ok == 'true'
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
           XENION_KEYSTORE: ${{ runner.temp }}/xenion.jks
           XENION_KEYSTORE_PASSWORD: ${{ secrets.XENION_KEYSTORE_PASSWORD }}
           XENION_KEY_ALIAS: ${{ secrets.XENION_KEY_ALIAS }}

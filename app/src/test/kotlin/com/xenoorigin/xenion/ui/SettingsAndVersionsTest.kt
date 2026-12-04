@@ -68,13 +68,16 @@ class SettingsAndVersionsTest {
     }
 
     @Test fun installedNeedsMarkerAndJava() {
-        val files = tmp.root
-        assertFalse(InstalledVersions.isInstalled(files, "1.21.11"))
-        InstalledVersions.markInstalled(files, "1.21.11", javaMajor = 21)
-        assertFalse("java missing", InstalledVersions.isInstalled(files, "1.21.11"))
-        File(files, "runtimes/jre21").mkdirs(); File(files, "runtimes/jre21/.installed").writeText("21")
-        assertTrue(InstalledVersions.isInstalled(files, "1.21.11"))
-        assertEquals(listOf("1.21.11"), InstalledVersions.list(files))
+        val game = tmp.root
+        var javaReady = false
+        val javaOk = { major: Int -> javaReady && major == 21 }
+        assertFalse(InstalledVersions.isInstalled(game, "1.21.11", javaOk))
+        InstalledVersions.markInstalled(game, "1.21.11", javaMajor = 21)
+        assertTrue(File(game, "versions/1.21.11/.xenion-ok").isFile)
+        assertFalse("java missing", InstalledVersions.isInstalled(game, "1.21.11", javaOk))
+        javaReady = true
+        assertTrue(InstalledVersions.isInstalled(game, "1.21.11", javaOk))
+        assertEquals(listOf("1.21.11"), InstalledVersions.list(game, javaOk))
     }
 
     @Test fun markerRejectsUnsafeVersionIds() {

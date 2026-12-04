@@ -1,0 +1,21 @@
+# Game engine libraries (Amethyst, built as upstream ships them) that are still 4 KB aligned.
+# They work on phones with 4 KB pages (most phones today, including the Galaxy A16).
+# Xenion's own libraries must stay 16 KB aligned. Shrink this list as upstream fixes them.
+libEGL_mesa.so
+libSDL2.so
+libSDL3.so
+libSimpleFPEWrapper.so
+libVkLayer_khronos_timeline_semaphore.so
+libawt_headless.so
+libawt_xawt.so
+libbytehook.so
+libexithook.so
+libglapi.so
+libglxshim.so
+libimgui-java.so
+liblinkerhook.so
+libmobileglues.so
+libpojavexec.so
+libpojavexec_awt.so
+libspirv-cross-c-shared.so
+libzink_dri.so

@@ -1,0 +1,94 @@
+package com.xenoorigin.xenion.ui
+
+import android.app.Application
+import android.os.StatFs
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.xenoorigin.xenion.core.XenionCore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+enum class Tab { HOME, PROFILES, MODS, SKINS, SETTINGS }
+
+data class Profile(
+    val id: String,
+    val title: String,
+    val loader: String,
+    val versionId: String,
+    val javaMajor: Int,
+    val state: InstallState,
+)
+
+/** สถานะของหน้าแอปอยู่ใน ViewModel จึงรอดเมื่อหน้าจอถูกสร้างใหม่ */
+class LauncherViewModel(app: Application) : AndroidViewModel(app) {
+    private val files = app.filesDir
+    private val statusFile = File(files, "status.txt")
+
+    var tab by mutableStateOf(Tab.HOME)
+    var profiles by mutableStateOf(scanProfiles())
+        private set
+    var selectedId by mutableStateOf(profiles.first().id)
+    var progress by mutableStateOf<InstallProgress?>(null)
+        private set
+    var notice by mutableStateOf<String?>(null)
+
+    val selected: Profile get() = profiles.first { it.id == selectedId }
+    val installing: Boolean get() = profiles.any { it.state == InstallState.INSTALLING }
+
+    private fun scanProfiles() = listOf(
+        Profile("vanilla-1.21.11", "1.21.11", "Vanilla", M1_VERSION, 21, ProfileScanner.vanillaState(files, M1_VERSION, 21)),
+        Profile("fabric-1.21.11", "1.21.11 Fabric", "Fabric", M1_VERSION, 21, InstallState.UNAVAILABLE),
+    )
+
+    private fun setState(id: String, s: InstallState) {
+        profiles = profiles.map { if (it.id == id) it.copy(state = s) else it }
+    }
+
+    fun play(p: Profile = selected) {
+        notice = when (p.state) {
+            InstallState.INSTALLED -> "The game engine isn't in this build yet. PLAY will start Minecraft in a later update."
+            InstallState.INSTALLING -> "Still installing — hang on."
+            InstallState.UNAVAILABLE -> "${p.loader} profiles are coming with the mods update."
+            InstallState.NOT_INSTALLED -> "Install ${p.title} first."
+        }
+    }
+
+    fun install(p: Profile) {
+        if (installing || p.state != InstallState.NOT_INSTALLED) return
+        setState(p.id, InstallState.INSTALLING)
+        statusFile.delete()
+        progress = InstallProgress("Starting…", null)
+        val poll = viewModelScope.launch {
+            while (isActive) {
+                val text = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
+                ProgressParser.parse(text)?.let { progress = it }
+                delay(300)
+            }
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                fun free() = StatFs(files.path).availableBytes / 1_000_000
+                val g = XenionCore.downloadGame(p.versionId, File(files, "game").absolutePath, free(), statusFile.absolutePath)
+                if (!g.startsWith("OK:")) return@withContext g
+                val major = g.substringAfterLast(':').toIntOrNull() ?: p.javaMajor
+                XenionCore.ensureJre(major, File(files, "runtimes/jre$major").absolutePath, free(), statusFile.absolutePath)
+            }
+            poll.cancel()
+            progress = null
+            profiles = scanProfiles()
+            notice = if (result.startsWith("OK:")) "${p.title} is installed." else result.removePrefix("ERR:")
+        }
+    }
+
+    companion object {
+        /** เวอร์ชันที่ผู้ใช้ยืนยันว่าเล่นได้บนเครื่อง (ผ่าน launcher อื่น): Java 21, LWJGL 3.3.3 */
+        const val M1_VERSION = "1.21.11"
+    }
+}

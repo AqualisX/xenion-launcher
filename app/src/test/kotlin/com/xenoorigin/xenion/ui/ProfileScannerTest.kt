@@ -1,0 +1,28 @@
+package com.xenoorigin.xenion.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class ProfileScannerTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun touch(root: File, path: String) = File(root, path).apply { parentFile!!.mkdirs(); writeText("x") }
+
+    @Test fun nothingOnDiskIsNotInstalled() {
+        assertEquals(InstallState.NOT_INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21))
+    }
+
+    @Test fun gameAndJavaPresentIsInstalled() {
+        touch(tmp.root, "game/versions/1.21.11/1.21.11.jar")
+        touch(tmp.root, "runtimes/jre21/.installed")
+        assertEquals(InstallState.INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21))
+    }
+
+    @Test fun gameWithoutJavaIsNotInstalled() {
+        touch(tmp.root, "game/versions/1.21.11/1.21.11.jar")
+        assertEquals(InstallState.NOT_INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21))
+    }
+}

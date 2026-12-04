@@ -52,12 +52,12 @@ pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_ensureJre(
         let result = ensure_jre(&spec, Path::new(&dest), free_mb.max(0) as u64, &|p: Progress| {
             let text = match p.phase {
                 Phase::Downloading => match p.total_bytes {
-                    Some(t) if t > 0 => format!("กำลังดาวน์โหลด Java {}%", p.done_bytes * 100 / t),
-                    _ => format!("กำลังดาวน์โหลด Java {} MB", p.done_bytes / 1_000_000),
+                    Some(t) if t > 0 => format!("Downloading Java {}%", p.done_bytes * 100 / t),
+                    _ => format!("Downloading Java {} MB", p.done_bytes / 1_000_000),
                 },
-                Phase::Verifying => "กำลังตรวจไฟล์...".to_string(),
-                Phase::Extracting => "กำลังแตกไฟล์ (อาจใช้เวลาครู่หนึ่ง)...".to_string(),
-                Phase::Done => "ติดตั้ง Java เสร็จแล้ว".to_string(),
+                Phase::Verifying => "Checking Java download…".to_string(),
+                Phase::Extracting => "Unpacking Java (this can take a minute)…".to_string(),
+                Phase::Done => "Java installed".to_string(),
             };
             write_status(&text);
         });
@@ -90,7 +90,7 @@ pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_downloadGame(
     let out = run_guarded(AssertUnwindSafe(|| {
         let write_status = status_writer(status_path);
         let run = || -> Result<String, crate::CoreError> {
-            write_status("กำลังอ่านรายการเวอร์ชันจาก Mojang...");
+            write_status("Reading version list from Mojang…");
             let list = mojang::fetch_manifest(mojang::MOJANG_MANIFEST_URL)?;
             let id = if wanted == "latest" || wanted.is_empty() {
                 mojang::fetch_latest_release(mojang::MOJANG_MANIFEST_URL)?
@@ -104,10 +104,10 @@ pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_downloadGame(
             let v = mojang::fetch_version(&r)?;
             mojang::download_game(&v, Path::new(&dir), free_mb.max(0) as u64, &|p: Progress| {
                 if let (Phase::Downloading, Some(t)) = (p.phase, p.total_bytes) {
-                    write_status(&format!("กำลังดาวน์โหลดเกม {} จาก {} ไฟล์", p.done_bytes, t));
+                    write_status(&format!("Downloading game files {}/{}", p.done_bytes, t));
                 }
             })?;
-            write_status("ดาวน์โหลดเกมเสร็จแล้ว");
+            write_status("Game files ready");
             Ok(format!("{}:{}", v.id, mojang::required_java_major(&v)))
         };
         match run() {

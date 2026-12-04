@@ -148,3 +148,61 @@ pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_listVersions(e
     }));
     to_jstring(&env, &out)
 }
+
+// ---------------- บัญชี Microsoft (device code) ----------------
+
+fn auth_answer(f: impl FnOnce() -> Result<String, crate::CoreError>) -> String {
+    match f() { Ok(s) => s, Err(e) => format!("ERR:{e}") }
+}
+
+/// "OK:device_code\tuser_code\turi\tinterval\texpires" หรือ "ERR:…"
+#[no_mangle]
+pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_msStart(mut env: JNIEnv, _c: JClass, client_id: JString) -> jstring {
+    let id = read_string(&mut env, &client_id);
+    let out = run_guarded(AssertUnwindSafe(|| auth_answer(|| {
+        let d = crate::auth::start_device_login(&crate::auth::AuthEndpoints::microsoft(), &id)?;
+        Ok(format!("OK:{}\t{}\t{}\t{}\t{}", d.device_code, d.user_code, d.verification_uri, d.interval_secs, d.expires_secs))
+    })));
+    to_jstring(&env, &out)
+}
+
+/// "PENDING" | "SLOW" | "EXPIRED" | "DECLINED" | "OK:access\trefresh" | "ERR:…"
+#[no_mangle]
+pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_msPoll(mut env: JNIEnv, _c: JClass, client_id: JString, device_code: JString) -> jstring {
+    let id = read_string(&mut env, &client_id);
+    let dc = read_string(&mut env, &device_code);
+    let out = run_guarded(AssertUnwindSafe(|| auth_answer(|| {
+        use crate::auth::Poll;
+        Ok(match crate::auth::poll_token(&crate::auth::AuthEndpoints::microsoft(), &id, &dc)? {
+            Poll::Pending => "PENDING".into(),
+            Poll::SlowDown => "SLOW".into(),
+            Poll::Expired => "EXPIRED".into(),
+            Poll::Declined => "DECLINED".into(),
+            Poll::Done(t) => format!("OK:{}\t{}", t.access_token, t.refresh_token),
+        })
+    })));
+    to_jstring(&env, &out)
+}
+
+/// "OK:uuid\tname\tmc_token\tskin_url" หรือ "ERR:…"
+#[no_mangle]
+pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_msLogin(mut env: JNIEnv, _c: JClass, access: JString) -> jstring {
+    let at = read_string(&mut env, &access);
+    let out = run_guarded(AssertUnwindSafe(|| auth_answer(|| {
+        let a = crate::auth::minecraft_login(&crate::auth::AuthEndpoints::microsoft(), &at)?;
+        Ok(format!("OK:{}\t{}\t{}\t{}", a.uuid, a.name, a.mc_token, a.skin_url.unwrap_or_default()))
+    })));
+    to_jstring(&env, &out)
+}
+
+/// "OK:access\trefresh" หรือ "ERR:…"
+#[no_mangle]
+pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_msRefresh(mut env: JNIEnv, _c: JClass, client_id: JString, refresh: JString) -> jstring {
+    let id = read_string(&mut env, &client_id);
+    let rt = read_string(&mut env, &refresh);
+    let out = run_guarded(AssertUnwindSafe(|| auth_answer(|| {
+        let t = crate::auth::refresh(&crate::auth::AuthEndpoints::microsoft(), &id, &rt)?;
+        Ok(format!("OK:{}\t{}", t.access_token, t.refresh_token))
+    })));
+    to_jstring(&env, &out)
+}

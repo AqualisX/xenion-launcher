@@ -1,5 +1,6 @@
 //! Xenion core — งานจัดการทั้งหมดของ launcher (เขียนด้วย Rust)
 
+pub mod auth;
 pub mod error;
 pub mod exit;
 pub mod guard;

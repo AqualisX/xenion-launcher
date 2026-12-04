@@ -160,7 +160,8 @@ private fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
         val freeW = maxWidth - panelW - 14.dp
         // พื้นผิว OpenGL ลอยอยู่บนสุดเสมอ จึงซ่อนตอนหน้าเปิดเกมขึ้นมา ไม่ให้ทับหน้าต่างนั้น
         if (!vm.launching) SkinView(
-            Modifier.align(Alignment.BottomStart)
+            skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
+            modifier = Modifier.align(Alignment.BottomStart)
                 .offset(x = freeW * 0.62f - steveW / 2, y = (-10).dp)
                 .size(steveW, steveH),
         )
@@ -188,15 +189,23 @@ private fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
 private fun AccountRow(vm: LauncherViewModel) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .pressable { vm.notice = "Microsoft sign-in arrives in the next milestone." }.padding(8.dp),
+            .pressable { vm.tab = Tab.SKINS }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
             GlyphIcon(Glyph.PLUS, Xc.Text, Modifier.size(18.dp))
         }
+        val acc = vm.accounts.activeAccount
         Column {
-            BasicText("Add account", style = Type.Body.copy(fontSize = 15.sp))
-            BasicText("Microsoft sign-in", style = Type.Small)
+            BasicText(acc?.name ?: "Add account", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText(
+                when (acc?.type) {
+                    com.xenoorigin.xenion.account.AccountType.MICROSOFT -> "Microsoft"
+                    com.xenoorigin.xenion.account.AccountType.OFFLINE -> "Offline"
+                    null -> "Microsoft or offline"
+                },
+                style = Type.Small,
+            )
         }
     }
 }

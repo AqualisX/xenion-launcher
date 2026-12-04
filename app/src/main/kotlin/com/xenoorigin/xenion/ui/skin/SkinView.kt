@@ -29,16 +29,16 @@ import kotlin.math.abs
 /** ผู้เล่น 3D: ลากนิ้วเพื่อหมุน แตะเพื่อโบกมือ; ระหว่างโหลดสกินหรือโหลดไม่ได้ แสดงตัวเงาแทน */
 @SuppressLint("ClickableViewAccessibility")
 @Composable
-fun SkinView(modifier: Modifier = Modifier) {
+fun SkinView(modifier: Modifier = Modifier, skinHash: String? = null) {
     val context = LocalContext.current
     val renderer = remember { SkinRenderer() }
     var loaded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(skinHash) {
         renderer.reducedMotion = MotionPolicy.reduced(
             android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f),
         )
-        val bmp = withContext(Dispatchers.IO) { SkinRepository.steve(context) }
+        val bmp = withContext(Dispatchers.IO) { skinHash?.let { SkinRepository.load(context, it) } ?: SkinRepository.steve(context) }
         if (bmp != null) { renderer.setSkin(bmp); loaded = true }
     }
 

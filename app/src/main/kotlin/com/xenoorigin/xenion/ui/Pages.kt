@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,6 +45,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.xenoorigin.xenion.core.XenionCore
 import com.xenoorigin.xenion.ui.skin.SkinView
 import dev.chrisbanes.haze.HazeState
@@ -195,18 +198,117 @@ private fun VersionItem(vm: LauncherViewModel, id: String) {
 
 @Composable
 fun AccountsPage(vm: LauncherViewModel) {
+    var addingOffline by remember { mutableStateOf(false) }
+    val list = vm.accounts
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        SkinView(Modifier.width(200.dp).fillMaxHeight())
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
-            BasicText("Sign in with the Microsoft account that owns Minecraft: Java Edition. Your skin will appear on the left.", style = Type.Small)
-            Box(
-                Modifier.height(52.dp).clip(RoundedCornerShape(18.dp)).background(Xc.Text)
-                    .pressable { vm.notice = "Microsoft sign-in arrives in the next milestone." }.padding(horizontal = 22.dp),
-                contentAlignment = Alignment.Center,
-            ) { BasicText("Add Microsoft account", style = Type.Body.copy(color = Xc.Ground)) }
-            BasicText("Coming with Microsoft sign-in", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent))
+        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (list.accounts.isEmpty()) {
+                BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
+                BasicText("Add the Microsoft account that owns Minecraft: Java Edition, or an offline account.", style = Type.Small)
+            }
+            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(list.accounts, key = { it.uuid }) { acc -> AccountItem(vm, acc, acc.uuid == list.activeAccount?.uuid) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigButton("Add Microsoft account", primary = true) { vm.startMicrosoftLogin() }
+                BigButton("Add offline account", primary = false) { addingOffline = true }
+            }
+            if (vm.loginStatus.isNotEmpty() && vm.deviceLogin == null) BasicText(vm.loginStatus, style = Type.Small)
         }
+    }
+    if (addingOffline) OfflineDialog(vm) { addingOffline = false }
+    vm.deviceLogin?.let { MicrosoftCodeDialog(vm, it) }
+}
+
+@Composable
+private fun AccountItem(vm: LauncherViewModel, acc: com.xenoorigin.xenion.account.Account, active: Boolean) {
+    val a by animateFloatAsState(if (active) 0.13f else 0.05f, tween(220), label = "acc")
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = a))
+            .pressable { vm.selectAccount(acc.uuid) }.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText(acc.name, style = Type.Mono.copy(fontSize = 16.sp))
+            BasicText(
+                (if (acc.type == com.xenoorigin.xenion.account.AccountType.MICROSOFT) "Microsoft" else "Offline") + if (active) " · active" else "",
+                style = Type.Small,
+            )
+        }
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).pressable { vm.removeAccount(acc.uuid) }
+                .semantics { contentDescription = "Remove ${acc.name}" },
+            contentAlignment = Alignment.Center,
+        ) { BasicText("×", style = Type.Mono.copy(fontSize = 20.sp, color = Xc.Muted)) }
+    }
+}
+
+@Composable
+private fun BigButton(label: String, primary: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.height(52.dp).clip(RoundedCornerShape(18.dp)).background(if (primary) Xc.Text else Color.White.copy(alpha = 0.1f))
+            .pressable(onClick = onClick).padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) { BasicText(label, style = Type.Body.copy(color = if (primary) Xc.Ground else Xc.Text)) }
+}
+
+@Composable
+private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    Dialog(close) {
+        BasicText("~/offline", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
+        BasicText("Player name", style = Type.Body.copy(fontSize = 16.sp))
+        androidx.compose.foundation.text.BasicTextField(
+            name, { name = it.take(16); error = null },
+            singleLine = true,
+            textStyle = Type.Mono.copy(fontSize = 18.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
+            modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 14.dp)
+                .semantics { contentDescription = "Player name" },
+        )
+        BasicText(error ?: "3–16 letters, numbers or _. For players who own Minecraft: Java Edition.", style = Type.Small.copy(color = if (error != null) Color(0xFFFF9C9C) else Xc.Muted))
+        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigButton("Cancel", primary = false, onClick = close)
+            BigButton("Add", primary = true) { error = vm.addOffline(name.trim()); if (error == null) close() }
+        }
+    }
+}
+
+@Composable
+private fun MicrosoftCodeDialog(vm: LauncherViewModel, d: com.xenoorigin.xenion.account.DeviceLogin) {
+    val ctx = LocalContext.current
+    Dialog({ vm.cancelLogin() }) {
+        BasicText("~/microsoft", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
+        BasicText("Sign in on the Microsoft page and enter this code:", style = Type.Body)
+        BasicText(d.userCode, style = Type.Mono.copy(fontSize = 34.sp, letterSpacing = 4.sp))
+        BasicText(vm.loginStatus, style = Type.Small)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigButton("Copy code", primary = false) {
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("code", d.userCode))
+                vm.notice = "Code copied."
+            }
+            BigButton("Open Microsoft page", primary = true) {
+                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(d.uri))) }
+            }
+            BigButton("Cancel", primary = false) { vm.cancelLogin() }
+        }
+    }
+}
+
+/** หน้าต่างกระจกทึบกลางจอ (แตะพื้นหลังเพื่อปิด) */
+@Composable
+private fun Dialog(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.width(540.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xF2101218))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp)).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
     }
 }
 

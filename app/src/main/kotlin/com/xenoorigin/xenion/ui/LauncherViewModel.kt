@@ -105,6 +105,79 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var launching by mutableStateOf(false)
+
+    // ---- บัญชีผู้เล่น ----
+    private val accountsFile = File(files, "accounts.json")
+    var accounts by mutableStateOf(
+        com.xenoorigin.xenion.account.AccountList.fromJson(runCatching { accountsFile.readText() }.getOrDefault("")),
+    )
+        private set
+    private fun saveAccounts(l: com.xenoorigin.xenion.account.AccountList) {
+        accounts = l
+        File(accountsFile.path + ".tmp").apply { writeText(l.toJson()); renameTo(accountsFile) }
+    }
+    fun addOffline(name: String): String? {
+        com.xenoorigin.xenion.account.OfflineName.problem(name)?.let { return it }
+        saveAccounts(accounts.add(com.xenoorigin.xenion.account.Account.offline(name)))
+        notice = "Offline account $name added."
+        return null
+    }
+    fun removeAccount(uuid: String) = saveAccounts(accounts.remove(uuid))
+    fun selectAccount(uuid: String) = saveAccounts(accounts.select(uuid))
+
+    var deviceLogin by mutableStateOf<com.xenoorigin.xenion.account.DeviceLogin?>(null)
+        private set
+    var loginStatus by mutableStateOf("")
+        private set
+    private var loginJob: kotlinx.coroutines.Job? = null
+    val msClientId: String get() = com.xenoorigin.xenion.BuildConfig.MS_CLIENT_ID
+
+    fun startMicrosoftLogin() {
+        if (msClientId.isBlank()) {
+            notice = "Microsoft sign-in is waiting for Xenion's Azure client ID and Mojang's approval."
+            return
+        }
+        loginJob?.cancel()
+        loginStatus = "Asking Microsoft for a sign-in code…"
+        loginJob = viewModelScope.launch {
+            val start = withContext(Dispatchers.IO) { XenionCore.msStart(msClientId) }
+            val d = com.xenoorigin.xenion.account.DeviceLogin.parse(start)
+            if (d == null) { loginStatus = start.removePrefix("ERR:"); return@launch }
+            deviceLogin = d
+            loginStatus = "Waiting for you to sign in…"
+            var interval = d.intervalSecs.toLong()
+            val deadline = System.currentTimeMillis() + d.expiresSecs * 1000L
+            while (isActive && System.currentTimeMillis() < deadline) {
+                delay(interval * 1000)
+                val r = withContext(Dispatchers.IO) { XenionCore.msPoll(msClientId, d.deviceCode) }
+                when {
+                    r == "PENDING" -> {}
+                    r == "SLOW" -> interval += 5
+                    r == "EXPIRED" -> { loginStatus = "The code expired. Try again."; deviceLogin = null; return@launch }
+                    r == "DECLINED" -> { loginStatus = "Sign-in was cancelled."; deviceLogin = null; return@launch }
+                    r.startsWith("OK:") -> {
+                        val (access, refresh) = r.removePrefix("OK:").split('\t').let { it[0] to it.getOrElse(1) { "" } }
+                        loginStatus = "Signing in to Minecraft…"
+                        val mc = withContext(Dispatchers.IO) { XenionCore.msLogin(access) }
+                        deviceLogin = null
+                        if (!mc.startsWith("OK:")) { loginStatus = mc.removePrefix("ERR:"); return@launch }
+                        val p = mc.removePrefix("OK:").split('\t')
+                        val acc = com.xenoorigin.xenion.account.Account(
+                            p[0], p[1], com.xenoorigin.xenion.account.AccountType.MICROSOFT, p.getOrNull(3)?.ifBlank { null },
+                            com.xenoorigin.xenion.account.TokenVault.seal(refresh),
+                        )
+                        saveAccounts(accounts.add(acc))
+                        loginStatus = ""
+                        notice = "Signed in as ${acc.name}."
+                        return@launch
+                    }
+                    else -> { loginStatus = r.removePrefix("ERR:"); deviceLogin = null; return@launch }
+                }
+            }
+            if (deviceLogin != null) { loginStatus = "The code expired. Try again."; deviceLogin = null }
+        }
+    }
+    fun cancelLogin() { loginJob?.cancel(); deviceLogin = null; loginStatus = "" }
     var profiles by mutableStateOf(scanProfiles())
         private set
     var selectedId by mutableStateOf(profiles.first().id)

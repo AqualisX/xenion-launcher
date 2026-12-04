@@ -17,4 +17,10 @@ object XenionCore {
 
     /** รายชื่อเวอร์ชัน: บรรทัดละ "id\ttype" หรือ "ERR:<ข้อความ>" */
     external fun listVersions(): String
+
+    // ---- บัญชี Microsoft (คำตอบเป็นข้อความ ดูรูปแบบใน jni_bridge.rs) ----
+    external fun msStart(clientId: String): String
+    external fun msPoll(clientId: String, deviceCode: String): String
+    external fun msLogin(accessToken: String): String
+    external fun msRefresh(clientId: String, refreshToken: String): String
 }

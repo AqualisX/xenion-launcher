@@ -1,0 +1,6 @@
+.superpowers/
+build/
+.gradle/
+*.keystore
+local.properties
+target/

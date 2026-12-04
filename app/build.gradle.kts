@@ -12,13 +12,26 @@ android {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 24
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.6.0-glass"
+        versionCode = 8
+        versionName = "0.7.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 
+    // กุญแจเซ็นถาวร: อ่านจากตัวแปรแวดล้อม (ในเครื่อง build หรือ GitHub Actions secrets) ไม่เก็บใน repo
+    val ks = System.getenv("XENION_KEYSTORE")
+    signingConfigs {
+        if (ks != null) create("release") {
+            storeFile = file(ks)
+            storePassword = System.getenv("XENION_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("XENION_KEY_ALIAS") ?: "xenion"
+            keyPassword = System.getenv("XENION_KEY_PASSWORD")
+        }
+    }
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            if (ks != null) signingConfig = signingConfigs.getByName("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -41,6 +54,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("dev.chrisbanes.haze:haze:1.0.2")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // org.json จริงสำหรับเทสต์ (ของ Android ใน unit test เป็นแค่ stub)
 }
 
 // ---- Rust core: คอมไพล์ด้วย cargo แล้วใส่ .so เข้า APK (arm64, จัดตำแหน่ง 16 KB) ----

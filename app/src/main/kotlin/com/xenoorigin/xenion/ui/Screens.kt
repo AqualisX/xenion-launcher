@@ -94,7 +94,7 @@ fun XenionApp(vm: LauncherViewModel) {
                     InfoBlock("Sign in with your Microsoft account to play online and wear your own skin.", "Coming with Microsoft sign-in.")
                 }
                 Tab.MODS -> Page(haze, "mods") { InfoBlock("Install Fabric and Forge mods inside the app.", "Coming with the mods update.") }
-                Tab.SETTINGS -> Page(haze, "settings") { SettingsScreen() }
+                Tab.SETTINGS -> Page(haze, "settings") { SettingsScreen(vm) }
             }
         }
         TopBar(vm, haze)
@@ -299,7 +299,7 @@ private fun InfoBlock(body: String, status: String) {
 }
 
 @Composable
-private fun SettingsScreen() {
+private fun SettingsScreen(vm: LauncherViewModel) {
     val ctx = LocalContext.current
     val mem = ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
     val freeMb = StatFs(ctx.filesDir.path).availableBytes / 1_000_000
@@ -311,6 +311,8 @@ private fun SettingsScreen() {
         "fonts" to "Inter, JetBrains Mono, Pixelify Sans (SIL OFL 1.1)",
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        UpdateCard(vm)
+        Box(Modifier.height(6.dp))
         rows.forEach { (k, v) ->
             Row { BasicText(k, style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Muted), modifier = Modifier.width(150.dp)); BasicText(v, style = Type.Body) }
         }
@@ -333,5 +335,25 @@ private fun NoticeBar(vm: LauncherViewModel, haze: HazeState) {
                 BasicText(last, style = Type.Body)
             }
         }
+    }
+}
+
+@Composable
+private fun UpdateCard(vm: LauncherViewModel) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f)).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText("Updates", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText(vm.updateStatus.ifEmpty { "Xenion updates itself from the official release page." }, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        val u = vm.update
+        Box(
+            Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (u != null) Xc.Text else Color.White.copy(alpha = 0.1f))
+                .pressable(!vm.updateBusy) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }
+                .padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center,
+        ) { BasicText(if (u != null) "Update" else "Check", style = Type.Body.copy(color = if (u != null) Xc.Ground else Xc.Text)) }
     }
 }

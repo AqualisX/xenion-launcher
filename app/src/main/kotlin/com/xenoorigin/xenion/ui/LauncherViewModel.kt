@@ -39,6 +39,53 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var notice by mutableStateOf<String?>(null)
 
+    // ---- อัปเดตในตัวแอป ----
+    var update by mutableStateOf<com.xenoorigin.xenion.update.UpdateInfo?>(null)
+        private set
+    var updateStatus by mutableStateOf("")
+        private set
+    var updateBusy by mutableStateOf(false)
+        private set
+
+    fun checkForUpdate(silent: Boolean) {
+        if (updateBusy) return
+        updateBusy = true
+        if (!silent) updateStatus = "Checking…"
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.update.Updater.check(getApplication()) } }
+            updateBusy = false
+            r.onSuccess { u ->
+                update = u
+                updateStatus = if (u != null) "${u.title} is available" else "You're on the latest version"
+                if (u != null && silent) notice = "${u.title} is available — open Settings to update."
+            }.onFailure { e -> if (!silent) updateStatus = "Couldn't check: ${e.message}" }
+        }
+    }
+
+    fun installUpdate(): Boolean {
+        val u = update ?: return false
+        val app = getApplication<Application>()
+        if (!com.xenoorigin.xenion.update.Updater.canInstall(app)) {
+            app.startActivity(com.xenoorigin.xenion.update.Updater.permissionIntent(app))
+            updateStatus = "Allow Xenion to install apps, then tap Update again."
+            return false
+        }
+        if (updateBusy) return false
+        updateBusy = true
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val apk = com.xenoorigin.xenion.update.Updater.download(app, u) { f -> updateStatus = "Downloading ${(f * 100).toInt()}%" }
+                    updateStatus = "Opening installer…"
+                    com.xenoorigin.xenion.update.Updater.install(app, apk)
+                }
+            }
+            updateBusy = false
+            r.onFailure { e -> updateStatus = "Update failed: ${e.message}" }
+        }
+        return true
+    }
+
     val selected: Profile get() = profiles.first { it.id == selectedId }
     val installing: Boolean get() = profiles.any { it.state == InstallState.INSTALLING }
 

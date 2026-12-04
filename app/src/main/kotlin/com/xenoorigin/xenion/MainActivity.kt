@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        if (savedInstanceState == null) vm.checkForUpdate(silent = true)
         setContent { XenionApp(vm) }
     }
 }

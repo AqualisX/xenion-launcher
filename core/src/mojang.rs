@@ -100,6 +100,8 @@ pub struct Artifact {
 pub struct Rule {
     pub action: String,
     pub os: Option<OsRule>,
+    /// เงื่อนไขแบบ feature (เช่น is_demo_user): เราไม่เปิด feature ใดเลย จึงถือว่าไม่ตรง
+    pub features: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -114,26 +116,61 @@ pub struct OsRule {
 const TARGET_OS: &str = "linux";
 
 fn rule_matches(r: &Rule) -> bool {
+    if r.features.is_some() {
+        return false;
+    }
     match &r.os {
         None => true,
-        Some(os) => os.name.as_deref().map_or(true, |n| n == TARGET_OS),
-        // os.arch ไม่ใช้ตัดสิน: เครื่อง arm64 ใช้ไลบรารีชุด linux เดียวกัน แล้วเครื่องยนต์จะแทน LWJGL เอง
+        Some(os) => {
+            os.name.as_deref().map_or(true, |n| n == TARGET_OS)
+                // เครื่องเป้าหมายคือ arm64 เท่านั้น: กฎ arch อื่น (x86 ฯลฯ) ไม่ตรง
+                && os.arch.as_deref().map_or(true, |a| a == "arm64" || a == "aarch64")
+        }
     }
 }
 
-/// ตัดสินว่า library นี้ใช้กับ Android (linux) ไหม ตามกฎของ Mojang: ไม่มีกฎ = ใช้,
-/// มีกฎ = ผลของกฎสุดท้ายที่ตรงเงื่อนไข (เริ่มต้นไม่ใช้)
-pub fn library_applies(lib: &Library) -> bool {
-    if lib.rules.is_empty() {
+/// ผลของชุดกฎตามที่ Mojang กำหนด: ไม่มีกฎ = ใช้, มีกฎ = ผลของกฎสุดท้ายที่ตรงเงื่อนไข (เริ่มต้นไม่ใช้)
+pub fn rules_allow(rules: &[Rule]) -> bool {
+    if rules.is_empty() {
         return true;
     }
     let mut allowed = false;
-    for r in &lib.rules {
+    for r in rules {
         if rule_matches(r) {
             allowed = r.action == "allow";
         }
     }
     allowed
+}
+
+pub fn library_applies(lib: &Library) -> bool {
+    rules_allow(&lib.rules)
+}
+
+// ---------------- ตรวจข้อมูลจากภายนอกก่อนเอาไปเป็นพาธ ----------------
+
+/// SHA-1 ที่ใช้เป็นชื่อไฟล์ได้ต้องเป็น hex ตัวพิมพ์เล็ก 40 ตัวเท่านั้น
+pub fn valid_sha1(s: &str) -> bool {
+    s.len() == 40 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// พาธสัมพัทธ์ที่ปลอดภัย: ทุกส่วนต้องเป็นชื่อธรรมดา (ไม่มี .. ไม่ใช่พาธเต็ม)
+pub fn safe_rel_path(s: &str) -> Option<PathBuf> {
+    use std::path::Component;
+    if s.is_empty() {
+        return None;
+    }
+    let p = PathBuf::from(s);
+    if p.components().all(|c| matches!(c, Component::Normal(_))) {
+        Some(p)
+    } else {
+        None
+    }
+}
+
+/// id ที่ใช้เป็นชื่อโฟลเดอร์/ไฟล์ได้: ไม่ว่าง ไม่มีตัวคั่นพาธ ไม่ใช่ . หรือ ..
+pub fn safe_id(s: &str) -> bool {
+    !s.is_empty() && s != "." && s != ".." && !s.contains('/') && !s.contains('\\') && !s.contains('\0')
 }
 
 pub fn required_java_major(v: &VersionJson) -> u32 {
@@ -225,6 +262,23 @@ struct Job {
     url: String,
     sha1: String,
     dest: PathBuf,
+    size: u64,
+}
+
+/// ลองใหม่เมื่อเครือข่ายสะดุดหรือไฟล์เสียระหว่างทาง (สูงสุด 3 ครั้ง, หน่วงเวลาเพิ่มขึ้น)
+fn fetch_job_retry(c: &reqwest::blocking::Client, job: &Job) -> Result<(), CoreError> {
+    let mut last = None;
+    for attempt in 0..3u32 {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(100 * 3u64.pow(attempt - 1)));
+        }
+        match fetch_job(c, job) {
+            Ok(()) => return Ok(()),
+            Err(e @ (CoreError::Network(_) | CoreError::Corrupt(_))) => last = Some(e),
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last.expect("มีอย่างน้อยหนึ่งครั้ง"))
 }
 
 /// ดาวน์โหลดไฟล์เดียว: ข้ามถ้ามีอยู่แล้วและ sha1 ตรง; เขียนผ่านไฟล์ชั่วคราว; sha1 ผิด = ลบทิ้งแล้ว Corrupt
@@ -281,7 +335,7 @@ fn run_jobs(c: &reqwest::blocking::Client, jobs: Vec<Job>, on_progress: &(dyn Fn
                 }
                 let i = next.fetch_add(1, Ordering::SeqCst);
                 let Some(job) = jobs.get(i) else { return };
-                match fetch_job(c, job) {
+                match fetch_job_retry(c, job) {
                     Ok(()) => {
                         let d = done.fetch_add(1, Ordering::SeqCst) as u64 + 1;
                         on_progress(Progress { phase: Phase::Downloading, done_bytes: d, total_bytes: Some(total) });
@@ -318,39 +372,36 @@ pub fn download_game_with(
     resources_base: &str,
     on_progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<(), CoreError> {
-    let libs: Vec<&Artifact> = v
-        .libraries
-        .iter()
-        .filter(|l| library_applies(l))
-        .filter_map(|l| l.downloads.as_ref()?.artifact.as_ref())
-        .collect();
-
-    // เช็กพื้นที่ก่อนเริ่ม: client + libraries + assets (totalSize) + index
-    let needed_bytes = v.downloads.client.size
-        + libs.iter().map(|a| a.size).sum::<u64>()
-        + v.asset_index.total_size
-        + v.asset_index.size;
-    let needed_mb = needed_bytes.div_ceil(1_000_000);
-    if free_mb < needed_mb {
-        return Err(CoreError::Disk { needed_mb, free_mb });
+    let bad = |what: &str| CoreError::Corrupt(format!("ข้อมูลจาก Mojang ไม่ปลอดภัย: {what}"));
+    if !safe_id(&v.id) {
+        return Err(bad("id เวอร์ชัน"));
+    }
+    if !safe_id(&v.asset_index.id) {
+        return Err(bad("id ของ asset index"));
+    }
+    let mut libs: Vec<(&Artifact, PathBuf)> = Vec::new();
+    for l in v.libraries.iter().filter(|l| library_applies(l)) {
+        if let Some(a) = l.downloads.as_ref().and_then(|d| d.artifact.as_ref()) {
+            let rel = safe_rel_path(&a.path).ok_or_else(|| bad("พาธของ library"))?;
+            libs.push((a, rel));
+        }
     }
 
     let c = client()?;
-    let mut jobs = vec![Job {
-        url: v.downloads.client.url.clone(),
-        sha1: v.downloads.client.sha1.clone(),
-        dest: game_dir.join("versions").join(&v.id).join(format!("{}.jar", v.id)),
-    }];
-    for a in libs {
-        jobs.push(Job { url: a.url.clone(), sha1: a.sha1.clone(), dest: game_dir.join("libraries").join(&a.path) });
-    }
-    // assets index ต้องโหลดก่อน เพื่อรู้รายการ object
+    // 1) asset index (ไฟล์เล็ก) ต้องรู้ก่อนว่ามี object อะไรบ้าง
     let index_job = Job {
         url: v.asset_index.url.clone(),
         sha1: v.asset_index.sha1.clone(),
         dest: game_dir.join("assets/indexes").join(format!("{}.json", v.asset_index.id)),
+        size: v.asset_index.size,
     };
-    fetch_job(&c, &index_job)?;
+    if !is_present(&index_job) {
+        let need = index_job.size.div_ceil(1_000_000);
+        if free_mb < need {
+            return Err(CoreError::Disk { needed_mb: need, free_mb });
+        }
+    }
+    fetch_job_retry(&c, &index_job)?;
 
     #[derive(Deserialize)]
     struct Index {
@@ -359,23 +410,53 @@ pub fn download_game_with(
     #[derive(Deserialize)]
     struct Obj {
         hash: String,
+        #[serde(default)]
+        size: u64,
     }
     let index: Index = serde_json::from_slice(&fs::read(&index_job.dest)?)
         .map_err(|e| CoreError::Corrupt(format!("asset index: {e}")))?;
+
+    // 2) รวมงานทั้งหมด (ตรวจทุกค่าที่จะกลายเป็นพาธก่อนเริ่มโหลด)
+    let mut jobs = vec![Job {
+        url: v.downloads.client.url.clone(),
+        sha1: v.downloads.client.sha1.clone(),
+        dest: game_dir.join("versions").join(&v.id).join(format!("{}.jar", v.id)),
+        size: v.downloads.client.size,
+    }];
+    for (a, rel) in libs {
+        jobs.push(Job { url: a.url.clone(), sha1: a.sha1.clone(), dest: game_dir.join("libraries").join(rel), size: a.size });
+    }
     let mut seen = std::collections::HashSet::new();
     for o in index.objects.values() {
-        if o.hash.len() < 2 || !seen.insert(o.hash.clone()) {
+        if !valid_sha1(&o.hash) {
+            return Err(bad("hash ของ asset"));
+        }
+        if !seen.insert(o.hash.clone()) {
             continue;
         }
         jobs.push(Job {
             url: format!("{}/{}/{}", resources_base.trim_end_matches('/'), &o.hash[..2], o.hash),
             sha1: o.hash.clone(),
             dest: game_dir.join("assets/objects").join(&o.hash[..2]).join(&o.hash),
+            size: o.size,
         });
     }
+
+    // 3) เช็กพื้นที่จากเฉพาะไฟล์ที่ยังขาด/ขนาดไม่ตรง (ดาวน์โหลดต่อได้แม้พื้นที่เหลือน้อย)
+    let missing_bytes: u64 = jobs.iter().filter(|j| !is_present(j)).map(|j| j.size).sum();
+    let needed_mb = missing_bytes.div_ceil(1_000_000);
+    if free_mb < needed_mb {
+        return Err(CoreError::Disk { needed_mb, free_mb });
+    }
+
     run_jobs(&c, jobs, on_progress)?;
     on_progress(Progress { phase: Phase::Done, done_bytes: 0, total_bytes: None });
     Ok(())
+}
+
+/// ไฟล์ปลายทางมีอยู่และขนาดตรงกับที่ระบุ (ตรวจแบบเร็ว; การเทียบ sha1 จริงทำใน fetch_job)
+fn is_present(j: &Job) -> bool {
+    fs::metadata(&j.dest).map(|m| m.is_file() && (j.size == 0 || m.len() == j.size)).unwrap_or(false)
 }
 
 #[cfg(test)]
@@ -407,5 +488,40 @@ mod tests {
     fn library_allowed_on_linux_applies() {
         let l = lib(r#"{"name":"a:b:1","rules":[{"action":"allow","os":{"name":"linux"}}]}"#);
         assert!(library_applies(&l));
+    }
+
+    #[test]
+    fn library_with_x86_arch_rule_is_skipped_on_arm64() {
+        let x86 = lib(r#"{"name":"a:b:1","rules":[{"action":"allow","os":{"name":"linux","arch":"x86"}}]}"#);
+        assert!(!library_applies(&x86));
+        let arm = lib(r#"{"name":"a:b:1","rules":[{"action":"allow","os":{"name":"linux","arch":"arm64"}}]}"#);
+        assert!(library_applies(&arm));
+    }
+
+    #[test]
+    fn valid_sha1_accepts_only_40_lowercase_hex() {
+        assert!(valid_sha1(&"ab12".repeat(10)));
+        assert!(!valid_sha1("../../x"));
+        assert!(!valid_sha1(&"AB".repeat(20)));
+        assert!(!valid_sha1(&"a".repeat(39)));
+        assert!(!valid_sha1(&format!("a\u{e9}{}", "a".repeat(38))));
+    }
+
+    #[test]
+    fn safe_rel_path_accepts_only_plain_relative_paths() {
+        assert!(safe_rel_path("com/example/lib-1.jar").is_some());
+        assert!(safe_rel_path("../x").is_none());
+        assert!(safe_rel_path("/abs/x").is_none());
+        assert!(safe_rel_path("a/../../x").is_none());
+        assert!(safe_rel_path("").is_none());
+    }
+
+    #[test]
+    fn safe_id_rejects_separators_and_dots() {
+        assert!(safe_id("1.21.1"));
+        assert!(!safe_id("../x"));
+        assert!(!safe_id("a/b"));
+        assert!(!safe_id(".."));
+        assert!(!safe_id(""));
     }
 }

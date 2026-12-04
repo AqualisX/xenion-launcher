@@ -14,7 +14,7 @@ fn sha1_hex(b: &[u8]) -> String {
     Sha1::digest(b).iter().map(|x| format!("{x:02x}")).collect()
 }
 fn route(body: &[u8]) -> Route {
-    Route { body: body.to_vec(), head_len: None }
+    Route { body: body.to_vec(), head_len: None, fail_first: 0 }
 }
 
 struct Fixture {
@@ -25,17 +25,25 @@ struct Fixture {
 
 /// เซิร์ฟเวอร์จำลองที่มี client jar, library 1 ตัว, assetIndex + asset 2 ชิ้น
 fn fixture(lib_served: &[u8]) -> Fixture {
+    fixture_full(lib_served, 0, "com/example/lib/1/lib-1.jar", None)
+}
+
+/// extra_asset = (ชื่อ, hash) ที่ใส่ใน index โดยไม่มี route (ต้องไม่ถูกโหลด)
+fn fixture_full(lib_served: &[u8], lib_fail_first: usize, lib_path: &str, extra_asset: Option<(&str, &str)>) -> Fixture {
     let client = b"client-jar-bytes".to_vec();
     let lib = b"library-bytes".to_vec();
     let (a1, a2) = (b"asset-one".to_vec(), b"asset-two".to_vec());
     let (h1, h2) = (sha1_hex(&a1), sha1_hex(&a2));
+    let extra = extra_asset
+        .map(|(n, h)| format!(r#","{n}":{{"hash":"{h}","size":5}}"#))
+        .unwrap_or_default();
     let index = format!(
-        r#"{{"objects":{{"a/one.png":{{"hash":"{h1}","size":{}}},"b/two.ogg":{{"hash":"{h2}","size":{}}}}}}}"#,
+        r#"{{"objects":{{"a/one.png":{{"hash":"{h1}","size":{}}},"b/two.ogg":{{"hash":"{h2}","size":{}}}{extra}}}}}"#,
         a1.len(), a2.len()
     );
     let mut routes: HashMap<String, Route> = HashMap::new();
     routes.insert("/client.jar".into(), route(&client));
-    routes.insert("/lib.jar".into(), route(lib_served));
+    routes.insert("/lib.jar".into(), Route { body: lib_served.to_vec(), head_len: None, fail_first: lib_fail_first });
     routes.insert("/index.json".into(), route(index.as_bytes()));
     routes.insert(format!("/res/{}/{}", &h1[..2], h1), route(&a1));
     routes.insert(format!("/res/{}/{}", &h2[..2], h2), route(&a2));
@@ -48,7 +56,7 @@ fn fixture(lib_served: &[u8]) -> Fixture {
         "assetIndex":{{"id":"9","url":"{b}/index.json","sha1":"{}","size":{},"totalSize":{}}},
         "downloads":{{"client":{{"url":"{b}/client.jar","sha1":"{}","size":{}}}}},
         "libraries":[
-          {{"name":"com.example:lib:1","downloads":{{"artifact":{{"path":"com/example/lib/1/lib-1.jar","url":"{b}/lib.jar","sha1":"{}","size":{}}}}}}}
+          {{"name":"com.example:lib:1","downloads":{{"artifact":{{"path":{lib_path:?},"url":"{b}/lib.jar","sha1":"{}","size":{}}}}}}}
         ]}}"#,
         sha1_hex(index.as_bytes()), index.len(), total,
         sha1_hex(&client), client.len(),
@@ -93,7 +101,7 @@ fn download_game_skips_files_already_valid() {
 #[test]
 fn download_game_refuses_when_disk_too_small() {
     let mut f = fixture(b"library-bytes");
-    f.version.asset_index.total_size = 900_000_000; // 900 MB
+    f.version.downloads.client.size = 900_000_000; // client jar 900 MB
     let tmp = tempfile::tempdir().unwrap();
     let before = f.gets.load(Ordering::SeqCst);
     let err = download_game_with(&f.version, tmp.path(), 100, &format!("{}/res", f.base), &|_| {}).unwrap_err();
@@ -104,7 +112,9 @@ fn download_game_refuses_when_disk_too_small() {
         }
         other => panic!("got {other:?}"),
     }
-    assert_eq!(f.gets.load(Ordering::SeqCst), before, "ต้องไม่เริ่มดาวน์โหลดอะไรเลย");
+    // อนุญาตให้โหลดแค่ asset index (ไฟล์เล็ก) เพื่อรู้ขนาด — ห้ามแตะไฟล์ใหญ่
+    assert!(f.gets.load(Ordering::SeqCst) <= before + 1, "ต้องไม่เริ่มโหลดไฟล์ใหญ่");
+    assert!(!tmp.path().join("versions/9.9/9.9.jar").exists());
 }
 
 #[test]
@@ -168,4 +178,71 @@ fn fetch_version_rejects_sha1_mismatch() {
 fn live_manifest_has_latest_release() {
     let list = fetch_manifest(xenion_core::mojang::MOJANG_MANIFEST_URL).unwrap();
     assert!(list.len() > 900, "got {}", list.len());
+}
+
+#[test]
+fn download_game_disk_check_counts_only_missing_files() {
+    let f = fixture(b"library-bytes");
+    let tmp = tempfile::tempdir().unwrap();
+    let res = format!("{}/res", f.base);
+    download_game_with(&f.version, tmp.path(), 10_000, &res, &|_| {}).unwrap();
+    // มีครบแล้ว → ไม่ต้องใช้พื้นที่เพิ่ม ต่อให้เหลือ 0 MB ก็ผ่าน
+    download_game_with(&f.version, tmp.path(), 0, &res, &|_| {}).unwrap();
+    // asset หายไปหนึ่งชิ้น (9 ไบต์ → ปัดขึ้น 1 MB): เหลือ 0 ต้องปฏิเสธ, เหลือ 1 ต้องผ่าน
+    let h = sha1_hex(b"asset-one");
+    std::fs::remove_file(tmp.path().join(format!("assets/objects/{}/{}", &h[..2], h))).unwrap();
+    let err = download_game_with(&f.version, tmp.path(), 0, &res, &|_| {}).unwrap_err();
+    assert!(matches!(err, CoreError::Disk { .. }), "got {err:?}");
+    download_game_with(&f.version, tmp.path(), 1, &res, &|_| {}).unwrap();
+}
+
+#[test]
+fn download_game_retries_transient_failures() {
+    let f = fixture_full(b"library-bytes", 2, "com/example/lib/1/lib-1.jar", None);
+    let tmp = tempfile::tempdir().unwrap();
+    download_game_with(&f.version, tmp.path(), 10_000, &format!("{}/res", f.base), &|_| {}).unwrap();
+    assert!(tmp.path().join("libraries/com/example/lib/1/lib-1.jar").exists());
+}
+
+#[test]
+fn download_game_rejects_traversal_in_asset_hash_without_touching_outside_files() {
+    let f = fixture_full(b"library-bytes", 0, "com/example/lib/1/lib-1.jar", Some(("evil.bin", "../../victim.txt")));
+    let tmp = tempfile::tempdir().unwrap();
+    let game = tmp.path().join("game");
+    let victim = tmp.path().join("victim.txt");
+    std::fs::write(&victim, "keep").unwrap();
+    let err = download_game_with(&f.version, &game, 10_000, &format!("{}/res", f.base), &|_| {}).unwrap_err();
+    assert!(matches!(err, CoreError::Corrupt(_)), "got {err:?}");
+    assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
+}
+
+#[test]
+fn download_game_rejects_non_ascii_hash_without_panicking() {
+    let hash = format!("a\u{e9}{}", "a".repeat(38)); // ตัดที่ [..2] จะผ่ากลางตัวอักษร
+    let f = fixture_full(b"library-bytes", 0, "com/example/lib/1/lib-1.jar", Some(("x.bin", &hash)));
+    let tmp = tempfile::tempdir().unwrap();
+    let err = download_game_with(&f.version, tmp.path(), 10_000, &format!("{}/res", f.base), &|_| {}).unwrap_err();
+    assert!(matches!(err, CoreError::Corrupt(_)), "got {err:?}");
+}
+
+#[test]
+fn download_game_rejects_absolute_library_path() {
+    let tmp = tempfile::tempdir().unwrap();
+    let escaped = tmp.path().join("escaped.jar");
+    let f = fixture_full(b"library-bytes", 0, escaped.to_str().unwrap(), None);
+    let game = tmp.path().join("game");
+    let err = download_game_with(&f.version, &game, 10_000, &format!("{}/res", f.base), &|_| {}).unwrap_err();
+    assert!(matches!(err, CoreError::Corrupt(_)), "got {err:?}");
+    assert!(!escaped.exists());
+}
+
+#[test]
+fn download_game_rejects_traversal_in_version_id() {
+    let mut f = fixture(b"library-bytes");
+    f.version.id = "../escape".into();
+    let tmp = tempfile::tempdir().unwrap();
+    let game = tmp.path().join("game");
+    let err = download_game_with(&f.version, &game, 10_000, &format!("{}/res", f.base), &|_| {}).unwrap_err();
+    assert!(matches!(err, CoreError::Corrupt(_)), "got {err:?}");
+    assert!(!tmp.path().join("escape").exists());
 }

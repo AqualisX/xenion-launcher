@@ -1,7 +1,7 @@
 //! สร้างคำสั่งเปิดเกมจากข้อมูลเวอร์ชันของ Mojang (เซสชันออฟไลน์สำหรับ M1)
 
 use crate::memory::default_heap_mb;
-use crate::mojang::{library_applies, required_java_major, VersionJson};
+use crate::mojang::{library_applies, required_java_major, rules_allow, safe_rel_path, Rule, VersionJson};
 use sha1::{Digest, Sha1};
 use std::path::{Path, PathBuf};
 
@@ -55,14 +55,60 @@ fn game_args(v: &VersionJson, game_dir: &Path, username: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for a in raw {
         let s = substitute(&a, v, game_dir, username);
-        if s.contains("${") {
-            // ตัวแปรที่เรายังไม่รองรับ: ทิ้งทั้งคู่ (ธง + ค่า) เพื่อไม่ให้ส่งข้อความตัวแปรดิบเข้าเกม
-            if out.last().is_some_and(|l| l.starts_with("--")) {
-                out.pop();
-            }
+        if !push_resolved(&mut out, s) {
             continue;
         }
+    }
+    out
+}
+
+/// ใส่อาร์กิวเมนต์ที่แทนตัวแปรแล้ว; ถ้ายังมี ${...} ค้าง = ทิ้ง (และถ้านี่คือ "ค่าล้วนๆ" ของธงก่อนหน้า ทิ้งธงนั้นด้วย)
+fn push_resolved(out: &mut Vec<String>, s: String) -> bool {
+    if !s.contains("${") {
         out.push(s);
+        return true;
+    }
+    let value_only = s.starts_with("${") && s.ends_with('}') && s.matches("${").count() == 1;
+    if value_only && out.last().is_some_and(|l| l.starts_with('-')) {
+        out.pop();
+    }
+    false
+}
+
+/// อาร์กิวเมนต์ JVM ของ Mojang (arguments.jvm): ข้อความล้วน + รายการที่มีกฎซึ่งผ่านเงื่อนไข linux/arm64
+fn jvm_args_from_mojang(v: &VersionJson, game_dir: &Path) -> Vec<String> {
+    let Some(arr) = v.arguments.as_ref().and_then(|a| a.get("jvm")).and_then(|j| j.as_array()) else {
+        return Vec::new();
+    };
+    let natives = game_dir.join("natives");
+    let sub = |a: &str| {
+        a.replace("${natives_directory}", &natives.to_string_lossy())
+            .replace("${launcher_name}", "Xenion")
+            .replace("${launcher_version}", crate::core_version())
+    };
+    let mut out: Vec<String> = Vec::new();
+    for item in arr {
+        let values: Vec<String> = match item {
+            serde_json::Value::String(s) => vec![s.clone()],
+            serde_json::Value::Object(o) => {
+                let rules: Vec<Rule> = o
+                    .get("rules")
+                    .and_then(|r| serde_json::from_value(r.clone()).ok())
+                    .unwrap_or_default();
+                if !rules_allow(&rules) {
+                    continue;
+                }
+                match o.get("value") {
+                    Some(serde_json::Value::String(s)) => vec![s.clone()],
+                    Some(serde_json::Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+                    _ => continue,
+                }
+            }
+            _ => continue,
+        };
+        for val in values {
+            push_resolved(&mut out, sub(&val));
+        }
     }
     out
 }
@@ -75,17 +121,22 @@ pub fn build_launch_plan(v: &VersionJson, game_dir: &Path, total_ram_mb: u64, us
         // เครื่องยนต์ (engine) มี LWJGL ของตัวเองที่ปรับให้ทำงานบนมือถือ จึงไม่ใช้ของ Mojang
         .filter(|l| !l.name.starts_with("org.lwjgl"))
         .filter_map(|l| l.downloads.as_ref()?.artifact.as_ref())
-        .map(|a| game_dir.join("libraries").join(&a.path))
+        .filter_map(|a| safe_rel_path(&a.path)) // พาธที่ไม่ปลอดภัยถูกปฏิเสธตั้งแต่ตอนดาวน์โหลดแล้ว
+        .map(|rel| game_dir.join("libraries").join(rel))
         .collect();
     classpath.push(game_dir.join("versions").join(&v.id).join(format!("{}.jar", v.id)));
 
     LaunchPlan {
         java_major: required_java_major(v),
-        jvm_args: vec![
-            format!("-Xmx{}M", default_heap_mb(total_ram_mb)),
-            "-Dminecraft.launcher.brand=xenion".to_string(),
-            format!("-Dminecraft.launcher.version={}", crate::core_version()),
-        ],
+        jvm_args: {
+            let mut a = vec![
+                format!("-Xmx{}M", default_heap_mb(total_ram_mb)),
+                "-Dminecraft.launcher.brand=xenion".to_string(),
+                format!("-Dminecraft.launcher.version={}", crate::core_version()),
+            ];
+            a.extend(jvm_args_from_mojang(v, game_dir));
+            a
+        },
         main_class: v.main_class.clone(),
         game_args: game_args(v, game_dir, username),
         classpath,
@@ -168,5 +219,31 @@ mod tests {
         let parts: Vec<usize> = a.split('-').map(|p| p.len()).collect();
         assert_eq!(parts, vec![8, 4, 4, 4, 12]);
         assert!(a.chars().all(|c| c == '-' || c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn plan_includes_mojang_jvm_args_filtered_for_arm64_linux() {
+        let v: VersionJson = serde_json::from_str(
+            r#"{"id":"26.3","mainClass":"M","javaVersion":{"majorVersion":25},
+            "assetIndex":{"id":"1","url":"u","sha1":"s","size":1,"totalSize":1},
+            "downloads":{"client":{"url":"u","sha1":"s","size":1}},"libraries":[],
+            "arguments":{"game":[],"jvm":[
+              "-Dx=${natives_directory}",
+              {"rules":[{"action":"allow","os":{"arch":"x86"}}],"value":["-Xss1M","-XX:-UseBASE64Intrinsics"]},
+              {"rules":[{"action":"allow","os":{"name":"windows"}}],"value":"-Dwin=1"},
+              {"rules":[{"action":"allow","os":{"name":"linux"}}],"value":"-Dlinux=1"},
+              "-Djava.library.path=${natives_directory}",
+              "--add-exports","java.base/jdk.internal.misc=ALL-UNNAMED",
+              "-cp","${classpath}"]}}"#,
+        )
+        .unwrap();
+        let a = build_launch_plan(&v, Path::new("/g"), 4096, "T").jvm_args;
+        assert!(a.contains(&"-Dx=/g/natives".to_string()), "{a:?}");
+        assert!(a.contains(&"-Dlinux=1".to_string()), "{a:?}");
+        let i = a.iter().position(|x| x == "--add-exports").expect("--add-exports");
+        assert_eq!(a[i + 1], "java.base/jdk.internal.misc=ALL-UNNAMED");
+        assert!(!a.contains(&"-Xss1M".to_string()), "{a:?}");
+        assert!(!a.contains(&"-Dwin=1".to_string()), "{a:?}");
+        assert!(!a.contains(&"-cp".to_string()) && a.iter().all(|x| !x.contains("${")), "{a:?}");
     }
 }

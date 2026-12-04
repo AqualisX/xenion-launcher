@@ -4,7 +4,9 @@ use crate::CoreError;
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{Read, Write};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex};
 
 /// ขนาดหลังแตกไฟล์เทียบกับขนาดไฟล์บีบอัด (วัดจริงจาก JRE 21: 28.7 MB → 133 MB)
 const EXTRACT_RATIO: u64 = 5;
@@ -31,6 +33,52 @@ pub struct Progress {
     pub phase: Phase,
     pub done_bytes: u64,
     pub total_bytes: Option<u64>,
+}
+
+/// หา libjli.so ในโฟลเดอร์ JRE (jre8 วางไว้ที่ lib/aarch64/jli/ ส่วน jre17+ วางที่ lib/)
+pub fn find_libjli(root: &Path) -> Option<PathBuf> {
+    fn walk(dir: &Path, depth: u32) -> Option<PathBuf> {
+        if depth > 6 {
+            return None;
+        }
+        let rd = fs::read_dir(dir).ok()?;
+        let mut subdirs = Vec::new();
+        for e in rd.flatten() {
+            let p = e.path();
+            let ft = e.file_type().ok()?;
+            if ft.is_file() && p.file_name().is_some_and(|n| n == "libjli.so") {
+                return Some(p);
+            }
+            if ft.is_dir() {
+                subdirs.push(p);
+            }
+        }
+        subdirs.into_iter().find_map(|d| walk(&d, depth + 1))
+    }
+    walk(root, 0)
+}
+
+// ล็อกต่อปลายทางทั้งโปรเซส: เรียกซ้อน (เช่น หมุนจอแล้วกดซ้ำ) ต้องรอกัน ไม่ชนไฟล์ชั่วคราว
+static BUSY: (Mutex<BTreeSet<PathBuf>>, Condvar) = (Mutex::new(BTreeSet::new()), Condvar::new());
+
+struct DestLock(PathBuf);
+
+impl DestLock {
+    fn acquire(dest: &Path) -> DestLock {
+        let mut set = BUSY.0.lock().unwrap_or_else(|e| e.into_inner());
+        while set.contains(dest) {
+            set = BUSY.1.wait(set).unwrap_or_else(|e| e.into_inner());
+        }
+        set.insert(dest.to_path_buf());
+        DestLock(dest.to_path_buf())
+    }
+}
+
+impl Drop for DestLock {
+    fn drop(&mut self) {
+        BUSY.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.0);
+        BUSY.1.notify_all();
+    }
 }
 
 pub fn default_jre_spec(major: u32) -> JreSpec {
@@ -66,7 +114,8 @@ pub fn ensure_jre(
     free_mb: u64,
     on_progress: &dyn Fn(Progress),
 ) -> Result<PathBuf, CoreError> {
-    if dest.join(".installed").exists() && dest.join("lib/libjli.so").exists() {
+    let _lock = DestLock::acquire(dest);
+    if dest.join(".installed").exists() && find_libjli(dest).is_some() {
         return Ok(dest.to_path_buf());
     }
 
@@ -145,12 +194,14 @@ pub fn ensure_jre(
         let mut archive = tar::Archive::new(decoder);
         archive.set_preserve_permissions(true);
         archive.unpack(&extract).map_err(|e| CoreError::Corrupt(format!("แตกไฟล์ไม่สำเร็จ: {e}")))?;
-        if !extract.join("lib/libjli.so").exists() {
-            return Err(CoreError::Corrupt("ไม่พบ lib/libjli.so หลังแตกไฟล์".into()));
+        if find_libjli(&extract).is_none() {
+            return Err(CoreError::Corrupt("ไม่พบ libjli.so หลังแตกไฟล์".into()));
         }
 
         // 5) ย้ายเข้าที่จริง และเขียน .installed เป็นขั้นสุดท้าย
-        remove_if_exists(dest);
+        if dest.exists() {
+            fs::remove_dir_all(dest)?; // ลบของเก่าไม่สำเร็จ = ห้ามไปต่อ (กันโฟลเดอร์ครึ่งๆ กลางๆ)
+        }
         fs::rename(&extract, dest)?;
         fs::write(dest.join(".installed"), spec.major.to_string())?;
         Ok(())

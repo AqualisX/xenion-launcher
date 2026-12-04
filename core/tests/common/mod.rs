@@ -17,6 +17,8 @@ pub struct Route {
     pub body: Vec<u8>,
     /// ถ้าตั้งไว้ HEAD จะตอบ Content-Length ค่านี้ (จำลองไฟล์ใหญ่)
     pub head_len: Option<usize>,
+    /// ตอบ HTTP 500 กับ GET ครั้งแรก ๆ จำนวนนี้ (จำลองเครือข่ายสะดุด)
+    pub fail_first: usize,
 }
 
 pub fn serve(routes: HashMap<String, Route>) -> TestServer {
@@ -25,6 +27,8 @@ pub fn serve(routes: HashMap<String, Route>) -> TestServer {
     let gets = Arc::new(AtomicUsize::new(0));
     let heads = Arc::new(AtomicUsize::new(0));
     let (g, h) = (gets.clone(), heads.clone());
+    let fail_counts: HashMap<String, AtomicUsize> =
+        routes.keys().map(|k| (k.clone(), AtomicUsize::new(0))).collect();
     thread::spawn(move || {
         for req in server.incoming_requests() {
             let path = req.url().to_string();
@@ -44,6 +48,11 @@ pub fn serve(routes: HashMap<String, Route>) -> TestServer {
                         let _ = req.respond(resp);
                     } else {
                         g.fetch_add(1, Ordering::SeqCst);
+                        let seen = fail_counts[&path].fetch_add(1, Ordering::SeqCst);
+                        if seen < r.fail_first {
+                            let _ = req.respond(tiny_http::Response::empty(500));
+                            continue;
+                        }
                         let _ = req.respond(tiny_http::Response::from_data(r.body.clone()));
                     }
                 }

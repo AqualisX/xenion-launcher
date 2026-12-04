@@ -2,6 +2,7 @@
 
 pub mod error;
 pub mod exit;
+pub mod guard;
 pub mod jre;
 pub mod launch;
 pub mod memory;

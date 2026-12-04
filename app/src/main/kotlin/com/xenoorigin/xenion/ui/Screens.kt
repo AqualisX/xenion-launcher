@@ -88,9 +88,8 @@ private fun HomeScreen(vm: LauncherViewModel) {
                 BasicText("Welcome to Xenion", style = Type.Title.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xFF3B2A1A), androidx.compose.ui.geometry.Offset(4f, 4f))))
                 BasicText("Not signed in · offline preview", style = Type.Body.copy(color = Color(0xFF3B2A1A)))
             }
-            PlayerSilhouette(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp).size(52.dp, 86.dp)
-                    .semantics { contentDescription = "Player preview. Your skin appears after sign-in." },
+            com.xenoorigin.xenion.ui.skin.SkinView(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 74.dp).size(170.dp, 215.dp),
             )
             Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val p = vm.selected

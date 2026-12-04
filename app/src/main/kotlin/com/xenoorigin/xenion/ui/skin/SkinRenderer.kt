@@ -1,0 +1,136 @@
+package com.xenoorigin.xenion.ui.skin
+
+import android.graphics.Bitmap
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.opengl.GLUtils
+import android.os.SystemClock
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+
+/** ตัววาดผู้เล่น 3D ด้วย OpenGL ES 2.0: พิกเซลคม (NEAREST), แสงตามด้านแบบในเกม, ชั้นนอกโปร่งใสได้ */
+class SkinRenderer : GLSurfaceView.Renderer {
+    @Volatile var yaw = 25f
+    @Volatile var pitch = 8f
+    @Volatile private var pendingSkin: Bitmap? = null
+    @Volatile private var waveStart: Double? = null
+
+    private val model = SkinModel.classic()
+    private val start = SystemClock.uptimeMillis()
+    private var program = 0
+    private var texture = 0
+    private var hasSkin = false
+    private var aspect = 1f
+    private var lastAutoWave = 0.0
+    private val buffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
+
+    fun setSkin(bitmap: Bitmap) { pendingSkin = bitmap }
+    fun wave() { waveStart = now() }
+    private fun now() = (SystemClock.uptimeMillis() - start) / 1000.0
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        program = link(VERTEX, FRAGMENT)
+        val ids = IntArray(1); GLES20.glGenTextures(1, ids, 0); texture = ids[0]
+        model.parts.forEach { buffers[it.name] = build(it) }
+        GLES20.glClearColor(0f, 0f, 0f, 0f)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        hasSkin = false
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        GLES20.glViewport(0, 0, width, height)
+        aspect = width.toFloat() / height.coerceAtLeast(1)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true; wave(); lastAutoWave = now() }
+        if (!hasSkin) return
+        val t = now()
+        if (t - lastAutoWave > 12.0) { wave(); lastAutoWave = t }
+        val ws = waveStart
+        if (ws != null && t - ws > Pose.WAVE_SECONDS) lastAutoWave = maxOf(lastAutoWave, ws)
+        val pose = Pose.at(t, ws)
+        val global = viewMatrix(aspect, yaw, pitch)
+
+        GLES20.glUseProgram(program)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uTex"), 0)
+        val uMvp = GLES20.glGetUniformLocation(program, "uMvp")
+        val aPos = GLES20.glGetAttribLocation(program, "aPos")
+        val aUv = GLES20.glGetAttribLocation(program, "aUv")
+        val aShade = GLES20.glGetAttribLocation(program, "aShade")
+        for (part in model.parts) {
+            val (buf, count) = buffers.getValue(part.name)
+            GLES20.glUniformMatrix4fv(uMvp, 1, false, partMatrix(global, part, pose.getValue(part.name)).m, 0)
+            buf.position(0); GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aPos)
+            buf.position(3); GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aUv)
+            buf.position(5); GLES20.glVertexAttribPointer(aShade, 1, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aShade)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
+        }
+    }
+
+    private fun upload(bmp: Bitmap) {
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+    }
+
+    /** สามเหลี่ยมของทุกด้าน (ฐานก่อน ชั้นนอกทีหลัง) เลื่อน UV เข้าด้านในเล็กน้อยกันสีขอบเพื่อนบ้านซึม */
+    private fun build(part: Part): Pair<FloatBuffer, Int> {
+        val faces = part.base + part.overlay
+        val data = FloatArray(faces.size * 6 * FLOATS)
+        var i = 0
+        for (f in faces) {
+            val cu = f.uv.map { it.first }.average().toFloat(); val cv = f.uv.map { it.second }.average().toFloat()
+            for (k in intArrayOf(0, 1, 2, 0, 2, 3)) {
+                val c = f.corners[k]; val (u, v) = f.uv[k]
+                val iu = u + (cu - u).coerceIn(-1f, 1f) * INSET; val iv = v + (cv - v).coerceIn(-1f, 1f) * INSET
+                data[i++] = c.x; data[i++] = c.y; data[i++] = c.z
+                data[i++] = iu / 64f; data[i++] = iv / 64f; data[i++] = f.side.shade
+            }
+        }
+        val fb = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        fb.put(data).position(0)
+        return fb to faces.size * 6
+    }
+
+    private fun compile(type: Int, src: String) = GLES20.glCreateShader(type).also {
+        GLES20.glShaderSource(it, src); GLES20.glCompileShader(it)
+    }
+
+    private fun link(vs: String, fs: String) = GLES20.glCreateProgram().also {
+        GLES20.glAttachShader(it, compile(GLES20.GL_VERTEX_SHADER, vs))
+        GLES20.glAttachShader(it, compile(GLES20.GL_FRAGMENT_SHADER, fs))
+        GLES20.glLinkProgram(it)
+    }
+
+    private companion object {
+        const val FLOATS = 6
+        const val STRIDE = FLOATS * 4
+        const val INSET = 0.01f
+        const val VERTEX = """
+            uniform mat4 uMvp;
+            attribute vec3 aPos; attribute vec2 aUv; attribute float aShade;
+            varying vec2 vUv; varying float vShade;
+            void main() { vUv = aUv; vShade = aShade; gl_Position = uMvp * vec4(aPos, 1.0); }
+        """
+        const val FRAGMENT = """
+            precision mediump float;
+            uniform sampler2D uTex;
+            varying vec2 vUv; varying float vShade;
+            void main() {
+                vec4 c = texture2D(uTex, vUv);
+                if (c.a < 0.1) discard;
+                gl_FragColor = vec4(c.rgb * vShade, 1.0);
+            }
+        """
+    }
+}

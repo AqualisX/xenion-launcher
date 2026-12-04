@@ -1,0 +1,55 @@
+package com.xenoorigin.xenion.ui.skin
+
+/**
+ * โมเดลผู้เล่นแบบ Minecraft (แขนกว้าง 4 พิกเซล "classic") หน่วยเป็นพิกเซลของสกิน
+ * ตัวละครหันหน้าไปทาง +z (เข้าหากล้อง) เท้าอยู่ที่ y = 0 ขวาของตัวละคร = -x
+ */
+data class Vec3(val x: Float, val y: Float, val z: Float)
+
+enum class Side(val shade: Float) { FRONT(0.8f), BACK(0.8f), RIGHT(0.6f), LEFT(0.6f), TOP(1.0f), BOTTOM(0.5f) }
+
+/** มุมเรียง ซ้ายบน, ขวาบน, ขวาล่าง, ซ้ายล่าง (มองจากนอกกล่อง); uv คู่ (u, v) ตามลำดับเดียวกัน */
+data class Face(val side: Side, val corners: List<Vec3>, val uv: List<Pair<Float, Float>>)
+
+enum class PartName { HEAD, BODY, RIGHT_ARM, LEFT_ARM, RIGHT_LEG, LEFT_LEG }
+
+data class Part(val name: PartName, val pivot: Vec3, val base: List<Face>, val overlay: List<Face>)
+
+class SkinModel(val parts: List<Part>) {
+    companion object {
+        fun classic(): SkinModel = SkinModel(
+            listOf(
+                part(PartName.HEAD, Vec3(0f, 24f, 0f), -4f, 24f, -4f, 8f, 8f, 8f, 0f to 0f, 32f to 0f, 0.5f),
+                part(PartName.BODY, Vec3(0f, 24f, 0f), -4f, 12f, -2f, 8f, 12f, 4f, 16f to 16f, 16f to 32f, 0.25f),
+                part(PartName.RIGHT_ARM, Vec3(-5.5f, 22.5f, 0f), -8f, 12f, -2f, 4f, 12f, 4f, 40f to 16f, 40f to 32f, 0.25f),
+                part(PartName.LEFT_ARM, Vec3(5.5f, 22.5f, 0f), 4f, 12f, -2f, 4f, 12f, 4f, 32f to 48f, 48f to 48f, 0.25f),
+                part(PartName.RIGHT_LEG, Vec3(-2f, 12f, 0f), -4f, 0f, -2f, 4f, 12f, 4f, 0f to 16f, 0f to 32f, 0.25f),
+                part(PartName.LEFT_LEG, Vec3(2f, 12f, 0f), 0f, 0f, -2f, 4f, 12f, 4f, 16f to 48f, 0f to 48f, 0.25f),
+            ),
+        )
+
+        private fun part(
+            name: PartName, pivot: Vec3,
+            x: Float, y: Float, z: Float, w: Float, h: Float, d: Float,
+            baseUv: Pair<Float, Float>, overlayUv: Pair<Float, Float>, inflate: Float,
+        ) = Part(name, pivot, box(x, y, z, w, h, d, baseUv, 0f), box(x, y, z, w, h, d, overlayUv, inflate))
+
+        /** กล่องหนึ่งกล่อง: UV ตามรูปแบบมาตรฐานของสกิน Minecraft (ขนาด UV ไม่เปลี่ยนตามการพองชั้นนอก) */
+        fun box(x: Float, y: Float, z: Float, w: Float, h: Float, d: Float, uv: Pair<Float, Float>, inflate: Float): List<Face> {
+            val (u, v) = uv
+            val x0 = x - inflate; val x1 = x + w + inflate
+            val y0 = y - inflate; val y1 = y + h + inflate
+            val z0 = z - inflate; val z1 = z + d + inflate
+            fun rect(ru: Float, rv: Float, rw: Float, rh: Float) =
+                listOf(ru to rv, ru + rw to rv, ru + rw to rv + rh, ru to rv + rh)
+            return listOf(
+                Face(Side.FRONT, listOf(Vec3(x0, y1, z1), Vec3(x1, y1, z1), Vec3(x1, y0, z1), Vec3(x0, y0, z1)), rect(u + d, v + d, w, h)),
+                Face(Side.BACK, listOf(Vec3(x1, y1, z0), Vec3(x0, y1, z0), Vec3(x0, y0, z0), Vec3(x1, y0, z0)), rect(u + d + w + d, v + d, w, h)),
+                Face(Side.RIGHT, listOf(Vec3(x0, y1, z0), Vec3(x0, y1, z1), Vec3(x0, y0, z1), Vec3(x0, y0, z0)), rect(u, v + d, d, h)),
+                Face(Side.LEFT, listOf(Vec3(x1, y1, z1), Vec3(x1, y1, z0), Vec3(x1, y0, z0), Vec3(x1, y0, z1)), rect(u + d + w, v + d, d, h)),
+                Face(Side.TOP, listOf(Vec3(x0, y1, z0), Vec3(x1, y1, z0), Vec3(x1, y1, z1), Vec3(x0, y1, z1)), rect(u + d, v, w, d)),
+                Face(Side.BOTTOM, listOf(Vec3(x0, y0, z1), Vec3(x1, y0, z1), Vec3(x1, y0, z0), Vec3(x0, y0, z0)), rect(u + d + w, v, w, d)),
+            )
+        }
+    }
+}

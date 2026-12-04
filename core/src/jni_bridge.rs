@@ -114,3 +114,17 @@ pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_downloadGame(
     };
     to_jstring(&env, &out)
 }
+
+/// แปลงผลการจบของเกมเป็นข้อความไทย; exit_code = Int.MIN_VALUE หมายถึง "ไม่มีรหัส" (process หายไป)
+#[no_mangle]
+pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_exitMessage(
+    mut env: JNIEnv,
+    _class: JClass,
+    log_tail: JString,
+    exit_code: jint,
+) -> jstring {
+    let log = read_string(&mut env, &log_tail);
+    let code = if exit_code == jint::MIN { None } else { Some(exit_code) };
+    let kind = crate::exit::classify_exit(&log, code);
+    to_jstring(&env, crate::exit::thai_message(&kind))
+}

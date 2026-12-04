@@ -83,6 +83,6 @@ class MainActivity : Activity() {
 
     companion object {
         /** เวอร์ชันที่ใช้ทดสอบด่านกราฟิก (Java 21) — รุ่นล่าสุดต้องใช้ Java 25 และ LWJGL ที่ซับซ้อนกว่า */
-        const val M1_TEST_VERSION = "1.21.1"
+        const val M1_TEST_VERSION = "1.21.11"
     }
 }

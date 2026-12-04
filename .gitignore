@@ -4,3 +4,8 @@ build/
 *.keystore
 local.properties
 target/
+
+# สกิล ui-ux-pro-max ที่ลงไว้ใช้ในเครื่อง (ของภายนอก ไม่เก็บใน repo)
+.agents/
+.claude/skills/
+skills-lock.json

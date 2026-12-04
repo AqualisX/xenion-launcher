@@ -82,3 +82,22 @@ object InstalledVersions {
     fun list(files: File): List<String> =
         File(files, "game/versions").listFiles()?.map { it.name }?.filter { isInstalled(files, it) }?.sorted() ?: emptyList()
 }
+
+/**
+ * ครอบที่เก็บค่าด้วย state ของ Compose: ทุกการอ่านถูกติดตาม ทุกการเขียนทำให้หน้าจอที่อ่านค่านั้นวาดใหม่
+ * (แก้บั๊กสวิตช์/แถบเลื่อนใน Settings กดแล้วไม่เปลี่ยน)
+ */
+class ObservableKeyValue(private val backing: KeyValue) : KeyValue {
+    // โหลดค่าทุกตัวที่รู้จักไว้ก่อน (ไม่ต้องเขียน state ระหว่างวาดหน้าจอ); ค่าที่ไม่มีเก็บเป็น "" แทน null
+    private val cache = androidx.compose.runtime.mutableStateMapOf<String, String>().apply {
+        Setting.all.forEach { put(it.key, backing.get(it.key) ?: "") }
+    }
+
+    override fun get(key: String): String? =
+        if (cache.containsKey(key)) cache[key]?.ifEmpty { null } else backing.get(key)
+
+    override fun put(key: String, value: String) {
+        backing.put(key, value)
+        cache[key] = value
+    }
+}

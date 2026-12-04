@@ -35,10 +35,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- ตั้งค่า (SharedPreferences) ----
     private val prefs = app.getSharedPreferences("xenion", 0)
-    val settings = Settings(object : KeyValue {
+    val settings = Settings(ObservableKeyValue(object : KeyValue {
         override fun get(key: String) = prefs.getString(key, null)
         override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply(); settingsRev++ }
-    })
+    }))
     var settingsRev by mutableStateOf(0)
         private set
 

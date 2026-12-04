@@ -3,6 +3,7 @@
 pub mod error;
 pub mod jre;
 pub mod memory;
+pub mod mojang;
 mod jni_bridge;
 
 pub use error::CoreError;

@@ -1,4 +1,5 @@
 use crate::jre::{default_jre_spec, ensure_jre, Phase, Progress};
+use crate::mojang;
 use jni::objects::{JClass, JString};
 use jni::sys::{jint, jlong, jstring};
 use jni::JNIEnv;
@@ -54,6 +55,57 @@ pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_ensureJre(
     });
     let out = match result {
         Ok(p) => format!("OK:{}", p.display()),
+        Err(e) => {
+            let m = format!("{e}");
+            write_status(&m);
+            format!("ERR:{m}")
+        }
+    };
+    to_jstring(&env, &out)
+}
+
+/// ดาวน์โหลดเกมของเวอร์ชัน `version_id` ("latest" = release ล่าสุด) ลง `game_dir`
+/// คืน "OK:<id>:<javaMajor>" หรือ "ERR:<ข้อความไทย>"
+#[no_mangle]
+pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_downloadGame(
+    mut env: JNIEnv,
+    _class: JClass,
+    version_id: JString,
+    game_dir: JString,
+    free_mb: jlong,
+    status_file: JString,
+) -> jstring {
+    let wanted = read_string(&mut env, &version_id);
+    let dir = read_string(&mut env, &game_dir);
+    let status_path = read_string(&mut env, &status_file);
+    let write_status = |msg: &str| {
+        if let Ok(mut f) = std::fs::File::create(&status_path) {
+            let _ = f.write_all(msg.as_bytes());
+        }
+    };
+    let run = || -> Result<String, crate::CoreError> {
+        write_status("กำลังอ่านรายการเวอร์ชันจาก Mojang...");
+        let id = if wanted == "latest" || wanted.is_empty() {
+            mojang::fetch_latest_release(mojang::MOJANG_MANIFEST_URL)?
+        } else {
+            wanted.clone()
+        };
+        let list = mojang::fetch_manifest(mojang::MOJANG_MANIFEST_URL)?;
+        let r = list
+            .into_iter()
+            .find(|v| v.id == id)
+            .ok_or_else(|| crate::CoreError::Unsupported(format!("ไม่พบเวอร์ชัน {id}")))?;
+        let v = mojang::fetch_version(&r)?;
+        mojang::download_game(&v, Path::new(&dir), free_mb.max(0) as u64, &|p: Progress| {
+            if let (Phase::Downloading, Some(t)) = (p.phase, p.total_bytes) {
+                write_status(&format!("กำลังดาวน์โหลดเกม {} จาก {} ไฟล์", p.done_bytes, t));
+            }
+        })?;
+        write_status("ดาวน์โหลดเกมเสร็จแล้ว");
+        Ok(format!("{}:{}", v.id, mojang::required_java_major(&v)))
+    };
+    let out = match run() {
+        Ok(s) => format!("OK:{s}"),
         Err(e) => {
             let m = format!("{e}");
             write_status(&m);

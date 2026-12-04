@@ -8,4 +8,7 @@ object XenionCore {
 
     /** คืน "OK:<path>" หรือ "ERR:<ข้อความไทย>" ความคืบหน้าเขียนลง statusFile */
     external fun ensureJre(major: Int, dest: String, freeMb: Long, statusFile: String): String
+
+    /** versionId = "latest" หรือ id เช่น "1.21.1"; คืน "OK:<id>:<javaMajor>" หรือ "ERR:<ข้อความไทย>" */
+    external fun downloadGame(versionId: String, gameDir: String, freeMb: Long, statusFile: String): String
 }

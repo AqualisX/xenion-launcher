@@ -1,0 +1,411 @@
+//! ติดต่อ Mojang: รายการเวอร์ชัน, ข้อมูลเวอร์ชัน, ดาวน์โหลดไฟล์เกมพร้อมตรวจ SHA-1
+
+use crate::jre::{Phase, Progress};
+use crate::CoreError;
+use serde::Deserialize;
+use sha1::{Digest, Sha1};
+use std::collections::HashMap;
+use std::fs;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+pub const MOJANG_MANIFEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+pub const MOJANG_RESOURCES_BASE: &str = "https://resources.download.minecraft.net";
+/// จำนวนการดาวน์โหลดพร้อมกัน (assets มีไฟล์เล็กหลายพันไฟล์)
+const WORKERS: usize = 8;
+
+// ---------------- ชนิดข้อมูล ----------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VersionRef {
+    pub id: String,
+    pub url: String,
+    pub sha1: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct VersionJson {
+    pub id: String,
+    #[serde(rename = "mainClass")]
+    pub main_class: String,
+    #[serde(rename = "javaVersion")]
+    pub java_version: Option<JavaVersion>,
+    #[serde(rename = "assetIndex")]
+    pub asset_index: AssetIndexRef,
+    pub downloads: Downloads,
+    #[serde(default)]
+    pub libraries: Vec<Library>,
+    /// รูปแบบใหม่ (1.13+): {"game":[...],"jvm":[...]} เก็บดิบไว้ให้ launch.rs ใช้
+    pub arguments: Option<serde_json::Value>,
+    /// รูปแบบเก่า (ก่อน 1.13)
+    #[serde(rename = "minecraftArguments")]
+    pub minecraft_arguments: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct JavaVersion {
+    #[serde(rename = "majorVersion")]
+    pub major_version: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AssetIndexRef {
+    pub id: String,
+    pub url: String,
+    pub sha1: String,
+    #[serde(default)]
+    pub size: u64,
+    #[serde(rename = "totalSize", default)]
+    pub total_size: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Downloads {
+    pub client: FileRef,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct FileRef {
+    pub url: String,
+    pub sha1: String,
+    #[serde(default)]
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Library {
+    pub name: String,
+    pub downloads: Option<LibraryDownloads>,
+    #[serde(default)]
+    pub rules: Vec<Rule>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LibraryDownloads {
+    pub artifact: Option<Artifact>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Artifact {
+    pub path: String,
+    pub url: String,
+    pub sha1: String,
+    #[serde(default)]
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Rule {
+    pub action: String,
+    pub os: Option<OsRule>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct OsRule {
+    pub name: Option<String>,
+    pub arch: Option<String>,
+}
+
+// ---------------- กฎของ library ----------------
+
+/// Android ใช้ไลบรารีแบบ linux (เหมือน PojavLauncher/Amethyst)
+const TARGET_OS: &str = "linux";
+
+fn rule_matches(r: &Rule) -> bool {
+    match &r.os {
+        None => true,
+        Some(os) => os.name.as_deref().map_or(true, |n| n == TARGET_OS),
+        // os.arch ไม่ใช้ตัดสิน: เครื่อง arm64 ใช้ไลบรารีชุด linux เดียวกัน แล้วเครื่องยนต์จะแทน LWJGL เอง
+    }
+}
+
+/// ตัดสินว่า library นี้ใช้กับ Android (linux) ไหม ตามกฎของ Mojang: ไม่มีกฎ = ใช้,
+/// มีกฎ = ผลของกฎสุดท้ายที่ตรงเงื่อนไข (เริ่มต้นไม่ใช้)
+pub fn library_applies(lib: &Library) -> bool {
+    if lib.rules.is_empty() {
+        return true;
+    }
+    let mut allowed = false;
+    for r in &lib.rules {
+        if rule_matches(r) {
+            allowed = r.action == "allow";
+        }
+    }
+    allowed
+}
+
+pub fn required_java_major(v: &VersionJson) -> u32 {
+    v.java_version.as_ref().map_or(8, |j| j.major_version)
+}
+
+// ---------------- เครือข่าย + ตรวจ SHA-1 ----------------
+
+fn net<E: std::fmt::Display>(e: E) -> CoreError {
+    CoreError::Network(e.to_string())
+}
+
+fn client() -> Result<reqwest::blocking::Client, CoreError> {
+    reqwest::blocking::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(20))
+        .timeout(std::time::Duration::from_secs(300))
+        .build()
+        .map_err(net)
+}
+
+fn sha1_hex(bytes: &[u8]) -> String {
+    Sha1::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn sha1_file(path: &Path) -> std::io::Result<String> {
+    let mut f = fs::File::open(path)?;
+    let mut h = Sha1::new();
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = f.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn get_bytes(c: &reqwest::blocking::Client, url: &str) -> Result<Vec<u8>, CoreError> {
+    let resp = c.get(url).send().map_err(net)?;
+    if !resp.status().is_success() {
+        return Err(CoreError::Network(format!("HTTP {} จาก {url}", resp.status())));
+    }
+    Ok(resp.bytes().map_err(net)?.to_vec())
+}
+
+pub fn fetch_manifest(url: &str) -> Result<Vec<VersionRef>, CoreError> {
+    #[derive(Deserialize)]
+    struct M {
+        versions: Vec<E>,
+    }
+    #[derive(Deserialize)]
+    struct E {
+        id: String,
+        url: String,
+        sha1: String,
+    }
+    let body = get_bytes(&client()?, url)?;
+    let m: M = serde_json::from_slice(&body).map_err(|e| CoreError::Corrupt(format!("manifest: {e}")))?;
+    Ok(m.versions.into_iter().map(|e| VersionRef { id: e.id, url: e.url, sha1: e.sha1 }).collect())
+}
+
+/// id ของ release ล่าสุดตามที่ Mojang ประกาศใน manifest
+pub fn fetch_latest_release(url: &str) -> Result<String, CoreError> {
+    #[derive(Deserialize)]
+    struct M {
+        latest: L,
+    }
+    #[derive(Deserialize)]
+    struct L {
+        release: String,
+    }
+    let body = get_bytes(&client()?, url)?;
+    let m: M = serde_json::from_slice(&body).map_err(|e| CoreError::Corrupt(format!("manifest: {e}")))?;
+    Ok(m.latest.release)
+}
+
+pub fn fetch_version(r: &VersionRef) -> Result<VersionJson, CoreError> {
+    let body = get_bytes(&client()?, &r.url)?;
+    if !sha1_hex(&body).eq_ignore_ascii_case(&r.sha1) {
+        return Err(CoreError::Corrupt(format!("sha1 ของข้อมูลเวอร์ชัน {} ไม่ตรง", r.id)));
+    }
+    serde_json::from_slice(&body).map_err(|e| CoreError::Corrupt(format!("version json: {e}")))
+}
+
+// ---------------- ดาวน์โหลดเกม ----------------
+
+struct Job {
+    url: String,
+    sha1: String,
+    dest: PathBuf,
+}
+
+/// ดาวน์โหลดไฟล์เดียว: ข้ามถ้ามีอยู่แล้วและ sha1 ตรง; เขียนผ่านไฟล์ชั่วคราว; sha1 ผิด = ลบทิ้งแล้ว Corrupt
+fn fetch_job(c: &reqwest::blocking::Client, job: &Job) -> Result<(), CoreError> {
+    if job.dest.exists() {
+        if let Ok(h) = sha1_file(&job.dest) {
+            if h.eq_ignore_ascii_case(&job.sha1) {
+                return Ok(());
+            }
+        }
+        let _ = fs::remove_file(&job.dest);
+    }
+    if let Some(p) = job.dest.parent() {
+        fs::create_dir_all(p)?;
+    }
+    let tmp = job.dest.with_extension("part");
+    let mut resp = c.get(&job.url).send().map_err(net)?;
+    if !resp.status().is_success() {
+        return Err(CoreError::Network(format!("HTTP {} จาก {}", resp.status(), job.url)));
+    }
+    let mut f = fs::File::create(&tmp)?;
+    let mut h = Sha1::new();
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = resp.read(&mut buf).map_err(net)?;
+        if n == 0 {
+            break;
+        }
+        f.write_all(&buf[..n])?;
+        h.update(&buf[..n]);
+    }
+    f.flush()?;
+    drop(f);
+    let got: String = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if !got.eq_ignore_ascii_case(&job.sha1) {
+        let _ = fs::remove_file(&tmp);
+        return Err(CoreError::Corrupt(format!("sha1 ไม่ตรง: {}", job.url)));
+    }
+    fs::rename(&tmp, &job.dest)?;
+    Ok(())
+}
+
+fn run_jobs(c: &reqwest::blocking::Client, jobs: Vec<Job>, on_progress: &(dyn Fn(Progress) + Sync)) -> Result<(), CoreError> {
+    let next = AtomicUsize::new(0);
+    let done = AtomicUsize::new(0);
+    let failed = AtomicBool::new(false);
+    let first_err: Mutex<Option<CoreError>> = Mutex::new(None);
+    let total = jobs.len() as u64;
+    std::thread::scope(|s| {
+        for _ in 0..WORKERS.min(jobs.len().max(1)) {
+            s.spawn(|| loop {
+                if failed.load(Ordering::SeqCst) {
+                    return;
+                }
+                let i = next.fetch_add(1, Ordering::SeqCst);
+                let Some(job) = jobs.get(i) else { return };
+                match fetch_job(c, job) {
+                    Ok(()) => {
+                        let d = done.fetch_add(1, Ordering::SeqCst) as u64 + 1;
+                        on_progress(Progress { phase: Phase::Downloading, done_bytes: d, total_bytes: Some(total) });
+                    }
+                    Err(e) => {
+                        failed.store(true, Ordering::SeqCst);
+                        first_err.lock().unwrap().get_or_insert(e);
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    match first_err.into_inner().unwrap() {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
+}
+
+/// ดาวน์โหลดไฟล์เกมทั้งหมดของเวอร์ชันนี้ลง `game_dir` (done_bytes/total_bytes ใน Progress นับ "จำนวนไฟล์")
+pub fn download_game(
+    v: &VersionJson,
+    game_dir: &Path,
+    free_mb: u64,
+    on_progress: &(dyn Fn(Progress) + Sync),
+) -> Result<(), CoreError> {
+    download_game_with(v, game_dir, free_mb, MOJANG_RESOURCES_BASE, on_progress)
+}
+
+pub fn download_game_with(
+    v: &VersionJson,
+    game_dir: &Path,
+    free_mb: u64,
+    resources_base: &str,
+    on_progress: &(dyn Fn(Progress) + Sync),
+) -> Result<(), CoreError> {
+    let libs: Vec<&Artifact> = v
+        .libraries
+        .iter()
+        .filter(|l| library_applies(l))
+        .filter_map(|l| l.downloads.as_ref()?.artifact.as_ref())
+        .collect();
+
+    // เช็กพื้นที่ก่อนเริ่ม: client + libraries + assets (totalSize) + index
+    let needed_bytes = v.downloads.client.size
+        + libs.iter().map(|a| a.size).sum::<u64>()
+        + v.asset_index.total_size
+        + v.asset_index.size;
+    let needed_mb = needed_bytes.div_ceil(1_000_000);
+    if free_mb < needed_mb {
+        return Err(CoreError::Disk { needed_mb, free_mb });
+    }
+
+    let c = client()?;
+    let mut jobs = vec![Job {
+        url: v.downloads.client.url.clone(),
+        sha1: v.downloads.client.sha1.clone(),
+        dest: game_dir.join("versions").join(&v.id).join(format!("{}.jar", v.id)),
+    }];
+    for a in libs {
+        jobs.push(Job { url: a.url.clone(), sha1: a.sha1.clone(), dest: game_dir.join("libraries").join(&a.path) });
+    }
+    // assets index ต้องโหลดก่อน เพื่อรู้รายการ object
+    let index_job = Job {
+        url: v.asset_index.url.clone(),
+        sha1: v.asset_index.sha1.clone(),
+        dest: game_dir.join("assets/indexes").join(format!("{}.json", v.asset_index.id)),
+    };
+    fetch_job(&c, &index_job)?;
+
+    #[derive(Deserialize)]
+    struct Index {
+        objects: HashMap<String, Obj>,
+    }
+    #[derive(Deserialize)]
+    struct Obj {
+        hash: String,
+    }
+    let index: Index = serde_json::from_slice(&fs::read(&index_job.dest)?)
+        .map_err(|e| CoreError::Corrupt(format!("asset index: {e}")))?;
+    let mut seen = std::collections::HashSet::new();
+    for o in index.objects.values() {
+        if o.hash.len() < 2 || !seen.insert(o.hash.clone()) {
+            continue;
+        }
+        jobs.push(Job {
+            url: format!("{}/{}/{}", resources_base.trim_end_matches('/'), &o.hash[..2], o.hash),
+            sha1: o.hash.clone(),
+            dest: game_dir.join("assets/objects").join(&o.hash[..2]).join(&o.hash),
+        });
+    }
+    run_jobs(&c, jobs, on_progress)?;
+    on_progress(Progress { phase: Phase::Done, done_bytes: 0, total_bytes: None });
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lib(json: &str) -> Library {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn library_without_rules_applies() {
+        assert!(library_applies(&lib(r#"{"name":"a:b:1"}"#)));
+    }
+
+    #[test]
+    fn library_allowed_only_on_windows_is_skipped() {
+        let l = lib(r#"{"name":"a:b:1","rules":[{"action":"allow","os":{"name":"windows"}}]}"#);
+        assert!(!library_applies(&l));
+    }
+
+    #[test]
+    fn library_allow_all_but_disallow_osx_applies_on_linux() {
+        let l = lib(r#"{"name":"a:b:1","rules":[{"action":"allow"},{"action":"disallow","os":{"name":"osx"}}]}"#);
+        assert!(library_applies(&l));
+    }
+
+    #[test]
+    fn library_allowed_on_linux_applies() {
+        let l = lib(r#"{"name":"a:b:1","rules":[{"action":"allow","os":{"name":"linux"}}]}"#);
+        assert!(library_applies(&l));
+    }
+}

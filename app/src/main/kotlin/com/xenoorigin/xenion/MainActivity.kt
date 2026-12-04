@@ -29,11 +29,16 @@ class MainActivity : Activity() {
             text = "ติดตั้ง Java 21"
             setOnClickListener { installJre() }
         }
+        val game = Button(this).apply {
+            text = "ดาวน์โหลดเกม (เวอร์ชันล่าสุด)"
+            setOnClickListener { downloadGame() }
+        }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 96, 48, 48)
             addView(title)
             addView(install)
+            addView(game)
             addView(status)
         })
     }
@@ -49,6 +54,22 @@ class MainActivity : Activity() {
             ui.post {
                 installing = false
                 status.text = if (r.startsWith("OK:")) "ติดตั้ง Java แล้ว: ${r.removePrefix("OK:")}" else r.removePrefix("ERR:")
+            }
+        }.start()
+        ui.postDelayed(pollStatus, 500)
+    }
+
+    private fun downloadGame() {
+        if (installing) return
+        installing = true
+        status.text = "เริ่มดาวน์โหลดเกม..."
+        val freeMb = StatFs(filesDir.path).availableBytes / 1_000_000
+        val dir = File(filesDir, "game").absolutePath
+        Thread {
+            val r = XenionCore.downloadGame("latest", dir, freeMb, statusFile.absolutePath)
+            ui.post {
+                installing = false
+                status.text = if (r.startsWith("OK:")) "ดาวน์โหลดเกมแล้ว (${r.removePrefix("OK:")})" else r.removePrefix("ERR:")
             }
         }.start()
         ui.postDelayed(pollStatus, 500)

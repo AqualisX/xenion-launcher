@@ -259,3 +259,23 @@ fn fetch_version_list_keeps_kind_and_order() {
     let list = fetch_version_list(&format!("{}/m.json", srv.base)).unwrap();
     assert_eq!(list, vec![("3".to_string(), "snapshot".to_string()), ("2".to_string(), "release".to_string()), ("b1.7".to_string(), "old_beta".to_string())]);
 }
+
+#[test]
+fn save_version_json_writes_where_the_engine_reads_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = br#"{"id":"1.21.11"}"#;
+    let p = xenion_core::mojang::save_version_json(dir.path(), "1.21.11", body).unwrap();
+    assert_eq!(p, dir.path().join("versions/1.21.11/1.21.11.json"));
+    assert_eq!(std::fs::read(&p).unwrap(), body);
+    // writing again replaces it and leaves no temp file behind
+    xenion_core::mojang::save_version_json(dir.path(), "1.21.11", b"{}").unwrap();
+    assert_eq!(std::fs::read(&p).unwrap(), b"{}");
+    assert_eq!(std::fs::read_dir(p.parent().unwrap()).unwrap().count(), 1);
+}
+
+#[test]
+fn save_version_json_rejects_unsafe_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(xenion_core::mojang::save_version_json(dir.path(), "../evil", b"{}").is_err());
+    assert!(!dir.path().join("evil.json").exists());
+}

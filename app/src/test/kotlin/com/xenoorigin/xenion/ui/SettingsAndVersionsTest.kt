@@ -76,6 +76,8 @@ class SettingsAndVersionsTest {
         assertTrue(File(game, "versions/1.21.11/.xenion-ok").isFile)
         assertFalse("java missing", InstalledVersions.isInstalled(game, "1.21.11", javaOk))
         javaReady = true
+        assertFalse("version json missing", InstalledVersions.isInstalled(game, "1.21.11", javaOk))
+        File(game, "versions/1.21.11/1.21.11.json").writeText("{}")
         assertTrue(InstalledVersions.isInstalled(game, "1.21.11", javaOk))
         assertEquals(listOf("1.21.11"), InstalledVersions.list(game, javaOk))
     }

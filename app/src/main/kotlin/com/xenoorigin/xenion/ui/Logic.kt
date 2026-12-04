@@ -30,7 +30,8 @@ object ProfileScanner {
     /** ติดตั้งแล้ว = มี client jar ของเวอร์ชันนี้ใน .minecraft และเครื่องยนต์มี Java รุ่นที่ต้องใช้แล้ว */
     fun vanillaState(gameDir: File, versionId: String, javaMajor: Int, javaOk: (Int) -> Boolean): InstallState {
         val jar = File(gameDir, "versions/$versionId/$versionId.jar")
-        return if (jar.isFile && javaOk(javaMajor)) InstallState.INSTALLED else InstallState.NOT_INSTALLED
+        val json = File(gameDir, "versions/$versionId/$versionId.json")
+        return if (jar.isFile && json.isFile && javaOk(javaMajor)) InstallState.INSTALLED else InstallState.NOT_INSTALLED
     }
 }
 

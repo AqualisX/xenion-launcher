@@ -266,11 +266,31 @@ pub fn fetch_latest_release(url: &str) -> Result<String, CoreError> {
 }
 
 pub fn fetch_version(r: &VersionRef) -> Result<VersionJson, CoreError> {
+    fetch_version_raw(r).map(|(v, _)| v)
+}
+
+/// เหมือน fetch_version แต่คืนไฟล์ต้นฉบับมาด้วย (เครื่องยนต์เกมต้องอ่าน versions/<id>/<id>.json จากดิสก์)
+pub fn fetch_version_raw(r: &VersionRef) -> Result<(VersionJson, Vec<u8>), CoreError> {
     let body = get_bytes(&client()?, &r.url)?;
     if !sha1_hex(&body).eq_ignore_ascii_case(&r.sha1) {
         return Err(CoreError::Corrupt(format!("sha1 ของข้อมูลเวอร์ชัน {} ไม่ตรง", r.id)));
     }
-    serde_json::from_slice(&body).map_err(|e| CoreError::Corrupt(format!("version json: {e}")))
+    let v = serde_json::from_slice(&body).map_err(|e| CoreError::Corrupt(format!("version json: {e}")))?;
+    Ok((v, body))
+}
+
+/// บันทึก versions/<id>/<id>.json แบบเขียนไฟล์ชั่วคราวแล้วเปลี่ยนชื่อ (ไม่ทิ้งไฟล์ครึ่งๆ กลางๆ)
+pub fn save_version_json(game_dir: &Path, id: &str, body: &[u8]) -> Result<PathBuf, CoreError> {
+    if !safe_id(id) {
+        return Err(CoreError::Corrupt(format!("id เวอร์ชันไม่ปลอดภัย: {id}")));
+    }
+    let dir = game_dir.join("versions").join(id);
+    std::fs::create_dir_all(&dir)?;
+    let dest = dir.join(format!("{id}.json"));
+    let tmp = dir.join(format!("{id}.json.part"));
+    std::fs::write(&tmp, body)?;
+    std::fs::rename(&tmp, &dest)?;
+    Ok(dest)
 }
 
 // ---------------- ดาวน์โหลดเกม ----------------

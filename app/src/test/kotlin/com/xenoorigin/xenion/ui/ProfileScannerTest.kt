@@ -18,8 +18,14 @@ class ProfileScannerTest {
         assertEquals(InstallState.NOT_INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21, java21))
     }
 
+    @Test fun jarWithoutVersionJsonIsNotInstalled() {
+        touch(tmp.root, "versions/1.21.11/1.21.11.jar")
+        assertEquals(InstallState.NOT_INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21, java21))
+    }
+
     @Test fun gameAndJavaPresentIsInstalled() {
         touch(tmp.root, "versions/1.21.11/1.21.11.jar")
+        touch(tmp.root, "versions/1.21.11/1.21.11.json")
         assertEquals(InstallState.INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21, java21))
     }
 

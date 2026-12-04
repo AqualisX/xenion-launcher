@@ -101,7 +101,8 @@ pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_downloadGame(
                 .into_iter()
                 .find(|v| v.id == id)
                 .ok_or_else(|| crate::CoreError::Unsupported(format!("ไม่พบเวอร์ชัน {id}")))?;
-            let v = mojang::fetch_version(&r)?;
+            let (v, raw) = mojang::fetch_version_raw(&r)?;
+            mojang::save_version_json(Path::new(&dir), &v.id, &raw)?;
             mojang::download_game(&v, Path::new(&dir), free_mb.max(0) as u64, &|p: Progress| {
                 if let (Phase::Downloading, Some(t)) = (p.phase, p.total_bytes) {
                     write_status(&format!("Downloading game files {}/{}", p.done_bytes, t));

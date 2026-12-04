@@ -77,7 +77,8 @@ object InstalledVersions {
 
     fun isInstalled(gameDir: File, id: String, javaOk: (Int) -> Boolean): Boolean {
         val j = javaFor(gameDir, id) ?: return false
-        return javaOk(j)
+        // เครื่องยนต์เปิดเกมจาก versions/<id>/<id>.json จึงต้องมีไฟล์นี้ด้วย
+        return File(gameDir, "versions/$id/$id.json").isFile && javaOk(j)
     }
 
     fun list(gameDir: File, javaOk: (Int) -> Boolean): List<String> =

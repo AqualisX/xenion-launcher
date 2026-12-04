@@ -201,28 +201,37 @@ fun VersionsPage(vm: LauncherViewModel) {
 @Composable
 private fun VersionItem(vm: LauncherViewModel, id: String) {
     val installed = vm.isInstalled(id)
-    val installing = vm.installingId == id
+    val fabricRow = VersionLabel.isFabric(id)
+    val installingFabric = vm.installingId == vm.fabricKey(id)
+    val installing = vm.installingId == id || installingFabric
+    val fabric = if (installed && !fabricRow) vm.fabricFor(id) else null
     val sel = vm.selectedVersion == id
     val a by animateFloatAsState(if (sel) 0.13f else 0.05f, tween(220), label = "ver")
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = a))
             .pressable(installed) { vm.selectVersion(id) }.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                BasicText(id, style = Type.Mono.copy(fontSize = 16.sp))
+                BasicText(VersionLabel.title(id), style = Type.Mono.copy(fontSize = 16.sp))
                 BasicText(
-                    when { installing -> vm.progress?.label ?: "installing…"; installed && sel -> "installed · selected"; installed -> "installed"; else -> "not installed" },
+                    when {
+                        installing -> vm.progress?.label ?: "installing…"
+                        installed && sel -> "installed · selected"
+                        fabricRow && installed -> "Fabric ${VersionLabel.loaderVersion(id)} · mods on"
+                        installed && fabric != null -> "installed · Fabric too"
+                        installed -> "installed"
+                        else -> "not installed"
+                    },
                     style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (!installed && !installing) {
-                Box(
-                    Modifier.size(104.dp, 48.dp).clip(RoundedCornerShape(16.dp)).background(if (vm.installingId == null) Xc.Text else Color.White.copy(alpha = 0.1f))
-                        .pressable(vm.installingId == null) { vm.installVersion(id) },
-                    contentAlignment = Alignment.Center,
-                ) { BasicText("Install", style = Type.Body.copy(color = if (vm.installingId == null) Xc.Ground else Xc.Muted)) }
-            } else Box(Modifier.size(1.dp, 48.dp))
+            val free = vm.installingId == null
+            when {
+                !installed && !installing -> RowButton("Install", primary = free, enabled = free) { vm.installVersion(id) }
+                installed && !fabricRow && fabric == null && !installing -> RowButton("+ Fabric", primary = false, enabled = free) { vm.installFabric(id) }
+                else -> Box(Modifier.size(1.dp, 48.dp))
+            }
         }
         if (installing) {
             val f by animateFloatAsState(vm.progress?.fraction ?: 0f, tween(400), label = "p")
@@ -231,6 +240,16 @@ private fun VersionItem(vm: LauncherViewModel, id: String) {
             }
         }
     }
+}
+
+@Composable
+private fun RowButton(label: String, primary: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(104.dp, 48.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (primary && enabled) Xc.Text else Color.White.copy(alpha = 0.1f))
+            .pressable(enabled) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) { BasicText(label, style = Type.Body.copy(color = if (!enabled) Xc.Muted else if (primary) Xc.Ground else Xc.Text)) }
 }
 
 // ------------------------------------------------------------------ Accounts

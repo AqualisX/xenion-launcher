@@ -12,6 +12,9 @@ object XenionCore {
     /** versionId = "latest" หรือ id เช่น "1.21.1"; คืน "OK:<id>:<javaMajor>" หรือ "ERR:<ข้อความไทย>" */
     external fun downloadGame(versionId: String, gameDir: String, freeMb: Long, statusFile: String): String
 
+    /** ติดตั้ง Fabric ให้เวอร์ชัน vanilla ที่มีอยู่แล้ว; คืน "OK:<fabric id>" หรือ "ERR:<ข้อความ>" */
+    external fun installFabric(gameVersion: String, gameDir: String, freeMb: Long, statusFile: String): String
+
     /** ข้อความไทยอธิบายสาเหตุที่เกมจบ; exitCode = Int.MIN_VALUE เมื่อไม่มีรหัส (process หายไป) */
     external fun exitMessage(logTail: String, exitCode: Int): String
 

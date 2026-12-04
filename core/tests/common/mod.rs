@@ -22,8 +22,14 @@ pub struct Route {
 }
 
 pub fn serve(routes: HashMap<String, Route>) -> TestServer {
+    serve_with(|_| routes)
+}
+
+/// เหมือน serve แต่สร้าง route หลังรู้ที่อยู่ของเซิร์ฟเวอร์ (สำหรับข้อมูลที่ลิงก์กลับมาหาตัวเอง)
+pub fn serve_with(make: impl FnOnce(&str) -> HashMap<String, Route>) -> TestServer {
     let server = tiny_http::Server::http("127.0.0.1:0").expect("bind");
     let port = server.server_addr().to_ip().unwrap().port();
+    let routes = make(&format!("http://127.0.0.1:{port}"));
     let gets = Arc::new(AtomicUsize::new(0));
     let heads = Arc::new(AtomicUsize::new(0));
     let (g, h) = (gets.clone(), heads.clone());

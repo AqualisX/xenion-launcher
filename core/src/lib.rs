@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod error;
 pub mod exit;
+pub mod fabric;
 pub mod guard;
 pub mod jre;
 pub mod launch;

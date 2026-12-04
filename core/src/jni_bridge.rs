@@ -123,6 +123,35 @@ pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_downloadGame(
     to_jstring(&env, &out)
 }
 
+/// ติดตั้ง Fabric ให้เวอร์ชัน vanilla ที่ติดตั้งแล้ว คืน "OK:<fabric id>" หรือ "ERR:<ข้อความ>"
+#[no_mangle]
+pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_installFabric(
+    mut env: JNIEnv,
+    _class: JClass,
+    game_version: JString,
+    game_dir: JString,
+    free_mb: jlong,
+    status_file: JString,
+) -> jstring {
+    let gv = read_string(&mut env, &game_version);
+    let dir = read_string(&mut env, &game_dir);
+    let status_path = read_string(&mut env, &status_file);
+    let out = run_guarded(AssertUnwindSafe(|| {
+        let write_status = status_writer(status_path);
+        write_status("Asking Fabric for the newest loader…");
+        let r = crate::fabric::install_fabric(&gv, Path::new(&dir), free_mb.max(0) as u64, &|p: Progress| {
+            if let (Phase::Downloading, Some(t)) = (p.phase, p.total_bytes) {
+                write_status(&format!("Downloading Fabric files {}/{}", p.done_bytes, t));
+            }
+        });
+        match r {
+            Ok(id) => { write_status("Fabric ready"); format!("OK:{id}") }
+            Err(e) => { let m = format!("{e}"); write_status(&m); format!("ERR:{m}") }
+        }
+    }));
+    to_jstring(&env, &out)
+}
+
 /// แปลงผลการจบของเกมเป็นข้อความไทย; exit_code = Int.MIN_VALUE หมายถึง "ไม่มีรหัส" (process หายไป)
 #[no_mangle]
 pub extern "system" fn Java_com_xenoorigin_xenion_core_XenionCore_exitMessage(

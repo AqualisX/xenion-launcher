@@ -110,6 +110,44 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** ติดตั้ง Fabric ให้ vanilla `id` ที่ติดตั้งแล้ว (แถวของ id นั้นแสดงความคืบหน้า) แล้วเลือกเวอร์ชัน Fabric ให้เลย */
+    fun installFabric(id: String) {
+        if (installingId != null || !isInstalled(id)) return
+        installingId = fabricKey(id)
+        statusFile.delete()
+        progress = InstallProgress("Starting…", null)
+        val poll = viewModelScope.launch {
+            while (isActive) {
+                val text = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
+                ProgressParser.parse(text)?.let { progress = it }
+                delay(300)
+            }
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val free = StatFs(files.path).availableBytes / 1_000_000
+                val r = XenionCore.installFabric(id, gameDir.absolutePath, free, statusFile.absolutePath)
+                if (!r.startsWith("OK:")) return@withContext r
+                val fid = r.removePrefix("OK:")
+                InstalledVersions.markInstalled(gameDir, fid, InstalledVersions.javaFor(gameDir, id) ?: 21)
+                r
+            }
+            poll.cancel()
+            progress = null
+            installingId = null
+            installedRev++
+            profiles = scanProfiles()
+            if (result.startsWith("OK:")) {
+                val fid = result.removePrefix("OK:")
+                selectVersion(fid)
+                notice = "Fabric is installed for $id. Put mods in the Mods tab."
+            } else notice = result.removePrefix("ERR:")
+        }
+    }
+
+    fun fabricKey(id: String) = "fabric:$id"
+    fun fabricFor(id: String): String? { installedRev.let { }; return InstalledVersions.fabricFor(gameDir, id, javaOk) }
+
     /** ติดตั้ง Java ในรูปแบบที่เครื่องยนต์ใช้ (เธรดเบื้องหลัง); null = สำเร็จ, ไม่งั้นคือ "ERR:ข้อความ" */
     private fun installJavaFor(major: Int): String? = runCatching {
         if (!javaOk(major)) GameBridge.installJava(major) { statusFile.writeText(it) }
@@ -301,13 +339,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             isInstalled(id) -> InstallState.INSTALLED
             else -> InstallState.NOT_INSTALLED
         }
-        return Profile(id, id, "Vanilla", id, InstalledVersions.javaFor(gameDir, id) ?: 21, state)
+        return Profile(id, VersionLabel.title(id), VersionLabel.loader(id), id, InstalledVersions.javaFor(gameDir, id) ?: 21, state)
     }
     val installing: Boolean get() = profiles.any { it.state == InstallState.INSTALLING }
 
     private fun scanProfiles() = listOf(
         Profile("vanilla-1.21.11", "1.21.11", "Vanilla", M1_VERSION, 21, ProfileScanner.vanillaState(gameDir, M1_VERSION, 21, javaOk)),
-        Profile("fabric-1.21.11", "1.21.11 Fabric", "Fabric", M1_VERSION, 21, InstallState.UNAVAILABLE),
+        InstalledVersions.fabricFor(gameDir, M1_VERSION, javaOk).let { f ->
+            Profile("fabric-1.21.11", "1.21.11 Fabric", "Fabric", f ?: M1_VERSION, 21, if (f != null) InstallState.INSTALLED else InstallState.NOT_INSTALLED)
+        },
     )
 
     private fun setState(id: String, s: InstallState) {

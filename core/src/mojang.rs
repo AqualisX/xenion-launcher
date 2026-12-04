@@ -179,11 +179,11 @@ pub fn required_java_major(v: &VersionJson) -> u32 {
 
 // ---------------- เครือข่าย + ตรวจ SHA-1 ----------------
 
-fn net<E: std::fmt::Display>(e: E) -> CoreError {
+pub(crate) fn net<E: std::fmt::Display>(e: E) -> CoreError {
     CoreError::Network(e.to_string())
 }
 
-fn client() -> Result<reqwest::blocking::Client, CoreError> {
+pub(crate) fn client() -> Result<reqwest::blocking::Client, CoreError> {
     reqwest::blocking::Client::builder()
         .connect_timeout(std::time::Duration::from_secs(20))
         .timeout(std::time::Duration::from_secs(300))
@@ -209,7 +209,7 @@ fn sha1_file(path: &Path) -> std::io::Result<String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn get_bytes(c: &reqwest::blocking::Client, url: &str) -> Result<Vec<u8>, CoreError> {
+pub(crate) fn get_bytes(c: &reqwest::blocking::Client, url: &str) -> Result<Vec<u8>, CoreError> {
     let resp = c.get(url).send().map_err(net)?;
     if !resp.status().is_success() {
         return Err(CoreError::Network(format!("HTTP {} จาก {url}", resp.status())));
@@ -295,11 +295,11 @@ pub fn save_version_json(game_dir: &Path, id: &str, body: &[u8]) -> Result<PathB
 
 // ---------------- ดาวน์โหลดเกม ----------------
 
-struct Job {
-    url: String,
-    sha1: String,
-    dest: PathBuf,
-    size: u64,
+pub(crate) struct Job {
+    pub(crate) url: String,
+    pub(crate) sha1: String,
+    pub(crate) dest: PathBuf,
+    pub(crate) size: u64,
 }
 
 /// ลองใหม่เมื่อเครือข่ายสะดุดหรือไฟล์เสียระหว่างทาง (สูงสุด 3 ครั้ง, หน่วงเวลาเพิ่มขึ้น)
@@ -358,7 +358,7 @@ fn fetch_job(c: &reqwest::blocking::Client, job: &Job) -> Result<(), CoreError> 
     Ok(())
 }
 
-fn run_jobs(c: &reqwest::blocking::Client, jobs: Vec<Job>, on_progress: &(dyn Fn(Progress) + Sync)) -> Result<(), CoreError> {
+pub(crate) fn run_jobs(c: &reqwest::blocking::Client, jobs: Vec<Job>, on_progress: &(dyn Fn(Progress) + Sync)) -> Result<(), CoreError> {
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let failed = AtomicBool::new(false);
@@ -492,7 +492,7 @@ pub fn download_game_with(
 }
 
 /// ไฟล์ปลายทางมีอยู่และขนาดตรงกับที่ระบุ (ตรวจแบบเร็ว; การเทียบ sha1 จริงทำใน fetch_job)
-fn is_present(j: &Job) -> bool {
+pub(crate) fn is_present(j: &Job) -> bool {
     fs::metadata(&j.dest).map(|m| m.is_file() && (j.size == 0 || m.len() == j.size)).unwrap_or(false)
 }
 

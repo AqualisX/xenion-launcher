@@ -94,9 +94,7 @@ fun XenionApp(vm: LauncherViewModel) {
                 Tab.HOME -> HomeScreen(vm, haze)
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
-                Tab.MODS -> Page(haze, "mods") {
-                    BasicText("Install Fabric and Forge mods inside the app — coming with the mods update.", style = Type.Body)
-                }
+                Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }
                 Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
             }
         }

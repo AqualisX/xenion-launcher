@@ -78,8 +78,19 @@ object InstalledVersions {
     fun isInstalled(gameDir: File, id: String, javaOk: (Int) -> Boolean): Boolean {
         val j = javaFor(gameDir, id) ?: return false
         // เครื่องยนต์เปิดเกมจาก versions/<id>/<id>.json จึงต้องมีไฟล์นี้ด้วย
-        return File(gameDir, "versions/$id/$id.json").isFile && javaOk(j)
+        val json = File(gameDir, "versions/$id/$id.json")
+        if (!json.isFile || !javaOk(j)) return false
+        // เวอร์ชันม็อด (Fabric) สืบทอดจากเวอร์ชัน vanilla: ตัวแม่ต้องติดตั้งอยู่ด้วย
+        val parent = parentOf(json.readText()) ?: return true
+        return parent != id && isInstalled(gameDir, parent, javaOk)
     }
+
+    private val INHERITS = Regex(""""inheritsFrom"\s*:\s*"([^"]+)"""")
+    fun parentOf(json: String): String? = INHERITS.find(json)?.groupValues?.get(1)
+
+    /** เวอร์ชัน Fabric ที่ติดตั้งไว้ให้ vanilla `id` (ตัวใหม่สุดตามชื่อ) หรือ null */
+    fun fabricFor(gameDir: File, id: String, javaOk: (Int) -> Boolean): String? =
+        list(gameDir, javaOk).filter { VersionLabel.isFabric(it) && VersionLabel.gameVersion(it) == id }.maxOrNull()
 
     fun list(gameDir: File, javaOk: (Int) -> Boolean): List<String> =
         File(gameDir, "versions").listFiles()?.map { it.name }?.filter { isInstalled(gameDir, it, javaOk) }?.sorted() ?: emptyList()
@@ -101,5 +112,45 @@ class ObservableKeyValue(private val backing: KeyValue) : KeyValue {
     override fun put(key: String, value: String) {
         backing.put(key, value)
         cache[key] = value
+    }
+}
+
+/** ชื่อที่คนอ่านเข้าใจสำหรับ id ของเวอร์ชัน เช่น fabric-loader-0.20.1-1.21.11 → "1.21.11 Fabric" */
+object VersionLabel {
+    private val FABRIC = Regex("""^fabric-loader-([^-]+)-(.+)$""")
+    fun isFabric(id: String) = FABRIC.matches(id)
+    fun gameVersion(id: String): String = FABRIC.find(id)?.groupValues?.get(2) ?: id
+    fun loaderVersion(id: String): String? = FABRIC.find(id)?.groupValues?.get(1)
+    fun loader(id: String) = if (isFabric(id)) "Fabric" else "Vanilla"
+    fun title(id: String) = if (isFabric(id)) "${gameVersion(id)} Fabric" else id
+}
+
+/** ม็อดในโฟลเดอร์ mods: ปิดม็อด = เปลี่ยนชื่อเป็น .jar.disabled (Fabric โหลดเฉพาะ .jar) */
+data class ModFile(val file: File) {
+    val enabled get() = file.name.endsWith(".jar")
+    val name get() = file.name.removeSuffix(".disabled").removeSuffix(".jar")
+}
+
+object Mods {
+    fun dir(gameDir: File) = File(gameDir, "mods")
+
+    fun list(gameDir: File): List<ModFile> =
+        dir(gameDir).listFiles()?.filter { it.isFile && (it.name.endsWith(".jar") || it.name.endsWith(".jar.disabled")) }
+            ?.map { ModFile(it) }?.sortedBy { it.name.lowercase() } ?: emptyList()
+
+    /** คืนไฟล์ใหม่หลังสลับ หรือ null ถ้าเปลี่ยนชื่อไม่ได้ (เช่น มีไฟล์ชื่อนั้นอยู่แล้ว) */
+    fun setEnabled(m: ModFile, on: Boolean): File? {
+        if (m.enabled == on) return m.file
+        val target = File(m.file.parentFile, if (on) m.file.name.removeSuffix(".disabled") else m.file.name + ".disabled")
+        if (target.exists()) return null
+        return if (m.file.renameTo(target)) target else null
+    }
+
+    /** ชื่อไฟล์ที่ปลอดภัยสำหรับม็อดที่ผู้ใช้เลือกมา: ต้องเป็น .jar และไม่มีตัวคั่นพาธ */
+    fun safeName(display: String?): String? {
+        val n = display?.substringAfterLast('/')?.trim() ?: return null
+        if (!n.endsWith(".jar", ignoreCase = true) || n.length <= 4 || n.startsWith(".")) return null
+        if (n.any { it == '\\' || it == '\u0000' }) return null
+        return n
     }
 }

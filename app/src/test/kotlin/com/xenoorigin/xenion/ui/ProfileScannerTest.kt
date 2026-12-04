@@ -34,3 +34,18 @@ class ProfileScannerTest {
         assertEquals(InstallState.NOT_INSTALLED, ProfileScanner.vanillaState(tmp.root, "1.21.11", 21, noJava))
     }
 }
+
+class LogTailTest {
+    @Test fun keepsOnlyTheLastLines() {
+        val text = (1..10).joinToString("\n") { "line $it" }
+        assertEquals("line 9\nline 10", LogTail.last(text, 2))
+    }
+
+    @Test fun shortLogIsUnchanged() {
+        assertEquals("a\nb", LogTail.last("a\nb\n", 50))
+    }
+
+    @Test fun emptyLogSaysSo() {
+        assertEquals("", LogTail.last("", 5))
+    }
+}

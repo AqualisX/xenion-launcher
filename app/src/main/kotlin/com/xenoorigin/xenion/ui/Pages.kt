@@ -67,7 +67,7 @@ fun SettingsPage(vm: LauncherViewModel) {
         Chips(TAB_NAMES.values.toList(), TAB_NAMES.getValue(tab), { n -> tab = TAB_NAMES.entries.first { it.value == n }.key },
             Modifier.horizontalScroll(rememberScrollState()))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (tab == Tab2.GAME) { UpdateRow(vm); Divider() }
+            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); GameLogRow(); Divider() }
             Setting.all.filter { it.tab == tab }.forEach { s ->
                 SettingRow(vm, s, totalRamMb)
                 Divider()
@@ -112,6 +112,44 @@ private fun UpdateRow(vm: LauncherViewModel) {
                 .pressable(!vm.updateBusy) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }.padding(horizontal = 18.dp),
             contentAlignment = Alignment.Center,
         ) { BasicText(if (u != null) "Update" else "Check now", style = Type.Body.copy(color = if (u != null) Xc.Ground else Xc.Text)) }
+    }
+}
+
+/** log ของการเล่นครั้งล่าสุด: ดูท้ายไฟล์ คัดลอก หรือแชร์เป็นข้อความ (ไม่ต้องเข้าโฟลเดอร์ Android/data) */
+@Composable
+private fun GameLogRow() {
+    val ctx = LocalContext.current
+    val file = remember { java.io.File(ctx.getExternalFilesDir(null), "latestlog.txt") }
+    var text by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }
+    }
+    val log = text
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                BasicText("Last game log", style = Type.Body.copy(fontSize = 15.sp))
+                BasicText(status.ifEmpty { if (log == null) "No log yet. It appears after you play once." else "Send this to whoever helps you fix a crash." }, style = Type.Small)
+            }
+            if (log != null) {
+                val tail = LogTail.last(log, 400)
+                Box(Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.1f))
+                    .pressable {
+                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("latestlog.txt", tail))
+                        status = "Copied the last ${tail.lines().size} lines."
+                    }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) { BasicText("Copy", style = Type.Body) }
+                Box(Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.1f))
+                    .pressable {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "Xenion latestlog.txt")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, tail)
+                        ctx.startActivity(android.content.Intent.createChooser(send, "Share game log"))
+                    }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) { BasicText("Share", style = Type.Body) }
+            }
+        }
+        if (log != null) BasicText(LogTail.last(log, 14), style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted))
     }
 }
 

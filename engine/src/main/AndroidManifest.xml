@@ -46,6 +46,18 @@
             android:theme="@style/AppTheme"
             android:exported="false" />
 
+        <!-- Lets the engine share latestlog.txt and lets file managers open the game folder. -->
+        <provider
+            android:name=".scoped.FolderProvider"
+            android:authorities="@string/storageProviderAuthorities"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
         <service android:name=".services.ProgressService"
             android:foregroundServiceType="dataSync" />
         <service android:name=".services.GameService" android:process=":game"

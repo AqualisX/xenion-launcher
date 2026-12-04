@@ -39,3 +39,8 @@ object HomeRules {
     fun playEnabled(state: InstallState) = state == InstallState.INSTALLED
     fun playLabel(state: InstallState) = if (playEnabled(state)) "Play" else "Install a version to play"
 }
+
+/** ส่วนท้ายของ log เกม (error ส่วนใหญ่อยู่ท้ายไฟล์) */
+object LogTail {
+    fun last(text: String, lines: Int): String = text.trimEnd('\n').lines().takeLast(lines).joinToString("\n").trim('\n')
+}

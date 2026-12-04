@@ -15,6 +15,7 @@ import javax.microedition.khronos.opengles.GL10
 class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var yaw = 25f
     @Volatile var pitch = 8f
+    @Volatile var reducedMotion = false
     @Volatile private var pendingSkin: Bitmap? = null
     @Volatile private var waveStart: Double? = null
 
@@ -47,13 +48,13 @@ class SkinRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true; wave(); lastAutoWave = now() }
+        pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true; if (MotionPolicy.autoWaveAllowed(reducedMotion)) wave(); lastAutoWave = now() }
         if (!hasSkin) return
         val t = now()
-        if (t - lastAutoWave > 12.0) { wave(); lastAutoWave = t }
+        if (MotionPolicy.autoWaveAllowed(reducedMotion) && t - lastAutoWave > 12.0) { wave(); lastAutoWave = t }
         val ws = waveStart
         if (ws != null && t - ws > Pose.WAVE_SECONDS) lastAutoWave = maxOf(lastAutoWave, ws)
-        val pose = Pose.at(t, ws)
+        val pose = Pose.at(t, ws, reducedMotion)
         val global = viewMatrix(aspect, yaw, pitch)
 
         GLES20.glUseProgram(program)

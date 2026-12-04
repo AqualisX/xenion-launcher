@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -128,48 +129,16 @@ private fun HomeScreen(vm: LauncherViewModel) {
                     GlyphIcon(Glyph.RIGHT, Xc.Text, Modifier.size(18.dp))
                 }
             }
-            if (p.state == InstallState.INSTALLED) {
-                Box(Modifier.height(4.dp))
-                Box(
-                    Modifier.fillMaxWidth().height(56.dp)
-                        .clip(RoundedCornerShape(6.dp, 6.dp, 28.dp, 28.dp)).background(Xc.Text).clickable { vm.play() },
-                    contentAlignment = Alignment.Center,
-                ) { BasicText("Play", style = Type.Body.copy(fontSize = 17.sp, color = Xc.Ground)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileRow(vm: LauncherViewModel, p: Profile) {
-    val selected = p.id == vm.selectedId
-    Column(
-        Modifier.fillMaxWidth().background(if (selected) Xc.theme.sel else Color.Transparent)
-            .clickable { vm.selectedId = p.id }.padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                BasicText(p.title, style = Type.Body)
-                BasicText(
-                    when (p.state) {
-                        InstallState.INSTALLED -> "${p.loader} · ready"
-                        InstallState.INSTALLING -> "${p.loader} · installing…"
-                        InstallState.NOT_INSTALLED -> "${p.loader} · not installed"
-                        InstallState.UNAVAILABLE -> "Coming with mods"
-                    }, style = Type.Small,
-                )
-            }
-            when (p.state) {
-                InstallState.NOT_INSTALLED -> BasicText("INSTALL", style = Type.Label.copy(color = Xc.theme.link),
-                    modifier = Modifier.clickable(enabled = !vm.installing) { vm.install(p) }.padding(8.dp))
-                InstallState.INSTALLED -> if (selected) BasicText("SELECTED", style = Type.Small)
-                else -> {}
-            }
-        }
-        if (p.state == InstallState.INSTALLING) {
-            Box(Modifier.height(6.dp))
-            PixelProgress(vm.progress?.fraction, Modifier.fillMaxWidth())
-            BasicText(vm.progress?.label ?: "Starting…", style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // จองที่ปุ่ม Play ไว้เสมอ หน้าจะได้ไม่กระโดดตอนติดตั้งเสร็จ
+            Box(Modifier.height(4.dp))
+            val enabled = HomeRules.playEnabled(p.state)
+            Box(
+                Modifier.fillMaxWidth().height(56.dp)
+                    .clip(RoundedCornerShape(6.dp, 6.dp, 28.dp, 28.dp))
+                    .background(if (enabled) Xc.Text else Color(0xFF2A2A2A))
+                    .clickable(enabled = enabled) { vm.play() },
+                contentAlignment = Alignment.Center,
+            ) { BasicText(HomeRules.playLabel(p.state), style = Type.Body.copy(fontSize = 17.sp, color = if (enabled) Xc.Ground else Xc.Muted)) }
         }
     }
 }
@@ -205,13 +174,13 @@ private fun ProfileCard(vm: LauncherViewModel, p: Profile) {
                     )
                 }
                 when (p.state) {
-                    InstallState.INSTALLED -> ChunkyButton(Xc.Green, Xc.GreenLip, { vm.selectedId = p.id; vm.play(p) }, Modifier.size(84.dp, 44.dp), lipDepth = 3.dp) {
+                    InstallState.INSTALLED -> ChunkyButton(Xc.Green, Xc.GreenLip, { vm.selectedId = p.id; vm.play(p) }, Modifier.size(88.dp, 48.dp), lipDepth = 3.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(14.dp)); Box(Modifier.width(4.dp))
                             BasicText("PLAY", style = Type.Label.copy(color = Color.White))
                         }
                     }
-                    InstallState.NOT_INSTALLED -> ChunkyButton(Xc.CardLine, Color(0xFF1F1D1A), { vm.install(p) }, Modifier.size(92.dp, 44.dp), lipDepth = 3.dp, enabled = !vm.installing) {
+                    InstallState.NOT_INSTALLED -> ChunkyButton(Xc.CardLine, Color(0xFF1F1D1A), { vm.install(p) }, Modifier.size(96.dp, 48.dp), lipDepth = 3.dp, enabled = !vm.installing) {
                         BasicText("INSTALL", style = Type.Label)
                     }
                     InstallState.INSTALLING -> Box(Modifier.size(92.dp, 44.dp), contentAlignment = Alignment.Center) {

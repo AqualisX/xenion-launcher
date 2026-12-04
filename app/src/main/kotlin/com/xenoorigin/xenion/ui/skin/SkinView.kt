@@ -35,6 +35,9 @@ fun SkinView(modifier: Modifier = Modifier) {
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        renderer.reducedMotion = MotionPolicy.reduced(
+            android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f),
+        )
         val bmp = withContext(Dispatchers.IO) { SkinRepository.steve(context) }
         if (bmp != null) { renderer.setSkin(bmp); loaded = true }
     }

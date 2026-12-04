@@ -34,3 +34,8 @@ object ProfileScanner {
         return if (jar.isFile && java.isFile) InstallState.INSTALLED else InstallState.NOT_INSTALLED
     }
 }
+
+object HomeRules {
+    fun playEnabled(state: InstallState) = state == InstallState.INSTALLED
+    fun playLabel(state: InstallState) = if (playEnabled(state)) "Play" else "Install a version to play"
+}

@@ -20,7 +20,7 @@ enum class XTheme(
     val face: Color, val lip: Color, val ink: Color, val sub: Color, val logo: Color,
 ) {
     PLAIN("Plain", R.drawable.scene_muted, Color(0xFF1E1E1E), Color(0x00000000), Color(0xFFEDEDED), Color(0xFFBDBDBD),
-        Color(0xFF333333), Color(0xFF2B2B2B), Color(0xFFEDEDED), Color(0xFF9E9E9E), Color(0xFF3A3A3A), Color(0xFFEDEDED),
+        Color(0xFF333333), Color(0xFF2B2B2B), Color(0xFFEDEDED), Color(0xFFB4B4B4), Color(0xFF3A3A3A), Color(0xFFEDEDED),
         Color(0xFFEDEDED), Color(0xFFBDBDBD), Color(0xFF1E1E1E), Color(0xFF5A5A5A), Color(0xFFEDEDED)),
     MONO("Mono", R.drawable.scene_mono, Color(0xFF0B0B0D), Color(0x990A0A0C), Color.White, Color(0xFF7A7C82),
         Color(0xE60E0E10), Color(0xFF26272B), Color(0xFFF2F2F2), Color(0xFF8A8C92), Color(0xFF1C1D21), Color.White,
@@ -60,5 +60,5 @@ object Type {
     val Title get() = TextStyle(fontFamily = PixelFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = Xc.Text)
     val Label get() = TextStyle(fontFamily = PixelFont, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 0.6.sp, color = Xc.Text)
     val Body get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Xc.Text)
-    val Small get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.Medium, fontSize = 11.sp, color = Xc.Muted)
+    val Small get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = Xc.Muted)
 }

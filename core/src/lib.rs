@@ -2,6 +2,7 @@
 
 pub mod error;
 pub mod jre;
+pub mod memory;
 mod jni_bridge;
 
 pub use error::CoreError;

@@ -2,11 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- PojavApplication sets up the game engine's folders and crash reports in every process.
+    <!-- XenionApplication (the engine's PojavApplication) sets up the game engine's folders and crash reports in every process.
          allowNativeHeapPointerTagging=false: the Java VM drops the top byte of native pointers,
          which Android's tagged pointers treat as fatal (signal 6, "Pointer tag ... was truncated"). -->
     <application
-        android:name="net.kdt.pojavlaunch.PojavApplication"
+        android:name=".XenionApplication"
         android:allowNativeHeapPointerTagging="false"
         android:isGame="true"
         android:appCategory="game"

@@ -12,8 +12,8 @@ android {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 24
         targetSdk = 34
-        versionCode = 6
-        versionName = "0.5.1-polish"
+        versionCode = 7
+        versionName = "0.6.0-glass"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -39,6 +39,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("dev.chrisbanes.haze:haze:1.0.2")
     testImplementation("junit:junit:4.13.2")
 }
 

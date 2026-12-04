@@ -19,7 +19,7 @@ enum class XTheme(
     val text: Color, val muted: Color, val sel: Color, val link: Color,
     val face: Color, val lip: Color, val ink: Color, val sub: Color, val logo: Color,
 ) {
-    PLAIN("Plain", R.drawable.scene_muted, Color(0xFF1E1E1E), Color(0x00000000), Color(0xFFEDEDED), Color(0xFFBDBDBD),
+    PLAIN("Plain", R.drawable.scene_muted, Color(0xFF07080C), Color(0x00000000), Color(0xFFEDEDED), Color(0xFFBDBDBD),
         Color(0xFF333333), Color(0xFF2B2B2B), Color(0xFFEDEDED), Color(0xFFB4B4B4), Color(0xFF3A3A3A), Color(0xFFEDEDED),
         Color(0xFFEDEDED), Color(0xFFBDBDBD), Color(0xFF1E1E1E), Color(0xFF5A5A5A), Color(0xFFEDEDED)),
     MONO("Mono", R.drawable.scene_mono, Color(0xFF0B0B0D), Color(0x990A0A0C), Color.White, Color(0xFF7A7C82),
@@ -48,9 +48,12 @@ object Xc {
     val Green get() = theme.face
     val GreenLip get() = theme.lip
     val Shade = Color(0xFF2B2B33)
+    val AsciiInk = Color(0x8C9DB0CC)
+    val Accent = Color(0xFF8DB7FF)
 }
 
 val PixelFont = FontFamily(Font(R.font.pixelify_sans_bold, FontWeight.Bold))
+val MonoFont = FontFamily(Font(R.font.jetbrains_mono_medium, FontWeight.Medium))
 val BodyFont = FontFamily(
     Font(R.font.inter_medium, FontWeight.Medium),
     Font(R.font.inter_semibold, FontWeight.SemiBold),
@@ -60,5 +63,6 @@ object Type {
     val Title get() = TextStyle(fontFamily = PixelFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = Xc.Text)
     val Label get() = TextStyle(fontFamily = PixelFont, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 0.6.sp, color = Xc.Text)
     val Body get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Xc.Text)
+    val Mono get() = TextStyle(fontFamily = MonoFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Xc.Text)
     val Small get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = Xc.Muted)
 }

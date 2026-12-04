@@ -3,18 +3,30 @@ package com.xenoorigin.xenion.ui
 import android.app.ActivityManager
 import android.content.Context
 import android.os.StatFs
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,64 +36,86 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.imageResource
+import com.xenoorigin.xenion.R
 import com.xenoorigin.xenion.core.XenionCore
+import com.xenoorigin.xenion.ui.ascii.AsciiBackground
+import com.xenoorigin.xenion.ui.skin.MotionPolicy
+import com.xenoorigin.xenion.ui.skin.SkinView
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.delay
+
+private val Ease = tween<Float>(320, easing = FastOutSlowInEasing)
 
 @Composable
 fun XenionApp(vm: LauncherViewModel) {
-    Column(Modifier.fillMaxSize().background(Xc.Ground)) {
-        TopBar(vm)
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
-            when (vm.tab) {
-                Tab.HOME -> HomeScreen(vm)
-                Tab.PROFILES -> ProfilesScreen(vm)
-                Tab.MODS -> InfoScreen("Mods", "Install Fabric and Forge mods right inside the app.", "Coming with the mods update.")
-                Tab.SKINS -> InfoScreen("Accounts", "Sign in with your Microsoft account to play and to see your skin.", "Coming with Microsoft sign-in.")
-                Tab.SETTINGS -> SettingsScreen()
+    val context = LocalContext.current
+    val reduced = remember {
+        MotionPolicy.reduced(
+            android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f),
+        )
+    }
+    val haze = remember { HazeState() }
+    Box(Modifier.fillMaxSize().background(Xc.Ground)) {
+        // ชั้นหลัง: โลก ASCII (กระจกจะเบลอชั้นนี้)
+        Box(Modifier.fillMaxSize().haze(haze)) {
+            AsciiBackground(Modifier.fillMaxSize(), reduced)
+        }
+        AnimatedContent(
+            targetState = vm.tab,
+            transitionSpec = {
+                (fadeIn(tween(260)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 14 })
+                    .togetherWith(fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it / 20 })
+            },
+            label = "tab",
+        ) { tab ->
+            when (tab) {
+                Tab.HOME -> HomeScreen(vm, haze)
+                Tab.PROFILES -> Page(haze, "versions") { ProfilesScreen(vm, haze) }
+                Tab.SKINS -> Page(haze, "accounts") {
+                    InfoBlock("Sign in with your Microsoft account to play online and wear your own skin.", "Coming with Microsoft sign-in.")
+                }
+                Tab.MODS -> Page(haze, "mods") { InfoBlock("Install Fabric and Forge mods inside the app.", "Coming with the mods update.") }
+                Tab.SETTINGS -> Page(haze, "settings") { SettingsScreen() }
             }
         }
+        TopBar(vm, haze)
+        NoticeBar(vm, haze)
     }
-    NoticeBar(vm)
 }
 
 @Composable
-private fun TopIcon(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.size(52.dp).clip(RoundedCornerShape(26.dp))
-            .background(if (selected) Color(0xFF2E2E2E) else Color.Transparent)
-            .semantics { contentDescription = label }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { GlyphIcon(glyph, Xc.Text, Modifier.size(26.dp)) }
-}
-
-@Composable
-private fun TopBar(vm: LauncherViewModel) {
-    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun TopBar(vm: LauncherViewModel, haze: HazeState) {
+    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).clickable { vm.tab = Tab.HOME }.padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.glass(haze, 22.dp).pressable(role = androidx.compose.ui.semantics.Role.Tab) { vm.tab = Tab.HOME }
+                .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.graphics.ImageBitmap.imageResource(com.xenoorigin.xenion.R.mipmap.ic_launcher), null,
-                Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
-            )
-            BasicText("Xenion", style = Type.Body.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
+            Image(ImageBitmap.imageResource(R.drawable.logo_mark), null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)), filterQuality = FilterQuality.Medium)
+            BasicText("xenion", style = Type.Mono.copy(fontSize = 17.sp, letterSpacing = 1.sp))
         }
         Box(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TopIcon(Glyph.FOLDER, "Game folder", false) { vm.notice = "Game files live in the app's private storage for now." }
+        Row(Modifier.glass(haze, 26.dp).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            TopIcon(Glyph.FOLDER, "Game folder", false) { vm.notice = "Game files are kept in the app's private storage." }
             TopIcon(Glyph.ACCOUNTS, "Accounts", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
             TopIcon(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
             TopIcon(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
@@ -90,142 +124,177 @@ private fun TopBar(vm: LauncherViewModel) {
 }
 
 @Composable
-private fun PillCard(onClick: () -> Unit, top: Boolean, bottom: Boolean, content: @Composable () -> Unit) {
-    val big = 28.dp; val small = 6.dp
+private fun TopIcon(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateFloatAsState(if (selected) 0.16f else 0f, Ease, label = "sel")
     Box(
-        Modifier.fillMaxWidth().height(64.dp)
-            .clip(RoundedCornerShape(if (top) big else small, if (top) big else small, if (bottom) big else small, if (bottom) big else small))
-            .background(Color(0xFF353535)).clickable(onClick = onClick).padding(horizontal = 22.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) { content() }
+        Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = bg))
+            .semantics { contentDescription = label }.pressable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(glyph, Xc.Text, Modifier.size(22.dp)) }
 }
 
+/** หน้าย่อย: กระจกใหญ่ใต้แถบบน หัวข้อเป็นตัว monospace แบบ ~/ชื่อหน้า */
 @Composable
-private fun HomeScreen(vm: LauncherViewModel) {
-    Row(Modifier.fillMaxSize().padding(bottom = 18.dp)) {
-        Box(Modifier.weight(1f))
-        Column(Modifier.width(290.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            com.xenoorigin.xenion.ui.skin.SkinView(Modifier.weight(1f).fillMaxWidth())
-            Box(Modifier.height(10.dp))
-            val p = vm.selected
-            PillCard({ vm.notice = "Microsoft sign-in arrives in the next milestone." }, top = true, bottom = false) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    GlyphIcon(Glyph.PLUS, Xc.Text, Modifier.size(26.dp))
-                    BasicText("Add Account", style = Type.Body.copy(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
-                }
-            }
-            Box(Modifier.height(4.dp))
-            PillCard({ vm.tab = Tab.PROFILES }, top = false, bottom = p.state != InstallState.INSTALLED) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(
-                        when (p.state) {
-                            InstallState.INSTALLED -> "${p.title} · ${p.loader}"
-                            InstallState.INSTALLING -> "Installing ${p.title}…"
-                            else -> "No installed versions"
-                        },
-                        style = Type.Body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
-                        modifier = Modifier.weight(1f),
-                    )
-                    GlyphIcon(Glyph.RIGHT, Xc.Text, Modifier.size(18.dp))
-                }
-            }
-            // จองที่ปุ่ม Play ไว้เสมอ หน้าจะได้ไม่กระโดดตอนติดตั้งเสร็จ
-            Box(Modifier.height(4.dp))
-            val enabled = HomeRules.playEnabled(p.state)
-            Box(
-                Modifier.fillMaxWidth().height(56.dp)
-                    .clip(RoundedCornerShape(6.dp, 6.dp, 28.dp, 28.dp))
-                    .background(if (enabled) Xc.Text else Color(0xFF2A2A2A))
-                    .clickable(enabled = enabled) { vm.play() },
-                contentAlignment = Alignment.Center,
-            ) { BasicText(HomeRules.playLabel(p.state), style = Type.Body.copy(fontSize = 17.sp, color = if (enabled) Xc.Ground else Xc.Muted)) }
+private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 76.dp, bottom = 14.dp)) {
+        Column(Modifier.fillMaxSize().glass(haze, 28.dp).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            BasicText("~/$name", style = Type.Mono.copy(fontSize = 15.sp, color = Xc.Accent))
+            content()
         }
     }
 }
 
 @Composable
-private fun AccountCard() {
-    XCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)).background(Xc.Shade))
-            Column(Modifier.weight(1f)) {
-                BasicText("No account", style = Type.Body)
-                BasicText("Sign-in arrives in the next milestone", style = Type.Small, maxLines = 2)
+private fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val panelW = 300.dp
+        // Steve ตัวใหญ่: สูงราว 70% ของจอ วางกลางพื้นที่ว่างระหว่างโลกกับแผง
+        val steveH = maxHeight * 0.72f
+        val steveW = steveH * 0.62f
+        val freeW = maxWidth - panelW - 14.dp
+        SkinView(
+            Modifier.align(Alignment.BottomStart)
+                .offset(x = freeW * 0.62f - steveW / 2, y = (-10).dp)
+                .size(steveW, steveH),
+        )
+        AnimatedVisibility(
+            visible = shown,
+            modifier = Modifier.align(Alignment.CenterEnd),
+            enter = fadeIn(tween(380)) + slideInHorizontally(tween(420, easing = FastOutSlowInEasing)) { it / 6 },
+        ) {
+            Column(
+                Modifier.padding(end = 14.dp, top = 76.dp, bottom = 14.dp).width(panelW).fillMaxHeight()
+                    .glass(haze, 28.dp).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AccountRow(vm)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+                VersionRow(vm)
+                Box(Modifier.weight(1f))
+                PlayButton(vm)
             }
         }
     }
 }
 
 @Composable
-private fun ProfileCard(vm: LauncherViewModel, p: Profile) {
-    XCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+private fun AccountRow(vm: LauncherViewModel) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .pressable { vm.notice = "Microsoft sign-in arrives in the next milestone." }.padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+            GlyphIcon(Glyph.PLUS, Xc.Text, Modifier.size(18.dp))
+        }
+        Column {
+            BasicText("Add account", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText("Microsoft sign-in", style = Type.Small)
+        }
+    }
+}
+
+@Composable
+private fun VersionRow(vm: LauncherViewModel) {
+    val p = vm.selected
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.06f))
+            .pressable { vm.tab = Tab.PROFILES }.padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText(p.title, style = Type.Mono.copy(fontSize = 16.sp))
+            BasicText(
+                when (p.state) {
+                    InstallState.INSTALLED -> "${p.loader} · ready"
+                    InstallState.INSTALLING -> "installing…"
+                    InstallState.NOT_INSTALLED -> "${p.loader} · not installed"
+                    InstallState.UNAVAILABLE -> "coming soon"
+                },
+                style = Type.Small,
+            )
+        }
+        GlyphIcon(Glyph.RIGHT, Xc.Muted, Modifier.size(16.dp))
+    }
+    if (p.state == InstallState.INSTALLING) {
+        val target = vm.progress?.fraction ?: 0f
+        val f by animateFloatAsState(target, tween(400), label = "progress")
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.1f))) {
+                Box(Modifier.fillMaxWidth(if (vm.progress?.fraction == null) 0.15f else f).fillMaxHeight().background(Xc.Accent))
+            }
+            BasicText(vm.progress?.label ?: "Starting…", style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun PlayButton(vm: LauncherViewModel) {
+    val p = vm.selected
+    val enabled = HomeRules.playEnabled(p.state)
+    val bgAlpha by animateFloatAsState(if (enabled) 1f else 0.14f, Ease, label = "play")
+    Box(
+        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(20.dp))
+            .background(Xc.Text.copy(alpha = bgAlpha))
+            .pressable(enabled) { vm.play() },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (enabled) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlyphIcon(Glyph.PLAY, Xc.Ground, Modifier.size(16.dp))
+                BasicText("Play", style = Type.Body.copy(fontSize = 18.sp, color = Xc.Ground))
+            }
+        } else {
+            BasicText(HomeRules.playLabel(p.state), style = Type.Body.copy(color = Xc.Muted))
+        }
+    }
+}
+
+@Composable
+private fun ProfilesScreen(vm: LauncherViewModel, haze: HazeState) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BasicText("Install a version, then tap it to use it on the home screen.", style = Type.Small)
+        vm.profiles.forEach { p ->
+            val sel = p.id == vm.selectedId
+            val a by animateFloatAsState(if (sel) 0.12f else 0.05f, Ease, label = "row")
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = a))
+                    .pressable { vm.selectedId = p.id }.padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
-                    BasicText(p.title, style = Type.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(p.title, style = Type.Mono.copy(fontSize = 16.sp))
                     BasicText(
                         when (p.state) {
                             InstallState.INSTALLED -> "${p.loader} · installed"
-                            InstallState.INSTALLING -> "${p.loader} · installing…"
+                            InstallState.INSTALLING -> vm.progress?.label ?: "installing…"
                             InstallState.NOT_INSTALLED -> "${p.loader} · not installed"
                             InstallState.UNAVAILABLE -> "${p.loader} · coming soon"
                         },
-                        style = Type.Small,
+                        style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 when (p.state) {
-                    InstallState.INSTALLED -> ChunkyButton(Xc.Green, Xc.GreenLip, { vm.selectedId = p.id; vm.play(p) }, Modifier.size(88.dp, 48.dp), lipDepth = 3.dp) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(14.dp)); Box(Modifier.width(4.dp))
-                            BasicText("PLAY", style = Type.Label.copy(color = Color.White))
-                        }
-                    }
-                    InstallState.NOT_INSTALLED -> ChunkyButton(Xc.CardLine, Color(0xFF1F1D1A), { vm.install(p) }, Modifier.size(96.dp, 48.dp), lipDepth = 3.dp, enabled = !vm.installing) {
-                        BasicText("INSTALL", style = Type.Label)
-                    }
-                    InstallState.INSTALLING -> Box(Modifier.size(92.dp, 44.dp), contentAlignment = Alignment.Center) {
-                        BasicText("…", style = Type.Label.copy(color = Xc.Orange))
-                    }
-                    InstallState.UNAVAILABLE -> Box(Modifier.size(92.dp, 44.dp), contentAlignment = Alignment.Center) {
-                        BasicText("SOON", style = Type.Label.copy(color = Xc.Muted))
-                    }
+                    InstallState.NOT_INSTALLED -> Box(
+                        Modifier.size(104.dp, 48.dp).clip(RoundedCornerShape(16.dp)).background(Xc.Text)
+                            .pressable(!vm.installing) { vm.install(p) },
+                        contentAlignment = Alignment.Center,
+                    ) { BasicText("Install", style = Type.Body.copy(color = Xc.Ground)) }
+                    InstallState.INSTALLED -> if (sel) BasicText("selected", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent), modifier = Modifier.padding(12.dp))
+                    else -> {}
                 }
             }
-            if (p.state == InstallState.INSTALLING) {
-                val pr = vm.progress
-                Box(Modifier.height(6.dp))
-                PixelProgress(pr?.fraction, Modifier.fillMaxWidth())
-                Box(Modifier.height(4.dp))
-                BasicText(pr?.label ?: "Starting…", style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
         }
     }
 }
 
 @Composable
-private fun ProfilesScreen(vm: LauncherViewModel) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Versions", style = Type.Body.copy(fontSize = 22.sp))
-        BasicText("Install a version, then tap it to use it on the home screen.", style = Type.Small)
-        vm.profiles.forEach { p ->
-            Box(
-                Modifier.fillMaxWidth().clickable { vm.selectedId = p.id }
-                    .then(if (p.id == vm.selectedId) Modifier.border(2.dp, Xc.Orange, RoundedCornerShape(10.dp)) else Modifier),
-            ) { ProfileCard(vm, p) }
-        }
-    }
-}
-
-@Composable
-private fun InfoScreen(title: String, body: String, status: String) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText(title, style = Type.Body.copy(fontSize = 22.sp))
-        XCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BasicText(body, style = Type.Body)
-                BasicText(status, style = Type.Small.copy(color = Xc.Orange))
-            }
-        }
+private fun InfoBlock(body: String, status: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicText(body, style = Type.Body.copy(fontSize = 15.sp))
+        BasicText(status, style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent))
     }
 }
 
@@ -235,33 +304,34 @@ private fun SettingsScreen() {
     val mem = ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
     val freeMb = StatFs(ctx.filesDir.path).availableBytes / 1_000_000
     val rows = listOf(
-        "App version" to (ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"),
-        "Core version" to XenionCore.coreVersion(),
-        "Device RAM" to "${mem.totalMem / 1_048_576} MB",
-        "Free storage" to "$freeMb MB",
-        "Fonts" to "Pixelify Sans, Inter (SIL Open Font License 1.1)",
+        "app" to (ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"),
+        "core" to XenionCore.coreVersion(),
+        "ram" to "${mem.totalMem / 1_048_576} MB",
+        "storage free" to "$freeMb MB",
+        "fonts" to "Inter, JetBrains Mono, Pixelify Sans (SIL OFL 1.1)",
     )
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Settings", style = Type.Body.copy(fontSize = 22.sp))
-        XCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                rows.forEach { (k, v) ->
-                    Row { BasicText(k, style = Type.Small, modifier = Modifier.width(140.dp)); BasicText(v, style = Type.Body) }
-                }
-            }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { (k, v) ->
+            Row { BasicText(k, style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Muted), modifier = Modifier.width(150.dp)); BasicText(v, style = Type.Body) }
         }
-        BasicText("Renderer, Java memory and controls settings arrive with the game engine.", style = Type.Small)
     }
 }
 
 @Composable
-private fun NoticeBar(vm: LauncherViewModel) {
-    val msg = vm.notice ?: return
-    LaunchedEffect(msg) { delay(4500); if (vm.notice == msg) vm.notice = null }
+private fun NoticeBar(vm: LauncherViewModel, haze: HazeState) {
+    val msg = vm.notice
+    var last by remember { mutableStateOf("") }
+    if (msg != null) last = msg
+    LaunchedEffect(msg) { if (msg != null) { delay(4000); if (vm.notice == msg) vm.notice = null } }
     Box(Modifier.fillMaxSize().padding(bottom = 18.dp), contentAlignment = Alignment.BottomCenter) {
-        Box(
-            Modifier.clip(RoundedCornerShape(8.dp)).background(Xc.Text).clickable { vm.notice = null }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) { BasicText(msg, style = Type.Body.copy(color = Xc.Ink)) }
+        AnimatedVisibility(
+            visible = msg != null,
+            enter = fadeIn(tween(200)) + scaleIn(tween(240), initialScale = 0.94f),
+            exit = fadeOut(tween(180)),
+        ) {
+            Box(Modifier.glass(haze, 18.dp).pressable { vm.notice = null }.padding(horizontal = 18.dp, vertical = 12.dp)) {
+                BasicText(last, style = Type.Body)
+            }
+        }
     }
 }

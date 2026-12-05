@@ -19,6 +19,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
     companion object {
         val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Stop the spinning Earth and Steve's idle movement.", false)
         val AsciiBackground = Toggle("ascii_bg", Tab2.APPEARANCE, "ASCII Earth", "Show the animated ASCII planet behind the glass.", true)
+        val UiSize = Choice("ui_size", Tab2.APPEARANCE, "Interface size", "Auto fits the app to your screen. Pick a size if text looks too big or small.", listOf("Auto", "Small", "Normal", "Large", "Huge"), "Auto")
         val BlurStrength = Slider("blur", Tab2.APPEARANCE, "Glass blur", "How strongly glass panels blur what is behind them.", 0, 40, 22, "dp", 2)
         val AutoUpdate = Toggle("auto_update", Tab2.GAME, "Check for updates on launch", "Look for a new Xenion build each time the app opens.", true)
         val KeepOpen = Toggle("keep_open", Tab2.GAME, "Keep launcher in memory", "Faster return after closing the game, uses more RAM.", false, live = false)
@@ -32,8 +33,20 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val JavaMemory = Slider("java_mb", Tab2.JAVA, "Memory for Minecraft", "RAM given to Java. Too much can get the app closed by Android.", 512, 4096, 1024, "MB", 64, live = false)
 
         val all: List<Setting> by lazy {
-            listOf(ReduceMotion, AsciiBackground, BlurStrength, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FpsLimit,
+            listOf(ReduceMotion, AsciiBackground, UiSize, BlurStrength, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FpsLimit,
                 ButtonSize, ButtonOpacity, LookSensitivity, Vibrate, JavaMemory)
+        }
+
+        /**
+         * ขนาด UI: Auto คิดจากความสูงจอ (แอปออกแบบให้พอดีจอแนวนอนสูง ~380dp)
+         * มือถือจอเตี้ยจะย่อลงนิด แท็บเล็ตจะขยายขึ้น
+         */
+        fun uiScale(choice: String, screenHeightDp: Int): Float = when (choice) {
+            "Small" -> 0.85f
+            "Normal" -> 1f
+            "Large" -> 1.15f
+            "Huge" -> 1.3f
+            else -> (screenHeightDp / 380f).coerceIn(0.82f, 1.35f)
         }
 
         /** ช่วงหน่วยความจำ Java ตามแรมเครื่อง: 512 MB ถึงครึ่งหนึ่งของแรม (ไม่เกิน 4096) */

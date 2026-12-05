@@ -13,6 +13,7 @@ import net.kdt.pojavlaunch.MainActivity
 import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.prefs.LauncherPreferences
 import org.lwjgl.glfw.CallbackBridge
+import net.kdt.pojavlaunch.R as EngineR
 
 /**
  * What the Xenion in-game panel can ask the engine's game screen to do. Public engine APIs are
@@ -125,7 +126,27 @@ class GameHost(val activity: MainActivity) {
             val l = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val s = it.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
             if (l >= 0 && s > 0) l * 100 / s else null
         }
-        return Stats.line(usedMb, mi.totalMem / 1_048_576, temp, level)
+        // Xenion Client (Fabric versions) writes the game's FPS here once a second while in a world
+        val fpsFile = java.io.File(Tools.DIR_GAME_NEW, "xenion/fps.txt")
+        val fps = if (System.currentTimeMillis() - fpsFile.lastModified() < 3000) Stats.fps(runCatching { fpsFile.readText() }.getOrNull()) else null
+        return Stats.line(usedMb, mi.totalMem / 1_048_576, temp, level, fps)
+    }
+
+    /**
+     * Lowest bottom edge (px, in the game screen) of the on-screen buttons in the top third that
+     * overlap the horizontal band [left, right]: the status bar sits below them, not on top.
+     */
+    fun buttonsBottomIn(left: Int, right: Int): Int {
+        val layout = activity.findViewById<android.view.ViewGroup>(EngineR.id.main_control_layout) ?: return 0
+        val limit = layout.height / 3
+        var bottom = 0
+        for (i in 0 until layout.childCount) {
+            val v = layout.getChildAt(i)
+            if (v.visibility != android.view.View.VISIBLE) continue
+            val l = v.x.toInt(); val t = v.y.toInt(); val r = l + v.width; val b = t + v.height
+            if (t < limit && r > left && l < right) bottom = maxOf(bottom, b)
+        }
+        return bottom
     }
 
     // ---------------------------------------------------------------- helpers

@@ -30,9 +30,16 @@ object Thermal {
 }
 
 object Stats {
-    fun line(usedMb: Long, totalMb: Long, batteryTempC: Float?, batteryPct: Int?): String = buildList {
+    fun line(usedMb: Long, totalMb: Long, batteryTempC: Float?, batteryPct: Int?, fps: String? = null): String = buildList {
+        fps?.let { add(it) }
         add(String.format(Locale.US, "RAM %.1f / %.1f GB", usedMb / 1024f, totalMb / 1024f))
         batteryTempC?.let { add(String.format(Locale.US, "%.0f°C", it)) }
         batteryPct?.let { add("$it%") }
     }.joinToString(" · ")
+
+    /** Xenion Client's "<fps> <low>" file → "57 FPS (low 36)"; null when missing or not numbers. */
+    fun fps(raw: String?): String? {
+        val p = raw?.trim()?.split(' ')?.mapNotNull { it.toIntOrNull() } ?: return null
+        return when (p.size) { 2 -> "${p[0]} FPS (low ${p[1]})"; 1 -> "${p[0]} FPS"; else -> null }
+    }
 }

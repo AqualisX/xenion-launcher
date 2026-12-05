@@ -1,0 +1,46 @@
+package com.xenoorigin.xenion.client;
+
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+
+/**
+ * Measures FPS while in a world and hands it to Xenion's status bar on the phone screen
+ * (the game's own corner is covered by the touch buttons). Once a second it writes
+ * "<fps> <lowest of the last 10 seconds>" to .minecraft/xenion/fps.txt.
+ */
+public final class FpsMeter {
+    private static final int SAMPLES = 10;
+    private static final int[] history = new int[SAMPLES];
+    private static int filled = 0, next = 0;
+    private static long lastSampleMs = 0;
+    private static boolean broken = false;
+
+    private FpsMeter() {}
+
+    public static void tick() {
+        long now = System.currentTimeMillis();
+        if (broken || now - lastSampleMs < 1000) return;
+        lastSampleMs = now;
+        int fps = Minecraft.getInstance().getFps();
+        history[next] = fps;
+        next = (next + 1) % SAMPLES;
+        filled = Math.min(filled + 1, SAMPLES);
+        int low = fps;
+        for (int i = 0; i < filled; i++) low = Math.min(low, history[i]);
+        try {
+            Path dir = FabricLoader.getInstance().getGameDir().resolve("xenion");
+            Files.createDirectories(dir);
+            Path tmp = dir.resolve("fps.txt.part");
+            Files.writeString(tmp, fps + " " + low, StandardCharsets.UTF_8);
+            Files.move(tmp, dir.resolve("fps.txt"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | RuntimeException e) {
+            broken = true; // never disturb the game over a status readout
+        }
+    }
+}

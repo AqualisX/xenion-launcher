@@ -68,6 +68,7 @@ object GamePanel {
         if (content.findViewWithTag<View>(TAG_KEY) != null) return
         val host = GameHost(activity)
         FpsListener.start()
+        EngineLog.line("game version: ${activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION)}")
         val state = PanelState(
             statsOn = LauncherPreferences.DEFAULT_PREF?.getBoolean(STATS_PREF, false) ?: false,
             reduceMotion = activity.getSharedPreferences("xenion", 0).getString("reduce_motion", null) == "true",

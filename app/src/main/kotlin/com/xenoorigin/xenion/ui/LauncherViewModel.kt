@@ -196,6 +196,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             modBusy = null; modsRev++
+            // ม็อดทำงานเฉพาะตอนเล่นเวอร์ชัน Fabric: ถ้าเลือก vanilla อยู่ ให้สลับไป Fabric ของเกมเวอร์ชันเดียวกัน
+            if (r.isSuccess && !VersionLabel.isFabric(selectedVersion)) fabricFor(gv)?.let { selectVersion(it) }
             modStatus = r.fold(
                 onSuccess = { res ->
                     when {

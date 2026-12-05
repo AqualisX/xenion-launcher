@@ -1,5 +1,7 @@
 package com.xenoorigin.xenion.ui
 
+import androidx.compose.foundation.background
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -39,6 +41,8 @@ fun Modifier.glass(state: HazeState, radius: Dp = 24.dp): Modifier {
                 noiseFactor = 0.04f,
             ),
         )
+        // ชั้นทึบรองใต้กระจก: บางเครื่องเบลอไม่ทำงาน ตัวอักษรจะได้ไม่ทับกับโลก ASCII ด้านหลัง
+        .background(Xc.Ground.copy(alpha = 0.78f))
         .border(
             1.dp,
             Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.05f))),

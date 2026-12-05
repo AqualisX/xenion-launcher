@@ -158,63 +158,68 @@ private fun GetMods(vm: LauncherViewModel) {
     }
     LaunchedEffect(gv) { if (vm.modHits.isEmpty()) vm.searchMods() }
     val busy = vm.modBusy != null
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // ชุดเพิ่ม FPS
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Xc.Accent.copy(alpha = 0.14f))
-                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                BasicText("FPS pack", style = Type.Body.copy(fontSize = 16.sp))
-                BasicText("Sodium, Lithium, FerriteCore, ImmediatelyFast + Fabric API", style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            SmallButton(if (vm.modBusy == "pack") "Installing…" else "Install", primary = true) {
-                if (!busy) vm.installMods(Modrinth.FPS_PACK, "pack", "FPS pack")
+    // ทั้งหน้าเลื่อนได้ในรายการเดียว: จอแนวนอนเตี้ย ถ้าแยกส่วนบนไว้นิ่งๆ รายการม็อดจะไม่มีที่แสดง
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "pack") {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Xc.Accent.copy(alpha = 0.14f))
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    BasicText("FPS pack", style = Type.Body.copy(fontSize = 16.sp))
+                    BasicText("Sodium, Lithium, FerriteCore, ImmediatelyFast + Fabric API", style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                SmallButton(if (vm.modBusy == "pack") "Installing…" else "Install", primary = true) {
+                    if (!busy) vm.installMods(Modrinth.FPS_PACK, "pack", "FPS pack")
+                }
             }
         }
-        androidx.compose.foundation.text.BasicTextField(
-            vm.modQuery, { vm.modQuery = it.take(60); vm.modStatus = ""; vm.searchMods(debounce = true) },
-            singleLine = true,
-            textStyle = Type.Mono.copy(fontSize = 16.sp),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
-            modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 13.dp)
-                .semantics { contentDescription = "Search mods" },
-            decorationBox = { inner ->
-                if (vm.modQuery.isEmpty()) BasicText("Search mods for $gv Fabric…", style = Type.Mono.copy(fontSize = 16.sp, color = Xc.Muted))
-                inner()
-            },
-        )
-        BasicText(
-            when {
-                vm.modStatus.isNotEmpty() -> vm.modStatus
-                vm.modError != null -> vm.modError!!
-                vm.modSearching -> "Searching Modrinth…"
-                vm.modQuery.isBlank() -> "Popular mods for $gv Fabric"
-                vm.modHits.isEmpty() -> "Nothing found for \"${vm.modQuery.trim()}\"."
-                else -> "${vm.modHits.size} results"
-            },
-            style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(vm.modHits, key = { it.id }) { h ->
-                val installed = vm.isModInstalled(h.id)
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.06f))
-                        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        BasicText(h.title, style = Type.Body.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BasicText("${h.author} · ${shortCount(h.downloads)} downloads", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted), maxLines = 1)
-                        BasicText(h.description, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    SmallButton(
-                        when { vm.modBusy == h.id -> "Installing…"; installed -> "Installed"; else -> "Install" },
-                        primary = !installed,
-                    ) { if (!busy && !installed) vm.installMods(listOf(h.id), h.id, h.title) }
+        item(key = "search") {
+            androidx.compose.foundation.text.BasicTextField(
+                vm.modQuery, { vm.modQuery = it.take(60); vm.modStatus = ""; vm.searchMods(debounce = true) },
+                singleLine = true,
+                textStyle = Type.Mono.copy(fontSize = 16.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
+                modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 13.dp)
+                    .semantics { contentDescription = "Search mods" },
+                decorationBox = { inner ->
+                    if (vm.modQuery.isEmpty()) BasicText("Search mods for $gv Fabric…", style = Type.Mono.copy(fontSize = 16.sp, color = Xc.Muted))
+                    inner()
+                },
+            )
+        }
+        item(key = "status") {
+            val err = vm.modStatus.startsWith("Couldn't")
+            BasicText(
+                when {
+                    vm.modStatus.isNotEmpty() -> vm.modStatus
+                    vm.modError != null -> vm.modError!!
+                    vm.modSearching -> "Searching Modrinth…"
+                    vm.modQuery.isBlank() -> "Popular mods for $gv Fabric"
+                    vm.modHits.isEmpty() -> "Nothing found for \"${vm.modQuery.trim()}\"."
+                    else -> "${vm.modHits.size} results"
+                },
+                style = Type.Small.copy(color = if (err || vm.modError != null) Color(0xFFFF9C9C) else if (vm.modStatus.isNotEmpty()) Xc.Accent else Xc.Muted),
+            )
+        }
+        items(vm.modHits, key = { it.id }) { h ->
+            val installed = vm.isModInstalled(h.id)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.06f))
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    BasicText(h.title, style = Type.Body.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText("${h.author} · ${shortCount(h.downloads)} downloads", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted), maxLines = 1)
+                    BasicText(h.description, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
+                SmallButton(
+                    when { vm.modBusy == h.id -> "Installing…"; installed -> "Installed"; else -> "Install" },
+                    primary = !installed,
+                ) { if (!busy && !installed) vm.installMods(listOf(h.id), h.id, h.title) }
             }
         }
     }

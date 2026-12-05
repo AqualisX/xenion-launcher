@@ -140,7 +140,7 @@ private fun TopIcon(glyph: Glyph, label: String, selected: Boolean, onClick: () 
 @Composable
 private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 76.dp, bottom = 14.dp)) {
-        Column(Modifier.fillMaxSize().glass(haze, 28.dp).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().glass(haze, 28.dp).padding(horizontal = 22.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BasicText("~/$name", style = Type.Mono.copy(fontSize = 15.sp, color = Xc.Accent))
             content()
         }
@@ -221,7 +221,9 @@ private fun VersionRow(vm: LauncherViewModel) {
             BasicText(p.title, style = Type.Mono.copy(fontSize = 16.sp))
             BasicText(
                 when (p.state) {
-                    InstallState.INSTALLED -> "${p.loader} · ready"
+                    InstallState.INSTALLED ->
+                        if (p.loader == "Vanilla" && vm.fabricFor(p.versionId) != null) "Vanilla · mods are off · tap to pick Fabric"
+                        else "${p.loader} · ready"
                     InstallState.INSTALLING -> "installing…"
                     InstallState.NOT_INSTALLED -> "${p.loader} · not installed"
                     InstallState.UNAVAILABLE -> "coming soon"

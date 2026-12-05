@@ -40,7 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
@@ -83,6 +82,7 @@ object GamePanel {
             setContent { Overlay(state, host) }
         }
         content.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open }.start() }
 
         // The engine's menu button and the MENU button in the control layout now open our panel,
         // except inside the controls editor, which keeps the engine's own editor menu.
@@ -118,7 +118,6 @@ private val TABS = listOf("Play", "Graphics", "Controls", "Performance")
 private fun Overlay(state: PanelState, host: GameHost) {
     val dur = if (state.reduceMotion) 0 else 220
     Box(Modifier.fillMaxSize()) {
-        if (state.statsOn && !state.open) StatsPill(host, Modifier.align(Alignment.TopCenter))
 
         AnimatedVisibility(state.open, enter = fadeIn(tween(dur)), exit = fadeOut(tween(dur))) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pressable { close(state, host) })
@@ -300,23 +299,3 @@ private fun InfoRow(title: String, value: String, color: Color? = null) {
     }
 }
 
-@Composable
-private fun StatsPill(host: GameHost, modifier: Modifier) {
-    var line by remember { mutableStateOf(host.statsLine()) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); line = host.statsLine() } }
-    // sit just below any touch button in the top-centre band, so it never covers one
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    var top by remember { mutableStateOf(0) }
-    Box(
-        modifier
-            .onGloballyPositioned { c ->
-                val w = c.parentLayoutCoordinates?.size?.width ?: return@onGloballyPositioned
-                val half = c.size.width / 2 + with(density) { 8.dp.roundToPx() }
-                top = host.buttonsBottomIn(w / 2 - half, w / 2 + half)
-            }
-            .padding(top = with(density) { top.toDp() } + 6.dp)
-            .clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        BasicText(line, style = Type.Mono.copy(fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f)))
-    }
-}

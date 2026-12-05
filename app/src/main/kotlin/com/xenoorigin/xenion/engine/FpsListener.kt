@@ -25,15 +25,18 @@ object FpsListener {
                 DatagramSocket(null).use { s ->
                     s.reuseAddress = true
                     s.bind(InetSocketAddress(InetAddress.getLoopbackAddress(), PORT))
+                    EngineLog.line("FPS listener ready on 127.0.0.1:$PORT")
                     val buf = ByteArray(64)
+                    var first = true
                     while (true) {
                         val p = DatagramPacket(buf, buf.size)
                         s.receive(p)
                         last = String(p.data, 0, p.length, Charsets.US_ASCII)
                         lastAt = SystemClock.elapsedRealtime()
+                        if (first) { first = false; EngineLog.line("FPS received: $last") }
                     }
                 }
-            }.onFailure { Log.w("XenionFps", "FPS listener stopped", it); started = false }
+            }.onFailure { EngineLog.line("FPS listener stopped: $it"); started = false }
         }, "xenion-fps").apply { isDaemon = true }.start()
     }
 

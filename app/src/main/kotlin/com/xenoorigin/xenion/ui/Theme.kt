@@ -19,9 +19,9 @@ enum class XTheme(
     val text: Color, val muted: Color, val sel: Color, val link: Color,
     val face: Color, val lip: Color, val ink: Color, val sub: Color, val logo: Color,
 ) {
-    PLAIN("Plain", R.drawable.scene_muted, Color(0xFF07080C), Color(0x00000000), Color(0xFFEDEDED), Color(0xFFBDBDBD),
-        Color(0xFF333333), Color(0xFF2B2B2B), Color(0xFFEDEDED), Color(0xFFB4B4B4), Color(0xFF3A3A3A), Color(0xFFEDEDED),
-        Color(0xFFEDEDED), Color(0xFFBDBDBD), Color(0xFF1E1E1E), Color(0xFF5A5A5A), Color(0xFFEDEDED)),
+    PLAIN("Plain", R.drawable.scene_muted, Color(0xFF131517), Color(0xFF1C1F23), Color(0xFF63C754), Color(0xFF9AA0A6),
+        Color(0xFF1C1F23), Color(0xFF2E343B), Color(0xFFF2F4F3), Color(0xFF9AA0A6), Color(0xFF23272C), Color(0xFF63C754),
+        Color(0xFFF2F4F3), Color(0xFF9AA0A6), Color(0xFF131517), Color(0xFF2E343B), Color(0xFFF2F4F3)),
     MONO("Mono", R.drawable.scene_mono, Color(0xFF0B0B0D), Color(0x990A0A0C), Color.White, Color(0xFF7A7C82),
         Color(0xE60E0E10), Color(0xFF26272B), Color(0xFFF2F2F2), Color(0xFF8A8C92), Color(0xFF1C1D21), Color.White,
         Color(0xFFF2F2F2), Color(0xFFA8AAB0), Color(0xFF111214), Color(0xFF4A4C52), Color(0xFFF2F2F2)),
@@ -50,7 +50,7 @@ object Xc {
     val GreenLip get() = theme.lip
     val Shade = Color(0xFF2B2B33)
     val AsciiInk = Color(0x8C9DB0CC)
-    val Accent = Color(0xFF8DB7FF)
+    val Accent = Color(0xFF63C754) // Emerald top: หัวข้อ ~/ และข้อความสำคัญ
 }
 
 val PixelFont = FontFamily(Font(R.font.pixelify_sans_bold, FontWeight.Bold))

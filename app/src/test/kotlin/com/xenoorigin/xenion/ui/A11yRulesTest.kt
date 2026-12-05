@@ -20,7 +20,8 @@ class A11yRulesTest {
 
     @Test fun secondaryTextOnCardHasComfortableContrast() {
         // กฎ WCAG ขั้นต่ำ 4.5:1 — ขอเผื่อให้ถึง 5.5:1 ไม่ให้เฉียดขีด
-        assertTrue("${ratio(Xc.Muted, Color(0xFF353535))}", ratio(Xc.Muted, Color(0xFF353535)) >= 5.5)
+        val card = com.xenoorigin.xenion.ui.pixel.Surf.Card
+        assertTrue("${ratio(Xc.Muted, card)}", ratio(Xc.Muted, card) >= 5.5)
     }
 
     @Test fun secondaryTextOnGroundIsReadable() {

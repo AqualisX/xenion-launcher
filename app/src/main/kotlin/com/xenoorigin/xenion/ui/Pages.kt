@@ -108,11 +108,11 @@ private fun UpdateRow(vm: LauncherViewModel) {
             BasicText(vm.updateStatus.ifEmpty { "Xenion updates itself from its official release page." }, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         val u = vm.update
-        Box(
-            Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (u != null) Xc.Text else Color.White.copy(alpha = 0.1f))
-                .pressable(!vm.updateBusy) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }.padding(horizontal = 18.dp),
-            contentAlignment = Alignment.Center,
-        ) { BasicText(if (u != null) "Update" else "Check now", style = Type.Body.copy(color = if (u != null) Xc.Ground else Xc.Text)) }
+        com.xenoorigin.xenion.ui.pixel.XenionButton(
+            if (u != null) "UPDATE" else "CHECK NOW",
+            variant = if (u != null) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
+            size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = !vm.updateBusy,
+        ) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }
     }
 }
 
@@ -135,19 +135,17 @@ private fun GameLogRow(name: String, title: String, empty: String) {
             }
             if (log != null) {
                 val tail = LogTail.last(log, 400)
-                Box(Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.1f))
-                    .pressable {
+                com.xenoorigin.xenion.ui.pixel.XenionButton("COPY", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText(name, tail))
                         status = "Copied the last ${tail.lines().size} lines."
-                    }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) { BasicText("Copy", style = Type.Body) }
-                Box(Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.1f))
-                    .pressable {
+                    }
+                com.xenoorigin.xenion.ui.pixel.XenionButton("SHARE", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(android.content.Intent.EXTRA_SUBJECT, "Xenion $name")
                             .putExtra(android.content.Intent.EXTRA_TEXT, tail)
                         ctx.startActivity(android.content.Intent.createChooser(send, "Share $title"))
-                    }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) { BasicText("Share", style = Type.Body) }
+                    }
             }
         }
         if (log != null) BasicText(LogTail.last(log, 14), style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted))
@@ -186,9 +184,7 @@ fun VersionsPage(vm: LauncherViewModel) {
             kind != "Installed" && vm.versionsLoading -> BasicText("Loading versions from Mojang…", style = Type.Small)
             kind != "Installed" && list?.error != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BasicText("Couldn't load versions: ${list.error}", style = Type.Small, modifier = Modifier.weight(1f))
-                Box(Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.1f)).pressable { vm.loadVersions() }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    BasicText("Retry", style = Type.Body)
-                }
+                com.xenoorigin.xenion.ui.pixel.XenionButton("RETRY", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) { vm.loadVersions() }
             }
             ids.isEmpty() && kind == "Installed" -> BasicText("Nothing installed yet. Pick a release and tap Install.", style = Type.Small)
         }
@@ -206,9 +202,8 @@ private fun VersionItem(vm: LauncherViewModel, id: String) {
     val installing = vm.installingId == id || installingFabric
     val fabric = if (installed && !fabricRow) vm.fabricFor(id) else null
     val sel = vm.selectedVersion == id
-    val a by animateFloatAsState(if (sel) 0.13f else 0.05f, tween(220), label = "ver")
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = a))
+        Modifier.fillMaxWidth().glassChip(10.dp, sel)
             .pressable(installed) { vm.selectVersion(id) }.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -234,23 +229,19 @@ private fun VersionItem(vm: LauncherViewModel, id: String) {
             }
         }
         if (installing) {
-            val f by animateFloatAsState(vm.progress?.fraction ?: 0f, tween(400), label = "p")
-            Box(Modifier.padding(top = 4.dp, end = 8.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.1f))) {
-                Box(Modifier.fillMaxWidth(if (vm.progress?.fraction == null) 0.15f else f).fillMaxHeight().background(Xc.Accent))
-            }
+            Box(Modifier.padding(top = 6.dp, end = 8.dp, bottom = 4.dp)) { com.xenoorigin.xenion.ui.pixel.ExpBar(vm.progress?.fraction) }
         }
     }
 }
 
 @Composable
-private fun RowButton(label: String, primary: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.size(104.dp, 48.dp).clip(RoundedCornerShape(16.dp))
-            .background(if (primary && enabled) Xc.Text else Color.White.copy(alpha = 0.1f))
-            .pressable(enabled) { onClick() },
-        contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = Type.Body.copy(color = if (!enabled) Xc.Muted else if (primary) Xc.Ground else Xc.Text)) }
-}
+private fun RowButton(label: String, primary: Boolean, enabled: Boolean, onClick: () -> Unit) =
+    com.xenoorigin.xenion.ui.pixel.XenionButton(
+        label.uppercase(), Modifier.width(112.dp),
+        variant = if (label.contains("Fabric")) com.xenoorigin.xenion.ui.pixel.ButtonVariant.COPPER
+        else if (primary) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
+        size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = enabled, onClick = onClick,
+    )
 
 // ------------------------------------------------------------------ Accounts
 
@@ -281,9 +272,8 @@ fun AccountsPage(vm: LauncherViewModel) {
 
 @Composable
 private fun AccountItem(vm: LauncherViewModel, acc: com.xenoorigin.xenion.account.Account, active: Boolean) {
-    val a by animateFloatAsState(if (active) 0.13f else 0.05f, tween(220), label = "acc")
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = a))
+        Modifier.fillMaxWidth().glassChip(10.dp, active)
             .pressable { vm.selectAccount(acc.uuid) }.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -294,22 +284,20 @@ private fun AccountItem(vm: LauncherViewModel, acc: com.xenoorigin.xenion.accoun
                 style = Type.Small,
             )
         }
-        Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).pressable { vm.removeAccount(acc.uuid) }
-                .semantics { contentDescription = "Remove ${acc.name}" },
-            contentAlignment = Alignment.Center,
-        ) { BasicText("×", style = Type.Mono.copy(fontSize = 20.sp, color = Xc.Muted)) }
+        com.xenoorigin.xenion.ui.pixel.XenionButton(
+            "X", Modifier.padding(end = 6.dp).semantics { contentDescription = "Remove ${acc.name}" },
+            variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.REDSTONE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
+        ) { vm.removeAccount(acc.uuid) }
     }
 }
 
 @Composable
-private fun BigButton(label: String, primary: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.height(52.dp).clip(RoundedCornerShape(18.dp)).background(if (primary) Xc.Text else Color.White.copy(alpha = 0.1f))
-            .pressable(onClick = onClick).padding(horizontal = 20.dp),
-        contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = Type.Body.copy(color = if (primary) Xc.Ground else Xc.Text)) }
-}
+private fun BigButton(label: String, primary: Boolean, onClick: () -> Unit) =
+    com.xenoorigin.xenion.ui.pixel.XenionButton(
+        label.uppercase(),
+        variant = if (primary) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
+        size = com.xenoorigin.xenion.ui.pixel.ButtonSize.MD, onClick = onClick,
+    )
 
 @Composable
 private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
@@ -323,8 +311,8 @@ private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
             singleLine = true,
             textStyle = Type.Mono.copy(fontSize = 18.sp),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
-            modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 14.dp)
+            modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(8.dp))
+                .background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).border(1.dp, com.xenoorigin.xenion.ui.pixel.Surf.Border, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 14.dp)
                 .semantics { contentDescription = "Player name" },
         )
         BasicText(error ?: "3–16 letters, numbers or _. For players who own Minecraft: Java Edition.", style = Type.Small.copy(color = if (error != null) Color(0xFFFF9C9C) else Xc.Muted))
@@ -362,8 +350,8 @@ private fun MicrosoftCodeDialog(vm: LauncherViewModel, d: com.xenoorigin.xenion.
 private fun Dialog(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(540.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xF2101218))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp)).padding(24.dp),
+            Modifier.width(540.dp).clip(RoundedCornerShape(12.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).padding(2.dp)
+                .clip(RoundedCornerShape(10.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Panel).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
@@ -382,7 +370,7 @@ fun LaunchOverlay(vm: LauncherViewModel, haze: HazeState) {
         val p = vm.selected
         val mem = vm.settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pressable { }, contentAlignment = Alignment.Center) {
-            Column(Modifier.width(520.dp).glass(haze, 28.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.width(520.dp).glass(haze, 12.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 BasicText("~/launch", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
                 BasicText("Minecraft ${p.title}", style = Type.Body.copy(fontSize = 22.sp))
                 listOf(
@@ -397,16 +385,14 @@ fun LaunchOverlay(vm: LauncherViewModel, haze: HazeState) {
                 val st = vm.launchStatus
                 when {
                     err != null -> BasicText("Couldn't start: $err", style = Type.Small.copy(color = Color(0xFFFF9A8F)))
-                    st != null -> BasicText(st, style = Type.Small)
+                    st != null -> { BasicText(st, style = Type.Small); com.xenoorigin.xenion.ui.pixel.ExpBar(null) }
                     else -> BasicText("Opening the game screen…", style = Type.Small)
                 }
-                if (st == null) Box(
-                    Modifier.align(Alignment.End).height(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f))
-                        .pressable { vm.closeLaunch() }.padding(horizontal = 22.dp),
-                    contentAlignment = Alignment.Center,
-                ) { BasicText("Close", style = Type.Body) }
+                if (st == null) com.xenoorigin.xenion.ui.pixel.XenionButton(
+                    "CLOSE", Modifier.align(Alignment.End), variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.MD,
+                ) { vm.closeLaunch() }
             }
         }
-        LaunchedEffect(Unit) { (ctx as? android.app.Activity)?.let { vm.startGame(it, totalRamMb) } }
+        LaunchedEffect(Unit) { com.xenoorigin.xenion.ui.pixel.PixelSfx.launchReady(); (ctx as? android.app.Activity)?.let { vm.startGame(it, totalRamMb) } }
     }
 }

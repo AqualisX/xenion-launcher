@@ -78,6 +78,10 @@ fun XenionApp(vm: LauncherViewModel) {
     vm.settingsRev.let { }
     val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
     Xc.blurDp = vm.settings.int(Setting.BlurStrength)
+    com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
+    com.xenoorigin.xenion.ui.pixel.PixelFx.sfx = vm.settings.bool(Setting.ButtonSounds)
+    com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)
+    val particles = remember { com.xenoorigin.xenion.ui.pixel.ParticleField() }
     val haze = remember { HazeState() }
     var introDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // ขนาด UI ตามจอ: ปรับ density ของทั้งแอป (จอเตี้ยย่อลง แท็บเล็ตขยายขึ้น)
@@ -86,12 +90,12 @@ fun XenionApp(vm: LauncherViewModel) {
     val scale = Setting.uiScale(vm.settings.choice(Setting.UiSize), cfg.screenHeightDp)
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale),
+        com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
     ) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        // ชั้นหลัง: แสงออโรร่า (+ โลก ASCII บนหน้า Home) ที่กระจกจะเบลอและสะท้อนสี
+        // ชั้นหลัง: Deepslate ทึบ + โลก ASCII จางๆ เฉพาะหน้า Home
         Box(Modifier.fillMaxSize().haze(haze)) {
-            AuroraBackground(Modifier.fillMaxSize(), still = reduced, intensity = if (vm.tab == Tab.HOME) 1f else 0.7f)
-            if (vm.settings.bool(Setting.AsciiBackground) && vm.tab == Tab.HOME) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f }, reduced)
+            if (vm.settings.bool(Setting.AsciiBackground) && vm.tab == Tab.HOME) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
         }
         AnimatedContent(
             modifier = Modifier.fillMaxSize().padding(start = RailW + 14.dp),
@@ -114,6 +118,7 @@ fun XenionApp(vm: LauncherViewModel) {
         LaunchOverlay(vm, haze)
         NoticeBar(vm, haze)
         if (!introDone) CinematicIntro(reduced) { introDone = true }
+        com.xenoorigin.xenion.ui.pixel.ParticleOverlay(particles, Modifier.fillMaxSize(), baseDensity.density * scale)
     }
     }
 }
@@ -125,7 +130,7 @@ private val RailW = 148.dp
 private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
     Column(
         Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp).width(RailW).fillMaxHeight()
-            .glass(haze, 24.dp).padding(8.dp),
+            .glass(haze, 12.dp).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
@@ -133,7 +138,7 @@ private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             XenionMark(26.dp)
-            BasicText("xenion", style = Type.Mono.copy(fontSize = 15.sp, letterSpacing = 1.sp))
+            BasicText("XENION", style = androidx.compose.ui.text.TextStyle(fontFamily = com.xenoorigin.xenion.ui.pixel.Silkscreen, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Xc.Text))
         }
         RailItem(Glyph.PLAY, "Home", vm.tab == Tab.HOME) { vm.tab = Tab.HOME }
         RailItem(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
@@ -146,15 +151,13 @@ private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
 @Composable
 private fun RailItem(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(44.dp).then(if (selected) Modifier.glassChip(14.dp, selected = true) else Modifier.clip(RoundedCornerShape(14.dp)))
+        Modifier.fillMaxWidth().height(44.dp).then(if (selected) Modifier.glassChip(10.dp, selected = true) else Modifier.clip(RoundedCornerShape(10.dp)))
             .pressable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            Modifier.size(26.dp).clip(RoundedCornerShape(8.dp))
-                .background(if (selected) Aurora.brand else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))),
-            contentAlignment = Alignment.Center,
-        ) { GlyphIcon(glyph, if (selected) Color.White else Xc.Muted, Modifier.size(15.dp)) }
+        if (selected) com.xenoorigin.xenion.ui.pixel.MaterialTile(com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, Modifier.size(28.dp)) {
+            GlyphIcon(glyph, Color.White, Modifier.size(14.dp))
+        } else Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { GlyphIcon(glyph, Xc.Muted, Modifier.size(14.dp)) }
         BasicText(label, style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1)
     }
 }
@@ -163,7 +166,7 @@ private fun RailItem(glyph: Glyph, label: String, selected: Boolean, onClick: ()
 @Composable
 private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(end = 14.dp, top = 12.dp, bottom = 12.dp)) {
-        Column(Modifier.fillMaxSize().glass(haze, 24.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicText("~/$name", style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Accent))
             content()
         }
@@ -182,7 +185,7 @@ private fun NoticeBar(vm: LauncherViewModel, haze: HazeState) {
             enter = fadeIn(tween(200)) + scaleIn(tween(240), initialScale = 0.94f),
             exit = fadeOut(tween(180)),
         ) {
-            Box(Modifier.glass(haze, 18.dp).pressable { vm.notice = null }.padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Box(Modifier.glass(haze, 10.dp).pressable { vm.notice = null }.padding(horizontal = 18.dp, vertical = 12.dp)) {
                 BasicText(last, style = Type.Body)
             }
         }

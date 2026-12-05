@@ -109,8 +109,8 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var buttonsDirty = false
 }
 
-private val Sheet = Color(0xEB101217)
-private val Tile = Color.White.copy(alpha = 0.07f)
+private val Sheet = com.xenoorigin.xenion.ui.pixel.Surf.Panel
+private val Tile = com.xenoorigin.xenion.ui.pixel.Surf.Card
 private val Warn = Color(0xFFFFB26B)
 private val Danger = Color(0xFFFF9A8F)
 private val TABS = listOf("Play", "Graphics", "Controls", "Performance")
@@ -129,10 +129,10 @@ private fun Overlay(state: PanelState, host: GameHost) {
             enter = slideInHorizontally(tween(dur)) { it / 3 } + fadeIn(tween(dur)),
             exit = slideOutHorizontally(tween(dur * 3 / 4)) { it / 3 } + fadeOut(tween(dur * 3 / 4)),
         ) {
-            val shape = RoundedCornerShape(28.dp)
+            val shape = RoundedCornerShape(12.dp)
             Column(
                 Modifier.padding(12.dp).width(470.dp).fillMaxHeight().clip(shape).background(Sheet)
-                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.05f))), shape)
+                    .border(2.dp, com.xenoorigin.xenion.ui.pixel.Surf.Outline, shape)
                     // keep taps inside the sheet from reaching the scrim (no press animation on the sheet)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                     .padding(18.dp),
@@ -143,11 +143,7 @@ private fun Overlay(state: PanelState, host: GameHost) {
                         BasicText("~/xenion", style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Accent))
                         BasicText("Game menu", style = Type.Body.copy(fontSize = 20.sp))
                     }
-                    Box(
-                        Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(Tile)
-                            .pressable { close(state, host) }.padding(horizontal = 18.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { BasicText("Back to game", style = Type.Body) }
+                    com.xenoorigin.xenion.ui.pixel.XenionButton("BACK TO GAME", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) { close(state, host) }
                 }
                 Chips(TABS, state.tab, { state.tab = it })
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -195,7 +191,7 @@ private fun PlayTab(state: PanelState, host: GameHost) {
 @Composable
 private fun ActionTile(title: String, hint: String, modifier: Modifier, danger: Boolean = false, onClick: () -> Unit) {
     Column(
-        modifier.height(72.dp).clip(RoundedCornerShape(18.dp)).background(Tile).pressable(onClick = onClick).padding(12.dp),
+        modifier.height(72.dp).clip(RoundedCornerShape(10.dp)).background(Tile).pressable(onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         BasicText(hint, style = Type.Mono.copy(fontSize = 12.sp, color = if (danger) Danger else Xc.Accent))
@@ -248,7 +244,7 @@ private fun PerformanceTab(host: GameHost) {
         Preset.entries.forEach { p ->
             val on = p == current
             Column(
-                Modifier.weight(1f).height(108.dp).clip(RoundedCornerShape(18.dp))
+                Modifier.weight(1f).height(108.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (on) Xc.Text else Tile)
                     .pressable { host.applyPreset(p); res = p.resolution; sustained = p.sustained }.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),

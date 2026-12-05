@@ -25,63 +25,32 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeChild
 
 /**
- * Liquid Glass: เบลอของข้างหลัง (ถ้าเครื่องรองรับ) + เนื้อกระจกโปร่งแสงไล่เฉด + แสงสะท้อนมุมซ้ายบน
- * + ขอบแก้วที่สว่างบน-ซ้ายและสะท้อนอีกทีที่ล่าง-ขวา ไม่พึ่งการเบลอ จึงดูเป็นกระจกแม้เครื่องเบลอไม่ได้
+ * แผงหลัก (Andesite): สีทึบ ขอบ 1px Stone, เส้นสว่างบน 2px กับขอบล่างเข้ม 3px แบบปุ่ม (ไม่เบลอ ไม่ไล่สี)
+ * ชื่อเดิม glass() คงไว้เพื่อไม่ต้องแก้ทุกที่ที่เรียก; state ไม่ได้ใช้แล้ว
  */
-fun Modifier.glass(state: HazeState, radius: Dp = 24.dp, strong: Boolean = true): Modifier {
-    val shape = RoundedCornerShape(radius)
+@Suppress("UNUSED_PARAMETER")
+fun Modifier.glass(state: HazeState, radius: Dp = 12.dp, strong: Boolean = true): Modifier {
+    val r = minOf(radius, 14.dp)
+    val shape = RoundedCornerShape(r)
     return this
         .clip(shape)
-        .hazeChild(
-            state,
-            HazeStyle(
-                backgroundColor = Xc.Ground,
-                tints = listOf(HazeTint(Color.White.copy(alpha = 0.05f))),
-                blurRadius = Xc.blurDp.dp,
-                noiseFactor = 0.03f,
-            ),
-        )
-        .background(Xc.Ground.copy(alpha = if (strong) 0.62f else 0.45f))
+        .background(com.xenoorigin.xenion.ui.pixel.Surf.Panel)
         .drawBehind {
-            // เนื้อแก้ว: สว่างด้านบน จางลงด้านล่าง
-            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.02f), Color.White.copy(alpha = 0.05f))))
-            // แสงสะท้อนนุ่มๆ มุมซ้ายบน
-            drawRect(
-                Brush.radialGradient(
-                    listOf(Color.White.copy(alpha = 0.13f), Color.Transparent),
-                    center = Offset(size.width * 0.12f, -size.height * 0.1f),
-                    radius = maxOf(size.width, size.height) * 0.75f,
-                ),
-            )
+            drawRect(Color.White.copy(alpha = 0.035f), Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
+            drawRect(Color.Black.copy(alpha = 0.25f), Offset(0f, size.height - 3.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
         }
-        .border(
-            1.dp,
-            Brush.linearGradient(
-                0f to Color.White.copy(alpha = 0.55f),
-                0.35f to Color.White.copy(alpha = 0.10f),
-                0.7f to Color.White.copy(alpha = 0.04f),
-                1f to Color.White.copy(alpha = 0.28f),
-            ),
-            shape,
-        )
+        .border(1.dp, com.xenoorigin.xenion.ui.pixel.Surf.Border, shape)
 }
 
-/** กระจกชิ้นเล็กข้างในแผง (การ์ด/แถว): ไม่ต้องเบลอซ้ำ แค่เนื้อแก้วกับขอบ */
-fun Modifier.glassChip(radius: Dp = 16.dp, selected: Boolean = false): Modifier {
-    val shape = RoundedCornerShape(radius)
+/** การ์ดข้างในแผง (Polished Andesite) ขอบ 1px; selected = สว่างขึ้นนิดและขอบชัดขึ้น */
+fun Modifier.glassChip(radius: Dp = 10.dp, selected: Boolean = false): Modifier {
+    val shape = RoundedCornerShape(minOf(radius, 10.dp))
     return this
         .clip(shape)
-        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (selected) 0.20f else 0.09f), Color.White.copy(alpha = if (selected) 0.10f else 0.035f))))
-        .border(
-            1.dp,
-            Brush.linearGradient(listOf(Color.White.copy(alpha = if (selected) 0.5f else 0.24f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.14f))),
-            shape,
-        )
+        .background(if (selected) Color(0xFF2B3036) else com.xenoorigin.xenion.ui.pixel.Surf.Card)
+        .border(1.dp, if (selected) Color(0xFF3F464F) else com.xenoorigin.xenion.ui.pixel.Surf.Border, shape)
 }
 
 /** ปุ่มกดแล้วยุบนิดๆ แบบสปริง (ลื่นและนุ่ม) */

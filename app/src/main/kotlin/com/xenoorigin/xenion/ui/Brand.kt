@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -23,109 +27,151 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.xenoorigin.xenion.ui.pixel.ButtonVariant
+import com.xenoorigin.xenion.ui.pixel.ExpBar
+import com.xenoorigin.xenion.ui.pixel.PixelSfx
+import com.xenoorigin.xenion.ui.pixel.Silkscreen
+import com.xenoorigin.xenion.ui.pixel.Surf
+import kotlin.math.abs
+import kotlin.math.floor
 
-/**
- * โลโก้ Xenion: ตัว X จากแท่งแก้วสองแท่งไขว้กัน (น้ำเงิน→ม่วง และ ฟ้า→น้ำเงิน) พร้อมแสงสะท้อน
- * รูปทรงเดียวกับไอคอนแอป (res/drawable/ic_launcher_foreground.xml)
- */
+/** ตัว X พิกเซล 10x10 — ต้องตรงกับ X_ROWS ใน art/gen_icon.py (ไอคอนแอป) */
+internal val X_ROWS = listOf(
+    "XX......XX",
+    "XXX....XXX",
+    ".XXX..XXX.",
+    "..XXXXXX..",
+    "...XXXX...",
+    "...XXXX...",
+    "..XXXXXX..",
+    ".XXX..XXX.",
+    "XXX....XXX",
+    "XX......XX",
+)
+
+/** พิกเซลของ X เรียงจากกลางออกไปปลายแขน (ใช้ตอนประกอบโลโก้ในฉากเปิด) */
+private val X_CELLS: List<Pair<Int, Int>> = buildList {
+    X_ROWS.forEachIndexed { r, row -> row.forEachIndexed { c, ch -> if (ch == 'X') add(c to r) } }
+}.sortedBy { (c, r) -> abs(c - 4.5f) + abs(r - 4.5f) }
+
+/** โลโก้ Xenion: ก้อนปุ่ม emerald ขอบ obsidian มีเส้นสว่างบน ขอบล่างเข้ม จุดแสง 3x3 และ X พิกเซลสีขาว (เหมือนไอคอนแอป) */
 @Composable
-fun XenionMark(size: Dp, modifier: Modifier = Modifier, glow: Float = 0f) {
-    Canvas(modifier.size(size)) { drawMark(glow) }
-}
-
-fun DrawScope.drawMark(glow: Float = 0f) {
-    val s = size.minDimension
-    val c = Offset(size.width / 2, size.height / 2)
-    if (glow > 0f) drawCircle(
-        Brush.radialGradient(listOf(Aurora.Violet.copy(alpha = 0.55f * glow), Color.Transparent), c, s * 0.75f), s * 0.75f, c,
-    )
-    val len = s * 0.86f; val thick = s * 0.22f
-    val r = CornerRadius(thick / 2, thick / 2)
-    fun bar(angle: Float, from: Color, to: Color) = rotate(angle, c) {
-        val tl = Offset(c.x - len / 2, c.y - thick / 2)
-        drawRoundRect(Brush.linearGradient(listOf(from, to), tl, Offset(tl.x + len, tl.y)), tl, Size(len, thick), r)
-        // แสงสะท้อนบนผิวแก้ว
-        drawRoundRect(
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), tl.y, tl.y + thick * 0.6f),
-            Offset(tl.x + thick * 0.3f, tl.y + thick * 0.12f), Size(len - thick * 0.6f, thick * 0.34f), CornerRadius(thick / 4, thick / 4),
-        )
-    }
-    bar(45f, Aurora.Cyan, Aurora.Blue)
-    bar(-45f, Aurora.Blue, Aurora.Violet)
-}
-
-private fun seg(p: Float, from: Float, to: Float): Float {
-    val x = ((p - from) / (to - from)).coerceIn(0f, 1f)
-    return 1f - (1f - x) * (1f - x) * (1f - x) // ease-out cubic
+fun XenionMark(size: Dp, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) { drawMark() }
 }
 
 /**
- * ฉากเปิดแอป (~2.6 วิ): แสงออโรร่าค่อยๆ ขึ้น → โลโก้ขยายพร้อมวงแสง → ชื่อ XENION คลายตัวอักษรเข้าหากัน
- * มีแสงกวาดผ่าน → ซูมทะลุเข้าหน้าแอป แตะเพื่อข้ามได้; ลดการเคลื่อนไหว = จางหายเร็วๆ
+ * วาดโลโก้บนตาราง 16 ช่อง; xCells = จำนวนพิกเซลของ X ที่โผล่แล้ว (นับจากกลาง), drop = ระยะตกของพิกเซลล่าสุด (0..1)
+ * ทุกอย่างเป็นสี่เหลี่ยมทึบขอบคม ไม่มีไล่สีหรือแสงฟุ้ง
+ */
+fun DrawScope.drawMark(xCells: Int = X_CELLS.size, drop: Float = 0f) {
+    val s = size.minDimension
+    val u = floor(s / 16f).coerceAtLeast(1f)
+    val o = Offset(floor((size.width - 16 * u) / 2), floor((size.height - 16 * u) / 2))
+    val v = ButtonVariant.EMERALD
+    drawRoundRect(Surf.Outline, o, Size(16 * u, 16 * u), CornerRadius(2.5f * u))
+    drawRoundRect(v.base, o + Offset(u, u), Size(14 * u, 14 * u), CornerRadius(1.6f * u))
+    drawRect(v.top, o + Offset(1.6f * u, u), Size(12.8f * u, 0.75f * u))
+    drawRoundRect(v.lip, o + Offset(u, 13 * u), Size(14 * u, 2 * u), CornerRadius(1.2f * u))
+    drawRect(v.lip, o + Offset(u, 13 * u), Size(14 * u, u))
+    listOf(2f, 13.4f).forEach { gx -> drawRect(Color.White.copy(alpha = 0.75f), o + Offset(gx * u, 2.2f * u), Size(0.6f * u, 0.6f * u)) }
+    val shown = X_CELLS.take(xCells.coerceIn(0, X_CELLS.size))
+    shown.forEach { (c, r) -> drawRect(Color(0xFF1E4F19), o + Offset((3 + c) * u, (3.1f + r) * u), Size(u, u)) }
+    shown.forEachIndexed { i, (c, r) ->
+        val lift = if (i == shown.lastIndex) drop * 2 * u else 0f
+        drawRect(Color.White, o + Offset((3 + c) * u, (2.5f + r) * u - lift), Size(u, u))
+    }
+}
+
+/** ค่าระหว่าง from..to แบบเดินเป็นขั้น (ไม่มีการไหลลื่นแบบ ease) */
+private fun stepped(p: Float, from: Float, to: Float, steps: Int): Float {
+    val x = ((p - from) / (to - from)).coerceIn(0f, 1f)
+    return floor(x * steps) / steps
+}
+
+private fun lin(p: Float, from: Float, to: Float) = ((p - from) / (to - from)).coerceIn(0f, 1f)
+
+/**
+ * ฉากเปิดแอป (~2.4 วิ): ก้อน emerald เด้งขึ้นเป็นขั้น → พิกเซลของ X ตกลงมาประกอบทีละเม็ด →
+ * พิมพ์ XENION ทีละตัวพร้อมเคอร์เซอร์ → แถบ EXP เติมเป็นช่อง → เสียงพร้อม → จอสลายเป็นพิกเซลเผยหน้าแอป
+ * แตะเพื่อข้าม; ลดการเคลื่อนไหว = แสดงภาพนิ่งสั้นๆ แล้วจางออก
  */
 @Composable
 fun CinematicIntro(reduced: Boolean, onDone: () -> Unit) {
-    val p = remember { Animatable(0f) }
+    val p = remember { Animatable(if (reduced) 1f else 0f) }
     val out = remember { Animatable(0f) }
+    var chimed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!reduced) p.animateTo(1f, tween(2100, easing = LinearEasing)) else p.snapTo(1f)
-        out.animateTo(1f, tween(if (reduced) 250 else 520))
+        if (!reduced) p.animateTo(1f, tween(2000, easing = LinearEasing)) else kotlinx.coroutines.delay(500)
+        out.animateTo(1f, tween(if (reduced) 200 else 480, easing = LinearEasing))
         onDone()
     }
-    val t = p.value; val o = out.value
+    val t = p.value
+    if (!chimed && t >= 0.86f) { chimed = true; if (!reduced) PixelSfx.launchReady() }
+    val cellSeeds = remember { java.util.Random(11).let { r -> FloatArray(4096) { r.nextFloat() } } }
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer { alpha = 1f - o; scaleX = 1f + o * 0.12f; scaleY = 1f + o * 0.12f }
-            .background(Color.Black)
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+                if (reduced) alpha = 1f - out.value
+            }
+            .drawWithContent {
+                drawContent()
+                if (!reduced && out.value > 0f) {
+                    // สลายเป็นพิกเซล: แต่ละช่องหายไปในเวลาของตัวเอง เผยหน้าแอปข้างหลัง
+                    val cell = 28.dp.toPx()
+                    val cols = (size.width / cell).toInt() + 1
+                    val rows = (size.height / cell).toInt() + 1
+                    for (r in 0 until rows) for (c in 0 until cols) {
+                        val seed = cellSeeds[(r * cols + c) % cellSeeds.size]
+                        if (out.value >= 0.15f + seed * 0.85f || out.value >= 1f)
+                            drawRect(Color.Black, Offset(c * cell, r * cell), Size(cell, cell), blendMode = BlendMode.DstOut)
+                    }
+                }
+            }
+            .background(Surf.App)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Skip intro") { onDone() },
         contentAlignment = Alignment.Center,
     ) {
-        AuroraBackground(Modifier.fillMaxSize().graphicsLayer { alpha = seg(t, 0f, 0.35f) }, still = reduced, intensity = 0.8f + 0.4f * seg(t, 0.5f, 1f))
-        // วงแสงขยายออกจากโลโก้
-        Canvas(Modifier.fillMaxSize()) {
-            val ring = seg(t, 0.12f, 0.6f)
-            if (ring in 0.001f..0.999f) drawCircle(
-                Aurora.Cyan.copy(alpha = (1f - ring) * 0.6f), size.minDimension * (0.08f + ring * 0.7f),
-                Offset(size.width / 2, size.height * 0.42f), style = Stroke(width = 2.dp.toPx() * (1f + 3f * (1f - ring))),
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            val m = seg(t, 0.08f, 0.45f)
-            XenionMark(
-                96.dp,
-                Modifier.graphicsLayer { alpha = m; scaleX = 0.55f + 0.45f * m; scaleY = 0.55f + 0.45f * m; rotationZ = -30f * (1f - m) },
-                glow = m,
-            )
-            val w = seg(t, 0.32f, 0.78f)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            val pop = stepped(t, 0f, 0.14f, 4)
+            val cells = (lin(t, 0.12f, 0.5f) * X_CELLS.size)
+            val n = cells.toInt()
+            Canvas(Modifier.size(112.dp).graphicsLayer { scaleX = 0.4f + 0.6f * pop; scaleY = 0.4f + 0.6f * pop; alpha = if (pop > 0f) 1f else 0f }) {
+                drawMark(xCells = if (n >= X_CELLS.size) n else n + 1, drop = if (n >= X_CELLS.size) 0f else 1f - (cells - n))
+            }
+            val letters = (stepped(t, 0.5f, 0.74f, 6) * 6).toInt()
+            val word = "XENION"
+            val cursorOn = t < 0.86f && (floor(t * 2000 / 160f).toInt() % 2 == 0)
             BasicText(
-                "XENION",
-                style = Type.Body.copy(fontSize = 34.sp, letterSpacing = (4f + 22f * (1f - w)).sp, color = Color.White),
-                modifier = Modifier
-                    .graphicsLayer { alpha = w; compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        // แสงกวาดผ่านตัวอักษร
-                        val sweep = seg(t, 0.55f, 0.95f)
-                        val x = -size.width * 0.4f + sweep * size.width * 1.8f
-                        drawRect(
-                            Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.9f), Color.Transparent), Offset(x - 60f, 0f), Offset(x + 60f, size.height)),
-                            blendMode = BlendMode.SrcAtop,
-                        )
-                    },
+                buildAnnotatedString {
+                    append(word.take(letters))
+                    withStyle(SpanStyle(color = Color.Transparent)) { append(word.drop(letters)) }
+                    withStyle(SpanStyle(color = if (cursorOn && t >= 0.48f) ButtonVariant.EMERALD.top else Color.Transparent)) { append("_") }
+                },
+                style = TextStyle(
+                    fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = 40.sp, color = Surf.Text,
+                    letterSpacing = 4.sp, shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 8f), 0f),
+                ),
             )
+            Box(Modifier.width(260.dp).graphicsLayer { alpha = if (t >= 0.6f) 1f else 0f }) {
+                ExpBar(stepped(t, 0.62f, 0.9f, 8))
+            }
             BasicText(
-                "MINECRAFT · JAVA EDITION LAUNCHER",
-                style = Type.Mono.copy(fontSize = 11.sp, letterSpacing = 3.sp, color = Color.White.copy(alpha = 0.6f * seg(t, 0.7f, 1f))),
+                if (t >= 0.9f) "READY" else "LOADING",
+                style = TextStyle(fontFamily = Silkscreen, fontSize = 11.sp, letterSpacing = 3.sp, color = if (t >= 0.6f) Surf.Muted else Color.Transparent),
             )
         }
     }

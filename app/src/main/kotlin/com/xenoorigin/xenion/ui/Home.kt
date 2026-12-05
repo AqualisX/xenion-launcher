@@ -53,14 +53,6 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import java.util.Calendar
 
-/** ข้อความทักตามเวลาของเครื่อง */
-internal fun greeting(hour: Int): String = when (hour) {
-    in 5..11 -> "Good morning"
-    in 12..16 -> "Good afternoon"
-    in 17..21 -> "Good evening"
-    else -> "Late night session"
-}
-
 /**
  * หน้า Home: ซ้ายคือแผงกระจกใหญ่ (ทักทาย, ชื่อเวอร์ชันตัวใหญ่, การ์ดลัด 3 ใบ, ปุ่ม Play เรืองแสง)
  * ขวาคือ Steve ยืนบนแท่นแสง
@@ -88,28 +80,24 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
     }
 }
 
-/** แท่นแสงใต้เท้า Steve: วงรีเรืองแสงสีแบรนด์ หายใจช้าๆ */
+/** แท่นใต้เท้า Steve: บล็อกหญ้าพิกเซล 3 ก้อน (ลวดลายสุ่มแบบคงที่) */
 @Composable
-private fun SkinPlatform(modifier: Modifier, still: Boolean) {
-    val pulse by if (still) remember { mutableStateOf(0.5f) } else rememberInfiniteTransition(label = "platform")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p")
+private fun SkinPlatform(modifier: Modifier, @Suppress("UNUSED_PARAMETER") still: Boolean) {
     Canvas(modifier) {
-        val cx = size.width / 2; val cy = size.height - 26.dp.toPx()
-        val rx = size.width * 0.46f
-        // ลำแสงจากพื้นขึ้นไป
-        drawRect(
-            Brush.verticalGradient(listOf(Color.Transparent, Aurora.Violet.copy(alpha = 0.10f + 0.06f * pulse)), cy - size.height * 0.7f, cy),
-            Offset(cx - rx * 0.7f, cy - size.height * 0.7f), androidx.compose.ui.geometry.Size(rx * 1.4f, size.height * 0.7f),
-        )
-        drawOval(
-            Brush.radialGradient(listOf(Aurora.Blue.copy(alpha = 0.55f + 0.2f * pulse), Aurora.Violet.copy(alpha = 0.25f), Color.Transparent), Offset(cx, cy), rx),
-            Offset(cx - rx, cy - rx * 0.22f), androidx.compose.ui.geometry.Size(rx * 2, rx * 0.44f),
-        )
-        drawOval(
-            Color.White.copy(alpha = 0.35f + 0.25f * pulse),
-            Offset(cx - rx * 0.62f, cy - rx * 0.09f), androidx.compose.ui.geometry.Size(rx * 1.24f, rx * 0.18f),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()),
-        )
+        val px = kotlin.math.floor(size.width / 3f / 16f).coerceAtLeast(1f) // 1 พิกเซลเท็กซ์เจอร์
+        val block = px * 16
+        val total = block * 3
+        val x0 = kotlin.math.floor((size.width - total) / 2); val y0 = size.height - block * 0.75f
+        val rnd = java.util.Random(7)
+        val grass = listOf(Color(0xFF5CA03C), Color(0xFF6DB646), Color(0xFF4E8B33), Color(0xFF7BC452))
+        val dirt = listOf(Color(0xFF79553A), Color(0xFF6A4A32), Color(0xFF8A6446), Color(0xFF5B3F2A))
+        for (b in 0 until 3) for (y in 0 until 12) for (x in 0 until 16) {
+            val grassDepth = 3 + (if (rnd.nextInt(3) == 0) 1 else 0)
+            val pal = if (y < grassDepth) grass else dirt
+            drawRect(pal[rnd.nextInt(pal.size)], Offset(x0 + b * block + x * px, y0 + y * px), androidx.compose.ui.geometry.Size(px, px))
+        }
+        // ขอบ obsidian รอบแท่น
+        drawRect(com.xenoorigin.xenion.ui.pixel.Surf.Outline, Offset(x0 - px, y0 - px), androidx.compose.ui.geometry.Size(total + 2 * px, 12 * px + 2 * px), style = androidx.compose.ui.graphics.drawscope.Stroke(px))
     }
 }
 
@@ -121,85 +109,78 @@ private fun HeroPanel(vm: LauncherViewModel, haze: HazeState, still: Boolean) {
         value = kotlinx.coroutines.withContext(Dispatchers.IO) { Mods.list(vm.gameDir).count { it.enabled } }
     }
     val fabric = p.loader == "Fabric"
-    Column(Modifier.fillMaxSize().glass(haze, 26.dp).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicText("~/home", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent), modifier = Modifier.weight(1f))
-            BasicText(greeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) + (acc?.let { ", ${it.name}" } ?: ""), style = Type.Small)
+            if (acc != null) BasicText(acc.name, style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted))
         }
-        BasicText("READY TO PLAY", style = Type.Mono.copy(fontSize = 10.sp, letterSpacing = 3.sp, color = Xc.Muted))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BasicText(
                 VersionLabel.gameVersion(p.versionId),
-                style = Type.Body.copy(fontSize = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
+                style = androidx.compose.ui.text.TextStyle(
+                    fontFamily = com.xenoorigin.xenion.ui.pixel.Silkscreen, fontWeight = FontWeight.Bold, fontSize = 34.sp, color = Xc.Text,
+                    shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 6f), 0f),
+                ),
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
-            LoaderPill(p.loader)
+            com.xenoorigin.xenion.ui.pixel.PixelBadge(
+                p.loader.uppercase(),
+                if (fabric) com.xenoorigin.xenion.ui.pixel.ButtonVariant.COPPER else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
+            )
         }
         BasicText(
             when {
                 p.state == InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
-                p.state == InstallState.NOT_INSTALLED -> "Not installed yet · tap Versions to install"
-                !fabric && vm.fabricFor(p.versionId) != null -> "Vanilla · mods are off · tap Versions to pick Fabric"
+                p.state == InstallState.NOT_INSTALLED -> "Not installed yet · open Versions to install"
+                !fabric && vm.fabricFor(p.versionId) != null -> "Vanilla · mods are off · pick Fabric in Versions"
                 fabric -> "$modsOn mods on · Fabric ${VersionLabel.loaderVersion(p.versionId) ?: ""}"
                 else -> "Vanilla · no mods"
             },
             style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        if (p.state == InstallState.INSTALLING) {
-            val f by animateFloatAsState(vm.progress?.fraction ?: 0.1f, tween(400), label = "progress")
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.1f))) {
-                Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(Aurora.brand))
-            }
-        }
+        if (p.state == InstallState.INSTALLING) com.xenoorigin.xenion.ui.pixel.ExpBar(vm.progress?.fraction)
         Box(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickCard(Glyph.DOWNLOAD, "Version", VersionLabel.title(p.versionId)) { vm.tab = Tab.PROFILES }
-            QuickCard(Glyph.MODS, "Mods", if (fabric) "$modsOn on" else "Get mods") { vm.tab = Tab.MODS }
+            QuickCard(Glyph.DOWNLOAD, com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, "Version", VersionLabel.title(p.versionId)) { vm.tab = Tab.PROFILES }
+            QuickCard(Glyph.MODS, com.xenoorigin.xenion.ui.pixel.ButtonVariant.COPPER, "Mods", if (fabric) "$modsOn on" else "Get mods") { vm.tab = Tab.MODS }
             QuickCard(
-                Glyph.ACCOUNTS, "Account",
+                Glyph.ACCOUNTS, com.xenoorigin.xenion.ui.pixel.ButtonVariant.PRISMARINE, "Account",
                 when (acc?.type) { AccountType.MICROSOFT -> "Microsoft"; AccountType.OFFLINE -> "Offline"; null -> "Add one" },
             ) { vm.tab = Tab.SKINS }
         }
-        Box(Modifier.height(2.dp))
+        Box(Modifier.height(4.dp))
         PlayButton(vm, still)
     }
 }
 
 @Composable
-private fun LoaderPill(loader: String) {
-    val fabric = loader == "Fabric"
-    Box(
-        Modifier.clip(RoundedCornerShape(50))
-            .background(if (fabric) Aurora.brand else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.08f))))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) { BasicText(loader.uppercase(), style = Type.Mono.copy(fontSize = 11.sp, letterSpacing = 2.sp, color = Color.White)) }
-}
-
-@Composable
-private fun RowScope.QuickCard(glyph: Glyph, label: String, value: String, onClick: () -> Unit) {
+private fun RowScope.QuickCard(glyph: Glyph, variant: com.xenoorigin.xenion.ui.pixel.ButtonVariant, label: String, value: String, onClick: () -> Unit) {
     Row(
-        Modifier.weight(1f).height(58.dp).glassChip(16.dp).pressable(onClick = onClick).padding(horizontal = 10.dp),
+        Modifier.weight(1f).height(56.dp).glassChip(10.dp).pressable(onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(Aurora.brand), contentAlignment = Alignment.Center) {
-            GlyphIcon(glyph, Color.White, Modifier.size(16.dp))
-        }
+        com.xenoorigin.xenion.ui.pixel.MaterialTile(variant, Modifier.size(32.dp)) { GlyphIcon(glyph, Color.White, Modifier.size(14.dp)) }
         Column {
-            BasicText(label, style = Type.Mono.copy(fontSize = 10.sp, letterSpacing = 1.sp, color = Xc.Muted))
+            BasicText(label.uppercase(), style = androidx.compose.ui.text.TextStyle(fontFamily = com.xenoorigin.xenion.ui.pixel.Silkscreen, fontSize = 9.sp, color = Xc.Muted))
             BasicText(value, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** ปุ่ม Play: ปุ่มพิกเซลสีเขียว (PixelButton) เต็มความกว้าง */
+/** ปุ่ม PLAY: emerald ขนาด hero มีแสงวาบทุก 3.8 วิ และป้ายรองบอกเวอร์ชัน (spec §7) */
 @Composable
-private fun PlayButton(vm: LauncherViewModel, still: Boolean) {
+private fun PlayButton(vm: LauncherViewModel, @Suppress("UNUSED_PARAMETER") still: Boolean) {
     val p = vm.selected
     val enabled = HomeRules.playEnabled(p.state)
-    PixelButton(
+    com.xenoorigin.xenion.ui.pixel.XenionButton(
         if (enabled) "PLAY" else HomeRules.playLabel(p.state).uppercase(),
         Modifier.fillMaxWidth(),
+        variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD,
+        size = com.xenoorigin.xenion.ui.pixel.ButtonSize.HERO,
+        sublabel = if (enabled) VersionLabel.title(p.versionId) else null,
+        icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
         enabled = enabled,
-        fontSize = if (enabled) 20 else 13,
+        isLoading = vm.launching && vm.launchStatus != null,
+        enableHeroGlint = true,
     ) { vm.play() }
 }

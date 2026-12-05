@@ -108,12 +108,12 @@ private fun InstalledMods(vm: LauncherViewModel) {
                 )
             }
             if (!hasFabric) SmallButton("Versions", primary = false) { vm.tab = Tab.PROFILES }
-            SmallButton("Add mods", primary = true) { picker.launch(arrayOf("application/java-archive", "application/octet-stream", "application/zip")) }
+            SmallButton("Add mods", primary = false, variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.COPPER) { picker.launch(arrayOf("application/java-archive", "application/octet-stream", "application/zip")) }
         } }
         if (mods.isEmpty()) item(key = "empty") { BasicText("No mods yet. Tap Get mods, or Add mods to pick .jar files you downloaded.", style = Type.Small) }
             items(mods, key = { it.file.name }) { m ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = if (m.enabled) 0.08f else 0.04f))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (m.enabled) com.xenoorigin.xenion.ui.pixel.Surf.Card else com.xenoorigin.xenion.ui.pixel.Surf.Panel)
                         .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -122,7 +122,7 @@ private fun InstalledMods(vm: LauncherViewModel) {
                         BasicText(if (m.enabled) "on" else "off", style = Type.Small)
                     }
                     val confirming = confirmRemove == m.file
-                    SmallButton(if (confirming) "Tap to remove" else "Remove", primary = false) {
+                    SmallButton(if (confirming) "Tap to remove" else "Remove", primary = false, variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.REDSTONE) {
                         if (!confirming) { confirmRemove = m.file; return@SmallButton }
                         confirmRemove = null
                         scope.launch {
@@ -159,7 +159,7 @@ private fun GetMods(vm: LauncherViewModel) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "pack") {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Xc.Accent.copy(alpha = 0.14f))
+                Modifier.fillMaxWidth().glassChip(10.dp, selected = true)
                     .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -178,8 +178,8 @@ private fun GetMods(vm: LauncherViewModel) {
                 singleLine = true,
                 textStyle = Type.Mono.copy(fontSize = 16.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
-                modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 13.dp)
+                modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(10.dp))
+                    .background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).padding(horizontal = 14.dp, vertical = 13.dp)
                     .semantics { contentDescription = "Search mods" },
                 decorationBox = { inner ->
                     if (vm.modQuery.isEmpty()) BasicText("Search mods for $gv Fabric…", style = Type.Mono.copy(fontSize = 16.sp, color = Xc.Muted))
@@ -204,7 +204,7 @@ private fun GetMods(vm: LauncherViewModel) {
         items(vm.modHits, key = { it.id }) { h ->
             val installed = vm.isModInstalled(h.id)
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.06f))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Card)
                     .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -230,10 +230,8 @@ internal fun shortCount(n: Long): String = when {
 }.replace(".0M", "M").replace(".0K", "K")
 
 @Composable
-private fun SmallButton(label: String, primary: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (primary) Xc.Text else Color.White.copy(alpha = 0.1f))
-            .pressable { onClick() }.padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = Type.Body.copy(color = if (primary) Xc.Ground else Xc.Text)) }
-}
+private fun SmallButton(
+    label: String, primary: Boolean,
+    variant: com.xenoorigin.xenion.ui.pixel.ButtonVariant = if (primary) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
+    onClick: () -> Unit,
+) = com.xenoorigin.xenion.ui.pixel.XenionButton(label.uppercase(), variant = variant, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, onClick = onClick)

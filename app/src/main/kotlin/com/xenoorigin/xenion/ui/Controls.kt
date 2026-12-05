@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -41,19 +42,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-/** สวิตช์: ปุ่มกลมเลื่อนแบบสปริง พื้นที่แตะ 48 dp */
+/** สวิตช์พิกเซล: รางทึบขอบ obsidian, เปิด = emerald มีเส้นบน/ขอบล่าง, ปุ่มเลื่อนเป็นก้อนสี่เหลี่ยมมุมมน */
 @Composable
 fun XSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
-    val x by animateDpAsState(if (checked) 24.dp else 2.dp, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium), label = "thumb")
-    val track by animateColorAsState(if (checked) Xc.Accent else Color.White.copy(alpha = 0.16f), tween(200), label = "track")
+    val x by animateDpAsState(if (checked) 24.dp else 4.dp, tween(90), label = "thumb")
+    val v = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD
     Box(
         Modifier.size(60.dp, 48.dp)
             .semantics { toggleableState = ToggleableState(checked) }
-            .pressable(role = Role.Switch) { onChange(!checked) },
+            .pressable(role = Role.Switch) { com.xenoorigin.xenion.ui.pixel.PixelSfx.click(); onChange(!checked) },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(52.dp, 30.dp).clip(RoundedCornerShape(15.dp)).background(track)) {
-            Box(Modifier.offset(x = x, y = 3.dp).size(24.dp).clip(CircleShape).background(if (checked) Xc.Ground else Xc.Text))
+        Box(
+            Modifier.size(52.dp, 28.dp).clip(RoundedCornerShape(7.dp))
+                .background(if (checked) v.base else com.xenoorigin.xenion.ui.pixel.Surf.Outline)
+                .border(2.dp, com.xenoorigin.xenion.ui.pixel.Surf.Outline, RoundedCornerShape(7.dp)),
+        ) {
+            if (checked) Box(Modifier.offset(y = 2.dp).padding(horizontal = 2.dp).fillMaxWidth().height(2.dp).background(v.top))
+            Box(
+                Modifier.offset(x = x, y = 4.dp).size(20.dp).clip(RoundedCornerShape(4.dp))
+                    .background(if (checked) Color.White else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE.top),
+            ) { Box(Modifier.offset(y = 16.dp).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.25f))) }
         }
     }
 }
@@ -80,9 +89,12 @@ fun XSlider(value: Int, min: Int, max: Int, step: Int, unit: String, onChange: (
             contentAlignment = Alignment.CenterStart,
         ) {
             val f = (value - min).toFloat() / (max - min).coerceAtLeast(1)
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.14f)))
-            Box(Modifier.fillMaxWidth(f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Xc.Accent))
-            Box(Modifier.offset(x = maxWidth * f - 11.dp).size(22.dp).clip(CircleShape).background(Xc.Text))
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(3.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Outline))
+            Box(Modifier.padding(horizontal = 2.dp).fillMaxWidth(f).height(6.dp).background(com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD.base))
+            Box(
+                Modifier.offset(x = maxWidth * f - 9.dp).size(18.dp, 26.dp).clip(RoundedCornerShape(4.dp))
+                    .background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).padding(2.dp).clip(RoundedCornerShape(3.dp)).background(Color.White),
+            ) { Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.25f))) }
         }
         StepButton("+", "Increase") { onChange((value + step).coerceIn(min, max)) }
         BasicText("$value$unit", style = Type.Mono.copy(fontSize = 14.sp), modifier = Modifier.width(78.dp))
@@ -90,27 +102,24 @@ fun XSlider(value: Int, min: Int, max: Int, step: Int, unit: String, onChange: (
 }
 
 @Composable
-private fun StepButton(label: String, desc: String, onClick: () -> Unit) {
-    Box(
-        Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))
-            .semantics { this.stateDescription = desc }.pressable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = Type.Mono.copy(fontSize = 18.sp)) }
-}
+private fun StepButton(label: String, desc: String, onClick: () -> Unit) =
+    com.xenoorigin.xenion.ui.pixel.XenionButton(
+        if (label == "+") "+" else "-", Modifier.semantics { this.stateDescription = desc },
+        variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
+        enableParticles = false, onClick = onClick,
+    )
 
-/** ตัวเลือกแบบเม็ดยา (เลือกได้หนึ่งอัน) — ใช้ทั้งแท็บและค่าตัวเลือก */
+/** ตัวเลือก/แท็บ: ปุ่มพิกเซล sm; อันที่เลือกเป็น emerald ที่เหลือ slate */
 @Composable
 fun Chips(options: List<String>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o ->
             val on = o == selected
-            val bg by animateColorAsState(if (on) Xc.Text else Color.White.copy(alpha = 0.07f), tween(180), label = "chip")
-            Box(
-                Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(bg)
-                    .semantics { stateDescription = if (on) "Selected" else "Not selected" }
-                    .pressable(role = Role.Tab) { onSelect(o) }.padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) { BasicText(o, style = Type.Body.copy(color = if (on) Xc.Ground else Xc.Text)) }
+            com.xenoorigin.xenion.ui.pixel.XenionButton(
+                o.uppercase(), Modifier.semantics { stateDescription = if (on) "Selected" else "Not selected" },
+                variant = if (on) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
+                size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enableParticles = false,
+            ) { onSelect(o) }
         }
     }
 }
@@ -124,7 +133,7 @@ fun PendingBadge() {
 }
 
 @Composable
-fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.07f)))
+fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(com.xenoorigin.xenion.ui.pixel.Surf.Border))
 
 @Composable
 fun VBar() = Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.07f)))

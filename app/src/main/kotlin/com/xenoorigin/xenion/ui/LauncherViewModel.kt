@@ -146,6 +146,69 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- โหลดม็อดจาก Modrinth ----
+    /** เกมเวอร์ชันที่จะหาม็อดให้: Fabric ที่เลือกอยู่ ไม่งั้น Fabric ตัวใหม่สุดที่ลงไว้; null = ยังไม่มี Fabric */
+    fun modGameVersion(): String? {
+        installedRev.let { }
+        if (VersionLabel.isFabric(selectedVersion) && isInstalled(selectedVersion)) return VersionLabel.gameVersion(selectedVersion)
+        return InstalledVersions.list(gameDir, javaOk).lastOrNull { VersionLabel.isFabric(it) }?.let { VersionLabel.gameVersion(it) }
+    }
+
+    var modQuery by mutableStateOf("")
+    var modHits by mutableStateOf<List<ModHit>>(emptyList())
+        private set
+    var modSearching by mutableStateOf(false)
+        private set
+    var modError by mutableStateOf<String?>(null)
+        private set
+    /** ม็อดที่กำลังลง (project id หรือ "pack"); null = ว่าง */
+    var modBusy by mutableStateOf<String?>(null)
+        private set
+    var modStatus by mutableStateOf("")
+    var modsRev by mutableStateOf(0)
+        private set
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    fun searchMods(debounce: Boolean = false) {
+        val gv = modGameVersion() ?: return
+        val q = modQuery
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            if (debounce) delay(400)
+            modSearching = true; modError = null
+            val r = withContext(Dispatchers.IO) { runCatching { Modrinth.parseSearch(Modrinth.get(Modrinth.searchUrl(q, gv))) } }
+            modSearching = false
+            r.onSuccess { modHits = it }.onFailure { modError = "Couldn't reach Modrinth. Check your internet and try again." }
+        }
+    }
+
+    fun isModInstalled(projectId: String): Boolean { modsRev.let { }; return ModIndex(Mods.dir(gameDir)).isInstalled(projectId) }
+
+    /** ลงม็อด (และตัวที่ต้องใช้) ให้เกมเวอร์ชันของ Fabric */
+    fun installMods(projects: List<String>, key: String, label: String) {
+        val gv = modGameVersion() ?: return
+        if (modBusy != null) return
+        modBusy = key; modStatus = "Getting $label…"
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    ModInstaller.install(projects, gv, Mods.dir(gameDir)) { step -> viewModelScope.launch { modStatus = step } }
+                }
+            }
+            modBusy = null; modsRev++
+            modStatus = r.fold(
+                onSuccess = { res ->
+                    when {
+                        res.added.isEmpty() -> "$label is already installed."
+                        res.added.size == 1 -> "Installed ${res.added[0]}."
+                        else -> "Installed ${res.added.size} mods: ${res.added.joinToString(", ")}."
+                    }
+                },
+                onFailure = { "Couldn't install $label: ${it.message ?: "network error"}" },
+            )
+        }
+    }
+
     fun fabricKey(id: String) = "fabric:$id"
     fun fabricFor(id: String): String? { installedRev.let { }; return InstalledVersions.fabricFor(gameDir, id, javaOk) }
 

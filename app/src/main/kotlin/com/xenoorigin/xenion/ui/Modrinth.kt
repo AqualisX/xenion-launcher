@@ -1,0 +1,222 @@
+package com.xenoorigin.xenion.ui
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
+
+/** ม็อดหนึ่งตัวในผลค้นหาของ Modrinth */
+data class ModHit(
+    val id: String,
+    val slug: String,
+    val title: String,
+    val author: String,
+    val description: String,
+    val downloads: Long,
+)
+
+/** ไฟล์ .jar ที่จะโหลด พร้อม hash ไว้ตรวจว่าโหลดมาครบและไม่ถูกแก้ */
+data class ModDownload(val url: String, val filename: String, val sha512: String, val size: Long)
+
+/** เวอร์ชันของม็อดที่เข้ากับเกมเวอร์ชันนี้ + Fabric */
+data class ModVersion(
+    val id: String,
+    val projectId: String,
+    val number: String,
+    val type: String,
+    val file: ModDownload,
+    /** project id ของม็อดที่ต้องลงคู่กัน (required) */
+    val requires: List<String>,
+)
+
+/** คุยกับ Modrinth API v2 (https://docs.modrinth.com/api/) — เฉพาะม็อด Fabric */
+object Modrinth {
+    const val API = "https://api.modrinth.com/v2"
+    private const val CDN_HOST = "cdn.modrinth.com"
+    private const val USER_AGENT = "XenionLauncher/0.14 (Android)"
+
+    /** ชุดเพิ่ม FPS: Fabric API + ม็อดที่ช่วยเรื่องเฟรมเรตและ RAM */
+    val FPS_PACK = listOf("fabric-api", "sodium", "lithium", "ferrite-core", "immediatelyfast")
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    /** popular = ไม่มีคำค้น เรียงตามยอดดาวน์โหลด */
+    fun searchUrl(query: String, gameVersion: String, limit: Int = 30): String {
+        val facets = """[["categories:fabric"],["versions:$gameVersion"],["project_type:mod"]]"""
+        val q = query.trim()
+        val index = if (q.isEmpty()) "downloads" else "relevance"
+        return "$API/search?limit=$limit&index=$index&facets=${enc(facets)}" + (if (q.isEmpty()) "" else "&query=${enc(q)}")
+    }
+
+    fun versionsUrl(project: String, gameVersion: String): String =
+        "$API/project/${enc(project)}/version?loaders=${enc("[\"fabric\"]")}&game_versions=${enc("[\"$gameVersion\"]")}"
+
+    fun parseSearch(json: String): List<ModHit> {
+        val hits = JSONObject(json).getJSONArray("hits")
+        return (0 until hits.length()).map { hits.getJSONObject(it) }
+            // ม็อดที่ไม่รองรับฝั่งเครื่องเล่น (ฝั่งเซิร์ฟเวอร์อย่างเดียว) ลงไปก็ไม่มีผล
+            .filter { it.optString("client_side") != "unsupported" }
+            .map {
+                ModHit(
+                    id = it.getString("project_id"),
+                    slug = it.optString("slug"),
+                    title = it.optString("title"),
+                    author = it.optString("author"),
+                    description = it.optString("description"),
+                    downloads = it.optLong("downloads"),
+                )
+            }
+    }
+
+    fun parseVersions(json: String): List<ModVersion> {
+        val arr = JSONArray(json)
+        return (0 until arr.length()).mapNotNull { i ->
+            val v = arr.getJSONObject(i)
+            val files = v.getJSONArray("files")
+            val all = (0 until files.length()).map { files.getJSONObject(it) }
+            val f = all.firstOrNull { it.optBoolean("primary") } ?: all.firstOrNull() ?: return@mapNotNull null
+            val sha512 = f.optJSONObject("hashes")?.optString("sha512").orEmpty()
+            val deps = v.optJSONArray("dependencies") ?: JSONArray()
+            val requires = (0 until deps.length()).map { deps.getJSONObject(it) }
+                .filter { it.optString("dependency_type") == "required" && !it.isNull("project_id") }
+                .map { it.getString("project_id") }
+            ModVersion(
+                id = v.getString("id"),
+                projectId = v.getString("project_id"),
+                number = v.optString("version_number"),
+                type = v.optString("version_type"),
+                file = ModDownload(f.getString("url"), f.getString("filename"), sha512, f.optLong("size")),
+                requires = requires.distinct(),
+            )
+        }
+    }
+
+    /** Modrinth ส่งเวอร์ชันใหม่สุดมาก่อน: เลือกตัวเสถียรใหม่สุด ถ้าไม่มีเลยค่อยเอา beta/alpha ใหม่สุด */
+    fun pick(list: List<ModVersion>): ModVersion? = list.firstOrNull { it.type == "release" } ?: list.firstOrNull()
+
+    /** โหลดเฉพาะจาก CDN ของ Modrinth ผ่าน https, ชื่อไฟล์ต้องเป็น .jar ปลอดภัย และต้องมี sha512 */
+    fun isSafe(d: ModDownload): Boolean {
+        val u = runCatching { URL(d.url) }.getOrNull() ?: return false
+        return u.protocol == "https" && u.host == CDN_HOST && Mods.safeName(d.filename) == d.filename &&
+            d.sha512.matches(Regex("^[0-9a-f]{128}$"))
+    }
+
+    fun get(url: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15_000; c.readTimeout = 20_000
+            c.setRequestProperty("User-Agent", USER_AGENT)
+            c.setRequestProperty("Accept", "application/json")
+            if (c.responseCode != 200) throw IllegalStateException("Modrinth answered HTTP ${c.responseCode}")
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
+    }
+
+    /** โหลดลง dir/<filename>.part แล้วตรวจ sha512 ก่อนคืนไฟล์ .part (ผู้เรียกเป็นคนย้ายเข้าที่) */
+    fun download(d: ModDownload, dir: File): File {
+        require(isSafe(d)) { "Unsafe download: ${d.filename}" }
+        dir.mkdirs()
+        val tmp = File(dir, "${d.filename}.part")
+        val c = URL(d.url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15_000; c.readTimeout = 30_000
+            c.setRequestProperty("User-Agent", USER_AGENT)
+            if (c.responseCode != 200) throw IllegalStateException("Download failed: HTTP ${c.responseCode}")
+            c.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+        } catch (e: Exception) { tmp.delete(); throw e } finally { c.disconnect() }
+        if (sha512(tmp) != d.sha512) { tmp.delete(); throw IllegalStateException("${d.filename} didn't download correctly") }
+        return tmp
+    }
+
+    fun sha512(f: File): String {
+        val md = MessageDigest.getInstance("SHA-512")
+        f.inputStream().use { i -> val b = ByteArray(64 * 1024); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+}
+
+/**
+ * จำว่าม็อดไหนโหลดมาจาก Modrinth เป็นไฟล์อะไร (mods/.xenion-modrinth.txt, บรรทัดละ "projectId filename")
+ * Fabric โหลดแค่ไฟล์ .jar จึงไม่สนไฟล์นี้
+ */
+class ModIndex(private val modsDir: File) {
+    private val file = File(modsDir, ".xenion-modrinth.txt")
+    private val map = LinkedHashMap<String, String>()
+
+    init {
+        if (file.isFile) file.readLines().forEach { line ->
+            val parts = line.trim().split(' ', limit = 2)
+            if (parts.size == 2 && Mods.safeName(parts[1]) == parts[1]) map[parts[0]] = parts[1]
+        }
+    }
+
+    /** ไฟล์ของม็อดนี้ที่ยังอยู่ในเครื่อง (เปิดหรือปิดอยู่ก็ได้) */
+    fun fileOf(projectId: String): File? {
+        val name = map[projectId] ?: return null
+        return listOf(File(modsDir, name), File(modsDir, "$name.disabled")).firstOrNull { it.isFile }
+    }
+
+    fun isInstalled(projectId: String) = fileOf(projectId) != null
+
+    fun put(projectId: String, filename: String) {
+        map[projectId] = filename
+        modsDir.mkdirs()
+        val tmp = File(modsDir, ".xenion-modrinth.txt.part")
+        tmp.writeText(map.entries.joinToString("") { "${it.key} ${it.value}\n" })
+        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+    }
+}
+
+/** ผลการติดตั้ง: added = ลงใหม่/อัปเดต, upToDate = มีอยู่แล้ว */
+data class ModInstallResult(val added: List<String>, val upToDate: List<String>)
+
+/** วางแผน (หาเวอร์ชัน + ม็อดที่ต้องใช้ทั้งหมด) แล้วค่อยโหลด: ถ้าตัวไหนไม่มีสำหรับเวอร์ชันนี้ จะไม่ลงอะไรเลย */
+object ModInstaller {
+    fun install(
+        projects: List<String>,
+        gameVersion: String,
+        modsDir: File,
+        fetch: (String) -> String = Modrinth::get,
+        download: (ModDownload, File) -> File = Modrinth::download,
+        onStep: (String) -> Unit = {},
+    ): ModInstallResult {
+        // 1) หาเวอร์ชันของทุกตัว รวมถึงตัวที่ต้องใช้ (required) แบบไล่ต่อกันไป
+        val plan = LinkedHashMap<String, ModVersion>()
+        val seen = HashSet<String>()
+        val queue = ArrayDeque(projects)
+        while (queue.isNotEmpty()) {
+            val p = queue.removeFirst()
+            if (!seen.add(p)) continue
+            onStep("Finding $p…")
+            val v = Modrinth.pick(Modrinth.parseVersions(fetch(Modrinth.versionsUrl(p, gameVersion))))
+                ?: throw IllegalStateException("$p has no Fabric version for $gameVersion yet")
+            if (!Modrinth.isSafe(v.file)) throw IllegalStateException("$p has a file Xenion won't download")
+            seen.add(v.projectId)
+            if (plan.containsKey(v.projectId)) continue
+            plan[v.projectId] = v
+            v.requires.forEach { if (it !in seen) queue.addLast(it) }
+        }
+        // 2) โหลดเฉพาะตัวที่ยังไม่มี หรือมีแต่เป็นไฟล์เวอร์ชันอื่น
+        val index = ModIndex(modsDir)
+        val added = ArrayList<String>()
+        val upToDate = ArrayList<String>()
+        for ((pid, v) in plan) {
+            val name = v.file.filename
+            val existing = index.fileOf(pid)
+            val same = listOf(File(modsDir, name), File(modsDir, "$name.disabled")).firstOrNull { it.isFile }
+            if (same != null) { index.put(pid, name); upToDate += name.removeSuffix(".jar"); continue }
+            onStep("Downloading $name…")
+            val tmp = download(v.file, modsDir)
+            val dest = File(modsDir, name)
+            if (!tmp.renameTo(dest)) { tmp.delete(); throw IllegalStateException("Couldn't save $name") }
+            // ไฟล์เก่าของม็อดเดียวกันต้องออก ไม่งั้น Fabric จะเจอม็อดซ้ำแล้วเกมไม่เปิด
+            if (existing != null && existing.name != name && existing.name != "$name.disabled") existing.delete()
+            index.put(pid, name)
+            added += name.removeSuffix(".jar")
+        }
+        return ModInstallResult(added, upToDate)
+    }
+}

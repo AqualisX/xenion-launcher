@@ -1,0 +1,117 @@
+package com.xenoorigin.xenion.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class ModrinthTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val h = "a".repeat(128)
+
+    private fun version(pid: String, file: String, type: String = "release", deps: String = "[]", url: String? = null) = """
+        {"id":"v-$file","project_id":"$pid","version_number":"1","version_type":"$type","dependencies":$deps,
+         "files":[{"url":"${url ?: "https://cdn.modrinth.com/data/$pid/$file"}","filename":"$file","primary":true,"size":3,"hashes":{"sha512":"$h","sha1":"x"}}]}
+    """
+
+    @Test fun parsesSearchAndSkipsServerOnlyMods() {
+        val json = """{"hits":[
+            {"project_id":"A","slug":"a","title":"Mod A","author":"me","description":"d","downloads":5,"client_side":"required"},
+            {"project_id":"B","slug":"b","title":"Server","author":"x","description":"","downloads":1,"client_side":"unsupported"}]}"""
+        val hits = Modrinth.parseSearch(json)
+        assertEquals(listOf("A"), hits.map { it.id })
+        assertEquals("Mod A", hits[0].title)
+    }
+
+    @Test fun picksNewestReleaseOverBeta() {
+        val list = Modrinth.parseVersions("[${version("P", "new-beta.jar", "beta")},${version("P", "rel.jar")}]")
+        assertEquals("rel.jar", Modrinth.pick(list)!!.file.filename)
+        val onlyBeta = Modrinth.parseVersions("[${version("P", "b.jar", "beta")}]")
+        assertEquals("b.jar", Modrinth.pick(onlyBeta)!!.file.filename)
+    }
+
+    @Test fun keepsOnlyRequiredDependencies() {
+        val deps = """[{"project_id":"API","dependency_type":"required"},{"project_id":"OPT","dependency_type":"optional"},
+            {"project_id":null,"version_id":"z","dependency_type":"required"}]"""
+        val v = Modrinth.parseVersions("[${version("P", "p.jar", deps = deps)}]")[0]
+        assertEquals(listOf("API"), v.requires)
+    }
+
+    @Test fun onlyDownloadsJarsFromModrinthCdnWithHash() {
+        assertTrue(Modrinth.isSafe(ModDownload("https://cdn.modrinth.com/data/x/a.jar", "a.jar", h, 1)))
+        assertFalse(Modrinth.isSafe(ModDownload("http://cdn.modrinth.com/data/x/a.jar", "a.jar", h, 1)))
+        assertFalse(Modrinth.isSafe(ModDownload("https://evil.example/a.jar", "a.jar", h, 1)))
+        assertFalse(Modrinth.isSafe(ModDownload("https://cdn.modrinth.com/a.zip", "a.zip", h, 1)))
+        assertFalse(Modrinth.isSafe(ModDownload("https://cdn.modrinth.com/a.jar", "../a.jar", h, 1)))
+        assertFalse(Modrinth.isSafe(ModDownload("https://cdn.modrinth.com/a.jar", "a.jar", "", 1)))
+    }
+
+    @Test fun searchUrlFiltersByFabricAndVersion() {
+        val popular = Modrinth.searchUrl("", "1.21.11")
+        assertTrue(popular.contains("index=downloads") && !popular.contains("query="))
+        assertTrue(java.net.URLDecoder.decode(popular, "UTF-8").contains("versions:1.21.11"))
+        assertTrue(Modrinth.searchUrl("sodium", "1.21.11").contains("index=relevance&"))
+    }
+
+    private fun fakeDownload(log: MutableList<String>): (ModDownload, File) -> File = { d, dir ->
+        log += d.filename
+        File(dir.apply { mkdirs() }, "${d.filename}.part").apply { writeText("jar") }
+    }
+
+    @Test fun installsDependenciesOnceAndRemembersThem() {
+        val api = version("API", "fabric-api.jar")
+        val responses = mapOf(
+            "sodium" to version("SOD", "sodium.jar", deps = """[{"project_id":"API","dependency_type":"required"}]"""),
+            "lithium" to version("LIT", "lithium.jar", deps = """[{"project_id":"API","dependency_type":"required"}]"""),
+            "API" to api, "fabric-api" to api,
+        )
+        val fetch: (String) -> String = { url -> "[" + responses.entries.first { url.contains("/project/${it.key}/") }.value + "]" }
+        val mods = File(tmp.root, "mods")
+        val got = mutableListOf<String>()
+        val r = ModInstaller.install(listOf("fabric-api", "sodium", "lithium"), "1.21.11", mods, fetch, fakeDownload(got))
+        assertEquals(listOf("fabric-api.jar", "sodium.jar", "lithium.jar"), got)
+        assertEquals(3, r.added.size)
+        assertTrue(File(mods, "sodium.jar").isFile)
+        assertTrue(ModIndex(mods).isInstalled("SOD"))
+        // ลงซ้ำ: ไม่โหลดอะไรใหม่
+        got.clear()
+        val again = ModInstaller.install(listOf("sodium"), "1.21.11", mods, fetch, fakeDownload(got))
+        assertTrue(got.isEmpty()); assertTrue(again.added.isEmpty())
+    }
+
+    @Test fun replacesTheOldFileOfTheSameMod() {
+        val mods = File(tmp.root, "mods").apply { mkdirs() }
+        File(mods, "sodium-old.jar.disabled").writeText("old")
+        ModIndex(mods).put("SOD", "sodium-old.jar")
+        ModInstaller.install(listOf("sodium"), "1.21.11", mods, { "[" + version("SOD", "sodium-new.jar") + "]" }, fakeDownload(mutableListOf()))
+        assertFalse(File(mods, "sodium-old.jar.disabled").exists())
+        assertTrue(File(mods, "sodium-new.jar").isFile)
+    }
+
+    @Test fun installsNothingWhenADependencyIsMissing() {
+        val mods = File(tmp.root, "mods")
+        val fetch: (String) -> String = { url ->
+            if (url.contains("/project/a/")) "[" + version("A", "a.jar", deps = """[{"project_id":"GONE","dependency_type":"required"}]""") + "]" else "[]"
+        }
+        try {
+            ModInstaller.install(listOf("a"), "1.21.11", mods, fetch, fakeDownload(mutableListOf())); fail()
+        } catch (e: IllegalStateException) { assertTrue(e.message!!.contains("GONE")) }
+        assertFalse(File(mods, "a.jar").exists())
+    }
+
+    @Test fun refusesFilesOutsideModrinth() {
+        try {
+            ModInstaller.install(listOf("a"), "1.21.11", File(tmp.root, "m"), { "[" + version("A", "a.jar", url = "https://evil.example/a.jar") + "]" }, fakeDownload(mutableListOf()))
+            fail()
+        } catch (e: IllegalStateException) { }
+    }
+
+    @Test fun shortCounts() {
+        assertEquals("950", shortCount(950)); assertEquals("1.5K", shortCount(1500)); assertEquals("12M", shortCount(12_000_000))
+    }
+}

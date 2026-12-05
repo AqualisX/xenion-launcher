@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,16 +40,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** ม็อดของ Fabric: เพิ่มไฟล์ .jar จากเครื่อง เปิด/ปิด หรือเอาออก (ทุกเวอร์ชัน Fabric ใช้โฟลเดอร์ mods เดียวกัน) */
+/** แท็บ Mods: "Installed" = ม็อดในเครื่อง, "Get mods" = ค้นหาและโหลดจาก Modrinth */
 @Composable
 fun ModsPage(vm: LauncherViewModel) {
+    var browse by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallButton("Installed", primary = !browse) { browse = false }
+            SmallButton("Get mods", primary = browse) { browse = true }
+        }
+        if (browse) GetMods(vm) else InstalledMods(vm)
+    }
+}
+
+/** ม็อดของ Fabric: เพิ่มไฟล์ .jar จากเครื่อง เปิด/ปิด หรือเอาออก (ทุกเวอร์ชัน Fabric ใช้โฟลเดอร์ mods เดียวกัน) */
+@Composable
+private fun InstalledMods(vm: LauncherViewModel) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var rev by remember { mutableIntStateOf(0) }
     var mods by remember { mutableStateOf<List<ModFile>>(emptyList()) }
     var status by remember { mutableStateOf("") }
     var confirmRemove by remember { mutableStateOf<File?>(null) }
-    LaunchedEffect(rev) { mods = withContext(Dispatchers.IO) { Mods.list(vm.gameDir) } }
+    LaunchedEffect(rev, vm.modsRev) { mods = withContext(Dispatchers.IO) { Mods.list(vm.gameDir) } }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
@@ -130,6 +145,87 @@ fun ModsPage(vm: LauncherViewModel) {
         }
     }
 }
+
+@Composable
+private fun GetMods(vm: LauncherViewModel) {
+    val gv = vm.modGameVersion()
+    if (gv == null) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BasicText("Install Fabric first: Versions → an installed version → + Fabric. Then you can get mods here.", style = Type.Small)
+            SmallButton("Versions", primary = true) { vm.tab = Tab.PROFILES }
+        }
+        return
+    }
+    LaunchedEffect(gv) { if (vm.modHits.isEmpty()) vm.searchMods() }
+    val busy = vm.modBusy != null
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // ชุดเพิ่ม FPS
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Xc.Accent.copy(alpha = 0.14f))
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                BasicText("FPS pack", style = Type.Body.copy(fontSize = 16.sp))
+                BasicText("Sodium, Lithium, FerriteCore, ImmediatelyFast + Fabric API", style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            SmallButton(if (vm.modBusy == "pack") "Installing…" else "Install", primary = true) {
+                if (!busy) vm.installMods(Modrinth.FPS_PACK, "pack", "FPS pack")
+            }
+        }
+        androidx.compose.foundation.text.BasicTextField(
+            vm.modQuery, { vm.modQuery = it.take(60); vm.modStatus = ""; vm.searchMods(debounce = true) },
+            singleLine = true,
+            textStyle = Type.Mono.copy(fontSize = 16.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
+            modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 13.dp)
+                .semantics { contentDescription = "Search mods" },
+            decorationBox = { inner ->
+                if (vm.modQuery.isEmpty()) BasicText("Search mods for $gv Fabric…", style = Type.Mono.copy(fontSize = 16.sp, color = Xc.Muted))
+                inner()
+            },
+        )
+        BasicText(
+            when {
+                vm.modStatus.isNotEmpty() -> vm.modStatus
+                vm.modError != null -> vm.modError!!
+                vm.modSearching -> "Searching Modrinth…"
+                vm.modQuery.isBlank() -> "Popular mods for $gv Fabric"
+                vm.modHits.isEmpty() -> "Nothing found for \"${vm.modQuery.trim()}\"."
+                else -> "${vm.modHits.size} results"
+            },
+            style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(vm.modHits, key = { it.id }) { h ->
+                val installed = vm.isModInstalled(h.id)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.06f))
+                        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        BasicText(h.title, style = Type.Body.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText("${h.author} · ${shortCount(h.downloads)} downloads", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted), maxLines = 1)
+                        BasicText(h.description, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    SmallButton(
+                        when { vm.modBusy == h.id -> "Installing…"; installed -> "Installed"; else -> "Install" },
+                        primary = !installed,
+                    ) { if (!busy && !installed) vm.installMods(listOf(h.id), h.id, h.title) }
+                }
+            }
+        }
+    }
+}
+
+/** 1234567 → "1.2M" */
+internal fun shortCount(n: Long): String = when {
+    n >= 1_000_000 -> "%.1fM".format(n / 1_000_000.0)
+    n >= 1_000 -> "%.1fK".format(n / 1_000.0)
+    else -> n.toString()
+}.replace(".0M", "M").replace(".0K", "K")
 
 @Composable
 private fun SmallButton(label: String, primary: Boolean, onClick: () -> Unit) {

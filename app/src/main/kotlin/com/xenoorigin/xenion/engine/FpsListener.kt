@@ -24,7 +24,8 @@ object FpsListener {
             runCatching {
                 DatagramSocket(null).use { s ->
                     s.reuseAddress = true
-                    s.bind(InetSocketAddress(InetAddress.getLoopbackAddress(), PORT))
+                    // IPv4 on purpose: Android's getLoopbackAddress() is ::1, but the game sends to 127.0.0.1
+                    s.bind(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), PORT))
                     EngineLog.line("FPS listener ready on 127.0.0.1:$PORT")
                     val buf = ByteArray(64)
                     var first = true

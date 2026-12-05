@@ -22,6 +22,12 @@ public final class FpsMeter {
     private static long lastSampleMs = 0;
     private static boolean reported = false;
     private static DatagramSocket socket;
+    private static final InetAddress LOOPBACK_V4;
+    static {
+        InetAddress a;
+        try { a = InetAddress.getByAddress(new byte[] {127, 0, 0, 1}); } catch (IOException e) { a = InetAddress.getLoopbackAddress(); }
+        LOOPBACK_V4 = a;
+    }
 
     private FpsMeter() {}
 
@@ -38,7 +44,7 @@ public final class FpsMeter {
         try {
             if (socket == null) socket = new DatagramSocket();
             byte[] b = (fps + " " + low).getBytes(StandardCharsets.US_ASCII);
-            socket.send(new DatagramPacket(b, b.length, InetAddress.getLoopbackAddress(), PORT));
+            socket.send(new DatagramPacket(b, b.length, LOOPBACK_V4, PORT));
             if (!reported) { reported = true; System.out.println("[Xenion Client] FPS readout sent to 127.0.0.1:" + PORT); }
         } catch (IOException | RuntimeException e) {
             // never disturb the game over a status readout

@@ -12,20 +12,21 @@ import java.nio.file.StandardCopyOption;
 /**
  * Measures FPS while in a world and hands it to Xenion's status bar on the phone screen
  * (the game's own corner is covered by the touch buttons). Once a second it writes
- * "<fps> <lowest of the last 10 seconds>" to .minecraft/xenion/fps.txt.
+ * "<fps> <lowest of the last 10 seconds> <time in ms>" to .minecraft/xenion/fps.txt.
  */
 public final class FpsMeter {
     private static final int SAMPLES = 10;
     private static final int[] history = new int[SAMPLES];
     private static int filled = 0, next = 0;
     private static long lastSampleMs = 0;
-    private static boolean broken = false;
+    private static long retryAfterMs = 0;
+    private static boolean reported = false;
 
     private FpsMeter() {}
 
     public static void tick() {
         long now = System.currentTimeMillis();
-        if (broken || now - lastSampleMs < 1000) return;
+        if (now < retryAfterMs || now - lastSampleMs < 1000) return;
         lastSampleMs = now;
         int fps = Minecraft.getInstance().getFps();
         history[next] = fps;
@@ -37,10 +38,19 @@ public final class FpsMeter {
             Path dir = FabricLoader.getInstance().getGameDir().resolve("xenion");
             Files.createDirectories(dir);
             Path tmp = dir.resolve("fps.txt.part");
-            Files.writeString(tmp, fps + " " + low, StandardCharsets.UTF_8);
-            Files.move(tmp, dir.resolve("fps.txt"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Path out = dir.resolve("fps.txt");
+            Files.writeString(tmp, fps + " " + low + " " + now, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException notAtomic) {
+                // phone storage may refuse an atomic replace: fall back to a plain one
+                Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (!reported) { reported = true; System.out.println("[Xenion Client] FPS readout -> " + out); }
         } catch (IOException | RuntimeException e) {
-            broken = true; // never disturb the game over a status readout
+            // never disturb the game over a status readout; say why once and try again later
+            System.out.println("[Xenion Client] FPS readout failed: " + e);
+            retryAfterMs = now + 10_000;
         }
     }
 }

@@ -128,7 +128,7 @@ class GameHost(val activity: MainActivity) {
         }
         // Xenion Client (Fabric versions) writes the game's FPS here once a second while in a world
         val fpsFile = java.io.File(Tools.DIR_GAME_NEW, "xenion/fps.txt")
-        val fps = if (System.currentTimeMillis() - fpsFile.lastModified() < 3000) Stats.fps(runCatching { fpsFile.readText() }.getOrNull()) else null
+        val fps = Stats.fps(runCatching { fpsFile.readText() }.getOrNull(), System.currentTimeMillis())
         return Stats.line(usedMb, mi.totalMem / 1_048_576, temp, level, fps)
     }
 

@@ -208,7 +208,7 @@ private fun GraphicsTab(state: PanelState, host: GameHost) {
     var res by remember { mutableIntStateOf(host.resolution) }
     SliderRow("Resolution", "Lower renders faster and runs cooler. Applies right away.", res, 25, 100, 5, "%") { res = it; host.setResolution(it) }
     Divider()
-    SwitchRow("Device stats", "RAM, battery temperature and charge at the top of the screen.", state.statsOn) {
+    SwitchRow("Device stats", "FPS (Fabric versions), RAM, battery temperature and charge at the top of the screen.", state.statsOn) {
         state.statsOn = it; GamePanel.saveStats(it)
     }
     Divider()

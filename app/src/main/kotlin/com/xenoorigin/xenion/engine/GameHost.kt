@@ -135,15 +135,18 @@ class GameHost(val activity: MainActivity) {
      */
     fun buttonsBottomIn(left: Int, right: Int): Int {
         val layout = activity.findViewById<android.view.ViewGroup>(EngineR.id.main_control_layout) ?: return 0
-        val limit = layout.height / 3
+        val h = layout.height
+        if (h <= 0) return 0
         var bottom = 0
         for (i in 0 until layout.childCount) {
             val v = layout.getChildAt(i)
-            if (v.visibility != android.view.View.VISIBLE) continue
+            // only real buttons: shown, not see-through, not a big touch area spanning the screen
+            if (v.visibility != android.view.View.VISIBLE || v.alpha < 0.05f || v.height <= 0 || v.height > h / 4) continue
             val l = v.x.toInt(); val t = v.y.toInt(); val r = l + v.width; val b = t + v.height
-            if (t < limit && r > left && l < right) bottom = maxOf(bottom, b)
+            if (t >= 0 && t < h / 3 && r > left && l < right) bottom = maxOf(bottom, b)
         }
-        return bottom
+        // never push the bar further than a third of the screen down
+        return bottom.coerceAtMost(h / 3)
     }
 
     // ---------------------------------------------------------------- helpers

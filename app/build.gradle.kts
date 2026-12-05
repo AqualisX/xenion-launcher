@@ -11,8 +11,8 @@ android {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 24
         targetSdk = 34
-        versionCode = 20
-        versionName = "0.12.1"
+        versionCode = 21
+        versionName = "0.13.0"
         ndk { abiFilters += "arm64-v8a" }
         // Client ID ของแอปบน Azure (ไม่ใช่ความลับ) — ใส่ผ่าน env XENION_MS_CLIENT_ID หรือ gradle property xenion.msClientId
         val msClientId = System.getenv("XENION_MS_CLIENT_ID") ?: (project.findProperty("xenion.msClientId") as String?) ?: ""
@@ -88,3 +88,27 @@ val copyRustCore = tasks.register<Copy>("copyRustCore") {
 android.sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("rustJniLibs").get().asFile)
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
     .configureEach { dependsOn(copyRustCore) }
+
+// ---- Xenion Client (Fabric mod, client-mod/): build with its own Gradle build, ship inside the APK as an asset ----
+val buildClientMod = tasks.register<Exec>("buildClientMod") {
+    workingDir = rootProject.projectDir
+    commandLine(rootProject.file(if (System.getProperty("os.name").startsWith("Windows")) "gradlew.bat" else "gradlew").absolutePath,
+        "-p", "client-mod", "build", "--console=plain", "-q")
+    inputs.dir(rootProject.file("client-mod/src"))
+    inputs.files(rootProject.file("client-mod/build.gradle"), rootProject.file("client-mod/gradle.properties"))
+    outputs.dir(rootProject.file("client-mod/build/libs"))
+}
+
+val copyClientMod = tasks.register<Copy>("copyClientMod") {
+    dependsOn(buildClientMod)
+    from(rootProject.file("client-mod/build/libs")) {
+        include("xenion-client-*.jar")
+        exclude("*-sources.jar")
+        rename { "xenion-client.jar" }
+    }
+    into(layout.buildDirectory.dir("clientModAssets"))
+}
+
+android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("clientModAssets").get().asFile)
+tasks.matching { (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.contains("lint", ignoreCase = true) }
+    .configureEach { dependsOn(copyClientMod) }

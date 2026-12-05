@@ -1,0 +1,28 @@
+plugins {
+    id 'fabric-loom' version '1.17.21'
+}
+
+// Xenion Client: the in-game part of Xenion (HUD and options), a Fabric mod.
+// No Fabric API dependency on purpose: it must run even when the player has no other mods.
+version = project.mod_version
+group = 'com.xenoorigin.xenion'
+base { archivesName = 'xenion-client' }
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 21 }

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "xenion-client",
+  "version": "${version}",
+  "name": "Xenion Client",
+  "description": "The in-game part of Xenion Launcher: HUD and options.",
+  "authors": ["Xenion"],
+  "environment": "client",
+  "entrypoints": { "client": ["com.xenoorigin.xenion.client.XenionClient"] },
+  "mixins": ["xenion-client.mixins.json"],
+  "depends": { "fabricloader": ">=0.16", "minecraft": "~1.21.11", "java": ">=21" }
+}

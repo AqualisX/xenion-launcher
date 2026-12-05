@@ -59,6 +59,7 @@ object GameBridge {
             val dir = File(Tools.DIR_GAME_NEW)
             if (com.xenoorigin.xenion.ui.InstalledVersions.parentOf(File(dir, "versions/$versionId/$versionId.json").readText()) != null &&
                 !com.xenoorigin.xenion.ui.InstalledVersions.ensureClientJar(dir, versionId)) error("The game files for $versionId are missing. Reinstall it in Versions.")
+            if (com.xenoorigin.xenion.ui.VersionLabel.isFabric(versionId)) ClientMod.sync(activity, dir)
             status("Checking Java $javaMajor…")
             val runtime = installJava(javaMajor, status)
             writeAccount(activity, player)

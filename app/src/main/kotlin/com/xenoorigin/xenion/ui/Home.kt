@@ -55,13 +55,32 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** เงาแข็งใต้ตัวหนังสือที่วางบนฉาก */
+/** แท่นใต้เท้า Steve: บล็อกหญ้าพิกเซล 3 ก้อน (ลายคงที่) ขอบ obsidian */
+@Composable
+private fun GrassPlatform(block: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val px = kotlin.math.floor(block.toPx() / 16f).coerceAtLeast(1f)
+        val total = px * 48
+        val x0 = kotlin.math.floor((size.width - total) / 2); val y0 = size.height - px * 12
+        val rnd = java.util.Random(7)
+        val grass = listOf(Color(0xFF5CA03C), Color(0xFF6DB646), Color(0xFF4E8B33), Color(0xFF7BC452))
+        val dirt = listOf(Color(0xFF79553A), Color(0xFF6A4A32), Color(0xFF8A6446), Color(0xFF5B3F2A))
+        drawRect(com.xenoorigin.xenion.ui.pixel.Surf.Outline, Offset(x0 - px, y0 - px), androidx.compose.ui.geometry.Size(total + 2 * px, px * 13))
+        for (y in 0 until 12) for (x in 0 until 48) {
+            val depth = 3 + (if (rnd.nextInt(3) == 0) 1 else 0)
+            val pal = if (y < depth) grass else dirt
+            drawRect(pal[rnd.nextInt(pal.size)], Offset(x0 + x * px, y0 + y * px), androidx.compose.ui.geometry.Size(px, px))
+        }
+    }
+}
+
+/** เงาแข็งใต้ตัวหนังสือ */
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 4f), 0f)
 
 /**
- * หน้า Home แบบภาพเต็มจอ: ฉากโลกพิกเซลอยู่ด้านหลัง (วาดใน XenionApp) แทบไม่มีกล่อง
+ * หน้า Home แบบเรียบ: พื้น deepslate ทึบ แทบไม่มีกล่อง
  * ซ้ายล่าง = ชื่อเวอร์ชันตัวใหญ่ + ข้อมูลบรรทัดเดียว + ปุ่มเลือกเวอร์ชัน + ปุ่ม PLAY
- * ขวา = Steve ตัวใหญ่ยืนบนพื้นบล็อกหญ้า, มุมขวาบน = บัญชี
+ * ขวา = Steve ตัวใหญ่ยืนบนบล็อกหญ้า 3 ก้อน, มุมขวาบน = บัญชี
  */
 @Composable
 fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean) {
@@ -70,16 +89,22 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
     LaunchedEffect(Unit) { shown = true }
     val enter = if (still) 0 else 1
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val groundFromBottom = maxHeight * (1f - GROUND_Y)
-        // Steve: เท้าอยู่ราว 8.5% เหนือขอบล่างของภาพ OpenGL → วางให้เท้าตรงขอบบนของพื้นหญ้า
-        val skinH = maxHeight * 0.70f
-        if (showSkin && !vm.launching && !picking) SkinView(
-            skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
-            still = vm.settings.bool(Setting.ReduceMotion),
-            modifier = Modifier.align(Alignment.BottomEnd)
-                .padding(end = maxWidth * 0.05f, bottom = groundFromBottom - skinH * 0.085f)
-                .width(maxWidth * 0.32f).height(skinH),
-        )
+        // Steve ยืนบนบล็อกหญ้า 3 ก้อนมุมขวาล่าง: เท้าอยู่ราว 8.5% เหนือขอบล่างของภาพ OpenGL
+        val stageW = maxWidth * 0.32f
+        val block = stageW * 0.9f / 3f
+        val platformH = block * 0.75f
+        val bottomGap = 16.dp
+        val skinH = ((maxHeight - 72.dp - platformH - bottomGap) / 0.93f).coerceAtLeast(80.dp)
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = maxWidth * 0.04f, bottom = bottomGap).width(stageW).height(platformH + skinH)) {
+            GrassPlatform(block, Modifier.align(Alignment.BottomCenter).width(block * 3).height(platformH))
+            if (showSkin && !vm.launching && !picking) SkinView(
+                skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
+                still = vm.settings.bool(Setting.ReduceMotion),
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = (platformH - skinH * 0.085f).coerceAtLeast(0.dp))
+                    .fillMaxWidth().height(skinH),
+            )
+        }
 
         AccountChip(vm, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 16.dp))
 

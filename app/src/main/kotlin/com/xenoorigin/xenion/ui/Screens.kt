@@ -93,16 +93,12 @@ fun XenionApp(vm: LauncherViewModel) {
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
     ) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        // ชั้นหลัง: หน้า Home = ฉากโลกพิกเซล, หน้าอื่น = Deepslate ทึบ (+ โลก ASCII จางๆ ถ้าเปิดไว้)
+        // ชั้นหลัง: Deepslate ทึบ (+ โลก ASCII จางๆ ถ้าเปิดไว้ ยกเว้นหน้า Home ที่เรียบไว้)
         Box(Modifier.fillMaxSize().haze(haze)) {
-            if (vm.tab == Tab.HOME) WorldScene(Modifier.fillMaxSize(), still = reduced)
-            else if (vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
+            if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
         }
-        // หน้า Home: เมนูซ้ายหดเหลือแต่ไอคอน ให้ฉากเต็มจอ
-        val compact = vm.tab == Tab.HOME
-        val railW by androidx.compose.animation.core.animateDpAsState(if (compact) RailCompactW else RailW, tween(if (reduced) 0 else 260), label = "rail")
         AnimatedContent(
-            modifier = Modifier.fillMaxSize().padding(start = railW + 14.dp),
+            modifier = Modifier.fillMaxSize().padding(start = RailW + 14.dp),
             targetState = vm.tab,
             transitionSpec = {
                 (fadeIn(tween(260)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 14 })
@@ -118,7 +114,7 @@ fun XenionApp(vm: LauncherViewModel) {
                 Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
             }
         }
-        SideRail(vm, haze, railW, compact)
+        SideRail(vm, haze)
         LaunchOverlay(vm, haze)
         NoticeBar(vm, haze)
         if (!introDone) CinematicIntro(reduced) { introDone = true }
@@ -128,33 +124,32 @@ fun XenionApp(vm: LauncherViewModel) {
 }
 
 private val RailW = 148.dp
-private val RailCompactW = 64.dp
 
 /** แถบเมนูด้านซ้าย: จอแนวนอนของมือถือเตี้ย ย้ายเมนูมาด้านข้างเพื่อให้หน้าเนื้อหาใช้ความสูงได้เต็มจอ */
 @Composable
-private fun SideRail(vm: LauncherViewModel, haze: HazeState, width: androidx.compose.ui.unit.Dp, compact: Boolean) {
+private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
     Column(
-        Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp).width(width).fillMaxHeight()
+        Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp).width(RailW).fillMaxHeight()
             .glass(haze, 12.dp).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = if (compact) 0.dp else 4.dp, top = 2.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, if (compact) Alignment.CenterHorizontally else Alignment.Start),
+            Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             XenionMark(26.dp)
-            if (!compact) BasicText("XENION", style = androidx.compose.ui.text.TextStyle(fontFamily = com.xenoorigin.xenion.ui.pixel.Silkscreen, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Xc.Text))
+            BasicText("XENION", style = androidx.compose.ui.text.TextStyle(fontFamily = com.xenoorigin.xenion.ui.pixel.Silkscreen, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Xc.Text))
         }
-        RailItem(Glyph.PLAY, "Home", compact, vm.tab == Tab.HOME) { vm.tab = Tab.HOME }
-        RailItem(Glyph.DOWNLOAD, "Versions", compact, vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
-        RailItem(Glyph.MODS, "Mods", compact, vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
-        RailItem(Glyph.ACCOUNTS, "Accounts", compact, vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
-        RailItem(Glyph.SETTINGS, "Settings", compact, vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
+        RailItem(Glyph.PLAY, "Home", vm.tab == Tab.HOME) { vm.tab = Tab.HOME }
+        RailItem(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
+        RailItem(Glyph.MODS, "Mods", vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
+        RailItem(Glyph.ACCOUNTS, "Accounts", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
+        RailItem(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
     }
 }
 
 @Composable
-private fun RailItem(glyph: Glyph, label: String, compact: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun RailItem(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = label }.then(if (selected) Modifier.glassChip(10.dp, selected = true) else Modifier.clip(RoundedCornerShape(10.dp)))
             .pressable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick).padding(horizontal = 10.dp),
@@ -163,7 +158,7 @@ private fun RailItem(glyph: Glyph, label: String, compact: Boolean, selected: Bo
         if (selected) com.xenoorigin.xenion.ui.pixel.MaterialTile(com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, Modifier.size(28.dp)) {
             GlyphIcon(glyph, Color.White, Modifier.size(14.dp))
         } else Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { GlyphIcon(glyph, Xc.Muted, Modifier.size(14.dp)) }
-        if (!compact) BasicText(label, style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1, softWrap = false)
+        BasicText(label, style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1, softWrap = false)
     }
 }
 

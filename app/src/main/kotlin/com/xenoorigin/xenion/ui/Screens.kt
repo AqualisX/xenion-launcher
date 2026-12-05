@@ -120,6 +120,7 @@ private fun TopBar(vm: LauncherViewModel, haze: HazeState) {
             TopIcon(Glyph.FOLDER, "Game folder", false) { vm.notice = "Game files are kept in the app's private storage." }
             TopIcon(Glyph.ACCOUNTS, "Accounts", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
             TopIcon(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
+            TopIcon(Glyph.MODS, "Mods", vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
             TopIcon(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
         }
     }

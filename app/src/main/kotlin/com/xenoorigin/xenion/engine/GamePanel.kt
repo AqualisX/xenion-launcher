@@ -69,6 +69,7 @@ object GamePanel {
         val host = GameHost(activity)
         FpsListener.start()
         EngineLog.line("game version: ${activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION)}")
+        PlayTimer.start(activity, activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION))
         val state = PanelState(
             statsOn = LauncherPreferences.DEFAULT_PREF?.getBoolean(STATS_PREF, false) ?: false,
             reduceMotion = activity.getSharedPreferences("xenion", 0).getString("reduce_motion", null) == "true",
@@ -296,3 +297,28 @@ private fun InfoRow(title: String, value: String, color: Color? = null) {
     }
 }
 
+/** นับเวลาเล่น: ทุก 20 วิที่หน้าเกมอยู่บนจอ บวกเข้า playstats.txt (Launcher อ่านไปโชว์ที่หน้า Home) */
+private object PlayTimer {
+    private const val EVERY_MS = 20_000L
+
+    fun start(activity: Activity, version: String?) {
+        val file = com.xenoorigin.xenion.ui.PlayStats.file(activity.filesDir)
+        val io = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        io.execute { runCatching { com.xenoorigin.xenion.ui.PlayStats.addTick(file, 0, System.currentTimeMillis(), version) } }
+        var last = android.os.SystemClock.elapsedRealtime()
+        main.postDelayed(object : Runnable {
+            override fun run() {
+                if (activity.isDestroyed) { io.shutdown(); return }
+                val now = android.os.SystemClock.elapsedRealtime()
+                val dt = (now - last) / 1000; last = now
+                val onScreen = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
+                    ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ?: true
+                if (onScreen && dt in 1..120) io.execute {
+                    runCatching { com.xenoorigin.xenion.ui.PlayStats.addTick(file, dt, System.currentTimeMillis(), version) }
+                }
+                main.postDelayed(this, EVERY_MS)
+            }
+        }, EVERY_MS)
+    }
+}

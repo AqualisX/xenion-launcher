@@ -2,17 +2,10 @@ package com.xenoorigin.xenion.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,96 +29,116 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.account.AccountType
+import com.xenoorigin.xenion.ui.pixel.ButtonSize
+import com.xenoorigin.xenion.ui.pixel.ButtonVariant
+import com.xenoorigin.xenion.ui.pixel.ExpBar
+import com.xenoorigin.xenion.ui.pixel.MaterialTile
+import com.xenoorigin.xenion.ui.pixel.PixelBadge
+import com.xenoorigin.xenion.ui.pixel.Silkscreen
+import com.xenoorigin.xenion.ui.pixel.XenionButton
 import com.xenoorigin.xenion.ui.skin.SkinView
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
-import java.util.Calendar
+import kotlinx.coroutines.withContext
+
+/** เงาแข็งใต้แผง (ไม่เบลอ) ให้แผงดูลอยเหนือฉากโลก */
+private fun Modifier.hardShadow(depth: Dp = 6.dp, radius: Dp = 12.dp) = drawBehind {
+    drawRoundRect(Color.Black.copy(alpha = 0.38f), Offset(0f, depth.toPx()), size, CornerRadius(radius.toPx()))
+}
 
 /**
- * หน้า Home: ซ้ายคือแผงกระจกใหญ่ (ทักทาย, ชื่อเวอร์ชันตัวใหญ่, การ์ดลัด 3 ใบ, ปุ่ม Play เรืองแสง)
- * ขวาคือ Steve ยืนบนแท่นแสง
+ * หน้า Home: ฉากโลกพิกเซลอยู่ด้านหลัง (วาดใน XenionApp)
+ * ซ้ายบน = ป้ายข้อมูล (เวอร์ชัน, Fabric, ม็อด, เล่นล่าสุด, เวลาเล่นรวม)
+ * ขวา = Steve ยืนบนเกาะลอยฟ้า
+ * ล่าง = แท่นคำสั่ง: การ์ดลัด 3 ใบ + ปุ่ม PLAY
  */
 @Composable
 fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean) {
-    var shown by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(still) }
     LaunchedEffect(Unit) { shown = true }
+    val enter = if (still) 0 else 1
     BoxWithConstraints(Modifier.fillMaxSize().padding(end = 14.dp, top = 12.dp, bottom = 12.dp)) {
-        val steveW = maxWidth * 0.32f
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AnimatedVisibility(
-                shown, Modifier.weight(1f).fillMaxHeight(),
-                enter = fadeIn(tween(420)) + slideInHorizontally(tween(520, easing = FastOutSlowInEasing)) { -it / 10 },
-            ) { HeroPanel(vm, haze, still) }
-            Box(Modifier.width(steveW).fillMaxHeight()) {
-                SkinPlatform(Modifier.fillMaxSize(), still)
-                // พื้นผิว OpenGL ลอยอยู่บนสุดเสมอ จึงซ่อนตอนฉากเปิดหรือหน้าเปิดเกมขึ้นมา
-                if (showSkin && !vm.launching) SkinView(
-                    skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp).fillMaxWidth().fillMaxHeight(0.9f),
-                )
+        val stageW = maxWidth * 0.36f
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedVisibility(
+                    shown, Modifier.weight(1f),
+                    enter = fadeIn(tween(360 * enter)) + slideInHorizontally(tween(460 * enter, easing = FastOutSlowInEasing)) { -it / 12 },
+                ) { Box { InfoPlate(vm, haze, Modifier.fillMaxWidth(0.82f)) } }
+                SteveStage(vm, showSkin, Modifier.width(stageW).fillMaxHeight())
             }
+            AnimatedVisibility(
+                shown,
+                enter = fadeIn(tween(300 * enter)) + slideInVertically(tween(420 * enter, easing = FastOutSlowInEasing)) { it / 2 },
+            ) { Dock(vm, haze) }
         }
     }
 }
 
-/** แท่นใต้เท้า Steve: บล็อกหญ้าพิกเซล 3 ก้อน (ลวดลายสุ่มแบบคงที่) */
+/** Steve บนเกาะลอยฟ้า: วางเท้าให้ตรงขอบบนของเกาะ */
 @Composable
-private fun SkinPlatform(modifier: Modifier, @Suppress("UNUSED_PARAMETER") still: Boolean) {
-    Canvas(modifier) {
-        val px = kotlin.math.floor(size.width / 3f / 16f).coerceAtLeast(1f) // 1 พิกเซลเท็กซ์เจอร์
-        val block = px * 16
-        val total = block * 3
-        val x0 = kotlin.math.floor((size.width - total) / 2); val y0 = size.height - block * 0.75f
-        val rnd = java.util.Random(7)
-        val grass = listOf(Color(0xFF5CA03C), Color(0xFF6DB646), Color(0xFF4E8B33), Color(0xFF7BC452))
-        val dirt = listOf(Color(0xFF79553A), Color(0xFF6A4A32), Color(0xFF8A6446), Color(0xFF5B3F2A))
-        for (b in 0 until 3) for (y in 0 until 12) for (x in 0 until 16) {
-            val grassDepth = 3 + (if (rnd.nextInt(3) == 0) 1 else 0)
-            val pal = if (y < grassDepth) grass else dirt
-            drawRect(pal[rnd.nextInt(pal.size)], Offset(x0 + b * block + x * px, y0 + y * px), androidx.compose.ui.geometry.Size(px, px))
-        }
-        // ขอบ obsidian รอบแท่น
-        drawRect(com.xenoorigin.xenion.ui.pixel.Surf.Outline, Offset(x0 - px, y0 - px), androidx.compose.ui.geometry.Size(total + 2 * px, 12 * px + 2 * px), style = androidx.compose.ui.graphics.drawscope.Stroke(px))
+private fun SteveStage(vm: LauncherViewModel, showSkin: Boolean, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
+        // เกาะเล็กพอให้ Steve ตัวใหญ่ แต่ไม่กว้างเกินกล่อง
+        val block = minOf(maxWidth / 4.6f, maxHeight * 0.13f)
+        val gap = 10.dp
+        val islandTop = block * ISLAND_BLOCKS + gap
+        // เท้าของโมเดลอยู่ราว 8.5% เหนือขอบล่างของภาพ OpenGL
+        val skinH = ((maxHeight - islandTop) / 0.93f).coerceAtLeast(80.dp)
+        FloatingIsland(block, gap, Modifier.fillMaxSize())
+        // พื้นผิว OpenGL ลอยอยู่บนสุดเสมอ จึงซ่อนตอนฉากเปิดหรือหน้าเปิดเกมขึ้นมา
+        if (showSkin && !vm.launching) SkinView(
+            skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
+            still = vm.settings.bool(Setting.ReduceMotion),
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .padding(bottom = (islandTop - skinH * 0.085f).coerceAtLeast(0.dp))
+                .fillMaxWidth().height(skinH),
+        )
     }
 }
 
 @Composable
-private fun HeroPanel(vm: LauncherViewModel, haze: HazeState, still: Boolean) {
+private fun InfoPlate(vm: LauncherViewModel, haze: HazeState, modifier: Modifier) {
+    val ctx = LocalContext.current
     val p = vm.selected
     val acc = vm.accounts.activeAccount
-    val modsOn by produceState(0, vm.modsRev, vm.tab) {
-        value = kotlinx.coroutines.withContext(Dispatchers.IO) { Mods.list(vm.gameDir).count { it.enabled } }
-    }
     val fabric = p.loader == "Fabric"
-    Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val modsOn by produceState(0, vm.modsRev, vm.tab) {
+        value = withContext(Dispatchers.IO) { Mods.list(vm.gameDir).count { it.enabled } }
+    }
+    val stats by produceState(PlayStats(), vm.tab, vm.launching) {
+        value = withContext(Dispatchers.IO) { PlayStats.read(PlayStats.file(ctx.filesDir)) }
+    }
+    Column(
+        modifier.hardShadow().glass(haze, 12.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicText("~/home", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent), modifier = Modifier.weight(1f))
-            if (acc != null) BasicText(acc.name, style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted))
+            if (acc != null) BasicText(acc.name, style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BasicText(
                 VersionLabel.gameVersion(p.versionId),
-                style = androidx.compose.ui.text.TextStyle(
-                    fontFamily = com.xenoorigin.xenion.ui.pixel.Silkscreen, fontWeight = FontWeight.Bold, fontSize = 34.sp, color = Xc.Text,
-                    shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 6f), 0f),
+                style = TextStyle(
+                    fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = Xc.Text,
+                    shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 6f), 0f),
                 ),
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
-            com.xenoorigin.xenion.ui.pixel.PixelBadge(
-                p.loader.uppercase(),
-                if (fabric) com.xenoorigin.xenion.ui.pixel.ButtonVariant.COPPER else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
-            )
+            PixelBadge(p.loader.uppercase(), if (fabric) ButtonVariant.COPPER else ButtonVariant.SLATE)
         }
         BasicText(
             when {
@@ -138,30 +150,54 @@ private fun HeroPanel(vm: LauncherViewModel, haze: HazeState, still: Boolean) {
             },
             style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        if (p.state == InstallState.INSTALLING) com.xenoorigin.xenion.ui.pixel.ExpBar(vm.progress?.fraction)
-        Box(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickCard(Glyph.DOWNLOAD, com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, "Version", VersionLabel.title(p.versionId)) { vm.tab = Tab.PROFILES }
-            QuickCard(Glyph.MODS, com.xenoorigin.xenion.ui.pixel.ButtonVariant.COPPER, "Mods", if (fabric) "$modsOn on" else "Get mods") { vm.tab = Tab.MODS }
-            QuickCard(
-                Glyph.ACCOUNTS, com.xenoorigin.xenion.ui.pixel.ButtonVariant.PRISMARINE, "Account",
-                when (acc?.type) { AccountType.MICROSOFT -> "Microsoft"; AccountType.OFFLINE -> "Offline"; null -> "Add one" },
-            ) { vm.tab = Tab.SKINS }
+        if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction)
+        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Stat("LAST PLAYED", PlayStats.formatAgo(stats.lastPlayedMs, System.currentTimeMillis()))
+            Stat("PLAY TIME", PlayStats.formatDuration(stats.totalSeconds))
         }
-        Box(Modifier.height(4.dp))
-        PlayButton(vm, still)
     }
 }
 
 @Composable
-private fun RowScope.QuickCard(glyph: Glyph, variant: com.xenoorigin.xenion.ui.pixel.ButtonVariant, label: String, value: String, onClick: () -> Unit) {
+private fun RowScope.Stat(label: String, value: String) {
+    Column(Modifier.weight(1f).glassChip(8.dp).padding(horizontal = 10.dp, vertical = 6.dp)) {
+        BasicText(label, style = TextStyle(fontFamily = Silkscreen, fontSize = 9.sp, letterSpacing = 1.sp, color = Xc.Muted))
+        BasicText(value, style = Type.Body.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** แท่นคำสั่งด้านล่าง: การ์ดลัด 3 ใบทางซ้าย ปุ่ม PLAY ใหญ่ทางขวา */
+@Composable
+private fun Dock(vm: LauncherViewModel, haze: HazeState) {
+    val p = vm.selected
+    val fabric = p.loader == "Fabric"
+    val acc = vm.accounts.activeAccount
+    val modsOn by produceState(0, vm.modsRev, vm.tab) {
+        value = withContext(Dispatchers.IO) { Mods.list(vm.gameDir).count { it.enabled } }
+    }
     Row(
-        Modifier.weight(1f).height(56.dp).glassChip(10.dp).pressable(onClick = onClick).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().hardShadow().glass(haze, 12.dp).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        com.xenoorigin.xenion.ui.pixel.MaterialTile(variant, Modifier.size(32.dp)) { GlyphIcon(glyph, Color.White, Modifier.size(14.dp)) }
+        QuickCard(Glyph.DOWNLOAD, ButtonVariant.EMERALD, "Version", VersionLabel.title(p.versionId)) { vm.tab = Tab.PROFILES }
+        QuickCard(Glyph.MODS, ButtonVariant.COPPER, "Mods", if (fabric) "$modsOn on" else "Get mods") { vm.tab = Tab.MODS }
+        QuickCard(
+            Glyph.ACCOUNTS, ButtonVariant.PRISMARINE, "Account",
+            when (acc?.type) { AccountType.MICROSOFT -> "Microsoft"; AccountType.OFFLINE -> "Offline"; null -> "Add one" },
+        ) { vm.tab = Tab.SKINS }
+        PlayButton(vm, Modifier.weight(1.5f))
+    }
+}
+
+@Composable
+private fun RowScope.QuickCard(glyph: Glyph, variant: ButtonVariant, label: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.weight(1f).height(60.dp).glassChip(10.dp).pressable(onClick = onClick).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MaterialTile(variant, Modifier.size(32.dp)) { GlyphIcon(glyph, Color.White, Modifier.size(14.dp)) }
         Column {
-            BasicText(label.uppercase(), style = androidx.compose.ui.text.TextStyle(fontFamily = com.xenoorigin.xenion.ui.pixel.Silkscreen, fontSize = 9.sp, color = Xc.Muted))
+            BasicText(label.uppercase(), style = TextStyle(fontFamily = Silkscreen, fontSize = 9.sp, color = Xc.Muted))
             BasicText(value, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -169,14 +205,14 @@ private fun RowScope.QuickCard(glyph: Glyph, variant: com.xenoorigin.xenion.ui.p
 
 /** ปุ่ม PLAY: emerald ขนาด hero มีแสงวาบทุก 3.8 วิ และป้ายรองบอกเวอร์ชัน (spec §7) */
 @Composable
-private fun PlayButton(vm: LauncherViewModel, @Suppress("UNUSED_PARAMETER") still: Boolean) {
+private fun PlayButton(vm: LauncherViewModel, modifier: Modifier) {
     val p = vm.selected
     val enabled = HomeRules.playEnabled(p.state)
-    com.xenoorigin.xenion.ui.pixel.XenionButton(
-        if (enabled) "PLAY" else HomeRules.playLabel(p.state).uppercase(),
-        Modifier.fillMaxWidth(),
-        variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD,
-        size = com.xenoorigin.xenion.ui.pixel.ButtonSize.HERO,
+    XenionButton(
+        if (enabled) "PLAY" else "INSTALL FIRST",
+        modifier,
+        variant = ButtonVariant.EMERALD,
+        size = ButtonSize.HERO,
         sublabel = if (enabled) VersionLabel.title(p.versionId) else null,
         icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
         enabled = enabled,

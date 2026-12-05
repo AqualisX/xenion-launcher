@@ -93,9 +93,10 @@ fun XenionApp(vm: LauncherViewModel) {
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
     ) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        // ชั้นหลัง: Deepslate ทึบ + โลก ASCII จางๆ เฉพาะหน้า Home
+        // ชั้นหลัง: หน้า Home = ฉากโลกพิกเซล, หน้าอื่น = Deepslate ทึบ (+ โลก ASCII จางๆ ถ้าเปิดไว้)
         Box(Modifier.fillMaxSize().haze(haze)) {
-            if (vm.settings.bool(Setting.AsciiBackground) && vm.tab == Tab.HOME) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
+            if (vm.tab == Tab.HOME) WorldScene(Modifier.fillMaxSize(), still = reduced)
+            else if (vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
         }
         AnimatedContent(
             modifier = Modifier.fillMaxSize().padding(start = RailW + 14.dp),

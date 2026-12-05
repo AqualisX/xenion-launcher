@@ -250,7 +250,7 @@ fun AccountsPage(vm: LauncherViewModel) {
     var addingOffline by remember { mutableStateOf(false) }
     val list = vm.accounts
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl))
+        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.accounts.isEmpty()) {
                 BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))

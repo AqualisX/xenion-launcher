@@ -17,7 +17,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var pitch = 8f
     @Volatile var reducedMotion = false
     @Volatile private var pendingSkin: Bitmap? = null
-    @Volatile private var waveStart: Double? = null
+    @Volatile private var action: Action? = null
+    @Volatile private var actionStart: Double? = null
+    private var autoIndex = 0
 
     private val model = SkinModel.classic()
     private val start = SystemClock.uptimeMillis()
@@ -25,11 +27,12 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var texture = 0
     private var hasSkin = false
     private var aspect = 1f
-    private var lastAutoWave = 0.0
+    private var lastAuto = 0.0
     private val buffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
 
     fun setSkin(bitmap: Bitmap) { pendingSkin = bitmap }
-    fun wave() { waveStart = now() }
+    fun wave() = play(Action.WAVE)
+    fun play(a: Action) { action = a; actionStart = now() }
     private fun now() = (SystemClock.uptimeMillis() - start) / 1000.0
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -48,14 +51,17 @@ class SkinRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true; if (MotionPolicy.autoWaveAllowed(reducedMotion)) wave(); lastAutoWave = now() }
+        pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true; if (MotionPolicy.autoWaveAllowed(reducedMotion)) wave(); lastAuto = now() }
         if (!hasSkin) return
         val t = now()
-        if (MotionPolicy.autoWaveAllowed(reducedMotion) && t - lastAutoWave > 12.0) { wave(); lastAutoWave = t }
-        val ws = waveStart
-        if (ws != null && t - ws > Pose.WAVE_SECONDS) lastAutoWave = maxOf(lastAutoWave, ws)
-        val pose = Pose.at(t, ws, reducedMotion)
-        val global = viewMatrix(aspect, yaw, pitch)
+        val a = action; val st = actionStart
+        // ท่าที่ผู้ใช้สั่งหรือท่าก่อนหน้ายังเล่นอยู่: นับเวลารอบถัดไปหลังท่านั้นจบ
+        if (a != null && st != null && t - st <= a.seconds) lastAuto = maxOf(lastAuto, st + a.seconds)
+        if (MotionPolicy.autoWaveAllowed(reducedMotion) && t - lastAuto > Pose.AUTO_EVERY) {
+            play(Pose.AUTO_CYCLE[autoIndex++ % Pose.AUTO_CYCLE.size]); lastAuto = t
+        }
+        val pose = Pose.at(t, action, actionStart, reducedMotion)
+        val global = viewMatrix(aspect, yaw, pitch) * Mat4.translate(0f, Pose.lift(t, action, actionStart), 0f)
 
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)

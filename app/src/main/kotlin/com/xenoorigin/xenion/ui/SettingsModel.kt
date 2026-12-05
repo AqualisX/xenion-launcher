@@ -17,8 +17,8 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
     class Choice(key: String, tab: Tab2, title: String, help: String, val options: List<String>, val defaultChoice: String, live: Boolean = true) : Setting(key, tab, title, help, live)
 
     companion object {
-        val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Stop the spinning Earth, Steve's idle movement, button shine and pixel bursts.", false)
-        val AsciiBackground = Toggle("ascii_bg", Tab2.APPEARANCE, "ASCII Earth", "Show the animated ASCII planet behind the glass.", true)
+        val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Stop moving clouds, Steve's idle moves, button shine and pixel bursts.", false)
+        val AsciiBackground = Toggle("ascii_bg", Tab2.APPEARANCE, "ASCII Earth", "Show the animated ASCII planet behind the Versions, Mods, Accounts and Settings pages.", true)
         val UiSize = Choice("ui_size", Tab2.APPEARANCE, "Interface size", "Auto fits the app to your screen. Pick a size if text looks too big or small.", listOf("Auto", "Small", "Normal", "Large", "Huge"), "Auto")
         val ButtonSounds = Toggle("btn_sfx", Tab2.APPEARANCE, "Button sounds", "A short pixel click when you tap a button.", true)
         val ButtonParticles = Toggle("btn_particles", Tab2.APPEARANCE, "Button particles", "Little pixels pop out when you tap a button.", true)

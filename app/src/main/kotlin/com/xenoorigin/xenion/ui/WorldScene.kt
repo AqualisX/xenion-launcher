@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import java.util.Calendar
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.sin
 
@@ -29,205 +30,259 @@ fun skyTimeFor(hour: Int): SkyTime = when (hour) {
     else -> SkyTime.NIGHT
 }
 
-/** สีของฉากแต่ละช่วงเวลา: ท้องฟ้าเป็นแถบสีทึบเรียงเป็นขั้น (ไม่ไล่สีแบบนุ่ม) */
+/** ขอบบนของพื้นบล็อกหญ้า (สัดส่วนความสูงจอ) — หน้า Home ใช้วางเท้า Steve ให้ตรงพื้น */
+const val GROUND_Y = 0.80f
+private const val WATER_Y = 0.66f
+
+private fun hex(vararg v: Long) = v.map(::Color)
+
+/** สีของฉาก: ท้องฟ้า 10 ขั้น ต่อกันด้วยลายจุดสลับ (dither) แทนการไล่สีแบบนุ่ม */
 internal class ScenePalette(
     val sky: List<Color>,
-    val far: Color, val farTop: Color,
-    val hill: Color, val hillTop: Color,
-    val leaf: Color, val leafLight: Color, val trunk: Color,
+    val far: Color, val farLight: Color, val snow: Color,
+    val forest: Color, val forestLight: Color,
+    val water: Color, val waterDeep: Color, val shimmer: Color,
     val cloud: Color, val cloudShade: Color,
     val sun: Color?, val sunCore: Color?,
 ) {
     companion object {
         fun of(t: SkyTime) = when (t) {
             SkyTime.DAY -> ScenePalette(
-                listOf(0xFF4F86D0, 0xFF5A90D6, 0xFF669ADC, 0xFF73A5E1, 0xFF80B0E6, 0xFF8EBBEA).map(::Color),
-                Color(0xFF7E9FC8), Color(0xFF93B2D6), Color(0xFF3F7A34), Color(0xFF5A9C45),
-                Color(0xFF2F6B28), Color(0xFF3F8733), Color(0xFF5E4027),
-                Color(0xFFF7F9FC), Color(0xFFD5DFEA), Color(0xFFFFF6B8), Color(0xFFFFE05C),
+                hex(0xFF3E78C6, 0xFF4580CB, 0xFF4D88D0, 0xFF5690D5, 0xFF6098DA, 0xFF6AA1DE, 0xFF75AAE2, 0xFF81B3E6, 0xFF8DBCE9, 0xFF9AC5EC),
+                Color(0xFF6F8FB8), Color(0xFF86A4C8), Color(0xFFE9F0F8),
+                Color(0xFF2C5A3A), Color(0xFF3A6E45),
+                Color(0xFF3D72B4), Color(0xFF2F5E9A), Color(0xFFB7D5F2),
+                Color(0xFFF7F9FC), Color(0xFFD3DEEA), Color(0xFFFFF4B0), Color(0xFFFFDE55),
             )
             SkyTime.DUSK -> ScenePalette(
-                listOf(0xFF2E4372, 0xFF485A83, 0xFF7C6A78, 0xFFB9785A, 0xFFDC8D57, 0xFFF0AB64).map(::Color),
-                Color(0xFF5A4E66), Color(0xFF6E5F73), Color(0xFF2E4A2A), Color(0xFF41633A),
-                Color(0xFF23401F), Color(0xFF30532A), Color(0xFF4A3220),
-                Color(0xFFF6D3BC), Color(0xFFC99A8A), Color(0xFFFFC27A), Color(0xFFFF8F3D),
+                hex(0xFF223463, 0xFF2D3F6C, 0xFF3D4B74, 0xFF55577A, 0xFF73627A, 0xFF956C72, 0xFFB77866, 0xFFD3865C, 0xFFE69A5F, 0xFFF2B26C),
+                Color(0xFF4B4562), Color(0xFF5E546E), Color(0xFFF2D2C2),
+                Color(0xFF1F3329), Color(0xFF2A4232),
+                Color(0xFF35406A), Color(0xFF283157), Color(0xFFF2AF6E),
+                Color(0xFFF5D0BA), Color(0xFFC6978A), Color(0xFFFFC27A), Color(0xFFFF8C3B),
             )
             SkyTime.NIGHT -> ScenePalette(
-                listOf(0xFF0A0F20, 0xFF0D132B, 0xFF101835, 0xFF131D3F, 0xFF172349, 0xFF1B2953).map(::Color),
-                Color(0xFF1A2440), Color(0xFF222E4E), Color(0xFF15281C), Color(0xFF1F3A27),
-                Color(0xFF10241A), Color(0xFF173222), Color(0xFF2C1E14),
-                Color(0xFF2B3557), Color(0xFF212A47), null, null,
+                hex(0xFF070B18, 0xFF090E1E, 0xFF0B1124, 0xFF0D142A, 0xFF0F1730, 0xFF121B36, 0xFF141E3C, 0xFF172242, 0xFF1A2648, 0xFF1D2A4F),
+                Color(0xFF1A2440), Color(0xFF212C4B), Color(0xFF8E9BB8),
+                Color(0xFF0E1A16), Color(0xFF14241C),
+                Color(0xFF0E1630), Color(0xFF0A1024), Color(0xFFC9D2E8),
+                Color(0xFF283252), Color(0xFF1E2744), null, null,
             )
         }
     }
 }
 
-/** ความสูงของภูเขา (0..1) ที่คอลัมน์ x — คงที่ทุกครั้งที่วาด */
+/** ความสูงของสันเขา (ราว 0..1) ที่คอลัมน์ x — คงที่ทุกครั้งที่วาด */
 internal fun ridge(x: Int, seed: Double, rough: Double): Double =
     0.5 + 0.30 * sin(x * 0.045 * rough + seed) + 0.14 * sin(x * 0.11 * rough + seed * 2.3) + 0.06 * sin(x * 0.29 * rough + seed * 4.1)
 
-private class Cloud(val x: Int, val y: Int, val w: Int)
+/** ยอดเขาแหลมแบบสันเขาหิน (ใช้ |sin| ให้ได้ยอด) */
+private fun peaks(x: Int): Double =
+    0.55 * (1 - abs(sin(x * 0.028 + 0.7))) + 0.30 * (1 - abs(sin(x * 0.067 + 2.1))) + 0.15 * (1 - abs(sin(x * 0.15 + 4.0)))
 
 /**
- * ฉากโลกพิกเซลด้านหลังหน้า Home: ท้องฟ้าเป็นขั้น ดวงอาทิตย์/ดวงจันทร์สี่เหลี่ยม ภูเขาสองชั้น เนินหญ้ากับต้นโอ๊ก
- * เมฆลอยไปทีละพิกเซล ดาวกะพริบตอนกลางคืน; เปลี่ยนเช้า/เย็น/กลางคืนตามเวลาจริง
- * ลดการเคลื่อนไหว = เมฆหยุด ดาวไม่กะพริบ
+ * ฉากโลกพิกเซลเต็มจอหลังหน้า Home (ลึกไปหน้า):
+ * ท้องฟ้า 10 ขั้นต่อด้วยลายจุด → ดวงอาทิตย์/ดวงจันทร์สี่เหลี่ยม → เมฆสองชั้น → ภูเขาหินยอดหิมะ →
+ * ป่าสน → ทะเลสาบมีแสงระยิบ → พื้นบล็อกหญ้า
+ * เปลี่ยนกลางวัน/เย็น/กลางคืนตามนาฬิกา, กลางคืนมีดาวและหิ่งห้อย; ลดการเคลื่อนไหว = ทุกอย่างหยุด
  */
 @Composable
 fun WorldScene(modifier: Modifier = Modifier, still: Boolean) {
     var hour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) } }
-    LaunchedEffect(still) { if (!still) while (true) { delay(180); tick++ } }
-    val pal = remember(hour) { ScenePalette.of(skyTimeFor(hour)) }
+    LaunchedEffect(still) { if (!still) while (true) { delay(150); tick++ } }
     val time = skyTimeFor(hour)
+    val pal = remember(time) { ScenePalette.of(time) }
     Box(modifier) {
-        // ชั้นนิ่ง: วาดใหม่เฉพาะเมื่อเปลี่ยนช่วงเวลาหรือขนาดจอ
-        Canvas(Modifier.fillMaxSize()) { drawStatic(pal, time) }
-        // ชั้นขยับ: เมฆและดาว
-        Canvas(Modifier.fillMaxSize()) { drawMoving(pal, time, tick) }
+        Canvas(Modifier.fillMaxSize()) { drawBack(pal, time) }      // ฟ้า ดวงอาทิตย์ ภูเขา ป่า
+        Canvas(Modifier.fillMaxSize()) { drawSkyLife(pal, time, tick) } // ดาว เมฆ
+        Canvas(Modifier.fillMaxSize()) { drawFront(pal, time) }     // ทะเลสาบ พื้นบล็อก
+        Canvas(Modifier.fillMaxSize()) { drawGroundLife(pal, time, tick) } // แสงบนน้ำ หิ่งห้อย
     }
 }
 
-private fun DrawScope.unit() = floor(4.dp.toPx()).coerceAtLeast(2f)
+private fun DrawScope.unit() = floor(3.dp.toPx()).coerceAtLeast(2f)
 
-private fun DrawScope.block(u: Float, gx: Int, gy: Int, w: Int, h: Int, c: Color) =
-    drawRect(c, Offset(gx * u, gy * u), Size(w * u, h * u))
+private fun DrawScope.cell(u: Float, gx: Int, gy: Int, w: Int, h: Int, c: Color) {
+    if (w > 0 && h > 0) drawRect(c, Offset(gx * u, gy * u), Size(w * u, h * u))
+}
 
-private fun DrawScope.drawStatic(pal: ScenePalette, time: SkyTime) {
+private fun DrawScope.drawBack(pal: ScenePalette, time: SkyTime) {
     val u = unit()
-    val gw = (size.width / u).toInt() + 1
-    val gh = (size.height / u).toInt() + 1
-    // ท้องฟ้า: 6 แถบ ส่วนล่างสุดใช้สีแถบสุดท้าย
-    val skyH = (gh * 0.78).toInt()
-    pal.sky.forEachIndexed { i, c ->
-        val y0 = skyH * i / pal.sky.size
-        val y1 = if (i == pal.sky.lastIndex) gh else skyH * (i + 1) / pal.sky.size
-        block(u, 0, y0, gw, y1 - y0, c)
+    val gw = (size.width / u).toInt() + 2
+    val gh = (size.height / u).toInt() + 2
+    // ท้องฟ้า: 10 แถบ ขอบระหว่างแถบเป็นลายจุดสลับหนึ่งแถว
+    val skyH = (gh * WATER_Y).toInt()
+    val n = pal.sky.size
+    for (i in 0 until n) {
+        val y0 = skyH * i / n; val y1 = if (i == n - 1) skyH else skyH * (i + 1) / n
+        cell(u, 0, y0, gw, y1 - y0, pal.sky[i])
     }
-    // ดวงอาทิตย์ (สี่เหลี่ยมแบบในเกม) หรือดวงจันทร์
-    val sx = (gw * 0.64).toInt()
+    for (i in 1 until n) {
+        val y = skyH * i / n
+        for (x in 0 until gw) {
+            if (x % 2 == 0) cell(u, x, y - 1, 1, 1, pal.sky[i])
+        }
+    }
+    // ดวงอาทิตย์/ดวงจันทร์ + วงลายจุดรอบๆ (แทนแสงฟุ้ง)
+    val sx = (gw * 0.60).toInt()
     if (pal.sun != null && pal.sunCore != null) {
-        val sy = if (time == SkyTime.DUSK) (gh * 0.34).toInt() else (gh * 0.10).toInt()
-        block(u, sx, sy, 12, 12, pal.sun)
-        block(u, sx + 2, sy + 2, 8, 8, pal.sunCore)
+        val sy = if (time == SkyTime.DUSK) (gh * 0.40).toInt() else (gh * 0.09).toInt()
+        val s = 14
+        for (y in -3 until s + 3) for (x in -3 until s + 3) {
+            val inside = x in 0 until s && y in 0 until s
+            if (!inside && (x + y) % 2 == 0) cell(u, sx + x, sy + y, 1, 1, pal.sun.copy(alpha = 0.55f))
+        }
+        cell(u, sx, sy, s, s, pal.sun)
+        cell(u, sx + 2, sy + 2, s - 4, s - 4, pal.sunCore)
     } else {
-        val sy = (gh * 0.12).toInt()
-        block(u, sx, sy, 9, 9, Color(0xFFE4E7EF))
-        block(u, sx + 2, sy + 2, 2, 2, Color(0xFFC3C8D4)); block(u, sx + 5, sy + 5, 2, 2, Color(0xFFC3C8D4)); block(u, sx + 6, sy + 1, 1, 1, Color(0xFFC3C8D4))
+        val sy = (gh * 0.10).toInt(); val s = 11
+        for (y in -2 until s + 2) for (x in -2 until s + 2) {
+            val inside = x in 0 until s && y in 0 until s
+            if (!inside && (x + y) % 2 == 0) cell(u, sx + x, sy + y, 1, 1, Color(0x40C9D2E8))
+        }
+        cell(u, sx, sy, s, s, Color(0xFFE6E9F1))
+        cell(u, sx + 2, sy + 3, 3, 2, Color(0xFFC2C8D6)); cell(u, sx + 6, sy + 6, 2, 2, Color(0xFFC2C8D6)); cell(u, sx + 7, sy + 1, 1, 1, Color(0xFFC2C8D6))
     }
-    // ภูเขาไกล: เป็นคอลัมน์กว้าง 2 ช่อง
-    val farBase = (gh * 0.40).toInt(); val farAmp = gh * 0.22
+    // ภูเขาหินยอดหิมะ
+    val farTop = (gh * 0.26).toInt(); val farBottom = (gh * 0.52).toInt()
+    for (x in 0 until gw) {
+        val top = farBottom - (peaks(x) * (farBottom - farTop)).toInt()
+        cell(u, x, top, 1, skyH + 2 - top, pal.far)
+        // ด้านที่โดนแสง (ทางซ้ายของยอด) สว่างกว่า
+        if (peaks(x + 1) > peaks(x)) cell(u, x, top, 1, ((skyH - top) * 0.35).toInt(), pal.farLight)
+        val snowLine = farBottom - (farBottom - farTop) * 0.58
+        // หิมะเฉพาะยอดที่สูงทั้งก้อน (ไม่ใช่ยอดแหลมคอลัมน์เดียว)
+        if (peaks(x - 1) > 0.58 && peaks(x) > 0.58 && peaks(x + 1) > 0.58 && top < snowLine) cell(u, x, top, 1, 2 + (x % 3), pal.snow)
+    }
+    // ป่าสน: เนินเตี้ยๆ + ต้นสนสามเหลี่ยมขั้นบันได
+    val forestBase = (gh * 0.56).toInt()
+    val hillTop = IntArray(gw)
+    for (x in 0 until gw) {
+        hillTop[x] = forestBase + ((1 - ridge(x, 3.1, 1.3)) * gh * 0.06).toInt()
+        cell(u, x, hillTop[x], 1, skyH + 2 - hillTop[x], pal.forest)
+    }
+    val rnd = java.util.Random(21)
     var x = 0
     while (x < gw) {
-        val top = farBase + ((1 - ridge(x, 1.7, 1.0)) * farAmp).toInt()
-        block(u, x, top, 2, gh - top, pal.far)
-        block(u, x, top, 2, 1, pal.farTop)
-        x += 2
-    }
-    // เนินใกล้ + ขอบหญ้า
-    val hillBase = (gh * 0.62).toInt(); val hillAmp = gh * 0.12
-    val hillTop = IntArray(gw)
-    x = 0
-    while (x < gw) {
-        val top = hillBase + ((1 - ridge(x, 4.2, 1.6)) * hillAmp).toInt()
-        for (k in 0 until 2) if (x + k < gw) hillTop[x + k] = top
-        block(u, x, top, 2, gh - top, pal.hill)
-        block(u, x, top, 2, 1, pal.hillTop)
-        x += 2
-    }
-    // ต้นโอ๊กบนเนิน
-    listOf(0.06, 0.24, 0.47, 0.71, 0.93).forEachIndexed { i, f ->
-        val tx = (gw * f).toInt().coerceIn(3, gw - 4)
-        val ground = hillTop[tx]
-        val trunkH = 4 + i % 2
-        block(u, tx, ground - trunkH, 1, trunkH, pal.trunk)
-        val ly = ground - trunkH - 4
-        block(u, tx - 2, ly, 5, 3, pal.leaf)
-        block(u, tx - 1, ly - 1, 3, 1, pal.leaf)
-        block(u, tx - 1, ly, 2, 1, pal.leafLight); block(u, tx + 1, ly + 1, 1, 1, pal.leafLight)
+        val h = 6 + rnd.nextInt(7)
+        val base = hillTop[x.coerceIn(0, gw - 1)] + 1
+        for (k in 0 until h) {
+            val half = (k + 1) / 2
+            cell(u, x - half, base - h + k, half * 2 + 1, 1, pal.forest)
+            if (k % 3 == 1) cell(u, x - half, base - h + k, 1, 1, pal.forestLight)
+        }
+        x += 3 + rnd.nextInt(5)
     }
 }
 
-private fun DrawScope.drawMoving(pal: ScenePalette, time: SkyTime, tick: Int) {
+private class Cloud(val x: Int, val y: Float, val w: Int, val speed: Int, val near: Boolean)
+
+private val CLOUDS = listOf(
+    Cloud(10, 0.10f, 26, 3, true), Cloud(70, 0.20f, 16, 5, false), Cloud(120, 0.06f, 34, 2, true),
+    Cloud(190, 0.24f, 12, 6, false), Cloud(240, 0.14f, 22, 3, true), Cloud(300, 0.30f, 14, 5, false),
+)
+
+private fun DrawScope.drawSkyLife(pal: ScenePalette, time: SkyTime, tick: Int) {
     val u = unit()
-    val gw = (size.width / u).toInt() + 1
-    val gh = (size.height / u).toInt() + 1
+    val gw = (size.width / u).toInt() + 2
+    val gh = (size.height / u).toInt() + 2
     if (time == SkyTime.NIGHT) {
         val r = java.util.Random(5)
-        repeat(70) { i ->
-            val sx = r.nextInt(gw); val sy = r.nextInt((gh * 0.45).toInt().coerceAtLeast(1))
-            val big = r.nextInt(6) == 0
-            if ((tick / 3 + i * 7) % 29 != 0) {
-                val c = if (big) Color(0xFFF4F1D6) else Color(0xFFBFC6DA)
-                block(u, sx, sy, 1, 1, c)
-                if (big) { block(u, sx - 1, sy, 1, 1, c.copy(alpha = 0.5f)); block(u, sx + 1, sy, 1, 1, c.copy(alpha = 0.5f)) }
+        repeat(110) { i ->
+            val sx = r.nextInt(gw); val sy = r.nextInt((gh * 0.42).toInt().coerceAtLeast(1))
+            val big = r.nextInt(7) == 0
+            if ((tick / 4 + i * 7) % 31 != 0) {
+                val c = if (big) Color(0xFFF4F1D6) else Color(0xFF9FA8C2)
+                cell(u, sx, sy, 1, 1, c)
+                if (big && (tick / 6 + i) % 4 != 0) {
+                    cell(u, sx - 1, sy, 1, 1, c.copy(alpha = 0.45f)); cell(u, sx + 1, sy, 1, 1, c.copy(alpha = 0.45f))
+                    cell(u, sx, sy - 1, 1, 1, c.copy(alpha = 0.45f)); cell(u, sx, sy + 1, 1, 1, c.copy(alpha = 0.45f))
+                }
             }
         }
     }
-    val clouds = listOf(Cloud(0, 6, 18), Cloud(40, 12, 12), Cloud(85, 4, 22), Cloud(130, 15, 10), Cloud(170, 8, 16))
-    val span = maxOf(gw + 30, 200)
-    clouds.forEachIndexed { i, c ->
-        // แต่ละก้อนลอยเร็วไม่เท่ากัน ขยับทีละ 1 ช่องพิกเซล
-        val cx = ((c.x + tick / (2 + i % 3)) % span) - 25
-        val cy = (c.y * gh / 100.0 * 2.2).toInt() + 2
-        block(u, cx, cy + 1, c.w, 2, pal.cloud)
-        block(u, cx + c.w / 4, cy, c.w / 2, 1, pal.cloud)
-        block(u, cx + 1, cy + 3, c.w - 2, 1, pal.cloudShade)
+    val span = gw + 80
+    CLOUDS.forEach { c ->
+        val cx = ((c.x + tick / c.speed) % span) - 40
+        val cy = (gh * c.y).toInt()
+        val col = if (c.near) pal.cloud else pal.cloud.copy(alpha = 0.7f)
+        cell(u, cx, cy + 2, c.w, 3, col)
+        cell(u, cx + c.w / 5, cy + 1, c.w * 3 / 5, 1, col)
+        cell(u, cx + c.w / 3, cy, c.w / 3, 1, col)
+        if (c.near) cell(u, cx + 1, cy + 5, c.w - 2, 1, pal.cloudShade)
     }
 }
 
-/**
- * เกาะลอยฟ้าใต้เท้า Steve: บล็อกหญ้า 4 ก้อนด้านบน ใต้เป็นดินกับหินเรียวลงเป็นรูปกรวย มีรากห้อย ดอกไม้กับหญ้าสูง
- * กว้าง 4 ก้อน สูงรวม ISLAND_BLOCKS ก้อน ลอยเหนือขอบล่างของกล่อง gap (ใช้คำนวณตำแหน่งเท้า Steve)
- */
-const val ISLAND_BLOCKS = 2.0f
+/** สีพิกเซลของบล็อกหญ้า/ดิน (ไล่ตามลายเดิมเสมอ) */
+private val GRASS = hex(0xFF5CA03C, 0xFF6DB646, 0xFF4E8B33, 0xFF7BC452)
+private val DIRT = hex(0xFF79553A, 0xFF6A4A32, 0xFF8A6446, 0xFF5B3F2A)
 
-@Composable
-fun FloatingIsland(block: androidx.compose.ui.unit.Dp, gap: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val blockPx = block.toPx()
-        val p = blockPx / 16f
-        val left = (size.width - blockPx * 4) / 2
-        val top = size.height - gap.toPx() - blockPx * ISLAND_BLOCKS
-        val rnd = java.util.Random(7)
-        fun px(ix: Int, iy: Int, c: Color, w: Int = 1, h: Int = 1) {
-            val x0 = floor(left + ix * p); val y0 = floor(top + iy * p)
-            val x1 = floor(left + (ix + w) * p); val y1 = floor(top + (iy + h) * p)
-            drawRect(c, Offset(x0, y0), Size((x1 - x0).coerceAtLeast(1f), (y1 - y0).coerceAtLeast(1f)))
+private fun DrawScope.drawFront(pal: ScenePalette, time: SkyTime) {
+    val u = unit()
+    val gw = (size.width / u).toInt() + 2
+    val gh = (size.height / u).toInt() + 2
+    // ทะเลสาบ: สองชั้นสี + เส้นขอบฝั่ง
+    val wy = (gh * WATER_Y).toInt(); val gy = (gh * GROUND_Y).toInt()
+    cell(u, 0, wy, gw, gy - wy + 1, pal.water)
+    cell(u, 0, wy + (gy - wy) * 2 / 3, gw, gy - wy, pal.waterDeep)
+    for (x in 0 until gw) if (x % 2 == 0) cell(u, x, wy + (gy - wy) * 2 / 3 - 1, 1, 1, pal.waterDeep)
+    cell(u, 0, wy, gw, 1, pal.forest)
+
+    // พื้นบล็อกหญ้า: บล็อกละ 16x16 พิกเซล แถวบนเป็นหญ้า แถวล่างเป็นดิน
+    val top = size.height * GROUND_Y
+    val b = (size.height - top) / 2f
+    val p = b / 16f
+    val rnd = java.util.Random(13)
+    val dark = time == SkyTime.NIGHT
+    val dim = if (dark) 0.45f else if (time == SkyTime.DUSK) 0.78f else 1f
+    fun shade(c: Color) = Color(c.red * dim, c.green * dim, c.blue * dim, 1f)
+    val cols = (size.width / p).toInt() + 1
+    for (row in 0 until 32) for (cx in 0 until cols) {
+        val grassDepth = 3 + (if ((cx * 7 + 3) % 5 == 0) 1 else 0)
+        val pal2 = if (row < grassDepth) GRASS else DIRT
+        val x0 = floor(cx * p); val y0 = floor(top + row * p)
+        drawRect(shade(pal2[rnd.nextInt(4)]), Offset(x0, y0), Size(floor((cx + 1) * p) - x0, floor(top + (row + 1) * p) - y0))
+    }
+    // หญ้าสูงกับดอกไม้บนพื้น
+    var tx = 3
+    val r2 = java.util.Random(4)
+    while (tx < cols) {
+        val kind = r2.nextInt(5)
+        fun px(ix: Int, iy: Int, c: Color, w: Int = 1, h: Int = 1) =
+            drawRect(shade(c), Offset(floor((tx + ix) * p), floor(top + iy * p)), Size(w * p + 0.5f, h * p + 0.5f))
+        when (kind) {
+            0 -> { px(0, -4, Color(0xFF3F7A34), 1, 4); px(-1, -6, Color(0xFFD23B30), 3, 2); px(0, -7, Color(0xFFE8564A)) }
+            1 -> { px(0, -4, Color(0xFF3F7A34), 1, 4); px(-1, -6, Color(0xFFF4D03A), 3, 2) }
+            else -> { px(0, -3, Color(0xFF4E8B33), 1, 3); px(1, -2, Color(0xFF5CA03C), 1, 2); px(-1, -2, Color(0xFF5CA03C), 1, 2) }
         }
-        val grass = listOf(Color(0xFF5CA03C), Color(0xFF6DB646), Color(0xFF4E8B33), Color(0xFF7BC452))
-        val dirt = listOf(Color(0xFF79553A), Color(0xFF6A4A32), Color(0xFF8A6446), Color(0xFF5B3F2A))
-        val stone = listOf(Color(0xFF7D7D7D), Color(0xFF6E6E6E), Color(0xFF8C8C8C), Color(0xFF636363))
-        // แถวบน: บล็อกหญ้า 4 ก้อน (64 x 16 พิกเซล)
-        for (y in 0 until 16) for (x in 0 until 64) {
-            val depth = 3 + (if ((x * 7 + 3) % 5 == 0) 1 else 0)
-            val pal = if (y < depth) grass else dirt
-            px(x, y, pal[rnd.nextInt(pal.size)])
-        }
-        // ใต้เกาะ: เรียวลงทีละแถว
-        val rows = ((ISLAND_BLOCKS - 1f) * 16).toInt()
-        for (r in 0 until rows) {
-            val f = 1f - r.toFloat() / rows
-            val half = (32 * Math.pow(f.toDouble(), 0.75)).toInt() + (rnd.nextInt(3) - 1)
-            val x0 = 32 - half; val x1 = 32 + half
-            for (x in x0 until x1) {
-                val pal = if (r < 6 + (x % 3)) dirt else stone
-                var c = pal[rnd.nextInt(pal.size)]
-                if (x == x0 || x == x1 - 1) c = Color.Black.copy(alpha = 0.35f).compositeOver(c)
-                px(x, 16 + r, c)
-            }
-        }
-        // รากห้อย
-        listOf(14 to 4, 22 to 6, 41 to 5, 49 to 3).forEach { (x, len) -> px(x, 16 + 8, Color(0xFF4A3322), 1, len + 6) }
-        // หญ้าสูงและดอกไม้บนเกาะ
-        listOf(3, 9, 55, 60).forEach { x -> px(x, -3, Color(0xFF4E8B33), 1, 3); px(x + 1, -2, Color(0xFF5CA03C), 1, 2) }
-        px(6, -4, Color(0xFF3F7A34), 1, 4); px(5, -6, Color(0xFFD23B30), 3, 2); px(6, -7, Color(0xFFE8564A))
-        px(58, -4, Color(0xFF3F7A34), 1, 4); px(57, -6, Color(0xFFF4D03A), 3, 2); px(58, -7, Color(0xFFFFE36B))
+        tx += 6 + r2.nextInt(14)
     }
 }
 
-private fun Color.compositeOver(bg: Color): Color {
-    val a = alpha
-    return Color(red * a + bg.red * (1 - a), green * a + bg.green * (1 - a), blue * a + bg.blue * (1 - a), 1f)
+private fun DrawScope.drawGroundLife(pal: ScenePalette, time: SkyTime, tick: Int) {
+    val u = unit()
+    val gw = (size.width / u).toInt() + 2
+    val gh = (size.height / u).toInt() + 2
+    val wy = (gh * WATER_Y).toInt(); val gy = (gh * GROUND_Y).toInt()
+    // แสงระยิบบนน้ำ: เส้นสั้นๆ เลื่อนช้าๆ หนาแน่นใต้ดวงอาทิตย์/ดวงจันทร์
+    val r = java.util.Random(9)
+    val sunX = (gw * 0.60).toInt() + 6
+    repeat(46) { i ->
+        val y = wy + 2 + r.nextInt((gy - wy - 3).coerceAtLeast(1))
+        val nearSun = i < 18
+        val x0 = if (nearSun) sunX - 10 + r.nextInt(20) else r.nextInt(gw)
+        val len = 2 + r.nextInt(5)
+        val shift = ((tick / 3 + i * 5) % 7) - 3
+        if ((tick / 5 + i) % 6 != 0) cell(u, x0 + shift, y, len, 1, pal.shimmer.copy(alpha = if (nearSun) 0.85f else 0.45f))
+    }
+    if (time == SkyTime.NIGHT) {
+        val f = java.util.Random(17)
+        repeat(14) { i ->
+            val bx = f.nextInt(gw); val by = wy - 6 + f.nextInt(gy - wy + 4)
+            val dx = ((sin((tick + i * 13) * 0.08) * 3).toInt()); val dy = ((sin((tick + i * 7) * 0.05) * 2).toInt())
+            if ((tick / 4 + i * 3) % 9 < 6) cell(u, bx + dx, by + dy, 1, 1, Color(0xFFE6F27A))
+        }
+    }
 }

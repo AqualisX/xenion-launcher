@@ -4,21 +4,25 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,15 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.account.AccountType
@@ -53,67 +55,49 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** เงาแข็งใต้แผง (ไม่เบลอ) ให้แผงดูลอยเหนือฉากโลก */
-private fun Modifier.hardShadow(depth: Dp = 6.dp, radius: Dp = 12.dp) = drawBehind {
-    drawRoundRect(Color.Black.copy(alpha = 0.38f), Offset(0f, depth.toPx()), size, CornerRadius(radius.toPx()))
-}
+/** เงาแข็งใต้ตัวหนังสือที่วางบนฉาก */
+private val TextShadow = Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 4f), 0f)
 
 /**
- * หน้า Home: ฉากโลกพิกเซลอยู่ด้านหลัง (วาดใน XenionApp)
- * ซ้ายบน = ป้ายข้อมูล (เวอร์ชัน, Fabric, ม็อด, เล่นล่าสุด, เวลาเล่นรวม)
- * ขวา = Steve ยืนบนเกาะลอยฟ้า
- * ล่าง = แท่นคำสั่ง: การ์ดลัด 3 ใบ + ปุ่ม PLAY
+ * หน้า Home แบบภาพเต็มจอ: ฉากโลกพิกเซลอยู่ด้านหลัง (วาดใน XenionApp) แทบไม่มีกล่อง
+ * ซ้ายล่าง = ชื่อเวอร์ชันตัวใหญ่ + ข้อมูลบรรทัดเดียว + ปุ่มเลือกเวอร์ชัน + ปุ่ม PLAY
+ * ขวา = Steve ตัวใหญ่ยืนบนพื้นบล็อกหญ้า, มุมขวาบน = บัญชี
  */
 @Composable
 fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean) {
     var shown by remember { mutableStateOf(still) }
+    var picking by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val enter = if (still) 0 else 1
-    BoxWithConstraints(Modifier.fillMaxSize().padding(end = 14.dp, top = 12.dp, bottom = 12.dp)) {
-        val stageW = maxWidth * 0.36f
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.weight(1f).fillMaxWidth()) {
-                AnimatedVisibility(
-                    shown, Modifier.weight(1f),
-                    enter = fadeIn(tween(360 * enter)) + slideInHorizontally(tween(460 * enter, easing = FastOutSlowInEasing)) { -it / 12 },
-                ) { Box { InfoPlate(vm, haze, Modifier.fillMaxWidth(0.82f)) } }
-                SteveStage(vm, showSkin, Modifier.width(stageW).fillMaxHeight())
-            }
-            AnimatedVisibility(
-                shown,
-                enter = fadeIn(tween(300 * enter)) + slideInVertically(tween(420 * enter, easing = FastOutSlowInEasing)) { it / 2 },
-            ) { Dock(vm, haze) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val groundFromBottom = maxHeight * (1f - GROUND_Y)
+        // Steve: เท้าอยู่ราว 8.5% เหนือขอบล่างของภาพ OpenGL → วางให้เท้าตรงขอบบนของพื้นหญ้า
+        val skinH = maxHeight * 0.70f
+        if (showSkin && !vm.launching && !picking) SkinView(
+            skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
+            still = vm.settings.bool(Setting.ReduceMotion),
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(end = maxWidth * 0.05f, bottom = groundFromBottom - skinH * 0.085f)
+                .width(maxWidth * 0.32f).height(skinH),
+        )
+
+        AccountChip(vm, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 16.dp))
+
+        AnimatedVisibility(
+            shown, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp).fillMaxWidth(0.62f),
+            enter = fadeIn(tween(380 * enter)) + slideInHorizontally(tween(480 * enter, easing = FastOutSlowInEasing)) { -it / 10 },
+        ) { HeroBlock(vm) { picking = true } }
+
+        AnimatedVisibility(picking, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
+            VersionPicker(vm, haze) { picking = false }
         }
     }
 }
 
-/** Steve บนเกาะลอยฟ้า: วางเท้าให้ตรงขอบบนของเกาะ */
 @Composable
-private fun SteveStage(vm: LauncherViewModel, showSkin: Boolean, modifier: Modifier) {
-    BoxWithConstraints(modifier) {
-        // เกาะเล็กพอให้ Steve ตัวใหญ่ แต่ไม่กว้างเกินกล่อง
-        val block = minOf(maxWidth / 4.6f, maxHeight * 0.13f)
-        val gap = 10.dp
-        val islandTop = block * ISLAND_BLOCKS + gap
-        // เท้าของโมเดลอยู่ราว 8.5% เหนือขอบล่างของภาพ OpenGL
-        val skinH = ((maxHeight - islandTop) / 0.93f).coerceAtLeast(80.dp)
-        FloatingIsland(block, gap, Modifier.fillMaxSize())
-        // พื้นผิว OpenGL ลอยอยู่บนสุดเสมอ จึงซ่อนตอนฉากเปิดหรือหน้าเปิดเกมขึ้นมา
-        if (showSkin && !vm.launching) SkinView(
-            skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
-            still = vm.settings.bool(Setting.ReduceMotion),
-            modifier = Modifier.align(Alignment.BottomCenter)
-                .padding(bottom = (islandTop - skinH * 0.085f).coerceAtLeast(0.dp))
-                .fillMaxWidth().height(skinH),
-        )
-    }
-}
-
-@Composable
-private fun InfoPlate(vm: LauncherViewModel, haze: HazeState, modifier: Modifier) {
+private fun HeroBlock(vm: LauncherViewModel, onPick: () -> Unit) {
     val ctx = LocalContext.current
     val p = vm.selected
-    val acc = vm.accounts.activeAccount
     val fabric = p.loader == "Fabric"
     val modsOn by produceState(0, vm.modsRev, vm.tab) {
         value = withContext(Dispatchers.IO) { Mods.list(vm.gameDir).count { it.enabled } }
@@ -121,102 +105,100 @@ private fun InfoPlate(vm: LauncherViewModel, haze: HazeState, modifier: Modifier
     val stats by produceState(PlayStats(), vm.tab, vm.launching) {
         value = withContext(Dispatchers.IO) { PlayStats.read(PlayStats.file(ctx.filesDir)) }
     }
-    Column(
-        modifier.hardShadow().glass(haze, 12.dp).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BasicText("~/home", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent), modifier = Modifier.weight(1f))
-            if (acc != null) BasicText(acc.name, style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BasicText(
-                VersionLabel.gameVersion(p.versionId),
-                style = TextStyle(
-                    fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = Xc.Text,
-                    shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 6f), 0f),
-                ),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PixelBadge(p.loader.uppercase(), if (fabric) ButtonVariant.COPPER else ButtonVariant.SLATE)
+            val line = buildList {
+                when {
+                    p.state == InstallState.INSTALLING -> add(vm.progress?.label ?: "Installing…")
+                    p.state == InstallState.NOT_INSTALLED -> add("Not installed yet")
+                    fabric -> add("$modsOn mods")
+                    vm.fabricFor(p.versionId) != null -> add("mods off · pick Fabric")
+                    else -> add("no mods")
+                }
+                if (stats.totalSeconds >= 60) add("${PlayStats.formatDuration(stats.totalSeconds)} played")
+                if (stats.lastPlayedMs > 0) add("last ${PlayStats.formatAgo(stats.lastPlayedMs, System.currentTimeMillis()).lowercase()}")
+            }.joinToString("  ·  ")
+            BasicText(line, style = Type.Body.copy(fontSize = 13.sp, color = Xc.Text, shadow = TextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         BasicText(
-            when {
-                p.state == InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
-                p.state == InstallState.NOT_INSTALLED -> "Not installed yet · open Versions to install"
-                !fabric && vm.fabricFor(p.versionId) != null -> "Vanilla · mods are off · pick Fabric in Versions"
-                fabric -> "$modsOn mods on · Fabric ${VersionLabel.loaderVersion(p.versionId) ?: ""}"
-                else -> "Vanilla · no mods"
-            },
-            style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            VersionLabel.gameVersion(p.versionId),
+            style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = 50.sp, color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 9f), 0f)),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction)
-        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("LAST PLAYED", PlayStats.formatAgo(stats.lastPlayedMs, System.currentTimeMillis()))
-            Stat("PLAY TIME", PlayStats.formatDuration(stats.totalSeconds))
+        if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.padding(bottom = 4.dp))
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            XenionButton(
+                VersionLabel.title(p.versionId).uppercase(), Modifier.width(190.dp),
+                variant = ButtonVariant.SLATE, size = ButtonSize.MD,
+                icon = { GlyphIcon(Glyph.UP, Color.White, Modifier.size(12.dp)) },
+                enableParticles = false,
+            ) { onPick() }
+            val enabled = HomeRules.playEnabled(p.state)
+            XenionButton(
+                if (enabled) "PLAY" else "INSTALL FIRST",
+                Modifier.weight(1f),
+                variant = ButtonVariant.EMERALD,
+                size = ButtonSize.HERO,
+                icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
+                enabled = enabled,
+                isLoading = vm.launching && vm.launchStatus != null,
+                enableHeroGlint = true,
+            ) { vm.play() }
         }
     }
 }
 
 @Composable
-private fun RowScope.Stat(label: String, value: String) {
-    Column(Modifier.weight(1f).glassChip(8.dp).padding(horizontal = 10.dp, vertical = 6.dp)) {
-        BasicText(label, style = TextStyle(fontFamily = Silkscreen, fontSize = 9.sp, letterSpacing = 1.sp, color = Xc.Muted))
-        BasicText(value, style = Type.Body.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** แท่นคำสั่งด้านล่าง: การ์ดลัด 3 ใบทางซ้าย ปุ่ม PLAY ใหญ่ทางขวา */
-@Composable
-private fun Dock(vm: LauncherViewModel, haze: HazeState) {
-    val p = vm.selected
-    val fabric = p.loader == "Fabric"
+private fun AccountChip(vm: LauncherViewModel, modifier: Modifier) {
     val acc = vm.accounts.activeAccount
-    val modsOn by produceState(0, vm.modsRev, vm.tab) {
-        value = withContext(Dispatchers.IO) { Mods.list(vm.gameDir).count { it.enabled } }
-    }
     Row(
-        Modifier.fillMaxWidth().hardShadow().glass(haze, 12.dp).padding(10.dp),
+        modifier.glassChip(10.dp).pressable { vm.tab = Tab.SKINS }.padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        QuickCard(Glyph.DOWNLOAD, ButtonVariant.EMERALD, "Version", VersionLabel.title(p.versionId)) { vm.tab = Tab.PROFILES }
-        QuickCard(Glyph.MODS, ButtonVariant.COPPER, "Mods", if (fabric) "$modsOn on" else "Get mods") { vm.tab = Tab.MODS }
-        QuickCard(
-            Glyph.ACCOUNTS, ButtonVariant.PRISMARINE, "Account",
-            when (acc?.type) { AccountType.MICROSOFT -> "Microsoft"; AccountType.OFFLINE -> "Offline"; null -> "Add one" },
-        ) { vm.tab = Tab.SKINS }
-        PlayButton(vm, Modifier.weight(1.5f))
-    }
-}
-
-@Composable
-private fun RowScope.QuickCard(glyph: Glyph, variant: ButtonVariant, label: String, value: String, onClick: () -> Unit) {
-    Row(
-        Modifier.weight(1f).height(60.dp).glassChip(10.dp).pressable(onClick = onClick).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        MaterialTile(variant, Modifier.size(32.dp)) { GlyphIcon(glyph, Color.White, Modifier.size(14.dp)) }
+        MaterialTile(ButtonVariant.PRISMARINE, Modifier.size(28.dp)) { GlyphIcon(Glyph.ACCOUNTS, Color.White, Modifier.size(12.dp)) }
         Column {
-            BasicText(label.uppercase(), style = TextStyle(fontFamily = Silkscreen, fontSize = 9.sp, color = Xc.Muted))
-            BasicText(value, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(acc?.name ?: "Add account", style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(
+                when (acc?.type) { AccountType.MICROSOFT -> "MICROSOFT"; AccountType.OFFLINE -> "OFFLINE"; null -> "TAP TO ADD" },
+                style = TextStyle(fontFamily = Silkscreen, fontSize = 9.sp, color = Xc.Muted),
+            )
         }
     }
 }
 
-/** ปุ่ม PLAY: emerald ขนาด hero มีแสงวาบทุก 3.8 วิ และป้ายรองบอกเวอร์ชัน (spec §7) */
+/** เลือกเวอร์ชันที่ติดตั้งแล้วได้จากหน้า Home เลย (แผงเด้งขึ้นเหนือปุ่ม) */
 @Composable
-private fun PlayButton(vm: LauncherViewModel, modifier: Modifier) {
-    val p = vm.selected
-    val enabled = HomeRules.playEnabled(p.state)
-    XenionButton(
-        if (enabled) "PLAY" else "INSTALL FIRST",
-        modifier,
-        variant = ButtonVariant.EMERALD,
-        size = ButtonSize.HERO,
-        sublabel = if (enabled) VersionLabel.title(p.versionId) else null,
-        icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
-        enabled = enabled,
-        isLoading = vm.launching && vm.launchStatus != null,
-        enableHeroGlint = true,
-    ) { vm.play() }
+private fun VersionPicker(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) {
+    val ids by produceState(emptyList<String>(), vm.installedRev) {
+        value = withContext(Dispatchers.IO) { InstalledVersions.list(vm.gameDir, vm.javaOk) }
+    }
+    Box(
+        Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { close() },
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Column(
+            Modifier.padding(start = 8.dp, bottom = 96.dp).width(280.dp).glass(haze, 12.dp)
+                .clickable(remember { MutableInteractionSource() }, indication = null) { }.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            BasicText("INSTALLED", style = TextStyle(fontFamily = Silkscreen, fontSize = 10.sp, letterSpacing = 1.sp, color = Xc.Muted), modifier = Modifier.padding(start = 4.dp))
+            if (ids.isEmpty()) BasicText("Nothing installed yet.", style = Type.Small, modifier = Modifier.padding(4.dp))
+            LazyColumn(Modifier.heightIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(ids, key = { it }) { id ->
+                    val sel = id == vm.selectedVersion
+                    Row(
+                        Modifier.fillMaxWidth().height(44.dp).glassChip(8.dp, sel).pressable { vm.selectVersion(id); close() }.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        BasicText(VersionLabel.title(id), style = Type.Mono.copy(fontSize = 14.sp), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (VersionLabel.isFabric(id)) PixelBadge("FABRIC", ButtonVariant.COPPER)
+                    }
+                }
+            }
+            XenionButton("ALL VERSIONS", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) {
+                close(); vm.tab = Tab.PROFILES
+            }
+        }
+    }
 }

@@ -47,10 +47,10 @@ class HomeWorldTest {
     }
 
     @Test fun skyIsSolidStepsWithoutPurple() {
-        // spec: ห้ามไล่สีน้ำเงิน→ม่วง; ท้องฟ้าเป็นแถบสีทึบ 6 ขั้น ไม่มีสีที่แดง+น้ำเงินสูงกว่าเขียวมากๆ
+        // spec: ห้ามไล่สีน้ำเงิน→ม่วง; ท้องฟ้าเป็นแถบสีทึบ 10 ขั้น ไม่มีสีที่แดง+น้ำเงินสูงกว่าเขียวมากๆ
         SkyTime.values().forEach { t ->
             val sky = ScenePalette.of(t).sky
-            assertEquals(6, sky.size)
+            assertEquals(10, sky.size)
             sky.forEach { c -> assertTrue("$t $c", !(c.red > c.green + 0.12f && c.blue > c.green + 0.12f)) }
         }
     }

@@ -191,39 +191,15 @@ private fun RowScope.QuickCard(glyph: Glyph, label: String, value: String, onCli
     }
 }
 
-/** ปุ่ม Play: แก้วสีแบรนด์ เรืองแสงเป็นจังหวะ มีแสงวิ่งผ่านผิวเป็นระยะ */
+/** ปุ่ม Play: ปุ่มพิกเซลสีเขียว (PixelButton) เต็มความกว้าง */
 @Composable
 private fun PlayButton(vm: LauncherViewModel, still: Boolean) {
     val p = vm.selected
     val enabled = HomeRules.playEnabled(p.state)
-    val inf = rememberInfiniteTransition(label = "play")
-    val glow by if (still || !enabled) remember { mutableStateOf(0.5f) } else
-        inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
-    val shine by if (still || !enabled) remember { mutableStateOf(-1f) } else
-        inf.animateFloat(-0.6f, 1.8f, infiniteRepeatable(tween(3600, easing = FastOutSlowInEasing), RepeatMode.Restart), label = "shine")
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        Modifier.fillMaxWidth().height(60.dp)
-            .graphicsLayer { }
-            .then(if (enabled) Modifier.shadow((10 + 10 * glow).dp, shape, ambientColor = Aurora.Violet, spotColor = Aurora.Blue) else Modifier)
-            .clip(shape)
-            .background(if (enabled) Aurora.brand else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.05f))))
-            .then(Modifier.background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent, Color.Black.copy(alpha = 0.12f)))))
-            .then(
-                if (enabled) Modifier.background(
-                    Brush.linearGradient(
-                        listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent),
-                        Offset(shine * 900f - 120f, 0f), Offset(shine * 900f + 120f, 200f),
-                    ),
-                ) else Modifier,
-            )
-            .pressable(enabled) { vm.play() },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (enabled) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(18.dp))
-            BasicText("PLAY", style = Type.Body.copy(fontSize = 20.sp, letterSpacing = 4.sp, color = Color.White))
-            BasicText(VersionLabel.title(p.versionId), style = Type.Mono.copy(fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f)))
-        } else BasicText(HomeRules.playLabel(p.state), style = Type.Body.copy(color = Xc.Muted))
-    }
+    PixelButton(
+        if (enabled) "PLAY" else HomeRules.playLabel(p.state).uppercase(),
+        Modifier.fillMaxWidth(),
+        enabled = enabled,
+        fontSize = if (enabled) 20 else 13,
+    ) { vm.play() }
 }

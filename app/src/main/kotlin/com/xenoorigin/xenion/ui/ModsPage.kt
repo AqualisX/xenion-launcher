@@ -95,8 +95,8 @@ private fun InstalledMods(vm: LauncherViewModel) {
 
     val hasFabric = vm.fabricFor(LauncherViewModel.M1_VERSION) != null ||
         InstalledVersions.list(vm.gameDir, vm.javaOk).any { VersionLabel.isFabric(it) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item(key = "head") { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 BasicText("${mods.count { it.enabled }} on · ${mods.size} mods", style = Type.Body.copy(fontSize = 17.sp))
                 BasicText(
@@ -109,10 +109,8 @@ private fun InstalledMods(vm: LauncherViewModel) {
             }
             if (!hasFabric) SmallButton("Versions", primary = false) { vm.tab = Tab.PROFILES }
             SmallButton("Add mods", primary = true) { picker.launch(arrayOf("application/java-archive", "application/octet-stream", "application/zip")) }
-        }
-        Divider()
-        if (mods.isEmpty()) BasicText("No mods yet. Tap Add mods and choose .jar files you downloaded.", style = Type.Small)
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        } }
+        if (mods.isEmpty()) item(key = "empty") { BasicText("No mods yet. Tap Get mods, or Add mods to pick .jar files you downloaded.", style = Type.Small) }
             items(mods, key = { it.file.name }) { m ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = if (m.enabled) 0.08f else 0.04f))
@@ -142,7 +140,6 @@ private fun InstalledMods(vm: LauncherViewModel) {
                     }
                 }
             }
-        }
     }
 }
 

@@ -80,9 +80,10 @@ fun XenionApp(vm: LauncherViewModel) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
         // ชั้นหลัง: โลก ASCII (กระจกจะเบลอชั้นนี้)
         Box(Modifier.fillMaxSize().haze(haze)) {
-            if (vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize(), reduced)
+            if (vm.settings.bool(Setting.AsciiBackground) && vm.tab == Tab.HOME) AsciiBackground(Modifier.fillMaxSize(), reduced)
         }
         AnimatedContent(
+            modifier = Modifier.fillMaxSize().padding(start = RailW + 14.dp),
             targetState = vm.tab,
             transitionSpec = {
                 (fadeIn(tween(260)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 14 })
@@ -98,50 +99,56 @@ fun XenionApp(vm: LauncherViewModel) {
                 Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
             }
         }
-        TopBar(vm, haze)
+        SideRail(vm, haze)
         LaunchOverlay(vm, haze)
         NoticeBar(vm, haze)
     }
 }
 
+private val RailW = 148.dp
+
+/** แถบเมนูด้านซ้าย: จอแนวนอนของมือถือเตี้ย ย้ายเมนูมาด้านข้างเพื่อให้หน้าเนื้อหาใช้ความสูงได้เต็มจอ */
 @Composable
-private fun TopBar(vm: LauncherViewModel, haze: HazeState) {
-    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
+    Column(
+        Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp).width(RailW).fillMaxHeight()
+            .glass(haze, 24.dp).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(
-            Modifier.glass(haze, 22.dp).pressable(role = androidx.compose.ui.semantics.Role.Tab) { vm.tab = Tab.HOME }
-                .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Image(ImageBitmap.imageResource(R.drawable.logo_mark), null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)), filterQuality = FilterQuality.Medium)
-            BasicText("xenion", style = Type.Mono.copy(fontSize = 17.sp, letterSpacing = 1.sp))
+            Image(ImageBitmap.imageResource(R.drawable.logo_mark), null, Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)), filterQuality = FilterQuality.Medium)
+            BasicText("xenion", style = Type.Mono.copy(fontSize = 15.sp, letterSpacing = 1.sp))
         }
-        Box(Modifier.weight(1f))
-        Row(Modifier.glass(haze, 26.dp).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            TopIcon(Glyph.FOLDER, "Game folder", false) { vm.notice = "Game files are kept in the app's private storage." }
-            TopIcon(Glyph.ACCOUNTS, "Accounts", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
-            TopIcon(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
-            TopIcon(Glyph.MODS, "Mods", vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
-            TopIcon(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
-        }
+        RailItem(Glyph.PLAY, "Home", vm.tab == Tab.HOME) { vm.tab = Tab.HOME }
+        RailItem(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
+        RailItem(Glyph.MODS, "Mods", vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
+        RailItem(Glyph.ACCOUNTS, "Accounts", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
+        RailItem(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
     }
 }
 
 @Composable
-private fun TopIcon(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Unit) {
-    val bg by animateFloatAsState(if (selected) 0.16f else 0f, Ease, label = "sel")
-    Box(
-        Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = bg))
-            .semantics { contentDescription = label }.pressable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { GlyphIcon(glyph, Xc.Text, Modifier.size(22.dp)) }
+private fun RailItem(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateFloatAsState(if (selected) 0.14f else 0f, Ease, label = "sel")
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = bg))
+            .pressable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        GlyphIcon(glyph, if (selected) Xc.Accent else Xc.Muted, Modifier.size(18.dp))
+        BasicText(label, style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1)
+    }
 }
 
 /** หน้าย่อย: กระจกใหญ่ใต้แถบบน หัวข้อเป็นตัว monospace แบบ ~/ชื่อหน้า */
 @Composable
 private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 76.dp, bottom = 14.dp)) {
-        Column(Modifier.fillMaxSize().glass(haze, 28.dp).padding(horizontal = 22.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            BasicText("~/$name", style = Type.Mono.copy(fontSize = 15.sp, color = Xc.Accent))
+    Box(Modifier.fillMaxSize().padding(end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+        Column(Modifier.fillMaxSize().glass(haze, 24.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BasicText("~/$name", style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Accent))
             content()
         }
     }
@@ -170,7 +177,7 @@ private fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
             enter = fadeIn(tween(380)) + slideInHorizontally(tween(420, easing = FastOutSlowInEasing)) { it / 6 },
         ) {
             Column(
-                Modifier.padding(end = 14.dp, top = 76.dp, bottom = 14.dp).width(panelW).fillMaxHeight()
+                Modifier.padding(end = 14.dp, top = 12.dp, bottom = 12.dp).width(panelW).fillMaxHeight()
                     .glass(haze, 28.dp).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

@@ -68,6 +68,7 @@ object GamePanel {
         val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         if (content.findViewWithTag<View>(TAG_KEY) != null) return
         val host = GameHost(activity)
+        FpsListener.start()
         val state = PanelState(
             statsOn = LauncherPreferences.DEFAULT_PREF?.getBoolean(STATS_PREF, false) ?: false,
             reduceMotion = activity.getSharedPreferences("xenion", 0).getString("reduce_motion", null) == "true",

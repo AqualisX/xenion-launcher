@@ -126,10 +126,7 @@ class GameHost(val activity: MainActivity) {
             val l = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val s = it.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
             if (l >= 0 && s > 0) l * 100 / s else null
         }
-        // Xenion Client (Fabric versions) writes the game's FPS here once a second while in a world
-        val fpsFile = java.io.File(Tools.DIR_GAME_NEW, "xenion/fps.txt")
-        val fps = Stats.fps(runCatching { fpsFile.readText() }.getOrNull(), System.currentTimeMillis())
-        return Stats.line(usedMb, mi.totalMem / 1_048_576, temp, level, fps)
+        return Stats.line(usedMb, mi.totalMem / 1_048_576, temp, level, FpsListener.latest())
     }
 
     /**

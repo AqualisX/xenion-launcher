@@ -1,32 +1,33 @@
 package com.xenoorigin.xenion.client;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
 /**
  * Measures FPS while in a world and hands it to Xenion's status bar on the phone screen
- * (the game's own corner is covered by the touch buttons). Once a second it writes
- * "<fps> <lowest of the last 10 seconds> <time in ms>" to .minecraft/xenion/fps.txt.
+ * (the game's own corner is covered by the touch buttons). Once a second it sends
+ * "<fps> <lowest of the last 10 seconds>" to Xenion over the loopback address
+ * (127.0.0.1, UDP 47653): the game and Xenion's game screen run inside the same app.
  */
 public final class FpsMeter {
+    public static final int PORT = 47653;
     private static final int SAMPLES = 10;
     private static final int[] history = new int[SAMPLES];
     private static int filled = 0, next = 0;
     private static long lastSampleMs = 0;
-    private static long retryAfterMs = 0;
     private static boolean reported = false;
+    private static DatagramSocket socket;
 
     private FpsMeter() {}
 
     public static void tick() {
         long now = System.currentTimeMillis();
-        if (now < retryAfterMs || now - lastSampleMs < 1000) return;
+        if (now - lastSampleMs < 1000) return;
         lastSampleMs = now;
         int fps = Minecraft.getInstance().getFps();
         history[next] = fps;
@@ -35,22 +36,13 @@ public final class FpsMeter {
         int low = fps;
         for (int i = 0; i < filled; i++) low = Math.min(low, history[i]);
         try {
-            Path dir = FabricLoader.getInstance().getGameDir().resolve("xenion");
-            Files.createDirectories(dir);
-            Path tmp = dir.resolve("fps.txt.part");
-            Path out = dir.resolve("fps.txt");
-            Files.writeString(tmp, fps + " " + low + " " + now, StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException notAtomic) {
-                // phone storage may refuse an atomic replace: fall back to a plain one
-                Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
-            }
-            if (!reported) { reported = true; System.out.println("[Xenion Client] FPS readout -> " + out); }
+            if (socket == null) socket = new DatagramSocket();
+            byte[] b = (fps + " " + low).getBytes(StandardCharsets.US_ASCII);
+            socket.send(new DatagramPacket(b, b.length, InetAddress.getLoopbackAddress(), PORT));
+            if (!reported) { reported = true; System.out.println("[Xenion Client] FPS readout sent to 127.0.0.1:" + PORT); }
         } catch (IOException | RuntimeException e) {
-            // never disturb the game over a status readout; say why once and try again later
-            System.out.println("[Xenion Client] FPS readout failed: " + e);
-            retryAfterMs = now + 10_000;
+            // never disturb the game over a status readout
+            if (!reported) { reported = true; System.out.println("[Xenion Client] FPS readout failed: " + e); }
         }
     }
 }

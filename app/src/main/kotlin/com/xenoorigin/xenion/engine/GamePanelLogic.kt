@@ -37,14 +37,12 @@ object Stats {
         batteryPct?.let { add("$it%") }
     }.joinToString(" · ")
 
-    /**
-     * Xenion Client's "<fps> <low> <time ms>" file → "57 FPS (low 36)". null when missing, malformed
-     * or older than 4 seconds (the game left the world or closed). The time is inside the file because
-     * phone storage doesn't always update a file's modified time promptly.
-     */
-    fun fps(raw: String?, nowMs: Long): String? {
-        val p = raw?.trim()?.split(' ')?.mapNotNull { it.toLongOrNull() } ?: return null
-        if (p.size != 3 || nowMs - p[2] > 4000 || p[2] - nowMs > 4000) return null
-        return "${p[0]} FPS (low ${p[1]})"
+    /** Xenion Client's "<fps> <low>" message → "57 FPS (low 36)"; null when malformed. */
+    fun fps(raw: String?): String? {
+        val p = raw?.trim()?.split(' ') ?: return null
+        if (p.size != 2) return null
+        val fps = p[0].toIntOrNull() ?: return null
+        val low = p[1].toIntOrNull() ?: return null
+        return "$fps FPS (low $low)"
     }
 }

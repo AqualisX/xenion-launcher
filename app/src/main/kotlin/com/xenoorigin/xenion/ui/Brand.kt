@@ -47,7 +47,7 @@ import com.xenoorigin.xenion.ui.pixel.Surf
 import kotlin.math.abs
 import kotlin.math.floor
 
-/** ตัว X พิกเซล 10x10 — ต้องตรงกับ X_ROWS ใน art/gen_icon.py (ไอคอนแอป) */
+/** ตัว X พิกเซล 10x10 ของโลโก้ในแอป (ไอคอนแอปเป็นก้อน X แบบ 3D จาก art/gen_icon.py) */
 internal val X_ROWS = listOf(
     "XX......XX",
     "XXX....XXX",

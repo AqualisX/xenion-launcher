@@ -53,7 +53,7 @@ fun ModsPage(vm: LauncherViewModel) {
     }
 }
 
-/** ม็อดของ Fabric: เพิ่มไฟล์ .jar จากเครื่อง เปิด/ปิด หรือเอาออก (ทุกเวอร์ชัน Fabric ใช้โฟลเดอร์ mods เดียวกัน) */
+/** ม็อดของ Fabric: เพิ่มไฟล์ .jar จากเครื่อง เปิด/ปิด หรือเอาออก (ของเกมเวอร์ชันที่เลือกอยู่ แต่ละเวอร์ชันแยกกัน) */
 @Composable
 private fun InstalledMods(vm: LauncherViewModel) {
     val ctx = LocalContext.current
@@ -62,14 +62,15 @@ private fun InstalledMods(vm: LauncherViewModel) {
     var mods by remember { mutableStateOf<List<ModFile>>(emptyList()) }
     var status by remember { mutableStateOf("") }
     var confirmRemove by remember { mutableStateOf<File?>(null) }
-    LaunchedEffect(rev, vm.modsRev) { mods = withContext(Dispatchers.IO) { Mods.list(vm.gameDir) } }
+    val gv = vm.modGameVersion()
+    LaunchedEffect(rev, vm.modsRev, gv) { mods = withContext(Dispatchers.IO) { vm.modsDir()?.let { Mods.list(it) } ?: emptyList() } }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
             val (added, skipped) = withContext(Dispatchers.IO) {
                 var ok = 0; var bad = 0
-                val dir = Mods.dir(vm.gameDir).apply { mkdirs() }
+                val dir = vm.modsDir()?.apply { mkdirs() } ?: return@withContext 0 to uris.size
                 for (u in uris) {
                     val name = ctx.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                         ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -101,7 +102,7 @@ private fun InstalledMods(vm: LauncherViewModel) {
                 BasicText("${mods.count { it.enabled }} on · ${mods.size} mods", style = Type.Body.copy(fontSize = 17.sp))
                 BasicText(
                     status.ifEmpty {
-                        if (hasFabric) "Mods load when you play a Fabric version. Pick ones made for Fabric and your game version."
+                        if (hasFabric && gv != null) "Mods for Fabric $gv. Each game version keeps its own mods."
                         else "Install Fabric first: Versions → an installed version → + Fabric."
                     },
                     style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis,

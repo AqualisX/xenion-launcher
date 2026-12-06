@@ -162,10 +162,11 @@ data class ModFile(val file: File) {
 }
 
 object Mods {
-    fun dir(gameDir: File) = File(gameDir, "mods")
+    /** โฟลเดอร์ม็อดของเกมเวอร์ชัน gv (แต่ละเวอร์ชันมีชุดของตัวเอง ดู ModSets) */
+    fun dir(gameDir: File, gv: String) = ModSets.dirFor(gameDir, gv)
 
-    fun list(gameDir: File): List<ModFile> =
-        dir(gameDir).listFiles()?.filter { it.isFile && (it.name.endsWith(".jar") || it.name.endsWith(".jar.disabled")) }
+    fun list(dir: File): List<ModFile> =
+        dir.listFiles()?.filter { it.isFile && (it.name.endsWith(".jar") || it.name.endsWith(".jar.disabled")) }
             ?.map { ModFile(it) }?.sortedBy { it.name.lowercase() } ?: emptyList()
 
     /** คืนไฟล์ใหม่หลังสลับ หรือ null ถ้าเปลี่ยนชื่อไม่ได้ (เช่น มีไฟล์ชื่อนั้นอยู่แล้ว) */
@@ -173,7 +174,10 @@ object Mods {
         if (m.enabled == on) return m.file
         val target = File(m.file.parentFile, if (on) m.file.name.removeSuffix(".disabled") else m.file.name + ".disabled")
         if (target.exists()) return null
-        return if (m.file.renameTo(target)) target else null
+        if (!m.file.renameTo(target)) return null
+        // ผู้เล่นตัดสินใจเองแล้ว: ไม่ต้องเปิด/ปิดให้อัตโนมัติอีก
+        ModCompat.forget(target.parentFile ?: return target, target.name.removeSuffix(".disabled"))
+        return target
     }
 
     /** ชื่อไฟล์ที่ปลอดภัยสำหรับม็อดที่ผู้ใช้เลือกมา: ต้องเป็น .jar และไม่มีตัวคั่นพาธ */

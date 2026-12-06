@@ -48,23 +48,23 @@ class FabricAndModsTest {
 
     @Test fun modsToggleByRenaming() {
         val g = tmp.root
-        val dir = Mods.dir(g).apply { mkdirs() }
+        val dir = Mods.dir(g, "1.21.11").apply { mkdirs() }
         File(dir, "sodium.jar").writeText("a")
         File(dir, "notes.txt").writeText("b")
-        val list = Mods.list(g)
+        val list = Mods.list(dir)
         assertEquals(listOf("sodium"), list.map { it.name })
         val off = Mods.setEnabled(list[0], false)!!
         assertEquals("sodium.jar.disabled", off.name)
-        val m = Mods.list(g).single()
+        val m = Mods.list(dir).single()
         assertFalse(m.enabled)
         assertEquals("sodium.jar", Mods.setEnabled(m, true)!!.name)
     }
 
     @Test fun toggleRefusesToOverwrite() {
-        val dir = Mods.dir(tmp.root).apply { mkdirs() }
+        val dir = Mods.dir(tmp.root, "1.21.11").apply { mkdirs() }
         File(dir, "a.jar").writeText("new")
         File(dir, "a.jar.disabled").writeText("old")
-        val on = Mods.list(tmp.root).first { it.enabled }
+        val on = Mods.list(dir).first { it.enabled }
         assertNull(Mods.setEnabled(on, false))
         assertEquals("old", File(dir, "a.jar.disabled").readText())
     }

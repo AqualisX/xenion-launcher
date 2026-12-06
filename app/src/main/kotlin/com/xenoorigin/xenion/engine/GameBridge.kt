@@ -51,7 +51,10 @@ object GameBridge {
      * Runs on a background thread. Returns null when the game screen was started,
      * or a short English message saying what went wrong.
      */
-    fun launch(activity: Activity, versionId: String, javaMajor: Int, player: Player, settings: EngineSettings, status: (String) -> Unit): String? {
+    fun launch(
+        activity: Activity, versionId: String, javaMajor: Int, player: Player, settings: EngineSettings,
+        onModsChecked: (com.xenoorigin.xenion.ui.ModCompat.Reconcile) -> Unit = {}, status: (String) -> Unit,
+    ): String? {
         return try {
             ensureConstants(activity)
             status("Preparing the engine…")
@@ -59,7 +62,14 @@ object GameBridge {
             val dir = File(Tools.DIR_GAME_NEW)
             if (com.xenoorigin.xenion.ui.InstalledVersions.parentOf(File(dir, "versions/$versionId/$versionId.json").readText()) != null &&
                 !com.xenoorigin.xenion.ui.InstalledVersions.ensureClientJar(dir, versionId)) error("The game files for $versionId are missing. Reinstall it in Versions.")
-            if (com.xenoorigin.xenion.ui.VersionLabel.isFabric(versionId)) ClientMod.sync(activity, dir)
+            if (com.xenoorigin.xenion.ui.VersionLabel.isFabric(versionId)) {
+                // ม็อดของเวอร์ชันนี้เข้าไปอยู่ใน mods/ แล้วปิดตัวที่ทำมาสำหรับเกม/Java รุ่นอื่น (ไม่งั้น Fabric จะไม่เปิดเกม)
+                val gv = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(versionId)
+                com.xenoorigin.xenion.ui.ModSets.activate(dir, gv)
+                ClientMod.sync(activity, dir)
+                status("Checking mods…")
+                runCatching { com.xenoorigin.xenion.ui.ModCompat.reconcile(File(dir, "mods"), gv, javaMajor) }.onSuccess(onModsChecked)
+            }
             status("Checking Java $javaMajor…")
             val runtime = installJava(javaMajor, status)
             writeAccount(activity, player)

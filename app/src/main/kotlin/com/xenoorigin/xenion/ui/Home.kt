@@ -237,7 +237,7 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
     val p = vm.selected
     val fabric = p.loader == "Fabric"
     val modsOn by produceState(0, vm.modsRev, vm.tab) {
-        value = withContext(Dispatchers.IO) { Mods.list(vm.gameDir).count { it.enabled } }
+        value = if (!fabric) 0 else withContext(Dispatchers.IO) { Mods.list(Mods.dir(vm.gameDir, VersionLabel.gameVersion(p.versionId))).count { it.enabled } }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

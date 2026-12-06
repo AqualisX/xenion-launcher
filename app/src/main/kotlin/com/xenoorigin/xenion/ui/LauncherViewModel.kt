@@ -185,7 +185,24 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun isModInstalled(projectId: String): Boolean { modsRev.let { }; return ModIndex(Mods.dir(gameDir)).isInstalled(projectId) }
+    /** โฟลเดอร์ม็อดของเวอร์ชันที่หน้า Mods กำลังจัดการ; null = ยังไม่มี Fabric */
+    fun modsDir(): File? = modGameVersion()?.let { Mods.dir(gameDir, it) }
+
+    fun isModInstalled(projectId: String): Boolean { modsRev.let { }; return modsDir()?.let { ModIndex(it).isInstalled(projectId) } ?: false }
+
+    /** แยกโฟลเดอร์ mods แบบเก่า (ทุกเวอร์ชันใช้ร่วมกัน) ให้เป็นชุดของแต่ละเวอร์ชัน — ทำครั้งเดียว */
+    private fun splitSharedMods() {
+        val fabric = InstalledVersions.list(gameDir, javaOk).filter { VersionLabel.isFabric(it) }.map { VersionLabel.gameVersion(it) }
+        val preferred = if (VersionLabel.isFabric(selectedVersion)) VersionLabel.gameVersion(selectedVersion) else null
+        runCatching { ModSets.migrate(gameDir, fabric, preferred) }
+    }
+
+    init {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { splitSharedMods() }
+            modsRev++
+        }
+    }
 
     /** ลงม็อด (และตัวที่ต้องใช้) ให้เกมเวอร์ชันของ Fabric */
     fun installMods(projects: List<String>, key: String, label: String) {
@@ -195,7 +212,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    ModInstaller.install(projects, gv, Mods.dir(gameDir)) { step -> viewModelScope.launch { modStatus = step } }
+                    ModInstaller.install(projects, gv, Mods.dir(gameDir, gv)) { step -> viewModelScope.launch { modStatus = step } }
                 }
             }
             modBusy = null; modsRev++
@@ -243,7 +260,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val err = withContext(Dispatchers.IO) {
                 val player = playerFor(acc) ?: return@withContext "Couldn't sign in to Microsoft again. Sign in once more in Accounts."
-                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine) { launchStatus = it }
+                splitSharedMods()
+                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, onModsChecked = { r ->
+                    if (r.turnedOff.isNotEmpty()) viewModelScope.launch {
+                        notice = "Turned off ${r.turnedOff.size} mod${if (r.turnedOff.size > 1) "s" else ""} made for another game version: ${r.turnedOff.joinToString(", ")}"
+                        modsRev++
+                    }
+                }) { launchStatus = it }
             }
             if (err == null) {
                 launchStatus = "Minecraft is starting…"

@@ -55,7 +55,9 @@ spark_out = {(x + dx, y + dy) for (x, y) in spark for dx in (-1, 0, 1) for dy in
 rnd = random.Random(11)
 px = {}
 fy0 = min(y for _, y in face); fy1 = max(y for _, y in face)
-for p in outline | spark_out: px[p] = OUT
+for p in outline: px[p] = OUT
+SPARK_OUT = OUT + (1,)  # สีเดียวกับขอบ แต่แยกไว้ให้แอปรู้ว่าเป็นส่วนของประกาย
+for p in spark_out: px[p] = SPARK_OUT
 for (x, y) in side:
     # ข้างก้อน: ตะเข็บเข้มติดหน้าตัวอักษร, ส่วนล่างของข้างเข้มกว่า
     d = next(i for i in range(1, DEPTH + 1) if (x, y - i) in face)
@@ -75,8 +77,28 @@ for p in spark: px[p] = SPARK
 xs = [x for x, _ in px]; ys = [y for _, y in px]
 x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
 art = Image.new("RGBA", (x1 - x0 + 1, y1 - y0 + 1), (0, 0, 0, 0))
-for (x, y), c in px.items(): art.putpixel((x - x0, y - y0), c + (255,))
+for (x, y), c in px.items(): art.putpixel((x - x0, y - y0), c[:3] + (255,))
 cells = [(x - x0, y - y0) for (x, y) in px]
+
+# ---- ตารางพิกเซลเดียวกันให้โลโก้ในแอป (ui/MarkPixels.kt) จะได้ตรงกับไอคอนทุกพิกเซล
+pal = []
+for c in px.values():
+    if c not in pal: pal.append(c)
+pal.sort(key=lambda c: (c in (SPARK, SPARK_OUT), c))
+CH = "abcdefghijklmnopqrstuvwxyz"
+rows = []
+for y in range(y0, y1 + 1):
+    rows.append("".join(CH[pal.index(px[(x, y)])] if (x, y) in px else "." for x in range(x0, x1 + 1)))
+kt = res.parent / "kotlin/com/xenoorigin/xenion/ui/MarkPixels.kt"
+kt.write_text(
+    "package com.xenoorigin.xenion.ui\n\n"
+    "// สร้างโดย art/gen_icon.py: อย่าแก้ด้วยมือ — ตารางพิกเซลของก้อน X (ตรงกับไอคอนแอป)\n"
+    "internal object MarkPixels {\n"
+    "    /** สี ARGB ของตัวอักษร a, b, c, … ใน [ROWS] */\n"
+    "    val PALETTE = longArrayOf(" + ", ".join("0xFF%02X%02X%02X" % c[:3] for c in pal) + ")\n"
+    "    /** ตัวอักษรตั้งแต่ตัวนี้ขึ้นไป = ประกาย (โผล่ทีหลังในฉากเปิดแอป) */\n"
+    "    const val SPARK_FROM = '" + CH[min(pal.index(SPARK), pal.index(SPARK_OUT))] + "'\n"
+    "    val ROWS = listOf(\n" + "".join('        "%s",\n' % r for r in rows) + "    )\n}\n")
 cw, ch = art.size
 
 def placed(size, radius_px):

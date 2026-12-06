@@ -47,51 +47,45 @@ import com.xenoorigin.xenion.ui.pixel.Surf
 import kotlin.math.abs
 import kotlin.math.floor
 
-/** ตัว X พิกเซล 10x10 ของโลโก้ในแอป (ไอคอนแอปเป็นก้อน X แบบ 3D จาก art/gen_icon.py) */
-internal val X_ROWS = listOf(
-    "XX......XX",
-    "XXX....XXX",
-    ".XXX..XXX.",
-    "..XXXXXX..",
-    "...XXXX...",
-    "...XXXX...",
-    "..XXXXXX..",
-    ".XXX..XXX.",
-    "XXX....XXX",
-    "XX......XX",
-)
+/** พิกเซลหนึ่งช่องของโลโก้ (จาก MarkPixels ซึ่งสร้างจากสคริปต์เดียวกับไอคอนแอป) */
+private class MarkCell(val x: Int, val y: Int, val color: Color, val spark: Boolean)
 
-/** พิกเซลของ X เรียงจากกลางออกไปปลายแขน (ใช้ตอนประกอบโลโก้ในฉากเปิด) */
-private val X_CELLS: List<Pair<Int, Int>> = buildList {
-    X_ROWS.forEachIndexed { r, row -> row.forEachIndexed { c, ch -> if (ch == 'X') add(c to r) } }
-}.sortedBy { (c, r) -> abs(c - 4.5f) + abs(r - 4.5f) }
+private val MARK_W = MarkPixels.ROWS.maxOf { it.length }
+private val MARK_H = MarkPixels.ROWS.size
 
-/** โลโก้ Xenion: ก้อนปุ่ม emerald ขอบ obsidian มีเส้นสว่างบน ขอบล่างเข้ม จุดแสง 3x3 และ X พิกเซลสีขาว (เหมือนไอคอนแอป) */
+/** เรียงจากกลางตัว X ออกไปขอบ แล้วประกายมาทีหลังสุด (ใช้ตอนประกอบโลโก้ในฉากเปิด) */
+private val MARK_CELLS: List<MarkCell> = run {
+    val all = MarkPixels.ROWS.flatMapIndexed { y, row ->
+        row.mapIndexedNotNull { x, ch ->
+            if (ch == '.') null else MarkCell(x, y, Color(MarkPixels.PALETTE[ch - 'a']), ch >= MarkPixels.SPARK_FROM)
+        }
+    }
+    val body = all.filter { !it.spark }
+    val cx = body.map { it.x }.average(); val cy = body.map { it.y }.average()
+    body.sortedBy { abs(it.x - cx) + abs(it.y - cy) } + all.filter { it.spark }.sortedBy { it.y }
+}
+
+/** โลโก้ Xenion: ก้อน X พิกเซล 3D สีเขียว emerald พร้อมประกาย (เหมือนไอคอนแอป) */
 @Composable
 fun XenionMark(size: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size)) { drawMark() }
 }
 
 /**
- * วาดโลโก้บนตาราง 16 ช่อง; xCells = จำนวนพิกเซลของ X ที่โผล่แล้ว (นับจากกลาง), drop = ระยะตกของพิกเซลล่าสุด (0..1)
+ * วาดโลโก้ให้พอดีกรอบ; progress 0..1 = ประกอบโลโก้ทีละพิกเซลจากกลางออกไป แต่ละพิกเซลตกลงมาเข้าที่เป็นขั้นๆ
  * ทุกอย่างเป็นสี่เหลี่ยมทึบขอบคม ไม่มีไล่สีหรือแสงฟุ้ง
  */
-fun DrawScope.drawMark(xCells: Int = X_CELLS.size, drop: Float = 0f) {
-    val s = size.minDimension
-    val u = floor(s / 16f).coerceAtLeast(1f)
-    val o = Offset(floor((size.width - 16 * u) / 2), floor((size.height - 16 * u) / 2))
-    val v = ButtonVariant.EMERALD
-    drawRoundRect(Surf.Outline, o, Size(16 * u, 16 * u), CornerRadius(2.5f * u))
-    drawRoundRect(v.base, o + Offset(u, u), Size(14 * u, 14 * u), CornerRadius(1.6f * u))
-    drawRect(v.top, o + Offset(1.6f * u, u), Size(12.8f * u, 0.75f * u))
-    drawRoundRect(v.lip, o + Offset(u, 13 * u), Size(14 * u, 2 * u), CornerRadius(1.2f * u))
-    drawRect(v.lip, o + Offset(u, 13 * u), Size(14 * u, u))
-    listOf(2f, 13.4f).forEach { gx -> drawRect(Color.White.copy(alpha = 0.75f), o + Offset(gx * u, 2.2f * u), Size(0.6f * u, 0.6f * u)) }
-    val shown = X_CELLS.take(xCells.coerceIn(0, X_CELLS.size))
-    shown.forEach { (c, r) -> drawRect(Color(0xFF1E4F19), o + Offset((3 + c) * u, (3.1f + r) * u), Size(u, u)) }
-    shown.forEachIndexed { i, (c, r) ->
-        val lift = if (i == shown.lastIndex) drop * 2 * u else 0f
-        drawRect(Color.White, o + Offset((3 + c) * u, (2.5f + r) * u - lift), Size(u, u))
+fun DrawScope.drawMark(progress: Float = 1f) {
+    val fit = minOf(size.width / MARK_W, size.height / MARK_H)
+    val u = if (fit >= 2f) floor(fit) else fit
+    val o = Offset(floor((size.width - MARK_W * u) / 2), floor((size.height - MARK_H * u) / 2))
+    val n = MARK_CELLS.size
+    val win = 0.12f
+    MARK_CELLS.forEachIndexed { i, c ->
+        val local = if (progress >= 1f) 1f else ((progress * (1f + win) - i.toFloat() / n) / win).coerceIn(0f, 1f)
+        if (local <= 0f) return@forEachIndexed
+        val lift = floor((1f - local) * 3f) * u
+        drawRect(c.color, o + Offset(c.x * u, c.y * u - lift), Size(u, u))
     }
 }
 
@@ -147,10 +141,9 @@ fun CinematicIntro(reduced: Boolean, onDone: () -> Unit) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
             val pop = stepped(t, 0f, 0.14f, 4)
-            val cells = (lin(t, 0.12f, 0.5f) * X_CELLS.size)
-            val n = cells.toInt()
+            val build = lin(t, 0.12f, 0.5f)
             Canvas(Modifier.size(112.dp).graphicsLayer { scaleX = 0.4f + 0.6f * pop; scaleY = 0.4f + 0.6f * pop; alpha = if (pop > 0f) 1f else 0f }) {
-                drawMark(xCells = if (n >= X_CELLS.size) n else n + 1, drop = if (n >= X_CELLS.size) 0f else 1f - (cells - n))
+                drawMark(progress = build)
             }
             val letters = (stepped(t, 0.5f, 0.74f, 6) * 6).toInt()
             val word = "XENION"

@@ -98,7 +98,7 @@ fun PixelProgress(fraction: Float?, modifier: Modifier = Modifier, segments: Int
     }
 }
 
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT }
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK }
 
 /** ไอคอนพิกเซล 12×12 ขอบคม (shape-rendering: crispEdges) วาดเป็นช่องสี่เหลี่ยม */
 @Composable
@@ -143,6 +143,12 @@ private val GLYPHS: Map<Glyph, List<String>> = mapOf(
     Glyph.RIGHT to listOf(
         "............", "...##.......", "...####.....", "...######...", "...#######..", "...########.",
         "...########.", "...#######..", "...######...", "...####.....", "...##.......", "............"),
+    Glyph.IMAGE to listOf(
+        "............", "############", "#..........#", "#.##.......#", "#.##.......#", "#.......#..#",
+        "#......###.#", "#..#..######", "#.###.######", "############", "............", "............"),
+    Glyph.CLOCK to listOf(
+        "....####....", "..##....##..", ".#........#.", ".#...#....#.", "#....#.....#", "#....#.....#",
+        "#....####..#", "#..........#", ".#........#.", ".#........#.", "..##....##..", "....####...."),
 )
 
 /** ไอคอนหยุด (สี่เหลี่ยมทึบ) สำหรับปุ่ม STOP */

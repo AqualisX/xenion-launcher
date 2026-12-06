@@ -58,6 +58,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var installedRev by mutableStateOf(0)
         private set
 
+    /** เพิ่มทุกครั้งที่ภาพแบนเนอร์หน้า Home เปลี่ยน (ให้หน้า Home โหลดภาพใหม่) */
+    var bannerRev by mutableStateOf(0)
+
     fun loadVersions() {
         if (versionsLoading) return
         versionsLoading = true

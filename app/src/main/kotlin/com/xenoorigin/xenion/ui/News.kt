@@ -1,0 +1,70 @@
+package com.xenoorigin.xenion.ui
+
+import org.json.JSONArray
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** ข่าวอัปเดตของ Xenion บนหน้า Home; build = versionCode ของรุ่นนั้น */
+data class NewsItem(val build: Int, val version: String, val title: String, val summary: String, val date: String)
+
+enum class NewsTag(val label: String) { NEW("NEW"), UPDATE("UPDATE") }
+
+object News {
+    const val RELEASES_URL = "https://api.github.com/repos/XenoORIGIN/xenion-launcher/releases?per_page=6"
+    private val BUILD = Regex("""^build-(\d+)$""")
+
+    /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
+    val BUILT_IN = listOf(
+        NewsItem(38, "0.20.0", "A brand-new Home", "Last played profiles, Xenion news and your own background art.", "Dec 2026"),
+        NewsItem(35, "0.18.0", "Play time", "Xenion now counts how long you play and when you last played.", "Dec 2026"),
+        NewsItem(34, "0.17.0", "Pixel buttons", "Emerald pixel buttons, little sounds, a new icon and intro.", "Dec 2026"),
+        NewsItem(28, "0.14.0", "Mods from Modrinth", "Search mods, install the FPS pack and their required mods.", "Dec 2026"),
+        NewsItem(21, "0.13.0", "Xenion Client", "Xenion's own Fabric mod, starting with an FPS readout.", "Dec 2026"),
+    )
+
+    /** NEW = รุ่นที่กำลังใช้อยู่หรือใหม่กว่า; ที่เหลือ = UPDATE */
+    fun tag(item: NewsItem, currentBuild: Int) = if (item.build >= currentBuild) NewsTag.NEW else NewsTag.UPDATE
+
+    /** อ่านรายการ release จาก GitHub (tag แบบ build-<versionCode>); ข้าม release ที่ข้อมูลไม่ครบ */
+    fun parseReleases(json: String): List<NewsItem> = runCatching {
+        val a = JSONArray(json)
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.getJSONObject(i)
+            if (o.optBoolean("draft")) return@mapNotNull null
+            val code = BUILD.find(o.optString("tag_name"))?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+            val name = o.optString("name").ifBlank { "Build $code" }
+            val body = o.optString("body").lines().map { it.trim().trimStart('-', '*', '#', ' ') }.firstOrNull { it.isNotEmpty() }.orEmpty()
+            NewsItem(code, name.substringBefore(':').trim(), name.substringAfter(':', name).trim(), body.take(120), monthYear(o.optString("published_at")))
+        }
+    }.getOrDefault(emptyList())
+
+    private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    fun monthYear(iso: String): String {
+        val y = iso.take(4).toIntOrNull() ?: return ""
+        val m = iso.drop(5).take(2).toIntOrNull()?.takeIf { it in 1..12 } ?: return "$y"
+        return "${MONTHS[m - 1]} $y"
+    }
+
+    /** ข่าวจาก GitHub รวมกับที่ติดมากับแอป (ไม่ซ้ำ build) เรียงจากใหม่ไปเก่า */
+    fun merge(remote: List<NewsItem>, builtIn: List<NewsItem> = BUILT_IN): List<NewsItem> {
+        val seen = remote.map { it.build }.toSet()
+        return (remote + builtIn.filter { it.build !in seen }).sortedByDescending { it.build }
+    }
+
+    /** เรียกจากเธรดพื้นหลัง: ลองดึงจาก GitHub (เก็บสำเนาไว้ใน cache) ถ้าไม่ได้ใช้สำเนาเดิมหรือข่าวในตัวแอป */
+    fun load(cacheDir: File): List<NewsItem> {
+        val cache = File(cacheDir, "news.json")
+        val fresh = runCatching {
+            val c = URL(RELEASES_URL).openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 8_000; c.readTimeout = 8_000
+                c.setRequestProperty("Accept", "application/vnd.github+json")
+                if (c.responseCode != 200) null else c.inputStream.bufferedReader().use { it.readText() }
+            } finally { c.disconnect() }
+        }.getOrNull()
+        if (fresh != null && parseReleases(fresh).isNotEmpty()) runCatching { cache.writeText(fresh) }
+        val text = fresh ?: runCatching { cache.takeIf { it.isFile }?.readText() }.getOrNull()
+        return merge(text?.let { parseReleases(it) } ?: emptyList())
+    }
+}

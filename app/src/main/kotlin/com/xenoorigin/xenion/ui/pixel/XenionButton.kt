@@ -1,22 +1,23 @@
 package com.xenoorigin.xenion.ui.pixel
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -31,16 +32,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -51,43 +49,24 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.R
 
-private val Press = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
-private val SheenEase = CubicBezierEasing(0.22f, 0.85f, 0.36f, 1f)
 val JetMono = FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_medium, FontWeight.Medium))
 
-/** มุมขั้นบันได 4px (§3.1 stepped) */
-private fun stepped(px: Float): Shape = GenericShape { size, _ ->
-    val w = size.width; val h = size.height; val s = px
-    moveTo(s, 0f); lineTo(w - s, 0f); lineTo(w - s, s); lineTo(w, s); lineTo(w, h - s); lineTo(w - s, h - s)
-    lineTo(w - s, h); lineTo(s, h); lineTo(s, h - s); lineTo(0f, h - s); lineTo(0f, s); lineTo(s, s); close()
-}
-
-/** ลดความสด 55% (เหมือน filter: saturate(0.45)) */
+/** ลดความสดของสี (ปุ่มที่กดไม่ได้) */
 internal fun desat(c: Color): Color {
     val g = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
     return lerp(Color(g, g, g, c.alpha), c, 0.45f)
 }
 
-/** ลายเม็ดหมากรุก 8px (ช่อง 4px) ขาว/ดำ 4.5% */
-internal fun DrawScope.pixelGrain(cell: Float) {
-    var y = 0f; var row = 0
-    val light = Color.White.copy(alpha = 0.045f); val dark = Color.Black.copy(alpha = 0.045f)
-    while (y < size.height) {
-        var x = 0f; var col = 0
-        while (x < size.width) { drawRect(if ((row + col) % 2 == 0) dark else light, Offset(x, y), Size(cell, cell)); x += cell; col++ }
-        y += cell; row++
-    }
-}
+/** สีพื้นของปุ่มแบบกระจก (SLATE) ต่างจากแบบสีทึบ */
+private val ButtonVariant.isGlass get() = this == ButtonVariant.SLATE
 
 /**
- * ปุ่มพิกเซลของ Xenion (Xenion_Rounded_Pixel_Button_Spec.md)
- * บนจอสัมผัสไม่มี hover: แสงเฉียงจะกวาดตอนกดแทน; hover/lift ยังทำงานกับเมาส์ (DeX, Chromebook)
+ * ปุ่มของ Aqualis: ทรงมน ไล่สีจากบนลงล่าง มีแสงขาวบางๆ ด้านบน เงานุ่มใต้ปุ่ม
+ * กดแล้วยุบลงแบบสปริง; SLATE = ปุ่มกระจกใส  (พารามิเตอร์เดิมคงไว้ให้ที่เรียกใช้ไม่ต้องแก้)
  */
 @Composable
 fun XenionButton(
@@ -110,165 +89,112 @@ fun XenionButton(
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val hovered by source.collectIsHoveredAsState()
     val focused by source.collectIsFocusedAsState()
     val reduced = PixelFx.reducedMotion
     val live = enabled && !isLoading
     val down = pressed && live
-    val hover = hovered && live && !down
-    val lift = hover && enableLift && !reduced
-    val dy by animateDpAsState(if (down) 3.dp else if (lift) (-2).dp else 0.dp, tween(90, easing = Press), label = "dy")
+    val scale by animateFloatAsState(if (down) 0.96f else 1f, spring(0.6f, Spring.StiffnessMedium), label = "scale")
     val density = LocalDensity.current.density
     val particles = LocalParticles.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
 
-    // แสงเฉียง: x ซ้ายสุดของแถบเป็นสัดส่วนของความกว้าง (-0.65 → 1.35)
-    val sweep = remember { Animatable(-0.65f) }
-    LaunchedEffect(down, hover) {
-        if (enableSheen && !reduced && (down || hover)) { sweep.snapTo(-0.65f); sweep.animateTo(1.35f, tween(480, easing = SheenEase)) }
-    }
+    // แสงนุ่มที่ไหลผ่านปุ่มหลักเป็นระยะ (ปุ่ม PLAY)
     val glint = remember { Animatable(0f) }
     LaunchedEffect(enableHeroGlint, reduced, live) {
-        if (enableHeroGlint && !reduced && live) glint.animateTo(1f, infiniteRepeatable(tween(3800, easing = LinearEasing)))
+        if (enableHeroGlint && !reduced && live) glint.animateTo(1f, infiniteRepeatable(tween(4200, easing = LinearEasing)))
         else glint.snapTo(0f)
     }
 
-    val radius = when (cornerStyle) { CornerStyle.ROUNDED -> 10.dp; CornerStyle.EXTRA_ROUND -> 16.dp; CornerStyle.STEPPED -> 0.dp }
-    val shape: Shape = if (cornerStyle == CornerStyle.STEPPED) stepped(4 * density) else RoundedCornerShape(radius)
-    val base = when { !enabled -> desat(variant.base); hover -> variant.hover; else -> variant.base }
+    val radius = when (cornerStyle) { CornerStyle.EXTRA_ROUND -> 22.dp; else -> (12 + size.font / 2).dp }
+    val shape = RoundedCornerShape(radius)
+    val glass = variant.isGlass
     val top = if (enabled) variant.top else desat(variant.top)
-    val lip = if (enabled) variant.lip else desat(variant.lip)
-    val lipDepth = size.lip.dp + if (lift) 1.dp else 0.dp
+    val base = if (enabled) (if (down) variant.hover else variant.base) else desat(variant.base)
 
     Box(
         modifier
-            .graphicsLayer { alpha = if (enabled) 1f else 0.48f }
-            .offset(y = dy)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f; scaleX = scale; scaleY = scale }
             .defaultMinSize(minWidth = size.minWidth.dp)
             .onGloballyPositioned { bounds = it.boundsInRoot() }
-            // กรอบ rim (hover / โฟกัสคีย์บอร์ด) วาดนอกตัวปุ่ม
             .drawBehind {
-                val showRim = (hover || (focused && live))
-                if (showRim) {
-                    val off = (if (focused && !hover) 2.dp else 1.dp).toPx(); val w = 2.dp.toPx()
-                    val o = off + w / 2
-                    drawRoundRect(variant.rim, Offset(-o, -o), Size(this.size.width + 2 * o, this.size.height + 2 * o), CornerRadius(radius.toPx() + o), style = Stroke(w))
+                if (focused && live) {
+                    val o = 3.dp.toPx()
+                    drawRoundRect(variant.rim, Offset(-o, -o), Size(this.size.width + 2 * o, this.size.height + 2 * o), CornerRadius(radius.toPx() + o), style = Stroke(2.dp.toPx()))
                 }
             }
+            .then(if (glass || !enabled) Modifier else Modifier.shadow((if (down) 4 else 12).dp, shape, ambientColor = variant.lip, spotColor = variant.base))
             .clip(shape)
+            .background(if (glass) Brush.verticalGradient(listOf(top, base)) else Brush.linearGradient(listOf(top, base), Offset.Zero, Offset(0f, Float.POSITIVE_INFINITY)))
             .drawWithContent {
-                drawRect(base)
-                if (enableGrain) pixelGrain(4.dp.toPx())
-                val bw = 2.dp.toPx()
-                // เส้นในด้านบน: ตอนกดกลายเป็นเงาดำ 2px
-                if (down) drawRect(Color.Black.copy(alpha = 0.22f), Offset(0f, bw), Size(this.size.width, 2.dp.toPx()))
-                else drawRect(top, Offset(0f, bw), Size(this.size.width, 3.dp.toPx()))
-                val lipPx = (if (down) 2.dp else lipDepth).toPx()
-                drawRect(lip, Offset(0f, this.size.height - bw - lipPx), Size(this.size.width, lipPx))
-                // แสงเฉียงสองแถบ ขอบคม
+                // แสงขาวบางๆ ครึ่งบน ให้ดูเป็นผิวกระจก
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = if (glass) 0.06f else 0.22f), 0.55f to Color.Transparent), size = Size(this.size.width, this.size.height))
                 val g = glint.value
-                val gx = when { g < 0.76f -> null; g < 0.78f -> -0.65f; g < 0.94f -> -0.65f + (g - 0.78f) / 0.16f * 2f; else -> null }
-                val sx = sweep.value.takeIf { it > -0.64f && it < 1.34f } ?: gx
-                if (sx != null && live) drawSheen(sx)
+                if (g in 0.7f..0.95f && live) {
+                    val x = (g - 0.7f) / 0.25f * (this.size.width * 1.6f) - this.size.width * 0.3f
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent), x - 60.dp.toPx(), x + 60.dp.toPx()))
+                }
                 drawContent()
-                // จุดแสงมุม 3×3 สองจุด
-                val gl = 3.dp.toPx(); val gt = 5.dp.toPx(); val gs = 8.dp.toPx()
-                val glintColor = Color.White.copy(alpha = 0.55f)
-                drawRect(glintColor, Offset(gs, gt), Size(gl, gl))
-                drawRect(glintColor, Offset(this.size.width - gs - gl, gt), Size(gl, gl))
-                // ขอบนอก obsidian 2px
-                if (cornerStyle == CornerStyle.STEPPED) drawPath(
-                    stepped(4 * density).createOutline(this.size, layoutDirection, this).let { (it as androidx.compose.ui.graphics.Outline.Generic).path },
-                    Surf.Outline, style = Stroke(bw * 2),
-                ) else drawRoundRect(Surf.Outline, Offset(bw / 2, bw / 2), Size(this.size.width - bw, this.size.height - bw), CornerRadius(radius.toPx() - bw / 2), style = Stroke(bw))
             }
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (glass) 0.22f else 0.35f), Color.White.copy(alpha = 0.04f))), shape)
             .clickable(source, indication = null, enabled = live, role = Role.Button) {
                 if (enableSfx) PixelSfx.click()
                 if (enableParticles) particles.burst(bounds, variant.rim, density)
                 onClick()
             }
-            .padding(
-                start = size.padSide.dp, end = size.padSide.dp,
-                top = (if (down) size.pressTop else size.padTop).dp,
-                bottom = (if (down) size.pressBottom else size.padBottom).dp,
-            ),
+            .padding(horizontal = size.padSide.dp, vertical = ((size.padTop + size.padBottom) / 2 - 1).dp),
         contentAlignment = Alignment.Center,
     ) {
-        val textColor = if (enabled) Color.White else desat(Color.White)
-        val shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f * density), 0f)
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val textColor = Color.White
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Box(contentAlignment = Alignment.Center) {
-                // ป้าย "กำลังเปิด" ซ้อนทับป้ายเดิมที่โปร่งใส ความกว้างปุ่มจึงไม่เปลี่ยน
                 Row(
                     Modifier.graphicsLayer { alpha = if (isLoading) 0f else 1f },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     icon?.invoke()
-                    if (label.isNotEmpty()) BasicText(label, style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = size.font.sp, letterSpacing = 0.03.em, lineHeight = size.font.sp, color = textColor, shadow = shadow))
+                    if (label.isNotEmpty()) BasicText(label, style = buttonText(size.font, textColor))
                 }
-                if (isLoading) LoadingDots(size.font, textColor, shadow)
+                if (isLoading) LoadingDots(size.font, textColor)
             }
-            if (sublabel != null) BasicText(sublabel, style = TextStyle(fontFamily = JetMono, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 10.sp, color = textColor.copy(alpha = 0.85f)))
+            if (sublabel != null) BasicText(sublabel, style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 12.sp, color = textColor.copy(alpha = 0.8f)))
         }
     }
 }
 
-/** แถบแสง skewX(-22°) กว้าง 42%: แถบหลัก 65% ขาว 24% + ช่องว่าง 4px + แถบรอง 22% ขาว 14% */
-private fun DrawScope.drawSheen(left: Float) {
-    val w = size.width; val h = size.height
-    val bandW = w * 0.42f
-    val x0 = w * left
-    val top = -h * 0.1f; val bottom = h * 1.1f
-    val skew = (bottom - top) * 0.404f // tan 22°
-    fun band(x: Float, width: Float, a: Float) {
-        val p = Path().apply {
-            moveTo(x + skew / 2, top); lineTo(x + width + skew / 2, top)
-            lineTo(x + width - skew / 2, bottom); lineTo(x - skew / 2, bottom); close()
-        }
-        drawPath(p, Color.White.copy(alpha = a))
-    }
-    band(x0, bandW * 0.65f, 0.24f)
-    band(x0 + bandW * 0.65f + 4.dp.toPx(), bandW * 0.22f, 0.14f)
-}
+private fun buttonText(font: Int, color: Color) =
+    TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = (font + 1).sp, lineHeight = (font + 3).sp, letterSpacing = 0.2.sp, color = color)
 
 @Composable
-private fun LoadingDots(font: Int, color: Color, shadow: Shadow) {
+private fun LoadingDots(font: Int, color: Color) {
     val t = remember { Animatable(0f) }
     LaunchedEffect(Unit) { t.animateTo(4f, infiniteRepeatable(tween(1200, easing = LinearEasing))) }
     val n = t.value.toInt().coerceIn(0, 3)
-    BasicText("LAUNCHING" + ".".repeat(n) + " ".repeat(3 - n), style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = (font * 0.8f).sp, color = color, shadow = shadow))
+    BasicText("Launching" + ".".repeat(n) + " ".repeat(3 - n), style = buttonText((font * 0.85f).toInt(), color))
 }
 
-/** ป้ายพิกเซลเล็ก (ไม่กดได้) เช่น FABRIC: หน้าตาเดียวกับปุ่ม sm */
+/** ป้ายเล็ก (ไม่กดได้) เช่น FABRIC: เม็ดยาสีโปร่ง ตัวหนังสือสีของป้าย */
 @Composable
 fun PixelBadge(label: String, variant: ButtonVariant, modifier: Modifier = Modifier) {
-    val density = LocalDensity.current.density
+    val shape = RoundedCornerShape(50)
     Box(
-        modifier.clip(RoundedCornerShape(7.dp)).drawWithContent {
-            drawRect(variant.base); pixelGrain(4.dp.toPx())
-            val bw = 2.dp.toPx()
-            drawRect(variant.top, Offset(0f, bw), Size(size.width, 2.dp.toPx()))
-            drawRect(variant.lip, Offset(0f, size.height - bw - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
-            drawContent()
-            drawRoundRect(Surf.Outline, Offset(bw / 2, bw / 2), Size(size.width - bw, size.height - bw), CornerRadius(7.dp.toPx() - bw / 2), style = Stroke(bw))
-        }.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
+        modifier.clip(shape).background(variant.top.copy(alpha = 0.16f)).border(1.dp, variant.top.copy(alpha = 0.4f), shape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        BasicText(label, style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 11.sp, color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f * density), 0f)))
+        BasicText(label, style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.4.sp, color = lerp(variant.top, Color.White, 0.35f)))
     }
 }
 
-/** ช่องวัสดุสี่เหลี่ยมเล็ก (ไอคอนบนการ์ด/เมนู): พื้นวัสดุ + เส้นบน + ขอบล่าง 3D + ขอบ obsidian */
+/** ช่องไอคอนเล็กบนการ์ด/เมนู: สี่เหลี่ยมมนไล่สี + แสงบน */
 @Composable
 fun MaterialTile(variant: ButtonVariant, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(30)
     Box(
-        modifier.clip(RoundedCornerShape(7.dp)).drawWithContent {
-            drawRect(variant.base); pixelGrain(4.dp.toPx())
-            val bw = 2.dp.toPx()
-            drawRect(variant.top, Offset(0f, bw), Size(size.width, 2.dp.toPx()))
-            drawRect(variant.lip, Offset(0f, size.height - bw - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
-            drawContent()
-            drawRoundRect(Surf.Outline, Offset(bw / 2, bw / 2), Size(size.width - bw, size.height - bw), CornerRadius(7.dp.toPx() - bw / 2), style = Stroke(bw))
-        }.padding(bottom = 2.dp),
+        modifier.clip(shape).background(Brush.verticalGradient(listOf(variant.top, variant.base)))
+            .drawWithContent {
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.25f), 0.5f to Color.Transparent))
+                drawContent()
+            }
+            .border(1.dp, Color.White.copy(alpha = 0.2f), shape),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

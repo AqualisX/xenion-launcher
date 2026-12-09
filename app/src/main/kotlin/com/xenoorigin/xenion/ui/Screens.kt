@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -78,6 +79,7 @@ fun XenionApp(vm: LauncherViewModel) {
     vm.settingsRev.let { }
     val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
     Xc.blurDp = vm.settings.int(Setting.BlurStrength)
+    Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.OCEAN
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
     com.xenoorigin.xenion.ui.pixel.PixelFx.sfx = vm.settings.bool(Setting.ButtonSounds)
     com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)
@@ -93,8 +95,9 @@ fun XenionApp(vm: LauncherViewModel) {
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
     ) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        // ชั้นหลัง: Deepslate ทึบ (+ โลก ASCII จางๆ ถ้าเปิดไว้ ยกเว้นหน้า Home ที่เรียบไว้)
+        // ชั้นหลัง: แสงสีนุ่มๆ ที่ลอยช้าๆ ให้กระจกด้านหน้ามีอะไรให้เบลอ (+ โลก ASCII ถ้าเปิดไว้)
         Box(Modifier.fillMaxSize().haze(haze)) {
+            GlowField(Xc.theme.glow, still = reduced, modifier = Modifier.fillMaxSize())
             if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
         }
         AnimatedContent(
@@ -117,6 +120,8 @@ fun XenionApp(vm: LauncherViewModel) {
         SideRail(vm, haze)
         LaunchOverlay(vm, haze)
         NoticeBar(vm, haze)
+        if (introDone && vm.settings.int(Setting.AcceptedTerms) < Legal.TERMS_VERSION)
+            Onboarding(vm, haze, reduced) { vm.settings.set(Setting.AcceptedTerms, Legal.TERMS_VERSION) }
         if (!introDone) CinematicIntro(reduced) { introDone = true }
         com.xenoorigin.xenion.ui.pixel.ParticleOverlay(particles, Modifier.fillMaxSize(), baseDensity.density * scale)
     }
@@ -137,8 +142,8 @@ private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
             Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            XenionMark(26.dp)
-            BasicText("XENION", style = androidx.compose.ui.text.TextStyle(fontFamily = com.xenoorigin.xenion.ui.pixel.Silkscreen, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Xc.Text))
+            XenionMark(28.dp)
+            BasicText("Aqualis", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = (-0.2).sp))
         }
         RailItem(Glyph.PLAY, "Home", vm.tab == Tab.HOME) { vm.tab = Tab.HOME }
         RailItem(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
@@ -156,8 +161,8 @@ private fun RailItem(glyph: Glyph, label: String, selected: Boolean, onClick: ()
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (selected) com.xenoorigin.xenion.ui.pixel.MaterialTile(com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, Modifier.size(28.dp)) {
-            GlyphIcon(glyph, Color.White, Modifier.size(14.dp))
-        } else Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { GlyphIcon(glyph, Xc.Muted, Modifier.size(14.dp)) }
+            GlyphIcon(glyph, Color.White, Modifier.size(16.dp))
+        } else Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { GlyphIcon(glyph, Xc.Muted, Modifier.size(17.dp)) }
         BasicText(label, style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1, softWrap = false)
     }
 }
@@ -167,7 +172,7 @@ private fun RailItem(glyph: Glyph, label: String, selected: Boolean, onClick: ()
 private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(end = 14.dp, top = 12.dp, bottom = 12.dp)) {
         Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicText("~/$name", style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Accent))
+            BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 22.sp))
             content()
         }
     }
@@ -192,3 +197,19 @@ private fun NoticeBar(vm: LauncherViewModel, haze: HazeState) {
     }
 }
 
+
+/** แสงสีสามดวงลอยช้าๆ ด้านหลังกระจก (ลดการเคลื่อนไหว = อยู่นิ่ง) */
+@Composable
+fun GlowField(colors: List<Color>, still: Boolean, modifier: Modifier = Modifier) {
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "glow")
+    val anim by inf.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(26000, easing = androidx.compose.animation.core.LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "t")
+    val t = if (still) 0f else anim
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width; val h = size.height; val m = maxOf(w, h)
+        fun blob(c: Color, x: Float, y: Float, r: Float, a: Float) =
+            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), Color.Transparent), androidx.compose.ui.geometry.Offset(x, y), r), r, androidx.compose.ui.geometry.Offset(x, y))
+        blob(colors[0], w * (0.12f + 0.10f * t), h * (0.05f + 0.12f * t), m * 0.55f, 0.55f)
+        blob(colors[1], w * (0.92f - 0.12f * t), h * (0.45f + 0.10f * t), m * 0.42f, 0.38f)
+        blob(colors[2], w * (0.45f + 0.08f * t), h * (1.05f - 0.06f * t), m * 0.6f, 0.6f)
+    }
+}

@@ -21,7 +21,8 @@ class SettingsAndVersionsTest {
     @Test fun unsetSettingReturnsItsDefault() {
         val s = Settings(MapStore())
         assertEquals(100, s.int(Setting.ButtonSize))
-        assertTrue(s.bool(Setting.AsciiBackground))
+        assertFalse(s.bool(Setting.AsciiBackground))
+        assertEquals("Ocean", s.choice(Setting.AppTheme))
     }
 
     @Test fun numbersAreClampedToTheirRange() {

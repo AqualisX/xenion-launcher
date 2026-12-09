@@ -67,7 +67,8 @@ fun SettingsPage(vm: LauncherViewModel) {
         Chips(TAB_NAMES.values.toList(), TAB_NAMES.getValue(tab), { n -> tab = TAB_NAMES.entries.first { it.value == n }.key },
             Modifier.horizontalScroll(rememberScrollState()))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once."); Divider()
+            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider()
+                GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once."); Divider()
                 GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news."); Divider() }
             Setting.all.filter { it.tab == tab }.forEach { s ->
                 SettingRow(vm, s, totalRamMb)
@@ -105,14 +106,28 @@ private fun UpdateRow(vm: LauncherViewModel) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
             BasicText("Updates", style = Type.Body.copy(fontSize = 15.sp))
-            BasicText(vm.updateStatus.ifEmpty { "Xenion updates itself from its official release page." }, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(vm.updateStatus.ifEmpty { "Aqualis updates itself from its official release page." }, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         val u = vm.update
         com.xenoorigin.xenion.ui.pixel.XenionButton(
-            if (u != null) "UPDATE" else "CHECK NOW",
+            if (u != null) "Update" else "Check now",
             variant = if (u != null) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
             size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = !vm.updateBusy,
         ) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }
+    }
+}
+
+/** เปิดข้อตกลง + แนะนำการใช้งานอีกครั้ง (ต้องกดยอมรับใหม่) */
+@Composable
+private fun TermsRow(vm: LauncherViewModel) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
+            BasicText("Terms, privacy and guide", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText(Legal.developerLine, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        com.xenoorigin.xenion.ui.pixel.XenionButton("Open", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
+            vm.settings.set(Setting.AcceptedTerms, 0)
+        }
     }
 }
 
@@ -135,14 +150,14 @@ private fun GameLogRow(name: String, title: String, empty: String) {
             }
             if (log != null) {
                 val tail = LogTail.last(log, 400)
-                com.xenoorigin.xenion.ui.pixel.XenionButton("COPY", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
+                com.xenoorigin.xenion.ui.pixel.XenionButton("Copy", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText(name, tail))
                         status = "Copied the last ${tail.lines().size} lines."
                     }
-                com.xenoorigin.xenion.ui.pixel.XenionButton("SHARE", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
+                com.xenoorigin.xenion.ui.pixel.XenionButton("Share", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "Xenion $name")
+                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "Aqualis $name")
                             .putExtra(android.content.Intent.EXTRA_TEXT, tail)
                         ctx.startActivity(android.content.Intent.createChooser(send, "Share $title"))
                     }
@@ -184,7 +199,7 @@ fun VersionsPage(vm: LauncherViewModel) {
             kind != "Installed" && vm.versionsLoading -> BasicText("Loading versions from Mojang…", style = Type.Small)
             kind != "Installed" && list?.error != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BasicText("Couldn't load versions: ${list.error}", style = Type.Small, modifier = Modifier.weight(1f))
-                com.xenoorigin.xenion.ui.pixel.XenionButton("RETRY", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) { vm.loadVersions() }
+                com.xenoorigin.xenion.ui.pixel.XenionButton("Retry", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) { vm.loadVersions() }
             }
             ids.isEmpty() && kind == "Installed" -> BasicText("Nothing installed yet. Pick a release and tap Install.", style = Type.Small)
         }
@@ -389,7 +404,7 @@ fun LaunchOverlay(vm: LauncherViewModel, haze: HazeState) {
                     else -> BasicText("Opening the game screen…", style = Type.Small)
                 }
                 if (st == null) com.xenoorigin.xenion.ui.pixel.XenionButton(
-                    "CLOSE", Modifier.align(Alignment.End), variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.MD,
+                    "Close", Modifier.align(Alignment.End), variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.MD,
                 ) { vm.closeLaunch() }
             }
         }

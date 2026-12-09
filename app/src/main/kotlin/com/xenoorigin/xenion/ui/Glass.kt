@@ -25,32 +25,39 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeChild
+import com.xenoorigin.xenion.ui.pixel.Surf
 
 /**
- * แผงหลัก (Andesite): สีทึบ ขอบ 1px Stone, เส้นสว่างบน 2px กับขอบล่างเข้ม 3px แบบปุ่ม (ไม่เบลอ ไม่ไล่สี)
- * ชื่อเดิม glass() คงไว้เพื่อไม่ต้องแก้ทุกที่ที่เรียก; state ไม่ได้ใช้แล้ว
+ * กระจก Liquid Glass: เบลอสิ่งที่อยู่ข้างหลัง (Android 12+) ทับด้วยสีน้ำเงินจางๆ,
+ * ไล่แสงขาวบางๆ จากบนลงล่าง และขอบสว่างด้านบนที่ค่อยๆ จางลง
  */
-@Suppress("UNUSED_PARAMETER")
 fun Modifier.glass(state: HazeState, radius: Dp = 12.dp, strong: Boolean = true): Modifier {
-    val r = minOf(radius, 14.dp)
-    val shape = RoundedCornerShape(r)
+    val shape = RoundedCornerShape(radius + 8.dp)
     return this
         .clip(shape)
-        .background(com.xenoorigin.xenion.ui.pixel.Surf.Panel)
-        .drawBehind {
-            drawRect(Color.White.copy(alpha = 0.035f), Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
-            drawRect(Color.Black.copy(alpha = 0.25f), Offset(0f, size.height - 3.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
-        }
-        .border(1.dp, com.xenoorigin.xenion.ui.pixel.Surf.Border, shape)
+        .hazeChild(
+            state, shape,
+            HazeStyle(
+                backgroundColor = Surf.App,
+                tint = HazeTint(Surf.Panel.copy(alpha = if (strong) 0.55f else 0.38f)),
+                blurRadius = Xc.blurDp.dp,
+                noiseFactor = 0f,
+            ),
+        )
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.075f), Color.White.copy(alpha = 0.02f))))
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))), shape)
 }
 
-/** การ์ดข้างในแผง (Polished Andesite) ขอบ 1px; selected = สว่างขึ้นนิดและขอบชัดขึ้น */
+/** การ์ดข้างในกระจก: ขาวโปร่งบางๆ; selected = สว่างขึ้นและขอบเป็นสีเน้น */
 fun Modifier.glassChip(radius: Dp = 10.dp, selected: Boolean = false): Modifier {
-    val shape = RoundedCornerShape(minOf(radius, 10.dp))
+    val shape = RoundedCornerShape(radius + 4.dp)
     return this
         .clip(shape)
-        .background(if (selected) Color(0xFF2B3036) else com.xenoorigin.xenion.ui.pixel.Surf.Card)
-        .border(1.dp, if (selected) Color(0xFF3F464F) else com.xenoorigin.xenion.ui.pixel.Surf.Border, shape)
+        .background(if (selected) Xc.Card else Surf.Card)
+        .border(1.dp, if (selected) Xc.Accent.copy(alpha = 0.45f) else Surf.Border, shape)
 }
 
 /** ปุ่มกดแล้วยุบนิดๆ แบบสปริง (ลื่นและนุ่ม) */

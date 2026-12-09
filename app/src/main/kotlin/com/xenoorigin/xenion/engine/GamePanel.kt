@@ -144,7 +144,7 @@ private fun Overlay(state: PanelState, host: GameHost) {
                         BasicText("~/xenion", style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Accent))
                         BasicText("Game menu", style = Type.Body.copy(fontSize = 20.sp))
                     }
-                    com.xenoorigin.xenion.ui.pixel.XenionButton("BACK TO GAME", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) { close(state, host) }
+                    com.xenoorigin.xenion.ui.pixel.XenionButton("Back to game", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) { close(state, host) }
                 }
                 Chips(TABS, state.tab, { state.tab = it })
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -297,12 +297,14 @@ private fun InfoRow(title: String, value: String, color: Color? = null) {
     }
 }
 
-/** นับเวลาเล่น: ทุก 20 วิที่หน้าเกมอยู่บนจอ บวกเข้า playstats.txt (Launcher อ่านไปโชว์ที่หน้า Home) */
+/** นับเวลาเล่น (เมื่อผู้เล่นเปิด Play recap): ทุก 20 วิที่หน้าเกมอยู่บนจอ บวกเข้า playstats.txt (Launcher อ่านไปโชว์ที่หน้า Home) */
 private object PlayTimer {
     private const val EVERY_MS = 20_000L
 
     fun start(activity: Activity, version: String?) {
         val file = com.xenoorigin.xenion.ui.PlayStats.file(activity.filesDir)
+        // ผู้เล่นไม่ได้ยอมให้นับเวลาเล่น: จดแค่ว่าเล่นเวอร์ชันไหนล่าสุด (ใช้เรียง Last Played) ไม่นับเวลา
+        val countTime = activity.getSharedPreferences("xenion", 0).getString("play_recap", null) == "true"
         val io = java.util.concurrent.Executors.newSingleThreadExecutor()
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         io.execute { runCatching { com.xenoorigin.xenion.ui.PlayStats.addTick(file, 0, System.currentTimeMillis(), version) } }
@@ -314,7 +316,7 @@ private object PlayTimer {
                 val dt = (now - last) / 1000; last = now
                 val onScreen = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
                     ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ?: true
-                if (onScreen && dt in 1..120) io.execute {
+                if (onScreen && dt in 1..120 && countTime) io.execute {
                     runCatching { com.xenoorigin.xenion.ui.PlayStats.addTick(file, dt, System.currentTimeMillis(), version) }
                 }
                 main.postDelayed(this, EVERY_MS)

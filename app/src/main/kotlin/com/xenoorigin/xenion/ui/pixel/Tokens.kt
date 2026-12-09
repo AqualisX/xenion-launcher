@@ -6,25 +6,28 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.xenoorigin.xenion.R
 
-/** พื้นผิวของ Launcher (Xenion_Rounded_Pixel_Button_Spec.md §2.1) */
+/** พื้นผิวของ Aqualis: น้ำเงินเข้มเกือบดำ + กระจกใส (Liquid Glass) */
 object Surf {
-    val App = Color(0xFF131517)      // Deepslate: พื้นหลังทั้งแอป
-    val Panel = Color(0xFF1C1F23)    // Andesite: แถบข้างและแผงหลัก
-    val Card = Color(0xFF23272C)     // Polished Andesite: การ์ดข้างใน
-    val Border = Color(0xFF2E343B)   // Stone Border: เส้นโครงสร้าง 1px
-    val Outline = Color(0xFF0E1012)  // Obsidian: ขอบนอก 2px ของปุ่ม
-    val Text = Color(0xFFF2F4F3)     // Quartz
-    val Muted = Color(0xFF9AA0A6)    // Cobblestone
+    val App = Color(0xFF050A17)      // พื้นหลังทั้งแอป: navy ลึก
+    val Panel = Color(0xFF0C1528)    // แผงหลัก (สีสำรองเมื่อไม่มีเบลอ)
+    val Card = Color(0x14FFFFFF)     // การ์ดข้างใน: ขาวโปร่ง 8%
+    val Border = Color(0x24FFFFFF)   // เส้นขอบกระจก
+    val Outline = Color(0xFF030712)  // ขอบมืด (ใช้น้อยมาก)
+    val Text = Color(0xFFEAF2FF)
+    val Muted = Color(0xFF93A6C6)
 }
 
-/** วัสดุของปุ่ม 6 แบบ (§2.2): base, hover, top (เส้นสว่างบน), lip (ขอบล่าง 3D), rim (กรอบ hover + สีอนุภาค) */
+/**
+ * สีของปุ่มแต่ละแบบ: base = ปลายไล่สีด้านล่าง, top = ปลายไล่สีด้านบน, hover = ตอนกด/ชี้,
+ * lip = เงาใต้ปุ่ม, rim = วงโฟกัส  (ชื่อแบบเดิมคงไว้เพื่อไม่ต้องแก้ทุกที่ที่เรียก)
+ */
 enum class ButtonVariant(val base: Color, val hover: Color, val top: Color, val lip: Color, val rim: Color) {
-    EMERALD(Color(0xFF3E9C35), Color(0xFF47B03D), Color(0xFF63C754), Color(0xFF25641F), Color(0xFF80FF20)),
-    MOSS(Color(0xFF4A8B2C), Color(0xFF559E33), Color(0xFF73B84D), Color(0xFF2D5919), Color(0xFF96E06C)),
-    PRISMARINE(Color(0xFF2A9D8F), Color(0xFF32B3A3), Color(0xFF52C4B6), Color(0xFF1A635A), Color(0xFF76EDE0)),
-    COPPER(Color(0xFFD4722A), Color(0xFFE37F34), Color(0xFFEE9B54), Color(0xFF8C4514), Color(0xFFFFB870)),
-    SLATE(Color(0xFF3A4048), Color(0xFF464D57), Color(0xFF555D68), Color(0xFF22262B), Color(0xFF7D8794)),
-    REDSTONE(Color(0xFFC93B32), Color(0xFFDB453B), Color(0xFFE8645B), Color(0xFF7E1F1A), Color(0xFFFF786E)),
+    EMERALD(Color(0xFF1F5EFF), Color(0xFF2E6BFF), Color(0xFF2FB4FF), Color(0xFF0A2E8C), Color(0xFF7FD4FF)),   // หลัก: ฟ้า → น้ำเงิน
+    MOSS(Color(0xFF1C8FD6), Color(0xFF27A0E8), Color(0xFF55CCFF), Color(0xFF0B4D7A), Color(0xFF9FE3FF)),      // ฟ้าอ่อน
+    PRISMARINE(Color(0xFF138A9C), Color(0xFF1A9DB0), Color(0xFF3CC9D6), Color(0xFF0A4B57), Color(0xFF8AEFF5)),// น้ำทะเล
+    COPPER(Color(0xFFD9822B), Color(0xFFE8913A), Color(0xFFF5B262), Color(0xFF7A4210), Color(0xFFFFCB8A)),    // อุ่น (Fabric)
+    SLATE(Color(0x1FFFFFFF), Color(0x2BFFFFFF), Color(0x2EFFFFFF), Color(0x66000000), Color(0x80FFFFFF)),     // กระจก
+    REDSTONE(Color(0xFFD63B4A), Color(0xFFE64A58), Color(0xFFF26B76), Color(0xFF6E1520), Color(0xFFFF8E98)), // อันตราย
 }
 
 /** ขนาดปุ่ม (§3.2): ตัวอักษร, ความลึกขอบล่าง, padding ปกติ (บน ข้าง ล่าง) และตอนกด (บน ล่าง) หน่วย dp */
@@ -37,9 +40,10 @@ enum class ButtonSize(val font: Int, val lip: Int, val padTop: Int, val padSide:
 
 enum class CornerStyle { ROUNDED, EXTRA_ROUND, STEPPED }
 
+/** ชื่อเดิม Silkscreen คงไว้ แต่ตอนนี้เป็นตัวอักษรเรียบ (Inter) ทั้งแอป */
 val Silkscreen = FontFamily(
-    Font(R.font.silkscreen_regular, FontWeight.Normal),
-    Font(R.font.silkscreen_bold, FontWeight.Bold),
+    Font(R.font.inter_medium, FontWeight.Normal),
+    Font(R.font.inter_semibold, FontWeight.Bold),
 )
 
 /** สวิตช์เอฟเฟกต์ทั้งแอป (ตั้งจากหน้า Settings + ระบบลดการเคลื่อนไหว) */

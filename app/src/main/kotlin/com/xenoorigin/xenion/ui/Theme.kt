@@ -12,29 +12,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** ชุดสีของแอป 3 แบบ (เรียบ/คลีน) เลือกได้ในหน้า Settings */
+/** ธีมของ Aqualis: เลือกสีหลักได้ 3 แบบ (พื้นน้ำเงินเข้มเหมือนกันหมด) */
 enum class XTheme(
     val label: String, val scene: Int,
     val bg: Color, val rail: Color, val bar: Color, val idle: Color, val panel: Color, val line: Color,
     val text: Color, val muted: Color, val sel: Color, val link: Color,
     val face: Color, val lip: Color, val ink: Color, val sub: Color, val logo: Color,
+    /** สีของแสงฟุ้งด้านหลังกระจก 3 จุด */
+    val glow: List<Color>,
 ) {
-    PLAIN("Plain", R.drawable.scene_muted, Color(0xFF131517), Color(0xFF1C1F23), Color(0xFF63C754), Color(0xFF9AA0A6),
-        Color(0xFF1C1F23), Color(0xFF2E343B), Color(0xFFF2F4F3), Color(0xFF9AA0A6), Color(0xFF23272C), Color(0xFF63C754),
-        Color(0xFFF2F4F3), Color(0xFF9AA0A6), Color(0xFF131517), Color(0xFF2E343B), Color(0xFFF2F4F3)),
-    MONO("Mono", R.drawable.scene_mono, Color(0xFF0B0B0D), Color(0x990A0A0C), Color.White, Color(0xFF7A7C82),
-        Color(0xE60E0E10), Color(0xFF26272B), Color(0xFFF2F2F2), Color(0xFF8A8C92), Color(0xFF1C1D21), Color.White,
-        Color(0xFFF2F2F2), Color(0xFFA8AAB0), Color(0xFF111214), Color(0xFF4A4C52), Color(0xFFF2F2F2)),
-    MUTED("Muted", R.drawable.scene_muted, Color(0xFF121316), Color(0x99121316), Color(0xFFA9B8D0), Color(0xFF6F7480),
-        Color(0xE6141518), Color(0xFF2A2D33), Color(0xFFECEDEF), Color(0xFF8B909B), Color(0xFF23262C), Color(0xFFA9B8D0),
-        Color(0xFFECEDEF), Color(0xFFA4A9B4), Color(0xFF16181C), Color(0xFF4B505B), Color(0xFFECEDEF)),
-    LIGHT("Light", R.drawable.scene_light, Color(0xFFF6F6F3), Color(0xD1F6F6F3), Color(0xFF16181D), Color(0xFF8A8D94),
-        Color(0xF2F6F6F3), Color(0xFFDFDFD9), Color(0xFF16181D), Color(0xFF6B6E76), Color(0xFFE9E9E4), Color(0xFF16181D),
-        Color(0xFF16181D), Color.Black, Color(0xFFF6F6F3), Color(0xFFB9BBC1), Color(0xFFF6F6F3)),
+    OCEAN("Ocean", R.drawable.scene_muted, Color(0xFF050A17), Color(0x0FFFFFFF), Color(0xFF2E8BFF), Color(0xFF93A6C6),
+        Color(0xFF0C1528), Color(0x24FFFFFF), Color(0xFFEAF2FF), Color(0xFF93A6C6), Color(0x1F5AA0FF), Color(0xFF7FD4FF),
+        Color(0xFFEAF2FF), Color(0xFF93A6C6), Color(0xFF050A17), Color(0x24FFFFFF), Color(0xFFEAF2FF),
+        listOf(Color(0xFF1E5BFF), Color(0xFF22B0FF), Color(0xFF0A2A8A))),
+    LAGOON("Lagoon", R.drawable.scene_muted, Color(0xFF04101A), Color(0x0FFFFFFF), Color(0xFF22C3E6), Color(0xFF8FB2C2),
+        Color(0xFF0A1C28), Color(0x24FFFFFF), Color(0xFFE6F8FF), Color(0xFF8FB2C2), Color(0x1F3FD0F0), Color(0xFF7FE6FF),
+        Color(0xFFE6F8FF), Color(0xFF8FB2C2), Color(0xFF04101A), Color(0x24FFFFFF), Color(0xFFE6F8FF),
+        listOf(Color(0xFF0F8FB8), Color(0xFF2FD6E8), Color(0xFF0B3A6E))),
+    MIDNIGHT("Midnight", R.drawable.scene_muted, Color(0xFF060716), Color(0x0FFFFFFF), Color(0xFF6C7BFF), Color(0xFF9EA3C9),
+        Color(0xFF0E1030), Color(0x24FFFFFF), Color(0xFFEEF0FF), Color(0xFF9EA3C9), Color(0x1F7C88FF), Color(0xFFB3BAFF),
+        Color(0xFFEEF0FF), Color(0xFF9EA3C9), Color(0xFF060716), Color(0x24FFFFFF), Color(0xFFEEF0FF),
+        listOf(Color(0xFF3A3FD9), Color(0xFF2E7BFF), Color(0xFF1A1060))),
 }
 
 object Xc {
-    var theme by mutableStateOf(XTheme.PLAIN)
+    var theme by mutableStateOf(XTheme.OCEAN)
     var blurDp by mutableStateOf(22)
     val Ground get() = theme.bg
     val Rail get() = theme.rail
@@ -50,10 +52,10 @@ object Xc {
     val GreenLip get() = theme.lip
     val Shade = Color(0xFF2B2B33)
     val AsciiInk = Color(0x8C9DB0CC)
-    val Accent = Color(0xFF63C754) // Emerald top: หัวข้อ ~/ และข้อความสำคัญ
+    val Accent get() = theme.link // สีเน้น: หัวข้อและข้อความสำคัญ
 }
 
-val PixelFont = FontFamily(Font(R.font.pixelify_sans_bold, FontWeight.Bold))
+val PixelFont = FontFamily(Font(R.font.inter_semibold, FontWeight.Bold))
 val MonoFont = FontFamily(Font(R.font.jetbrains_mono_medium, FontWeight.Medium))
 val BodyFont = FontFamily(
     Font(R.font.inter_medium, FontWeight.Medium),
@@ -61,9 +63,9 @@ val BodyFont = FontFamily(
 )
 
 object Type {
-    val Title get() = TextStyle(fontFamily = PixelFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = Xc.Text)
-    val Label get() = TextStyle(fontFamily = PixelFont, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 0.6.sp, color = Xc.Text)
-    val Body get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Xc.Text)
+    val Title get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, letterSpacing = (-0.4).sp, color = Xc.Text)
+    val Label get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Xc.Text)
+    val Body get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Xc.Text)
     val Mono get() = TextStyle(fontFamily = MonoFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Xc.Text)
     val Small get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = Xc.Muted)
 }

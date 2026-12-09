@@ -105,7 +105,7 @@ import java.io.File
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 3f), 0f)
 private val CardShape = RoundedCornerShape(14.dp)
 private val Label = TextStyle(fontFamily = Silkscreen, fontSize = 10.sp, letterSpacing = 1.5.sp, color = Surf.Muted)
-private val OnArt = Color(0xFFD5DAD7)
+private val OnArt = Color(0xFFDCE7FA)
 
 /** การ์ดพื้นทึบมุมมนขอบบาง (แบบเดียวกันทั้งหน้า) */
 private fun Modifier.card(): Modifier = this.clip(CardShape).background(Surf.Panel).border(1.dp, Surf.Border, CardShape)
@@ -269,7 +269,7 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
             ) { id ->
                 BasicText(
                     VersionLabel.gameVersion(id),
-                    style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = 32.sp, color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 6f), 0f)),
+                    style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, letterSpacing = (-0.5).sp, color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 4f), 18f)),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -277,11 +277,11 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
                 GlyphIcon(Glyph.UP, Color.White, Modifier.size(11.dp))
             }
         }
-        PlayTimeLine(stats, still)
+        PlayTimeLine(stats, still, vm.settings.bool(Setting.PlayRecap))
         if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.padding(vertical = 2.dp))
         val enabled = HomeRules.playEnabled(p.state)
         XenionButton(
-            if (enabled) "PLAY" else "INSTALL FIRST",
+            if (enabled) "Play" else "Install first",
             Modifier.padding(top = 4.dp).fillMaxWidth().widthIn(max = 300.dp),
             variant = ButtonVariant.EMERALD,
             size = ButtonSize.HERO,
@@ -295,13 +295,17 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
 
 /** "14h 20m played · last 2h ago" ตัวเลขนับขึ้นตอนเปิดหน้า */
 @Composable
-private fun PlayTimeLine(stats: PlayStats, still: Boolean) {
+private fun PlayTimeLine(stats: PlayStats, still: Boolean, recap: Boolean) {
     val minutes by animateIntAsState((stats.totalSeconds / 60).toInt(), if (still) snap() else tween(1100, easing = FastOutSlowInEasing), label = "mins")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         GlyphIcon(Glyph.CLOCK, ButtonVariant.EMERALD.top, Modifier.size(12.dp))
-        val played = if (stats.totalSeconds < 60) "No play time yet" else "${PlayStats.formatDuration(minutes * 60L)} played"
-        val last = if (stats.lastPlayedMs > 0) "  ·  last ${PlayStats.formatAgo(stats.lastPlayedMs, System.currentTimeMillis()).lowercase()}" else ""
-        BasicText(played + last, style = Type.Body.copy(fontSize = 12.sp, color = OnArt, shadow = TextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val ago = if (stats.lastPlayedMs > 0) PlayStats.formatAgo(stats.lastPlayedMs, System.currentTimeMillis()).lowercase() else null
+        val line = when {
+            recap && stats.totalSeconds >= 60 -> "${PlayStats.formatDuration(minutes * 60L)} played" + (ago?.let { "  ·  last $it" } ?: "")
+            ago != null -> "Last played $ago"
+            else -> "Ready when you are"
+        }
+        BasicText(line, style = Type.Body.copy(fontSize = 12.sp, color = OnArt, shadow = TextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -319,8 +323,8 @@ private fun AccountPill(vm: LauncherViewModel, modifier: Modifier) {
         Column {
             BasicText(acc?.name ?: "Add account", style = Type.Body.copy(fontSize = 13.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(
-                when (acc?.type) { AccountType.MICROSOFT -> "MICROSOFT"; AccountType.OFFLINE -> "OFFLINE"; null -> "TAP TO ADD" },
-                style = TextStyle(fontFamily = Silkscreen, fontSize = 9.sp, letterSpacing = 1.sp, color = Color(0xFFB7BDBA)),
+                when (acc?.type) { AccountType.MICROSOFT -> "Microsoft"; AccountType.OFFLINE -> "Offline"; null -> "Tap to add" },
+                style = Type.Small.copy(fontSize = 11.sp, color = OnArt.copy(alpha = 0.8f)),
             )
         }
     }
@@ -363,7 +367,7 @@ private fun LastPlayedCard(vm: LauncherViewModel, stats: PlayStats, installed: L
         val rows = lastPlayedRows(stats, installed, limit)
         if (rows.isEmpty()) {
             BasicText("Nothing installed yet. Pick a version to get started.", style = Type.Small)
-            XenionButton("GET A VERSION", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { vm.tab = Tab.PROFILES }
+            XenionButton("Get a version", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { vm.tab = Tab.PROFILES }
         }
         val now = remember(stats) { System.currentTimeMillis() }
         rows.forEach { (id, play) ->
@@ -407,17 +411,7 @@ private fun VersionTile(id: String, modifier: Modifier) {
         MaterialTile(ButtonVariant.COPPER, modifier) { GlyphIcon(Glyph.MODS, Color.White, Modifier.size(12.dp)) }
         return
     }
-    Canvas(modifier.clip(RoundedCornerShape(7.dp))) {
-        val n = 8
-        val c = size.minDimension / n
-        val rnd = java.util.Random(id.hashCode().toLong())
-        val grass = listOf(Color(0xFF5CA03C), Color(0xFF6DB646), Color(0xFF4E8B33))
-        val dirt = listOf(Color(0xFF79553A), Color(0xFF6A4A32), Color(0xFF8A6446))
-        for (y in 0 until n) for (x in 0 until n) {
-            val pal = if (y < 2 || (y == 2 && rnd.nextBoolean())) grass else dirt
-            drawRect(pal[rnd.nextInt(pal.size)], Offset(x * c, y * c), Size(c + 0.5f, c + 0.5f))
-        }
-    }
+    MaterialTile(ButtonVariant.MOSS, modifier) { GlyphIcon(Glyph.PROFILES, Color.White, Modifier.size(12.dp)) }
 }
 
 // ------------------------------------------------------------------------------------------------ ข่าว
@@ -425,7 +419,7 @@ private fun VersionTile(id: String, modifier: Modifier) {
 @Composable
 private fun NewsCard(news: List<NewsItem>, build: Int) {
     Column(Modifier.fillMaxSize().card().padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
-        BasicText("XENION NEWS", style = Label, modifier = Modifier.padding(bottom = 6.dp))
+        BasicText("WHAT'S NEW", style = Label, modifier = Modifier.padding(bottom = 6.dp))
         LazyColumn(Modifier.fillMaxSize()) {
             itemsIndexed(news, key = { _, n -> n.build }) { i, n ->
                 Column(Modifier.animateItem().fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -473,7 +467,7 @@ private fun VersionPicker(vm: LauncherViewModel, haze: HazeState, ids: List<Stri
                     }
                 }
             }
-            XenionButton("ALL VERSIONS", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) {
+            XenionButton("All versions", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) {
                 close(); vm.tab = Tab.PROFILES
             }
         }
@@ -520,7 +514,7 @@ private fun ArtSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) 
             BasicText("Pick a picture for your Home banner. It stays on this phone.", style = Type.Small)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 item("xenion") {
-                    ArtTile("Xenion", selected = !own, onClick = { apply { BannerArt.reset(ctx); true } }) {
+                    ArtTile("Aqualis", selected = !own, onClick = { apply { BannerArt.reset(ctx); true } }) {
                         defaultThumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.None) }
                     }
                 }
@@ -543,7 +537,7 @@ private fun ArtSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) 
             if (shots.isEmpty()) BasicText("Tip: press F2 in the game to take a screenshot. It will show up here.", style = Type.Small.copy(fontSize = 11.sp))
             if (busy) ExpBar(null)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                XenionButton("DONE", Modifier.width(120.dp), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
+                XenionButton("Done", Modifier.width(120.dp), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
             }
         }
     }

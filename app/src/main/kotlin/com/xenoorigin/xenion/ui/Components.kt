@@ -84,72 +84,19 @@ fun XCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** แถบความคืบหน้าแบบช่องพิกเซล; fraction = null = วิ่งไม่รู้จบ (แสดงเป็นช่องสลับ) */
+/** แถบความคืบหน้าเรียบ (ใช้ ExpBar ตัวเดียวกันทั้งแอป); segments คงไว้เพื่อความเข้ากันได้ */
 @Composable
-fun PixelProgress(fraction: Float?, modifier: Modifier = Modifier, segments: Int = 20) {
-    Canvas(modifier.height(8.dp)) {
-        val gap = 2.dp.toPx()
-        val w = (size.width - gap * (segments - 1)) / segments
-        val filled = fraction?.let { (it * segments).toInt() }
-        for (i in 0 until segments) {
-            val on = filled?.let { i < it } ?: (i % 3 == 0)
-            drawRect(if (on) Xc.Orange else Xc.CardLine, Offset(i * (w + gap), 0f), Size(w, size.height))
-        }
-    }
+fun PixelProgress(fraction: Float?, modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") segments: Int = 20) {
+    com.xenoorigin.xenion.ui.pixel.ExpBar(fraction, modifier)
 }
 
 enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK }
 
-/** ไอคอนพิกเซล 12×12 ขอบคม (shape-rendering: crispEdges) วาดเป็นช่องสี่เหลี่ยม */
+/** ไอคอนเส้นเรียบของ Aqualis */
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
     Canvas(modifier) { drawGlyph(glyph, color) }
 }
-
-private val GLYPHS: Map<Glyph, List<String>> = mapOf(
-    Glyph.HOME to listOf(
-        ".....##.....", "....####....", "...######...", "..########..", ".##########.", "############",
-        "..########..", "..###..###..", "..###..###..", "..###..###..", "..###..###..", "............"),
-    Glyph.PROFILES to listOf(
-        "............", ".####..####.", ".####..####.", ".####..####.", ".####..####.", "............",
-        "............", ".####..####.", ".####..####.", ".####..####.", ".####..####.", "............"),
-    Glyph.MODS to listOf(
-        "............", ".####..####.", ".####..####.", ".####..####.", ".####..####.", "............",
-        "............", ".####..####.", ".####..####.", ".####..####.", ".####..####.", "............"),
-    Glyph.SKINS to listOf(
-        "...##..##...", ".####..####.", "############", "############", "##.######.##", "...######...",
-        "...######...", "...######...", "...######...", "...######...", "...######...", "............"),
-    Glyph.SETTINGS to listOf(
-        ".....##.....", ".##..##..##.", ".##########.", "..########..", ".####..####.", "#####..#####",
-        "#####..#####", ".####..####.", "..########..", ".##########.", ".##..##..##.", ".....##....."),
-    Glyph.PLAY to listOf(
-        "..##........", "..####......", "..######....", "..########..", "..#########.", "..##########",
-        "..##########", "..#########.", "..########..", "..######....", "..####......", "..##........"),
-    Glyph.UP to listOf(
-        "............", "............", ".....##.....", "....####....", "...######...", "..########..",
-        ".##########.", "############", "............", "............", "............", "............"),
-    Glyph.PLUS to listOf(
-        "............", ".....##.....", ".....##.....", ".....##.....", ".....##.....", ".##########.",
-        ".##########.", ".....##.....", ".....##.....", ".....##.....", ".....##.....", "............"),
-    Glyph.FOLDER to listOf(
-        "............", "#####.......", "######......", "############", "############", "##........##",
-        "############", "############", "############", "############", "############", "............"),
-    Glyph.ACCOUNTS to listOf(
-        "....####....", "...######...", "...######...", "...######...", "....####....", "............",
-        "..########..", ".##########.", "############", "############", "############", "............"),
-    Glyph.DOWNLOAD to listOf(
-        ".....##.....", ".....##.....", ".....##.....", ".....##.....", "..########..", "...######...",
-        "....####....", ".....##.....", "............", "##........##", "############", "############"),
-    Glyph.RIGHT to listOf(
-        "............", "...##.......", "...####.....", "...######...", "...#######..", "...########.",
-        "...########.", "...#######..", "...######...", "...####.....", "...##.......", "............"),
-    Glyph.IMAGE to listOf(
-        "............", "############", "#..........#", "#.##.......#", "#.##.......#", "#.......#..#",
-        "#......###.#", "#..#..######", "#.###.######", "############", "............", "............"),
-    Glyph.CLOCK to listOf(
-        "....####....", "..##....##..", ".#........#.", ".#...#....#.", "#....#.....#", "#....#.....#",
-        "#....####..#", "#..........#", ".#........#.", ".#........#.", "..##....##..", "....####...."),
-)
 
 /** ไอคอนหยุด (สี่เหลี่ยมทึบ) สำหรับปุ่ม STOP */
 val STOP_GLYPH = List(12) { if (it in 2..9) "..########.." else "............" }
@@ -161,4 +108,42 @@ fun DrawScope.drawPixels(rows: List<String>, c: Color) {
     rows.forEachIndexed { y, row -> row.forEachIndexed { x, ch -> if (ch == '#') drawRect(c, Offset(ox + x * cell, oy + y * cell), Size(cell, cell)) } }
 }
 
-private fun DrawScope.drawGlyph(g: Glyph, c: Color) = drawPixels(GLYPHS.getValue(g), c)
+/** ไอคอนเส้นเรียบ (วาดบนตาราง 24 หน่วย เส้นหนา 2 ปลายมน) */
+private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
+    val u = size.minDimension / 24f
+    val ox = (size.width - 24f * u) / 2; val oy = (size.height - 24f * u) / 2
+    fun P(vararg pts: Float) = androidx.compose.ui.graphics.Path().apply {
+        moveTo(ox + pts[0] * u, oy + pts[1] * u)
+        var i = 2
+        while (i < pts.size) { lineTo(ox + pts[i] * u, oy + pts[i + 1] * u); i += 2 }
+    }
+    val st = Stroke(width = 2.1f * u, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+    fun line(vararg pts: Float) = drawPath(P(*pts), c, style = st)
+    fun shape(vararg pts: Float) = drawPath(P(*pts).apply { close() }, c, style = st)
+    fun ring(x: Float, y: Float, r: Float) = drawCircle(c, r * u, Offset(ox + x * u, oy + y * u), style = st)
+    when (g) {
+        Glyph.HOME -> { line(3f, 11f, 12f, 3.5f, 21f, 11f); line(5.5f, 9.5f, 5.5f, 20f, 18.5f, 20f, 18.5f, 9.5f); line(10f, 20f, 10f, 15f, 14f, 15f, 14f, 20f) }
+        Glyph.PROFILES -> { shape(12f, 3.5f, 21f, 8f, 12f, 12.5f, 3f, 8f); line(3f, 12.5f, 12f, 17f, 21f, 12.5f); line(3f, 16.5f, 12f, 21f, 21f, 16.5f) }
+        Glyph.MODS -> { shape(12f, 2.5f, 20.5f, 7f, 20.5f, 17f, 12f, 21.5f, 3.5f, 17f, 3.5f, 7f); line(3.5f, 7f, 12f, 11.5f, 20.5f, 7f); line(12f, 11.5f, 12f, 21.5f) }
+        Glyph.SKINS -> shape(8.5f, 3.5f, 3.5f, 7f, 5.5f, 11f, 8f, 10f, 8f, 20.5f, 16f, 20.5f, 16f, 10f, 18.5f, 11f, 20.5f, 7f, 15.5f, 3.5f, 12f, 5.5f)
+        Glyph.SETTINGS -> {
+            ring(12f, 12f, 3.2f); ring(12f, 12f, 7.2f)
+            for (k in 0 until 8) {
+                val a = Math.toRadians(k * 45.0); val cs = Math.cos(a).toFloat(); val sn = Math.sin(a).toFloat()
+                line(12f + cs * 7.6f, 12f + sn * 7.6f, 12f + cs * 10f, 12f + sn * 10f)
+            }
+        }
+        Glyph.PLAY -> drawPath(P(7.5f, 4.5f, 19.5f, 12f, 7.5f, 19.5f).apply { close() }, c)
+        Glyph.UP -> line(5f, 15f, 12f, 8f, 19f, 15f)
+        Glyph.PLUS -> { line(12f, 5f, 12f, 19f); line(5f, 12f, 19f, 12f) }
+        Glyph.FOLDER -> shape(3f, 5f, 9.5f, 5f, 11.5f, 7.5f, 21f, 7.5f, 21f, 19.5f, 3f, 19.5f)
+        Glyph.ACCOUNTS -> {
+            ring(12f, 8.5f, 3.8f)
+            drawArc(c, 180f, 180f, false, Offset(ox + 5f * u, oy + 14.5f * u), Size(14f * u, 11f * u), style = st)
+        }
+        Glyph.DOWNLOAD -> { line(12f, 3.5f, 12f, 15f); line(7f, 10.5f, 12f, 15.5f, 17f, 10.5f); line(4.5f, 20f, 19.5f, 20f) }
+        Glyph.RIGHT -> line(9f, 5f, 16f, 12f, 9f, 19f)
+        Glyph.IMAGE -> { shape(3f, 4.5f, 21f, 4.5f, 21f, 19.5f, 3f, 19.5f); ring(8.5f, 9.5f, 1.6f); line(3.5f, 17f, 9f, 12f, 13f, 16f, 16f, 13.5f, 20.5f, 17.5f) }
+        Glyph.CLOCK -> { ring(12f, 12f, 9f); line(12f, 7f, 12f, 12f, 15.5f, 14f) }
+    }
+}

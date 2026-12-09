@@ -326,7 +326,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startMicrosoftLogin() {
         if (msClientId.isBlank()) {
-            notice = "Microsoft sign-in is waiting for Xenion's Azure client ID and Mojang's approval."
+            notice = "Microsoft sign-in is waiting for Aqualis's Azure client ID and Mojang's approval."
             return
         }
         loginJob?.cancel()
@@ -405,7 +405,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         if (!com.xenoorigin.xenion.update.Updater.canInstall(app)) {
             app.startActivity(com.xenoorigin.xenion.update.Updater.permissionIntent(app))
-            updateStatus = "Allow Xenion to install apps, then tap Update again."
+            updateStatus = "Allow Aqualis to install apps, then tap Update again."
             return false
         }
         if (updateBusy) return false

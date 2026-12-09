@@ -1,6 +1,7 @@
 package com.xenoorigin.xenion.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,7 +21,8 @@ class A11yRulesTest {
 
     @Test fun secondaryTextOnCardHasComfortableContrast() {
         // กฎ WCAG ขั้นต่ำ 4.5:1 — ขอเผื่อให้ถึง 5.5:1 ไม่ให้เฉียดขีด
-        val card = com.xenoorigin.xenion.ui.pixel.Surf.Card
+        // การ์ดเป็นขาวโปร่ง จึงวัดสีที่เห็นจริงหลังซ้อนบนพื้นแอป
+        val card = com.xenoorigin.xenion.ui.pixel.Surf.Card.compositeOver(Xc.Ground)
         assertTrue("${ratio(Xc.Muted, card)}", ratio(Xc.Muted, card) >= 5.5)
     }
 

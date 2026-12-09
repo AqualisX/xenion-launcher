@@ -10,7 +10,7 @@
         android:allowNativeHeapPointerTagging="false"
         android:isGame="true"
         android:appCategory="game"
-        android:label="Xenion Launcher"
+        android:label="Aqualis"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Xenion"
         android:allowBackup="false">

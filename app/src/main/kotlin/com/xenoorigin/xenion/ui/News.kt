@@ -5,7 +5,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** ข่าวอัปเดตของ Xenion บนหน้า Home; build = versionCode ของรุ่นนั้น */
+/** ข่าวอัปเดตของ Aqualis บนหน้า Home; build = versionCode ของรุ่นนั้น */
 data class NewsItem(val build: Int, val version: String, val title: String, val summary: String, val date: String)
 
 enum class NewsTag(val label: String) { NEW("NEW"), UPDATE("UPDATE") }
@@ -16,12 +16,11 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(43, "1.0.0", "Hello, Aqualis", "A new name, a calm blue glass look, smooth motion and a first-run setup.", "Dec 2026"),
         NewsItem(39, "0.20.1", "Mods per version", "Each game version keeps its own mods, and mods for another version are turned off before playing.", "Dec 2026"),
-        NewsItem(38, "0.20.0", "A brand-new Home", "Last played profiles, Xenion news and your own background art.", "Dec 2026"),
-        NewsItem(35, "0.18.0", "Play time", "Xenion now counts how long you play and when you last played.", "Dec 2026"),
-        NewsItem(34, "0.17.0", "Pixel buttons", "Emerald pixel buttons, little sounds, a new icon and intro.", "Dec 2026"),
+        NewsItem(38, "0.20.0", "A brand-new Home", "Last played profiles, news and your own background art.", "Dec 2026"),
+        NewsItem(35, "0.18.0", "Play time", "See when you last played each version.", "Dec 2026"),
         NewsItem(28, "0.14.0", "Mods from Modrinth", "Search mods, install the FPS pack and their required mods.", "Dec 2026"),
-        NewsItem(21, "0.13.0", "Xenion Client", "Xenion's own Fabric mod, starting with an FPS readout.", "Dec 2026"),
     )
 
     /** NEW = รุ่นที่กำลังใช้อยู่หรือใหม่กว่า; ที่เหลือ = UPDATE */

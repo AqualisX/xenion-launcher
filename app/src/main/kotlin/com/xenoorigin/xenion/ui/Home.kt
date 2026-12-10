@@ -237,6 +237,7 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
                 val faceShape = RoundedCornerShape(16.dp)
                 com.xenoorigin.xenion.ui.skin.SkinFaceImage(
                     com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
+                    vm.accounts.activeAccount?.uuid, vm.gameDir,
                     Modifier.weight(1f, fill = false).aspectRatio(1f).sizeIn(maxWidth = 120.dp, maxHeight = 120.dp)
                         .drawBehind {
                             // a soft accent light around the face
@@ -248,6 +249,7 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
                         .clip(faceShape).border(2.dp, Color.White.copy(alpha = 0.18f), faceShape)
                         .semantics { contentDescription = "Your skin" }
                         .pressable { vm.tab = Tab.SKINS },
+                    refresh = vm.installedRev,
                 )
             }
             HeroInfo(vm, stats, Modifier.weight(1f).padding(vertical = 14.dp))

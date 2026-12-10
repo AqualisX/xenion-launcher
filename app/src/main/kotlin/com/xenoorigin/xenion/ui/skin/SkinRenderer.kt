@@ -33,7 +33,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private val random = kotlin.random.Random(SystemClock.uptimeMillis())
     private var last: Action? = null
 
-    private val model = SkinModel.classic()
+    @Volatile private var model = SkinModel.classic()
+    @Volatile private var pendingSlim: Boolean? = null
     private val capePart = SkinModel.cape()
     /** A cape change waiting for the GL thread (null inside = take the cape off). */
     private class CapeSet(val bmp: Bitmap?)
@@ -51,7 +52,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var lastAuto = 0.0
     private val buffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
 
-    fun setSkin(bitmap: Bitmap) { pendingSkin = bitmap }
+    fun setSkin(bitmap: Bitmap, slim: Boolean = false) { pendingSlim = slim; pendingSkin = bitmap }
     /** Shows this cape texture (2:1, cape layout) on the player's back; null takes it off. */
     fun setCape(bitmap: Bitmap?) { capeBitmap = bitmap; pendingCape = CapeSet(bitmap) }
     fun wave() = play(Action.WAVE)
@@ -79,6 +80,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        pendingSlim?.let { sl -> pendingSlim = null; model = SkinModel.classic(sl); model.parts.forEach { buffers[it.name] = build(it) } }
         pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true; if (MotionPolicy.autoWaveAllowed(reducedMotion)) wave(); lastAuto = now() }
         pendingCape?.let { c -> pendingCape = null; hasCape = c.bmp != null; c.bmp?.let { upload(it, capeTexture) } }
         if (!hasSkin) return

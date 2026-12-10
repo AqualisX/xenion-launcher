@@ -60,6 +60,12 @@ class ScreenShots {
             f.outputStream().use { android.graphics.Bitmap.createBitmap(px, 64, 64, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        // AQUALIS_MC_JAR = a Minecraft client jar on this PC: lets the offline player's real default skin show
+        System.getenv("AQUALIS_MC_JAR")?.let { jar ->
+            val v = File(vm.gameDir, "versions/1.21.11").apply { mkdirs() }
+            java.nio.file.Files.createSymbolicLink(File(v, "1.21.11.jar").toPath(), File(jar).toPath())
+            vm.addOffline(System.getenv("AQUALIS_SHOT_NAME") ?: "Kan")
+        }
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)

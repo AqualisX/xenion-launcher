@@ -48,15 +48,14 @@ object SkinFace {
     }
 }
 
-/** The player's face, sharp pixels, filling [modifier]. Steve until the skin has loaded. */
+/** The face of the skin the player wears in game (see [PlayerSkin]), sharp pixels, filling [modifier]. */
 @Composable
-fun SkinFaceImage(skinHash: String?, modifier: Modifier) {
+fun SkinFaceImage(skinHash: String?, uuid: String?, gameDir: java.io.File, modifier: Modifier, refresh: Any? = null) {
     val ctx = LocalContext.current
-    val face by produceState<ImageBitmap?>(null, skinHash) {
+    val face by produceState<ImageBitmap?>(null, skinHash, uuid, refresh) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val skin = skinHash?.let { SkinRepository.load(ctx, it) } ?: SkinRepository.steve(ctx)
-                skin?.let { SkinFace.bitmap(it) }?.asImageBitmap()
+                PlayerSkin.load(ctx, gameDir, skinHash, uuid)?.let { SkinFace.bitmap(it.bitmap) }?.asImageBitmap()
             }.getOrNull()
         }
     }

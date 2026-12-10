@@ -34,12 +34,13 @@ class SkinModel(val parts: List<Part>) {
         /** Where the cape's inner side sits (just behind the body's 0.25 px jacket layer at z = -2.25). */
         const val CAPE_BACK = -2.35f
 
-        fun classic(): SkinModel = SkinModel(
+        /** [slim] = the 3-pixel arms of Alex-style skins. */
+        fun classic(slim: Boolean = false): SkinModel = SkinModel(
             listOf(
                 part(PartName.HEAD, Vec3(0f, 24f, 0f), -4f, 24f, -4f, 8f, 8f, 8f, 0f to 0f, 32f to 0f, 0.5f),
                 part(PartName.BODY, Vec3(0f, 24f, 0f), -4f, 12f, -2f, 8f, 12f, 4f, 16f to 16f, 16f to 32f, 0.25f),
-                part(PartName.RIGHT_ARM, Vec3(-5.5f, 22.5f, 0f), -8f, 12f, -2f, 4f, 12f, 4f, 40f to 16f, 40f to 32f, 0.25f),
-                part(PartName.LEFT_ARM, Vec3(5.5f, 22.5f, 0f), 4f, 12f, -2f, 4f, 12f, 4f, 32f to 48f, 48f to 48f, 0.25f),
+                part(PartName.RIGHT_ARM, Vec3(-5.5f, 22.5f, 0f), if (slim) -7f else -8f, 12f, -2f, if (slim) 3f else 4f, 12f, 4f, 40f to 16f, 40f to 32f, 0.25f),
+                part(PartName.LEFT_ARM, Vec3(5.5f, 22.5f, 0f), 4f, 12f, -2f, if (slim) 3f else 4f, 12f, 4f, 32f to 48f, 48f to 48f, 0.25f),
                 part(PartName.RIGHT_LEG, Vec3(-2f, 12f, 0f), -4f, 0f, -2f, 4f, 12f, 4f, 0f to 16f, 0f to 32f, 0.25f),
                 part(PartName.LEFT_LEG, Vec3(2f, 12f, 0f), 0f, 0f, -2f, 4f, 12f, 4f, 16f to 48f, 0f to 48f, 0.25f),
             ),

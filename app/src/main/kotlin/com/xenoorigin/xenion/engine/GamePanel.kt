@@ -104,7 +104,7 @@ object GamePanel {
             state.gameDir = dir
             state.clientOn = File(dir, "mods/${ClientMod.FILE}").isFile
             state.token = ClientTools.token(dir)
-            state.tools.putAll(ClientTools.read(dir))
+            state.values.putAll(ClientTools.read(dir))
         }
         val view = ComposeView(activity).apply {
             tag = TAG_KEY
@@ -116,7 +116,7 @@ object GamePanel {
             setContent { Overlay(state, host) { x, y -> prefs.edit().putFloat(DOCK_X, x).putFloat(DOCK_Y, y).apply() } }
         }
         content.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open }.start() }
+        (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.menuOpen && !state.hudEdit }.start() }
 
         // The engine's menu button and the MENU button in the control layout now open our panel,
         // except inside the controls editor, which keeps the engine's own editor menu.
@@ -144,24 +144,63 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     /** Aqualis Client is in mods/ and on. */
     var clientOn = false
     var token = ""
-    val tools = mutableStateMapOf<String, Boolean>()
+    /** Aqualis Client values: tools "1"/"0", settings, HUD places (see [ClientTools]). */
+    val values = mutableStateMapOf<String, String>()
+    /** The Client menu (card grid) is open. */
+    var menuOpen by mutableStateOf(false)
+    /** The HUD editor is open over the game. */
+    var hudEdit by mutableStateOf(false)
+    /** Tool whose settings sheet is open. */
+    var settingsFor by mutableStateOf<String?>(null)
     /** Floating buttons' top-left corner in px; -1 = default spot. */
     var dockX by mutableFloatStateOf(-1f)
     var dockY by mutableFloatStateOf(-1f)
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
 
-    fun setTool(key: String, on: Boolean) {
-        tools[key] = on
+    fun isOn(key: String) = values[key] == "1"
+
+    /** Sets a tool or setting: shown right away, saved for next time, and sent to the running game. */
+    fun setValue(key: String, value: String) {
+        if (!ClientTools.valid(key, value)) return
+        values[key] = value
         val dir = gameDir; val t = token
         io.execute {
-            dir?.let { runCatching { ClientTools.save(it, key, on) } }
-            if (clientOn && t.isNotEmpty()) ClientTools.send(ClientTools.setMessage(t, key, on))
+            dir?.let { runCatching { ClientTools.save(it, key, value) } }
+            if (clientOn && t.isNotEmpty()) ClientTools.send(ClientTools.setMessage(t, key, value))
         }
     }
 
-    fun zoom(held: Boolean) {
+    /** A HUD tool's place from the HUD editor: sent live while dragging, saved when [save]. */
+    fun setPlace(key: String, place: String, save: Boolean) {
+        val k = "hud.$key"
+        if (!ClientTools.valid(k, place)) return
+        values[k] = place
+        val dir = gameDir; val t = token
+        io.execute {
+            if (clientOn && t.isNotEmpty()) ClientTools.send(ClientTools.setMessage(t, k, place))
+            if (save) dir?.let { runCatching { ClientTools.save(it, k, place) } }
+        }
+    }
+
+    /** Puts every HUD tool back in the top-left stack. */
+    fun resetPlaces() {
+        val keys = values.keys.filter { it.startsWith("hud.") }
+        keys.forEach { values.remove(it) }
+        val dir = gameDir; val t = token
+        io.execute {
+            dir?.let { runCatching { ClientTools.resetPlaces(it) } }
+            // the mod treats a value it can't read as "no place": the tool goes back to the stack
+            if (clientOn && t.isNotEmpty()) ClientTools.HUD_KEYS.forEach { ClientTools.send(ClientTools.setMessage(t, "hud.$it", "-")) }
+        }
+    }
+
+    fun zoom(held: Boolean) = command { ClientTools.zoomMessage(it, held) }
+    fun freelook(held: Boolean) = command { ClientTools.freelookMessage(it, held) }
+    fun edit(on: Boolean) = command { ClientTools.editMessage(it, on) }
+
+    private fun command(message: (String) -> String) {
         val t = token
-        if (clientOn && t.isNotEmpty()) io.execute { ClientTools.send(ClientTools.zoomMessage(t, held)) }
+        if (clientOn && t.isNotEmpty()) io.execute { ClientTools.send(message(t)) }
     }
 }
 
@@ -175,7 +214,7 @@ private val TABS = listOf("Play", "Mods", "Graphics", "Controls", "Performance")
 private fun Overlay(state: PanelState, host: GameHost, saveDock: (Float, Float) -> Unit) {
     val dur = if (state.reduceMotion) 0 else 220
     Box(Modifier.fillMaxSize()) {
-        if (!state.open) Dock(state, saveDock)
+        if (!state.open && !state.menuOpen && !state.hudEdit) Dock(state, saveDock)
 
         AnimatedVisibility(state.open, enter = fadeIn(tween(dur)), exit = fadeOut(tween(dur))) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pressable { close(state, host) })
@@ -213,6 +252,12 @@ private fun Overlay(state: PanelState, host: GameHost, saveDock: (Float, Float) 
                     }
                 }
             }
+        }
+        val fade = fadeIn(tween(dur)) to fadeOut(tween(dur * 3 / 4))
+        AnimatedVisibility(state.menuOpen, enter = fade.first, exit = fade.second) { ClientMenu(state) }
+        if (state.hudEdit) HudEditor(state)
+        AnimatedVisibility(state.settingsFor != null, enter = fade.first, exit = fade.second) {
+            state.settingsFor?.let { ToolSettings(state, it) }
         }
     }
 }
@@ -259,20 +304,21 @@ private fun ActionTile(title: String, hint: String, modifier: Modifier, danger: 
 
 @Composable
 private fun ModsTab(state: PanelState) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+    val on = ClientTools.TOOLS.filter { state.isOn(it.key) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
         XenionMark(36.dp)
         Column(Modifier.weight(1f)) {
             BasicText("Aqualis Client", style = Type.Body.copy(fontSize = 16.sp))
             BasicText(
-                if (state.clientOn) "Changes apply right away and are kept for next time."
+                if (state.clientOn) "${on.size} of ${ClientTools.TOOLS.size} mods on" + if (on.isNotEmpty()) ": " + on.take(4).joinToString { it.title } + if (on.size > 4) "…" else "" else ""
                 else "Aqualis Client is off. Turn it on in the launcher's Mods tab, then restart the game.",
                 style = Type.Small.copy(color = if (state.clientOn) Xc.Muted else Warn),
             )
         }
     }
-    ClientTools.TOOLS.forEachIndexed { i, t ->
-        if (i > 0) Divider()
-        SwitchRow(t.title, t.help, state.tools[t.key] == true) { state.setTool(t.key, it) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ActionTile("Open Client menu", "MODS", Modifier.weight(1f)) { state.open = false; state.menuOpen = true }
+        ActionTile("Edit HUD", "HUD", Modifier.weight(1f)) { if (state.clientOn) { state.open = false; state.hudEdit = true } }
     }
 }
 
@@ -287,7 +333,7 @@ private fun Dock(state: PanelState, saveDock: (Float, Float) -> Unit) {
         val btn = 48.dp
         val btnPx = with(d) { btn.toPx() }
         val maxX = with(d) { maxWidth.toPx() } - btnPx
-        val maxY = with(d) { maxHeight.toPx() } - btnPx * 2.3f
+        val maxY = with(d) { maxHeight.toPx() } - btnPx * 3.5f
         // default: top centre, just right of the middle, clear of the engine's own buttons
         val x = if (state.dockX < 0) maxX * 0.42f else state.dockX.coerceIn(0f, maxX.coerceAtLeast(0f))
         val y = if (state.dockY < 0) with(d) { 10.dp.toPx() } else state.dockY.coerceIn(0f, maxY.coerceAtLeast(0f))
@@ -299,8 +345,8 @@ private fun Dock(state: PanelState, saveDock: (Float, Float) -> Unit) {
             Box(
                 Modifier.size(btn).clip(CircleShape).background(Sheet.copy(alpha = 0.72f))
                     .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
-                    .semantics { contentDescription = "Aqualis mods. Drag to move." }
-                    .pointerInput(Unit) { detectTapGestures { state.tab = "Mods"; state.open = true } }
+                    .semantics { contentDescription = "Aqualis Client menu. Drag to move." }
+                    .pointerInput(Unit) { detectTapGestures { state.menuOpen = true } }
                     .pointerInput(maxX, maxY) {
                         detectDragGestures(onDragEnd = { saveDock(state.dockX, state.dockY) }) { change, drag ->
                             change.consume()
@@ -310,28 +356,8 @@ private fun Dock(state: PanelState, saveDock: (Float, Float) -> Unit) {
                     },
                 contentAlignment = Alignment.Center,
             ) { XenionMark(28.dp) }
-            if (state.clientOn && state.tools["zoom"] == true) {
-                var held by remember { mutableStateOf(false) }
-                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (held) state.zoom(false) } }
-                Box(
-                    Modifier.size(btn).clip(CircleShape)
-                        .background(if (held) Xc.Accent else Sheet.copy(alpha = 0.72f))
-                        .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
-                        .semantics { contentDescription = "Hold to zoom" }
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown().consume()
-                                held = true; state.zoom(true)
-                                do {
-                                    val e = awaitPointerEvent()
-                                    e.changes.forEach { it.consume() }
-                                } while (e.changes.any { it.pressed })
-                                held = false; state.zoom(false)
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) { GlyphIcon(Glyph.SEARCH, if (held) Xc.Ground else Xc.Text, Modifier.size(22.dp)) }
-            }
+            if (state.clientOn && state.isOn("zoom")) HoldButton(btn, "zoom", "Hold to zoom", state::zoom)
+            if (state.clientOn && state.isOn("freelook")) HoldButton(btn, "freelook", "Hold to look around", state::freelook)
         }
     }
 }
@@ -509,4 +535,29 @@ private object PlayTimer {
             }
         }, EVERY_MS)
     }
+}
+
+/** Round button that is "on" only while a finger holds it (zoom, freelook). */
+@Composable
+private fun HoldButton(btn: androidx.compose.ui.unit.Dp, icon: String, label: String, onHold: (Boolean) -> Unit) {
+    var held by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (held) onHold(false) } }
+    Box(
+        Modifier.size(btn).clip(CircleShape)
+            .background(if (held) Xc.Accent else Sheet.copy(alpha = 0.72f))
+            .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
+            .semantics { contentDescription = label }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown().consume()
+                    held = true; onHold(true)
+                    do {
+                        val e = awaitPointerEvent()
+                        e.changes.forEach { it.consume() }
+                    } while (e.changes.any { it.pressed })
+                    held = false; onHold(false)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) { ToolIcon(icon, if (held) Xc.Ground else Xc.Text, Modifier.size(22.dp)) }
 }

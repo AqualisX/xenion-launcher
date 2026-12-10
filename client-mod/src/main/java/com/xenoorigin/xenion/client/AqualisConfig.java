@@ -8,14 +8,17 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Which in-game tools are on. Aqualis (the launcher) writes config/aqualis-client.properties before the
- * game starts and changes values live through {@link CommandLink}. Everything is off when the file is missing.
+ * The player's Aqualis Client choices. The launcher writes config/aqualis-client.properties before
+ * the game starts and changes values live through {@link CommandLink}. Missing keys mean "off".
+ * Toggles are "1"/"0"; choices are short words such as "plus" or "60"; HUD positions are "x,y,scale".
  */
 public final class AqualisConfig {
-    public static volatile boolean fps, ping, cps, keystrokes, coords, zoom, toggleSprint, boost;
+    private static final Map<String, String> values = new ConcurrentHashMap<>();
     /** Shared secret: only the launcher that started this game knows it (see CommandLink). */
     public static volatile String token = "";
 
@@ -25,27 +28,35 @@ public final class AqualisConfig {
 
     public static void load() {
         Properties p = read(dir().resolve("aqualis-client.properties"));
-        fps = on(p, "fps"); ping = on(p, "ping"); cps = on(p, "cps"); keystrokes = on(p, "keystrokes");
-        coords = on(p, "coords"); zoom = on(p, "zoom"); toggleSprint = on(p, "toggle_sprint"); boost = on(p, "boost");
-        token = p.getProperty("token", "").trim();
-    }
-
-    /** Sets one tool by its key; returns false for an unknown key. */
-    public static boolean set(String key, boolean v) {
-        switch (key) {
-            case "fps": fps = v; return true;
-            case "ping": ping = v; return true;
-            case "cps": cps = v; return true;
-            case "keystrokes": keystrokes = v; return true;
-            case "coords": coords = v; return true;
-            case "zoom": zoom = v; if (!v) Zoom.held = false; return true;
-            case "toggle_sprint": toggleSprint = v; Tweaks.applySprint(); return true;
-            case "boost": boost = v; Tweaks.applyBoost(); return true;
-            default: return false;
+        for (String k : p.stringPropertyNames()) {
+            if (k.equals("token")) token = p.getProperty(k, "").trim();
+            else values.put(k, p.getProperty(k, "").trim());
         }
     }
 
-    private static boolean on(Properties p, String k) { return "1".equals(p.getProperty(k, "0").trim()); }
+    public static boolean on(String key) { return "1".equals(values.get(key)); }
+
+    public static String str(String key, String def) {
+        String v = values.get(key);
+        return v == null || v.isEmpty() ? def : v;
+    }
+
+    public static int num(String key, int def) {
+        try { return Integer.parseInt(str(key, "")); } catch (NumberFormatException e) { return def; }
+    }
+
+    /** Sets one value (game thread) and applies anything that changes the game's own options. */
+    public static void set(String key, String value) {
+        if (key.isEmpty() || key.length() > 48 || value.length() > 64) return;
+        String old = values.put(key, value);
+        if (value.equals(old)) return;
+        switch (key) {
+            case "zoom": if (!on("zoom")) Zoom.held = false; break;
+            case "freelook": if (!on("freelook")) Freelook.release(); break;
+            default: break;
+        }
+        Tweaks.apply(key);
+    }
 
     static Properties read(Path f) {
         Properties p = new Properties();

@@ -11,8 +11,8 @@ android {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 31
         targetSdk = 34
-        versionCode = 46
-        versionName = "1.2.0"
+        versionCode = 47
+        versionName = "1.3.0"
         ndk { abiFilters += "arm64-v8a" }
         // Client ID ของแอปบน Azure (ไม่ใช่ความลับ) — ใส่ผ่าน env XENION_MS_CLIENT_ID หรือ gradle property xenion.msClientId
         val msClientId = System.getenv("XENION_MS_CLIENT_ID") ?: (project.findProperty("xenion.msClientId") as String?) ?: ""
@@ -99,10 +99,14 @@ val buildClientMod = tasks.register<Exec>("buildClientMod") {
     outputs.dir(rootProject.file("client-mod/build/libs"))
 }
 
+// only the jar for the version in client-mod/gradle.properties: older builds may still sit in build/libs
+val clientModVersion = Regex("""(?m)^mod_version=(\S+)""")
+    .find(rootProject.file("client-mod/gradle.properties").readText())!!.groupValues[1]
+
 val copyClientMod = tasks.register<Copy>("copyClientMod") {
     dependsOn(buildClientMod)
     from(rootProject.file("client-mod/build/libs")) {
-        include("xenion-client-*.jar")
+        include("xenion-client-$clientModVersion.jar")
         exclude("*-sources.jar")
         rename { "xenion-client.jar" }
     }

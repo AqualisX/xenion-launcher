@@ -3,6 +3,7 @@ package com.xenoorigin.xenion.engine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -11,30 +12,77 @@ import org.junit.rules.TemporaryFolder
 class ClientToolsTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    @Test fun everythingStartsOff() {
-        assertTrue(ClientTools.read(tmp.root).values.none { it })
-        assertEquals(ClientTools.TOOLS.size, ClientTools.read(tmp.root).size)
+    @Test fun everythingStartsOffWithDefaultSettings() {
+        val v = ClientTools.read(tmp.root)
+        assertTrue(ClientTools.TOOLS.none { ClientTools.isOn(v, it.key) })
+        assertEquals("plus", v["crosshair_style"])
+        assertEquals("4", v["zoom_level"])
+        assertEquals("box", v["hud_style"])
+        assertTrue(v.keys.none { it.startsWith("hud.") })
+    }
+
+    @Test fun catalogHasEveryGroupAndUniqueKeys() {
+        ClientTools.Group.entries.forEach { g -> assertTrue(g.title, ClientTools.TOOLS.count { it.group == g } >= 4) }
+        val keys = ClientTools.TOOLS.map { it.key } + ClientTools.TOOLS.flatMap { t -> t.settings.map { it.key } } + ClientTools.HUD_SETTINGS.map { it.key }
+        assertEquals(keys.size, keys.toSet().size)
+        // every setting's default is one of its choices
+        (ClientTools.TOOLS.flatMap { it.settings } + ClientTools.HUD_SETTINGS).forEach { s ->
+            assertTrue(s.key, s.choices.any { it.value == s.default })
+        }
+        // the mod splits messages on spaces: keys and values must not contain any
+        (ClientTools.TOOLS.flatMap { it.settings } + ClientTools.HUD_SETTINGS).flatMap { it.choices }.forEach { assertFalse(it.value.contains(' ')) }
     }
 
     @Test fun keepsChoicesAndChangesTokenEachLaunch() {
         val first = ClientTools.prepare(tmp.root)
         assertEquals(32, first.length)
-        ClientTools.save(tmp.root, "keystrokes", true)
-        ClientTools.save(tmp.root, "not-a-tool", true)
+        assertTrue(ClientTools.save(tmp.root, "keystrokes", true))
+        assertTrue(ClientTools.save(tmp.root, "crosshair_style", "dot"))
+        assertTrue(ClientTools.save(tmp.root, "hud.fps", ClientTools.place(0.5f, 0.25f, 1.5f)))
+        assertFalse(ClientTools.save(tmp.root, "not-a-tool", true))
+        assertFalse(ClientTools.save(tmp.root, "crosshair_style", "giant"))
+        assertFalse(ClientTools.save(tmp.root, "hud.fps", "2,0,1"))
+        assertFalse(ClientTools.save(tmp.root, "hud.fullbright", "0.1,0.1,1"))
         assertEquals(first, ClientTools.token(tmp.root))
         val second = ClientTools.prepare(tmp.root)
         assertNotEquals(first, second)
         val v = ClientTools.read(tmp.root)
-        assertTrue(v.getValue("keystrokes"))
-        assertFalse(v.getValue("zoom"))
+        assertTrue(ClientTools.isOn(v, "keystrokes"))
+        assertFalse(ClientTools.isOn(v, "zoom"))
+        assertEquals("dot", v["crosshair_style"])
+        assertEquals("0.5000,0.2500,1.50", v["hud.fps"])
         assertFalse(v.containsKey("not-a-tool"))
         val text = ClientTools.file(tmp.root).readText()
         assertTrue(text.contains("keystrokes=1"))
         assertTrue(text.contains("token=$second"))
+
+        ClientTools.resetPlaces(tmp.root)
+        assertNull(ClientTools.read(tmp.root)["hud.fps"])
+        assertEquals(second, ClientTools.token(tmp.root))
+    }
+
+    @Test fun readsTheOldOnOffFile() {
+        ClientTools.file(tmp.root).apply { parentFile!!.mkdirs(); writeText("fps=1\nboost=1\nzoom=0\ntoken=abc\n") }
+        val v = ClientTools.read(tmp.root)
+        assertTrue(ClientTools.isOn(v, "fps"))
+        assertTrue(ClientTools.isOn(v, "boost"))
+        assertFalse(ClientTools.isOn(v, "freelook"))
     }
 
     @Test fun messagesMatchWhatTheModReads() {
         assertEquals("abc set toggle_sprint 1", ClientTools.setMessage("abc", "toggle_sprint", true))
+        assertEquals("abc set zoom_level 6", ClientTools.setMessage("abc", "zoom_level", "6"))
         assertEquals("abc zoom 0", ClientTools.zoomMessage("abc", false))
+        assertEquals("abc freelook 1", ClientTools.freelookMessage("abc", true))
+        assertEquals("abc edit 1", ClientTools.editMessage("abc", true))
+        assertEquals("0.0000,1.0000,3.00", ClientTools.place(-1f, 4f, 9f))
+    }
+
+    @Test fun readsTheModsHudReport() {
+        val boxes = ClientTools.parseBoxes("hud fps,0.0100,0.0200,0.0500,0.0300,1.0000 coords,0.5,0.5,0.1,0.05,2 bogus,1,1,1,1,1 cps,x,0,0,0,1")!!
+        assertEquals(listOf("fps", "coords"), boxes.map { it.key })
+        assertEquals(2f, boxes[1].scale)
+        assertNull(ClientTools.parseBoxes("60 45"))
+        assertEquals(emptyList<ClientTools.Box>(), ClientTools.parseBoxes("hud"))
     }
 }

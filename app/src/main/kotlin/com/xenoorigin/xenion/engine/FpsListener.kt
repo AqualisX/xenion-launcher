@@ -16,6 +16,8 @@ object FpsListener {
     @Volatile private var last: String? = null
     @Volatile private var lastAt = 0L
     @Volatile private var started = false
+    @Volatile private var boxes: List<ClientTools.Box> = emptyList()
+    @Volatile private var boxesAt = 0L
 
     fun start() {
         if (started) return
@@ -27,19 +29,29 @@ object FpsListener {
                     // IPv4 on purpose: Android's getLoopbackAddress() is ::1, but the game sends to 127.0.0.1
                     s.bind(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), PORT))
                     EngineLog.line("FPS listener ready on 127.0.0.1:$PORT")
-                    val buf = ByteArray(64)
+                    val buf = ByteArray(2048)
                     var first = true
                     while (true) {
                         val p = DatagramPacket(buf, buf.size)
                         s.receive(p)
-                        last = String(p.data, 0, p.length, Charsets.US_ASCII)
-                        lastAt = SystemClock.elapsedRealtime()
-                        if (first) { first = false; EngineLog.line("FPS received: $last") }
+                        val text = String(p.data, 0, p.length, Charsets.US_ASCII)
+                        val hud = ClientTools.parseBoxes(text)
+                        if (hud != null) {
+                            boxes = hud; boxesAt = SystemClock.elapsedRealtime()
+                        } else {
+                            last = text
+                            lastAt = SystemClock.elapsedRealtime()
+                            if (first) { first = false; EngineLog.line("FPS received: $last") }
+                        }
                     }
                 }
             }.onFailure { EngineLog.line("FPS listener stopped: $it"); started = false }
         }, "xenion-fps").apply { isDaemon = true }.start()
     }
+
+    /** Where the mod drew each HUD tool, while the HUD editor is open; null when nothing came in the last 1.5 seconds. */
+    fun hudBoxes(): List<ClientTools.Box>? =
+        if (SystemClock.elapsedRealtime() - boxesAt > 1500) null else boxes
 
     /** "57 FPS (low 36)", or null when nothing arrived in the last 4 seconds. */
     fun latest(): String? =

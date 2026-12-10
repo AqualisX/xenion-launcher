@@ -5,38 +5,128 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.security.SecureRandom
+import java.util.Locale
 import java.util.Properties
 
 /**
- * Aqualis Client's in-game tools (HUD, keystrokes, zoom, …), as the launcher sees them.
+ * Aqualis Client's in-game tools (HUD, zoom, freelook, visuals, …), as the launcher sees them.
  * The choices live in config/aqualis-client.properties, which the Fabric mod reads when the game starts.
- * While the game runs, the in-game panel changes them live over 127.0.0.1 with a per-launch token,
+ * While the game runs, the Client menu changes them live over 127.0.0.1 with a per-launch token,
  * so no other app on the phone can switch them.
+ *
+ * Values: tools are "1"/"0"; settings are one of their listed choices; HUD places are
+ * "hud.<tool>" = "x,y,scale" with x and y as fractions of the screen.
  */
 object ClientTools {
     const val PORT = 47654
     const val FILE = "config/aqualis-client.properties"
 
-    data class Tool(val key: String, val title: String, val help: String)
+    enum class Group(val title: String) { HUD("HUD"), VISUAL("Visual"), UTILITY("Utility"), PERFORMANCE("Performance") }
+
+    data class Choice(val value: String, val label: String)
+    data class Setting(val key: String, val title: String, val choices: List<Choice>, val default: String)
+    data class Tool(
+        val key: String,
+        val title: String,
+        val help: String,
+        val group: Group,
+        val settings: List<Setting> = emptyList(),
+        /** Shown under the card: things the player should know before using it. */
+        val note: String? = null,
+    ) {
+        val onHud get() = group == Group.HUD
+    }
+
+    private fun c(vararg pairs: String) = pairs.toList().chunked(2).map { Choice(it[0], it[1]) }
+
+    private val COLORS = c("white", "White", "aqua", "Aqua", "blue", "Blue", "green", "Green", "yellow", "Yellow", "pink", "Pink")
+
+    /** Settings for every HUD tool together (look of the text and boxes). */
+    val HUD_SETTINGS = listOf(
+        Setting("hud_style", "Look", c("box", "Box", "shadow", "Shadow", "plain", "Plain"), "box"),
+        Setting("hud_color", "Text colour", COLORS, "white"),
+    )
 
     val TOOLS = listOf(
-        Tool("fps", "FPS", "Frames per second, top left."),
-        Tool("ping", "Ping", "Your latency to the server. Shows - in single player."),
-        Tool("cps", "CPS", "Clicks per second: attack | use."),
-        Tool("keystrokes", "Keystrokes", "W A S D, mouse buttons and jump, lit while held."),
-        Tool("coords", "Coordinates", "X Y Z and the way you're facing."),
-        Tool("zoom", "Zoom", "Adds a hold-to-zoom button on the screen."),
-        Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running."),
-        Tool("boost", "FPS boost", "Fast graphics, no clouds, fewer particles, shorter view distance. Your settings come back when you turn it off."),
+        // HUD
+        Tool("fps", "FPS", "Frames per second.", Group.HUD),
+        Tool("ping", "Ping", "Your latency to the server. Shows - in single player.", Group.HUD),
+        Tool("cps", "CPS", "Clicks per second: attack | use.", Group.HUD),
+        Tool("keystrokes", "Keystrokes", "W A S D, attack, use and jump, lit while held.", Group.HUD),
+        Tool("coords", "Coordinates", "Your X Y Z position.", Group.HUD),
+        Tool("direction", "Direction", "The way you're facing, like N 0° or SE 135°.", Group.HUD),
+        Tool("armor", "Armor status", "Your armor and held item with durability left.", Group.HUD),
+        Tool("potions", "Potion effects", "Active effects with time left.", Group.HUD),
+        Tool("clock", "Clock", "The time on your phone.", Group.HUD),
+        Tool("biome", "Biome", "The biome you're standing in.", Group.HUD),
+        Tool("speed", "Speed", "How fast you're moving, in blocks per second.", Group.HUD),
+        Tool("day", "Day counter", "Days passed in this world.", Group.HUD),
+        Tool("session", "Session time", "How long you've been playing this world.", Group.HUD),
+        Tool("items", "Arrows & blocks", "How many arrows and blocks you're carrying.", Group.HUD),
+        // Visual
+        Tool("fullbright", "Fullbright", "See in the dark without torches or night vision.", Group.VISUAL,
+            note = "Some servers don't allow it."),
+        Tool("crosshair", "Custom crosshair", "Your own crosshair shape and colour.", Group.VISUAL, listOf(
+            Setting("crosshair_style", "Shape", c("plus", "Plus", "dot", "Dot", "circle", "Circle", "cross", "Cross"), "plus"),
+            Setting("crosshair_color", "Colour", c("white", "White", "aqua", "Aqua", "green", "Green", "red", "Red", "yellow", "Yellow", "pink", "Pink"), "white"),
+        ), note = "Hides the attack cooldown under the crosshair."),
+        Tool("outline", "Block outline", "Colour and thickness of the box around the block you look at.", Group.VISUAL, listOf(
+            Setting("outline_color", "Colour", c("aqua", "Aqua", "white", "White", "blue", "Blue", "green", "Green", "red", "Red", "yellow", "Yellow"), "aqua"),
+            Setting("outline_width", "Thickness", c("thin", "Thin", "normal", "Normal", "thick", "Thick"), "normal"),
+        )),
+        Tool("low_fire", "Low fire", "The on-fire flames cover less of your screen.", Group.VISUAL),
+        Tool("no_hurt_cam", "No hurt shake", "The screen doesn't tilt when you take damage.", Group.VISUAL),
+        Tool("time_changer", "Time changer", "Pick the time of day you see. Only on your screen.", Group.VISUAL, listOf(
+            Setting("time_of_day", "Time", c("sunrise", "Sunrise", "day", "Day", "sunset", "Sunset", "night", "Night"), "day"),
+        )),
+        Tool("clear_weather", "Clear weather", "No rain or storms on your screen.", Group.VISUAL),
+        // Utility
+        Tool("zoom", "Zoom", "Adds a hold-to-zoom button on the screen.", Group.UTILITY, listOf(
+            Setting("zoom_level", "Zoom", c("2", "2×", "3", "3×", "4", "4×", "6", "6×", "8", "8×", "10", "10×"), "4"),
+        )),
+        Tool("freelook", "Freelook", "Adds a hold button: look around your player without turning.", Group.UTILITY,
+            note = "Some servers don't allow it."),
+        Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),
+        Tool("chat_time", "Chat time", "Puts the time in front of each chat message.", Group.UTILITY),
+        Tool("hide_scoreboard", "Hide scoreboard", "Hides the scoreboard on the right side.", Group.UTILITY),
+        Tool("own_name", "Own nametag", "Shows your name above your head in third person.", Group.UTILITY),
+        // Performance
+        Tool("boost", "FPS boost", "Fast graphics, no clouds, fewer particles, shorter view distance. Your settings come back when you turn it off.", Group.PERFORMANCE),
+        Tool("dynamic_fps", "Dynamic FPS", "Fewer frames in menus and while paused, to save battery and heat.", Group.PERFORMANCE),
+        Tool("fps_cap", "FPS limit", "Caps frames per second so the phone stays cooler.", Group.PERFORMANCE, listOf(
+            Setting("fps_cap_value", "Limit", c("30", "30", "45", "45", "60", "60", "90", "90", "120", "120"), "60"),
+        )),
+        Tool("particle_limit", "Fewer particles", "Less smoke, splashes and sparkles.", Group.PERFORMANCE, listOf(
+            Setting("particle_level", "Amount", c("less", "Less", "minimal", "Minimal"), "less"),
+        )),
     )
-    private val KEYS = TOOLS.map { it.key }.toSet()
+
+    private val TOOL_KEYS = TOOLS.map { it.key }.toSet()
+    private val SETTINGS = (TOOLS.flatMap { it.settings } + HUD_SETTINGS).associateBy { it.key }
+    val HUD_KEYS = TOOLS.filter { it.onHud }.map { it.key }
+    private val PLACE = Regex("""^(0(\.\d{1,4})?|1(\.0{1,4})?),(0(\.\d{1,4})?|1(\.0{1,4})?),(\d(\.\d{1,4})?)$""")
+
+    fun tool(key: String) = TOOLS.firstOrNull { it.key == key }
 
     fun file(gameDir: File) = File(gameDir, FILE)
 
-    fun read(gameDir: File): Map<String, Boolean> {
+    /** Every known value in the file (tools, settings, HUD places), without the token. */
+    fun read(gameDir: File): Map<String, String> {
         val p = load(file(gameDir))
-        return TOOLS.associate { it.key to (p.getProperty(it.key, "0").trim() == "1") }
+        val out = LinkedHashMap<String, String>()
+        TOOLS.forEach { out[it.key] = if (p.getProperty(it.key, "0").trim() == "1") "1" else "0" }
+        SETTINGS.values.forEach { s ->
+            val v = p.getProperty(s.key, "").trim()
+            out[s.key] = if (s.choices.any { it.value == v }) v else s.default
+        }
+        HUD_KEYS.forEach { k ->
+            val v = p.getProperty("hud.$k", "").trim()
+            if (valid("hud.$k", v)) out["hud.$k"] = v
+        }
+        return out
     }
+
+    fun isOn(values: Map<String, String>, key: String) = values[key] == "1"
 
     fun token(gameDir: File): String = load(file(gameDir)).getProperty("token", "").trim()
 
@@ -47,14 +137,53 @@ object ClientTools {
         return token
     }
 
-    /** Saves one choice (for the next launch too). Unknown keys are ignored. */
-    fun save(gameDir: File, key: String, on: Boolean) {
-        if (key !in KEYS) return
-        write(gameDir, read(gameDir) + (key to on), token(gameDir))
+    /** Is this a value the mod will accept for this key? */
+    fun valid(key: String, value: String): Boolean = when {
+        key in TOOL_KEYS -> value == "0" || value == "1"
+        key in SETTINGS -> SETTINGS.getValue(key).choices.any { it.value == value }
+        key.startsWith("hud.") -> key.removePrefix("hud.") in HUD_KEYS && PLACE.matches(value) &&
+            value.split(',')[2].toFloat() in 0.5f..3f
+        else -> false
     }
 
-    fun setMessage(token: String, key: String, on: Boolean) = "$token set $key ${if (on) 1 else 0}"
+    /** Saves one value (for the next launch too). Unknown keys and bad values are ignored. Returns whether it was saved. */
+    fun save(gameDir: File, key: String, value: String): Boolean {
+        if (!valid(key, value)) return false
+        write(gameDir, read(gameDir) + (key to value), token(gameDir))
+        return true
+    }
+
+    fun save(gameDir: File, key: String, on: Boolean) = save(gameDir, key, if (on) "1" else "0")
+
+    /** Forgets every HUD place, so the tools stack in the top-left corner again. */
+    fun resetPlaces(gameDir: File) {
+        write(gameDir, read(gameDir).filterKeys { !it.startsWith("hud.") }, token(gameDir))
+    }
+
+    fun place(x: Float, y: Float, scale: Float): String =
+        String.format(Locale.US, "%.4f,%.4f,%.2f", x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), scale.coerceIn(0.5f, 3f))
+
+    fun setMessage(token: String, key: String, value: String) = "$token set $key $value"
+    fun setMessage(token: String, key: String, on: Boolean) = setMessage(token, key, if (on) "1" else "0")
     fun zoomMessage(token: String, held: Boolean) = "$token zoom ${if (held) 1 else 0}"
+    fun freelookMessage(token: String, held: Boolean) = "$token freelook ${if (held) 1 else 0}"
+    fun editMessage(token: String, editing: Boolean) = "$token edit ${if (editing) 1 else 0}"
+
+    /** A HUD tool's box as the mod drew it, in fractions of the screen. */
+    data class Box(val key: String, val x: Float, val y: Float, val w: Float, val h: Float, val scale: Float)
+
+    /** Reads the mod's "hud fps,x,y,w,h,s coords,…" report. Bad parts are skipped. */
+    fun parseBoxes(packet: String): List<Box>? {
+        val parts = packet.trim().split(' ')
+        if (parts.firstOrNull() != "hud") return null
+        return parts.drop(1).mapNotNull { p ->
+            val f = p.split(',')
+            if (f.size != 6 || f[0] !in HUD_KEYS) return@mapNotNull null
+            val n = f.drop(1).map { it.toFloatOrNull() ?: return@mapNotNull null }
+            if (n.any { it.isNaN() || it < 0f || it > 3f }) return@mapNotNull null
+            Box(f[0], n[0], n[1], n[2], n[3], n[4])
+        }
+    }
 
     /** Fire and forget; call off the main thread. */
     fun send(message: String) {
@@ -66,12 +195,12 @@ object ClientTools {
         }
     }
 
-    private fun write(gameDir: File, values: Map<String, Boolean>, token: String) {
+    private fun write(gameDir: File, values: Map<String, String>, token: String) {
         val f = file(gameDir)
         f.parentFile?.mkdirs()
         val text = buildString {
             append("# Aqualis Client: written by the launcher\n")
-            TOOLS.forEach { append(it.key).append('=').append(if (values[it.key] == true) "1" else "0").append('\n') }
+            values.forEach { (k, v) -> if (valid(k, v)) append(k).append('=').append(v).append('\n') }
             if (token.isNotEmpty()) append("token=").append(token).append('\n')
         }
         val tmp = File(f.parentFile, f.name + ".part")

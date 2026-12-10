@@ -31,6 +31,15 @@ public final class FpsMeter {
 
     private FpsMeter() {}
 
+    /** Sends one short message to the launcher (HUD editor boxes). */
+    public static void send(String msg) {
+        try {
+            if (socket == null) socket = new DatagramSocket();
+            byte[] b = msg.getBytes(StandardCharsets.US_ASCII);
+            socket.send(new DatagramPacket(b, b.length, LOOPBACK_V4, PORT));
+        } catch (IOException | RuntimeException ignored) { }
+    }
+
     public static void tick() {
         long now = System.currentTimeMillis();
         if (now - lastSampleMs < 1000) return;

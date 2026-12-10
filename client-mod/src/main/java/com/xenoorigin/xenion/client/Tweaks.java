@@ -1,59 +1,98 @@
 package com.xenoorigin.xenion.client;
 
+import com.xenoorigin.xenion.client.mixin.OptionInstanceAccessor;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.GraphicsPreset;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.server.level.ParticleStatus;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
 /**
- * Changes to the game's own options: Toggle Sprint (the vanilla option) and FPS boost.
- * FPS boost saves the player's settings first and puts them back when it is turned off.
+ * Tools that change the game's own options: Toggle sprint, FPS boost, Fullbright, No hurt shake,
+ * FPS cap and Particle limit. Before changing an option the player's value is saved
+ * (config/aqualis-boost-backup.properties) and it is put back when the tool is turned off.
  * Runs on the game thread only.
  */
 public final class Tweaks {
     private static boolean applied = false;
+    private static Properties backup;
 
     private Tweaks() {}
 
     private static Path backupFile() { return AqualisConfig.dir().resolve("aqualis-boost-backup.properties"); }
 
+    private static Properties backup() {
+        if (backup == null) {
+            backup = AqualisConfig.read(backupFile());
+            // 1.1.0 wrote FPS boost's backup without a prefix
+            if (backup.getProperty("graphics") != null && backup.getProperty("boost.saved") == null) {
+                for (String k : new String[]{"graphics", "clouds", "particles", "shadows", "blend", "render", "simulation"}) {
+                    String v = backup.getProperty(k);
+                    backup.remove(k);
+                    if (v != null) backup.setProperty("boost." + k, v);
+                }
+                backup.setProperty("boost.saved", "1");
+            }
+        }
+        return backup;
+    }
+
+    private static boolean saved(String f) { return "1".equals(backup().getProperty(f + ".saved")); }
+    private static String saved(String f, String k, String def) { return backup().getProperty(f + "." + k, def); }
+
+    private static void save(String f, String... kv) {
+        Properties b = backup();
+        for (int i = 0; i + 1 < kv.length; i += 2) b.setProperty(f + "." + kv[i], kv[i + 1]);
+        b.setProperty(f + ".saved", "1");
+        AqualisConfig.write(backupFile(), b);
+    }
+
+    private static void drop(String f) {
+        Properties b = backup();
+        b.stringPropertyNames().stream().filter(k -> k.startsWith(f + ".")).forEach(b::remove);
+        AqualisConfig.write(backupFile(), b);
+    }
+
     /** First frame in the game: apply what the launcher asked for. */
     public static void ensureApplied() {
         if (applied || Minecraft.getInstance().options == null) return;
         applied = true;
-        applySprint();
-        applyBoost();
+        sprint(); boost(); fullbright(); tilt(); fpsCap(); particles();
     }
 
-    public static void applySprint() {
-        Options o = Minecraft.getInstance().options;
-        if (o == null) return;
-        if (o.toggleSprint().get() != AqualisConfig.toggleSprint) {
-            o.toggleSprint().set(AqualisConfig.toggleSprint);
-            o.save();
+    /** A value changed while playing. */
+    public static void apply(String key) {
+        if (!applied) return;
+        switch (key) {
+            case "toggle_sprint": sprint(); break;
+            case "boost": boost(); particles(); break;
+            case "fullbright": fullbright(); break;
+            case "no_hurt_cam": tilt(); break;
+            case "fps_cap": case "fps_cap_value": fpsCap(); break;
+            case "particle_limit": case "particle_level": particles(); break;
+            default: break;
         }
     }
 
-    public static void applyBoost() {
-        Options o = Minecraft.getInstance().options;
-        if (o == null) return;
-        Path f = backupFile();
-        boolean saved = Files.isRegularFile(f);
-        if (AqualisConfig.boost && !saved) {
-            Properties p = new Properties();
-            p.setProperty("graphics", o.graphicsPreset().get().name());
-            p.setProperty("clouds", o.cloudStatus().get().name());
-            p.setProperty("particles", o.particles().get().name());
-            p.setProperty("shadows", String.valueOf(o.entityShadows().get()));
-            p.setProperty("blend", String.valueOf(o.biomeBlendRadius().get()));
-            p.setProperty("render", String.valueOf(o.renderDistance().get()));
-            p.setProperty("simulation", String.valueOf(o.simulationDistance().get()));
-            AqualisConfig.write(f, p);
+    private static Options options() { return Minecraft.getInstance().options; }
+
+    static void sprint() {
+        Options o = options();
+        boolean want = AqualisConfig.on("toggle_sprint");
+        if (o.toggleSprint().get() != want) { o.toggleSprint().set(want); o.save(); }
+    }
+
+    static void boost() {
+        Options o = options();
+        boolean on = AqualisConfig.on("boost");
+        if (on && !saved("boost")) {
+            save("boost", "graphics", o.graphicsPreset().get().name(), "clouds", o.cloudStatus().get().name(),
+                    "particles", o.particles().get().name(), "shadows", String.valueOf(o.entityShadows().get()),
+                    "blend", String.valueOf(o.biomeBlendRadius().get()), "render", String.valueOf(o.renderDistance().get()),
+                    "simulation", String.valueOf(o.simulationDistance().get()));
             o.graphicsPreset().set(GraphicsPreset.FAST);
             o.cloudStatus().set(CloudStatus.OFF);
             o.particles().set(ParticleStatus.DECREASED);
@@ -62,23 +101,77 @@ public final class Tweaks {
             o.renderDistance().set(Math.min(o.renderDistance().get(), 8));
             o.simulationDistance().set(Math.min(o.simulationDistance().get(), 6));
             o.save();
-            System.out.println("[Aqualis Client] FPS boost on");
-        } else if (!AqualisConfig.boost && saved) {
-            Properties p = AqualisConfig.read(f);
+        } else if (!on && saved("boost")) {
             try {
-                o.graphicsPreset().set(GraphicsPreset.valueOf(p.getProperty("graphics", "FANCY")));
-                o.cloudStatus().set(CloudStatus.valueOf(p.getProperty("clouds", "FANCY")));
-                o.particles().set(ParticleStatus.valueOf(p.getProperty("particles", "ALL")));
-                o.entityShadows().set(Boolean.parseBoolean(p.getProperty("shadows", "true")));
-                o.biomeBlendRadius().set(Integer.parseInt(p.getProperty("blend", "2")));
-                o.renderDistance().set(Integer.parseInt(p.getProperty("render", "12")));
-                o.simulationDistance().set(Integer.parseInt(p.getProperty("simulation", "12")));
+                o.graphicsPreset().set(GraphicsPreset.valueOf(saved("boost", "graphics", "FANCY")));
+                o.cloudStatus().set(CloudStatus.valueOf(saved("boost", "clouds", "FANCY")));
+                o.particles().set(ParticleStatus.valueOf(saved("boost", "particles", "ALL")));
+                o.entityShadows().set(Boolean.parseBoolean(saved("boost", "shadows", "true")));
+                o.biomeBlendRadius().set(Integer.parseInt(saved("boost", "blend", "2")));
+                o.renderDistance().set(Integer.parseInt(saved("boost", "render", "12")));
+                o.simulationDistance().set(Integer.parseInt(saved("boost", "simulation", "12")));
             } catch (RuntimeException e) {
                 System.out.println("[Aqualis Client] couldn't restore some settings: " + e);
             }
             o.save();
-            try { Files.deleteIfExists(f); } catch (java.io.IOException ignored) { }
-            System.out.println("[Aqualis Client] FPS boost off, settings restored");
+            drop("boost");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    static void fullbright() {
+        Options o = options();
+        boolean on = AqualisConfig.on("fullbright");
+        if (on) {
+            if (!saved("gamma")) save("gamma", "value", String.valueOf(Math.min(1.0, o.gamma().get())));
+            // above the slider's range on purpose; set() would refuse it
+            ((OptionInstanceAccessor<Double>) (Object) o.gamma()).aqualis$setValue(16.0);
+        } else if (saved("gamma")) {
+            double v;
+            try { v = Double.parseDouble(saved("gamma", "value", "0.5")); } catch (NumberFormatException e) { v = 0.5; }
+            ((OptionInstanceAccessor<Double>) (Object) o.gamma()).aqualis$setValue(Math.max(0.0, Math.min(1.0, v)));
+            drop("gamma");
+        }
+    }
+
+    static void tilt() {
+        Options o = options();
+        boolean on = AqualisConfig.on("no_hurt_cam");
+        if (on) {
+            if (!saved("tilt")) save("tilt", "value", String.valueOf(o.damageTiltStrength().get()));
+            if (o.damageTiltStrength().get() != 0.0) { o.damageTiltStrength().set(0.0); o.save(); }
+        } else if (saved("tilt")) {
+            try { o.damageTiltStrength().set(Double.parseDouble(saved("tilt", "value", "1.0"))); } catch (RuntimeException ignored) { }
+            o.save();
+            drop("tilt");
+        }
+    }
+
+    static void fpsCap() {
+        Options o = options();
+        boolean on = AqualisConfig.on("fps_cap");
+        if (on) {
+            if (!saved("fps")) save("fps", "value", String.valueOf(o.framerateLimit().get()));
+            int want = Math.max(10, Math.min(260, AqualisConfig.num("fps_cap_value", 60)));
+            if (o.framerateLimit().get() != want) { o.framerateLimit().set(want); o.save(); }
+        } else if (saved("fps")) {
+            try { o.framerateLimit().set(Integer.parseInt(saved("fps", "value", "120"))); } catch (RuntimeException ignored) { }
+            o.save();
+            drop("fps");
+        }
+    }
+
+    static void particles() {
+        Options o = options();
+        boolean on = AqualisConfig.on("particle_limit");
+        if (on) {
+            if (!saved("particles")) save("particles", "value", o.particles().get().name());
+            ParticleStatus want = "minimal".equals(AqualisConfig.str("particle_level", "less")) ? ParticleStatus.MINIMAL : ParticleStatus.DECREASED;
+            if (o.particles().get() != want) { o.particles().set(want); o.save(); }
+        } else if (saved("particles")) {
+            try { o.particles().set(ParticleStatus.valueOf(saved("particles", "value", "ALL"))); } catch (RuntimeException ignored) { }
+            o.save();
+            drop("particles");
         }
     }
 }

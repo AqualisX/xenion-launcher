@@ -1,0 +1,510 @@
+package com.xenoorigin.xenion.engine
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.xenoorigin.xenion.ui.Glyph
+import com.xenoorigin.xenion.ui.GlyphIcon
+import com.xenoorigin.xenion.ui.Type
+import com.xenoorigin.xenion.ui.XSlider
+import com.xenoorigin.xenion.ui.XSwitch
+import com.xenoorigin.xenion.ui.XenionMark
+import com.xenoorigin.xenion.ui.Xc
+import com.xenoorigin.xenion.ui.pixel.ButtonSize
+import com.xenoorigin.xenion.ui.pixel.ButtonVariant
+import com.xenoorigin.xenion.ui.pixel.Surf
+import com.xenoorigin.xenion.ui.pixel.XenionButton
+import com.xenoorigin.xenion.ui.pressable
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+private val Sheet = Surf.Panel
+private val CardBg = Surf.Card
+private val Warn = Color(0xFFFFB26B)
+private const val ALL = "All"
+
+// ================================================================== Client menu
+
+/** Aqualis Client menu: every in-game mod as a card. Tap a card to switch it, the gear for its settings. */
+@Composable
+internal fun ClientMenu(state: PanelState) {
+    var group by remember { mutableStateOf(ALL) }
+    var query by remember { mutableStateOf("") }
+    val q = query.trim().lowercase()
+    val shown = ClientTools.TOOLS.filter { t ->
+        (group == ALL || t.group.title == group) &&
+            (q.isEmpty() || t.title.lowercase().contains(q) || t.help.lowercase().contains(q) || t.group.title.lowercase().contains(q))
+    }
+    val onCount = ClientTools.TOOLS.count { state.isOn(it.key) }
+
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).pressable { state.menuOpen = false },
+        contentAlignment = Alignment.Center,
+    ) {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 14.dp).widthIn(max = 820.dp).fillMaxWidth().fillMaxSize()
+                .clip(shape).background(Sheet.copy(alpha = 0.96f)).border(1.dp, Surf.Border, shape)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // header
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                XenionMark(34.dp)
+                Column {
+                    BasicText("Aqualis Client", style = Type.Title.copy(fontSize = 19.sp))
+                    BasicText("$onCount of ${ClientTools.TOOLS.size} on", style = Type.Small)
+                }
+                Spacer(Modifier.weight(1f))
+                SearchBox(query, { query = it.take(40) }, Modifier.widthIn(max = 260.dp).weight(1f, fill = false))
+                XenionButton("Edit HUD", size = ButtonSize.SM, enableParticles = false, enabled = state.clientOn) {
+                    state.menuOpen = false; state.hudEdit = true
+                }
+                RoundIcon(Glyph.CLOSE, "Close") { state.menuOpen = false }
+            }
+            if (!state.clientOn) {
+                BasicText(
+                    "Aqualis Client is off for this game. Turn it on in the launcher's Mods tab, then restart the game. You can still pick tools now.",
+                    style = Type.Small.copy(color = Warn),
+                )
+            }
+            // groups
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOf(ALL) + ClientTools.Group.entries.map { it.title }).forEach { g ->
+                    val n = if (g == ALL) ClientTools.TOOLS.size else ClientTools.TOOLS.count { it.group.title == g }
+                    Pill("$g  $n", g == group) { group = g }
+                }
+            }
+            // cards
+            if (shown.isEmpty()) {
+                BasicText("Nothing matches \"${query.trim()}\".", style = Type.Body.copy(color = Xc.Muted), modifier = Modifier.padding(8.dp))
+            }
+            LazyVerticalGrid(
+                GridCells.Adaptive(168.dp),
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (group == ALL && q.isEmpty()) {
+                    ClientTools.Group.entries.forEach { g ->
+                        item(key = "h-${g.name}", span = { GridItemSpan(maxLineSpan) }) {
+                            BasicText(g.title.uppercase(), style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent), modifier = Modifier.padding(top = 4.dp))
+                        }
+                        items(shown.filter { it.group == g }, key = { it.key }) { t -> ToolCard(state, t) }
+                    }
+                } else {
+                    items(shown, key = { it.key }) { t -> ToolCard(state, t) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolCard(state: PanelState, t: ClientTools.Tool) {
+    val on = state.isOn(t.key)
+    val shape = RoundedCornerShape(14.dp)
+    val hasSettings = t.settings.isNotEmpty() || t.onHud || t.note != null
+    Column(
+        Modifier.fillMaxWidth().height(128.dp).clip(shape)
+            .background(if (on) Xc.Accent.copy(alpha = 0.16f) else CardBg)
+            .border(1.dp, if (on) Xc.Accent.copy(alpha = 0.7f) else Surf.Border, shape)
+            .semantics { stateDescription = if (on) "On" else "Off" }
+            .pressable { state.setValue(t.key, if (on) "0" else "1") }
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Xc.Accent else Color.White.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center,
+            ) { ToolIcon(t.key, if (on) Xc.Ground else Xc.Text, Modifier.size(20.dp)) }
+            Spacer(Modifier.weight(1f))
+            if (hasSettings) RoundIcon(Glyph.SETTINGS, "${t.title} settings", 30) { state.settingsFor = t.key }
+            Spacer(Modifier.size(4.dp))
+            XSwitch(on) { state.setValue(t.key, if (it) "1" else "0") }
+        }
+        BasicText(t.title, style = Type.Body.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(
+            if (t.note != null && on) t.note else t.help,
+            style = Type.Small.copy(color = if (t.note != null && on) Warn else Xc.Muted, lineHeight = 15.sp),
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SearchBox(value: String, onChange: (String) -> Unit, modifier: Modifier) {
+    Row(
+        modifier.height(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.25f))
+            .border(1.dp, Surf.Border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        GlyphIcon(Glyph.SEARCH, Xc.Muted, Modifier.size(16.dp))
+        BasicTextField(
+            value, onChange, singleLine = true,
+            textStyle = Type.Body.copy(fontSize = 14.sp),
+            cursorBrush = SolidColor(Xc.Accent),
+            modifier = Modifier.weight(1f).semantics { contentDescription = "Search mods" },
+            decorationBox = { inner ->
+                if (value.isEmpty()) BasicText("Search", style = Type.Body.copy(fontSize = 14.sp, color = Xc.Muted))
+                inner()
+            },
+        )
+        if (value.isNotEmpty()) Box(
+            Modifier.size(28.dp).clip(CircleShape).pressable { onChange("") }.semantics { contentDescription = "Clear search" },
+            contentAlignment = Alignment.Center,
+        ) { GlyphIcon(Glyph.CLOSE, Xc.Muted, Modifier.size(12.dp)) }
+    }
+}
+
+@Composable
+private fun RoundIcon(glyph: Glyph, label: String, sizeDp: Int = 40, onClick: () -> Unit) {
+    Box(
+        Modifier.size(sizeDp.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))
+            .semantics { contentDescription = label }.pressable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(glyph, Xc.Text, Modifier.size((sizeDp * 0.45f).dp)) }
+}
+
+@Composable
+private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp))
+            .background(if (on) Xc.Accent else Color.White.copy(alpha = 0.08f))
+            .semantics { stateDescription = if (on) "Selected" else "Not selected" }
+            .pressable(onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { BasicText(label, style = Type.Label.copy(fontSize = 13.sp, color = if (on) Xc.Ground else Xc.Text)) }
+}
+
+// ================================================================== settings sheet
+
+/** One mod's settings: its choices, notes, and for HUD tools the shared HUD look and the editor. */
+@Composable
+internal fun ToolSettings(state: PanelState, key: String) {
+    val t = ClientTools.tool(key) ?: run { state.settingsFor = null; return }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pressable { state.settingsFor = null },
+        contentAlignment = Alignment.Center,
+    ) {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().clip(shape).background(Sheet).border(1.dp, Surf.Border, shape)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                .verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Xc.Accent), contentAlignment = Alignment.Center) {
+                    ToolIcon(t.key, Xc.Ground, Modifier.size(24.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    BasicText(t.title, style = Type.Title.copy(fontSize = 18.sp))
+                    BasicText(t.group.title, style = Type.Small)
+                }
+                XSwitch(state.isOn(t.key)) { state.setValue(t.key, if (it) "1" else "0") }
+            }
+            BasicText(t.help, style = Type.Body.copy(color = Xc.Muted))
+            t.note?.let { BasicText(it, style = Type.Small.copy(color = Warn)) }
+            t.settings.forEach { s -> ChoiceRow(state, s) }
+            if (t.onHud) {
+                BasicText("These apply to every HUD tool.", style = Type.Small)
+                ClientTools.HUD_SETTINGS.forEach { s -> ChoiceRow(state, s) }
+                XenionButton("Move & resize on screen", Modifier.fillMaxWidth(), size = ButtonSize.SM, enableParticles = false, enabled = state.clientOn) {
+                    state.settingsFor = null; state.menuOpen = false; state.hudEdit = true
+                }
+            }
+            XenionButton("Done", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { state.settingsFor = null }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceRow(state: PanelState, s: ClientTools.Setting) {
+    val current = state.values[s.key] ?: s.default
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicText(s.title, style = Type.Label)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            s.choices.forEach { c -> Pill(c.label, c.value == current) { state.setValue(s.key, c.value) } }
+        }
+    }
+}
+
+// ================================================================== HUD editor
+
+/**
+ * Move and resize HUD tools right on the game screen. The mod reports where it draws each tool
+ * (see [FpsListener.hudBoxes]); dragging a box sends its new place live and saves it when you let go.
+ * Pinch anywhere (or use the slider) to resize the selected tool.
+ */
+@Composable
+internal fun HudEditor(state: PanelState) {
+    var boxes by remember { mutableStateOf<List<ClientTools.Box>>(emptyList()) }
+    var waited by remember { mutableStateOf(0) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    /** key -> (x, y, scale) the player set in this session */
+    val moved = remember { mutableStateMapOf<String, Triple<Float, Float, Float>>() }
+
+    DisposableEffect(Unit) {
+        state.edit(true)
+        onDispose { state.edit(false) }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            FpsListener.hudBoxes()?.let { boxes = it }
+            waited++
+            // the mod only reports while in edit mode; ask again now and then in case a packet was lost
+            if (waited % 20 == 0) state.edit(true)
+            delay(100)
+        }
+    }
+
+    fun placeOf(b: ClientTools.Box) = moved[b.key] ?: Triple(b.x, b.y, b.scale)
+    fun sizeOf(b: ClientTools.Box, s: Float) = Pair(b.w / b.scale * s, b.h / b.scale * s)
+    fun push(key: String, save: Boolean) {
+        val (x, y, s) = moved[key] ?: return
+        state.setPlace(key, ClientTools.place(x, y, s), save)
+    }
+    fun rescale(key: String, newScale: Float, save: Boolean) {
+        val b = boxes.firstOrNull { it.key == key } ?: return
+        val (x, y, _) = placeOf(b)
+        val s = newScale.coerceIn(0.5f, 3f)
+        val (w, h) = sizeOf(b, s)
+        moved[key] = Triple(x.coerceIn(0f, (1f - w).coerceAtLeast(0f)), y.coerceIn(0f, (1f - h).coerceAtLeast(0f)), s)
+        push(key, save)
+    }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f))
+            // pinch anywhere resizes the selected tool; also keeps touches away from the game
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var pinched = false
+                    do {
+                        val e = awaitPointerEvent()
+                        val key = selected
+                        if (e.changes.size >= 2 && key != null) {
+                            val z = e.calculateZoom()
+                            val b = boxes.firstOrNull { it.key == key }
+                            if (b != null && z != 1f) { pinched = true; rescale(key, placeOf(b).third * z, false) }
+                            e.changes.forEach { it.consume() }
+                        }
+                    } while (e.changes.any { it.pressed })
+                    if (pinched) selected?.let { push(it, true) }
+                }
+            },
+    ) {
+        val d = LocalDensity.current
+        val wPx = with(d) { maxWidth.toPx() }
+        val hPx = with(d) { maxHeight.toPx() }
+
+        boxes.forEach { b ->
+            val (x, y, s) = placeOf(b)
+            val (w, h) = sizeOf(b, s)
+            val sel = selected == b.key
+            val title = ClientTools.tool(b.key)?.title ?: b.key
+            Box(
+                Modifier.offset { IntOffset((x * wPx).roundToInt(), (y * hPx).roundToInt()) }
+                    .size(with(d) { (w * wPx).toDp() }.coerceAtLeast(24.dp), with(d) { (h * hPx).toDp() }.coerceAtLeast(16.dp))
+                    .border(if (sel) 2.dp else 1.dp, if (sel) Xc.Accent else Color.White.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
+                    .background(if (sel) Xc.Accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f))
+                    .semantics { contentDescription = "$title. Drag to move." }
+                    .pointerInput(b.key) {
+                        detectDragGestures(
+                            onDragStart = { selected = b.key },
+                            onDragEnd = { push(b.key, true) },
+                        ) { change, drag ->
+                            change.consume()
+                            val cur = boxes.firstOrNull { it.key == b.key } ?: return@detectDragGestures
+                            val (cx, cy, cs) = placeOf(cur)
+                            val (cw, ch) = sizeOf(cur, cs)
+                            moved[b.key] = Triple(
+                                (cx + drag.x / wPx).coerceIn(0f, (1f - cw).coerceAtLeast(0f)),
+                                (cy + drag.y / hPx).coerceIn(0f, (1f - ch).coerceAtLeast(0f)),
+                                cs,
+                            )
+                            push(b.key, false)
+                        }
+                    }
+                    .pointerInput(b.key + "tap") {
+                        awaitEachGesture { awaitFirstDown(requireUnconsumed = false); selected = b.key }
+                    },
+            )
+        }
+
+        // toolbar
+        val sel = selected?.let { k -> boxes.firstOrNull { it.key == k } }
+        Column(
+            Modifier.align(if ((sel?.let { placeOf(it).second } ?: 1f) < 0.5f) Alignment.BottomCenter else Alignment.TopCenter)
+                .padding(10.dp).widthIn(max = 560.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp)).background(Sheet.copy(alpha = 0.94f)).border(1.dp, Surf.Border, RoundedCornerShape(16.dp))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    BasicText("Edit HUD", style = Type.Label)
+                    BasicText(
+                        when {
+                            boxes.isNotEmpty() -> "Drag a tool to move it. Pinch or use the slider to resize."
+                            waited < 25 -> "Waiting for the game…"
+                            else -> "Nothing to place. Join a world and turn on a HUD tool in the Client menu."
+                        },
+                        style = Type.Small,
+                    )
+                }
+                XenionButton("Reset", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) {
+                    moved.clear(); selected = null; state.resetPlaces()
+                }
+                XenionButton("Done", size = ButtonSize.SM, enableParticles = false) { state.hudEdit = false }
+            }
+            if (sel != null) {
+                val s = placeOf(sel).third
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BasicText(ClientTools.tool(sel.key)?.title ?: sel.key, style = Type.Body, modifier = Modifier.widthIn(min = 90.dp))
+                    Box(Modifier.weight(1f)) {
+                        XSlider((s * 100).roundToInt(), 50, 300, 10, "%") { rescale(sel.key, it / 100f, true) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ================================================================== icons
+
+/** Line icon for each mod, drawn on the same 24-unit grid as the app's other icons. */
+@Composable
+internal fun ToolIcon(key: String, color: Color, modifier: Modifier) {
+    Canvas(modifier) { drawTool(key, color) }
+}
+
+private fun DrawScope.drawTool(key: String, c: Color) {
+    val u = size.minDimension / 24f
+    val ox = (size.width - 24f * u) / 2; val oy = (size.height - 24f * u) / 2
+    val st = Stroke(width = 2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    fun p(x: Float, y: Float) = Offset(ox + x * u, oy + y * u)
+    fun line(vararg pts: Float) = drawPath(androidx.compose.ui.graphics.Path().apply {
+        moveTo(ox + pts[0] * u, oy + pts[1] * u)
+        var i = 2
+        while (i < pts.size) { lineTo(ox + pts[i] * u, oy + pts[i + 1] * u); i += 2 }
+    }, c, style = st)
+    fun shape(vararg pts: Float) = drawPath(androidx.compose.ui.graphics.Path().apply {
+        moveTo(ox + pts[0] * u, oy + pts[1] * u)
+        var i = 2
+        while (i < pts.size) { lineTo(ox + pts[i] * u, oy + pts[i + 1] * u); i += 2 }
+        close()
+    }, c, style = st)
+    fun ring(x: Float, y: Float, r: Float) = drawCircle(c, r * u, p(x, y), style = st)
+    fun dot(x: Float, y: Float, r: Float = 1.3f) = drawCircle(c, r * u, p(x, y))
+    fun rect(x: Float, y: Float, w: Float, h: Float) = drawRoundRect(c, p(x, y), Size(w * u, h * u), androidx.compose.ui.geometry.CornerRadius(1.5f * u), style = st)
+    fun arc(x: Float, y: Float, w: Float, h: Float, start: Float, sweep: Float) =
+        drawArc(c, start, sweep, false, p(x, y), Size(w * u, h * u), style = st)
+
+    when (key) {
+        "fps", "fps_cap" -> {
+            arc(3f, 5f, 18f, 18f, 180f, 180f); line(12f, 14f, 16.5f, 8.5f); dot(12f, 14f, 1.6f)
+            if (key == "fps_cap") line(6f, 19.5f, 18f, 19.5f)
+        }
+        "ping" -> { line(5f, 19f, 5f, 16f); line(10f, 19f, 10f, 12f); line(15f, 19f, 15f, 8f); line(20f, 19f, 20f, 4.5f) }
+        "cps" -> { rect(6.5f, 3.5f, 11f, 17f); line(12f, 3.5f, 12f, 10f); line(6.5f, 10f, 17.5f, 10f) }
+        "keystrokes" -> { rect(9f, 3.5f, 6f, 6f); rect(2.5f, 12f, 6f, 6f); rect(9f, 12f, 6f, 6f); rect(15.5f, 12f, 6f, 6f) }
+        "coords" -> { ring(12f, 10f, 3f); line(12f, 21f, 6.5f, 14f); line(12f, 21f, 17.5f, 14f); arc(5f, 3f, 14f, 14f, 140f, 260f) }
+        "direction" -> { ring(12f, 12f, 9f); shape(12f, 6f, 14.5f, 12f, 12f, 18f, 9.5f, 12f); dot(12f, 12f, 1f) }
+        "armor" -> shape(7f, 3.5f, 10f, 5f, 14f, 5f, 17f, 3.5f, 21f, 6f, 19f, 10f, 17f, 9.5f, 17f, 20.5f, 7f, 20.5f, 7f, 9.5f, 5f, 10f, 3f, 6f)
+        "potions" -> { line(10f, 3.5f, 14f, 3.5f); line(10.5f, 3.5f, 10.5f, 9f); line(13.5f, 3.5f, 13.5f, 9f); arc(5f, 8f, 14f, 13f, -60f, 300f); line(6f, 15f, 18f, 15f) }
+        "clock" -> { ring(12f, 12f, 9f); line(12f, 7f, 12f, 12f, 15.5f, 14f) }
+        "biome" -> { shape(12f, 3f, 19f, 15f, 5f, 15f); line(12f, 15f, 12f, 21f) }
+        "speed" -> { line(3f, 8f, 14f, 8f); line(6f, 12f, 19f, 12f); line(3f, 16f, 14f, 16f); line(16f, 5f, 21f, 12f, 16f, 19f) }
+        "day" -> {
+            ring(12f, 12f, 4f)
+            for (k in 0 until 8) {
+                val a = Math.toRadians(k * 45.0); val cs = Math.cos(a).toFloat(); val sn = Math.sin(a).toFloat()
+                line(12f + cs * 7f, 12f + sn * 7f, 12f + cs * 9.5f, 12f + sn * 9.5f)
+            }
+        }
+        "session" -> { line(6f, 3.5f, 18f, 3.5f); line(6f, 20.5f, 18f, 20.5f); line(7.5f, 3.5f, 7.5f, 7f, 16.5f, 17f, 16.5f, 20.5f); line(16.5f, 3.5f, 16.5f, 7f, 7.5f, 17f, 7.5f, 20.5f) }
+        "items" -> { line(4f, 20f, 18f, 6f); line(13f, 5f, 19f, 5f, 19f, 11f); line(4f, 16f, 4f, 20f, 8f, 20f) }
+        "fullbright" -> { arc(6f, 3f, 12f, 12f, 150f, 240f); line(7f, 12.5f, 9f, 16f, 15f, 16f, 17f, 12.5f); line(9.5f, 19f, 14.5f, 19f); line(10.5f, 21.5f, 13.5f, 21.5f) }
+        "crosshair" -> { ring(12f, 12f, 6.5f); line(12f, 2.5f, 12f, 8f); line(12f, 16f, 12f, 21.5f); line(2.5f, 12f, 8f, 12f); line(16f, 12f, 21.5f, 12f) }
+        "outline" -> { shape(12f, 3f, 20f, 7.5f, 12f, 12f, 4f, 7.5f); line(4f, 7.5f, 4f, 16.5f, 12f, 21f, 20f, 16.5f, 20f, 7.5f); line(12f, 12f, 12f, 21f) }
+        "low_fire" -> { shape(12f, 3f, 16f, 9f, 18f, 14f, 15.5f, 19.5f, 12f, 21f, 8.5f, 19.5f, 6f, 14f, 8.5f, 10f, 10.5f, 12.5f); }
+        "no_hurt_cam" -> shape(12f, 20f, 4f, 12f, 3.5f, 8f, 6f, 5f, 9.5f, 5f, 12f, 8f, 14.5f, 5f, 18f, 5f, 20.5f, 8f, 20f, 12f)
+        "time_changer" -> arc(4f, 4f, 16f, 16f, 60f, 260f).also { line(16f, 4.8f, 13f, 9f, 13.5f, 14f, 19.2f, 16.5f) }
+        "clear_weather" -> { arc(3f, 9f, 9f, 9f, 90f, 180f); arc(7f, 5f, 11f, 11f, 180f, 180f); arc(13f, 9f, 8f, 9f, -90f, 180f); line(7.5f, 18f, 17.5f, 18f) }
+        "zoom" -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20f, 20f); line(10.5f, 7.5f, 10.5f, 13.5f); line(7.5f, 10.5f, 13.5f, 10.5f) }
+        "freelook" -> { arc(2.5f, 5f, 19f, 14f, 200f, 140f); arc(2.5f, 5f, 19f, 14f, 20f, 140f); ring(12f, 12f, 3f) }
+        "toggle_sprint" -> { line(5f, 6f, 11f, 12f, 5f, 18f); line(12f, 6f, 18f, 12f, 12f, 18f) }
+        "chat_time" -> { shape(4f, 5f, 20f, 5f, 20f, 16f, 11f, 16f, 7f, 20f, 7f, 16f, 4f, 16f); line(8f, 9f, 16f, 9f); line(8f, 12.5f, 13f, 12.5f) }
+        "hide_scoreboard" -> { line(9f, 6f, 20f, 6f); line(9f, 12f, 20f, 12f); line(9f, 18f, 20f, 18f); dot(5f, 6f); dot(5f, 12f); dot(5f, 18f); line(3f, 21f, 21f, 3f) }
+        "own_name" -> { shape(3f, 7f, 15f, 7f, 21f, 12f, 15f, 17f, 3f, 17f); dot(7f, 12f) }
+        "boost" -> shape(13.5f, 2.5f, 5f, 13.5f, 11f, 13.5f, 10f, 21.5f, 19f, 10f, 13f, 10f)
+        "dynamic_fps" -> { rect(3f, 7f, 16f, 10f); line(21f, 10.5f, 21f, 13.5f); line(6.5f, 10f, 6.5f, 14f); line(10f, 10f, 10f, 14f) }
+        "particle_limit" -> { dot(6f, 7f, 1.6f); dot(15f, 5f, 1.2f); dot(18f, 12f, 1.6f); dot(9f, 14f, 1.2f); dot(14f, 18.5f, 1.6f); dot(5f, 19f, 1.1f) }
+        else -> ring(12f, 12f, 8f)
+    }
+}

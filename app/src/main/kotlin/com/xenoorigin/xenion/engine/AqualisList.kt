@@ -26,8 +26,8 @@ object AqualisList {
 
     fun validName(name: String) = NAME.matches(name)
 
-    /** The cape others may see: built-in designs only, never "custom" (your own picture). */
-    fun sharedCape(style: String?): String? = style?.takeIf { it in PRESETS }
+    /** The cape others may see: the Aqualis cape only (older designs count as it), never "custom" (your own picture). */
+    fun sharedCape(style: String?): String? = style?.takeIf { it in PRESETS }?.let { "mark" }
 
     // ---- this install's secret and the name it registered (app-private files) ----
 

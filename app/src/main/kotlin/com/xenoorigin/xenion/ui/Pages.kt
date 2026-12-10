@@ -70,7 +70,7 @@ fun SettingsPage(vm: LauncherViewModel) {
         Chips(TAB_NAMES.values.toList(), TAB_NAMES.getValue(tab), { n -> tab = TAB_NAMES.entries.first { it.value == n }.key },
             Modifier.horizontalScroll(rememberScrollState()))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider(); DiscordRow(); Divider(); LyricsAccessRow(); Divider()
+            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider(); DiscordRow(); Divider(); LyricsAccessRow(); Divider(); MusicFolderRow(); Divider(); BatteryRow(); Divider()
                 GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once."); Divider()
                 GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news."); Divider() }
             Setting.all.filter { it.tab == tab }.forEach { s ->
@@ -131,6 +131,57 @@ private fun TermsRow(vm: LauncherViewModel) {
         }
         com.xenoorigin.xenion.ui.pixel.XenionButton("Open", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
             vm.settings.set(Setting.AcceptedTerms, 0)
+        }
+    }
+}
+
+/** Music while you play: a folder of songs the game plays itself (see engine/GameMusic). */
+@Composable
+private fun MusicFolderRow() {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("xenion", 0) }
+    var tree by remember { mutableStateOf(prefs.getString(com.xenoorigin.xenion.engine.GameMusic.PREF, null)) }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) runCatching {
+            ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            tree?.let { old -> if (old != uri.toString()) runCatching { ctx.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(old), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+            prefs.edit().putString(com.xenoorigin.xenion.engine.GameMusic.PREF, uri.toString()).apply()
+            tree = uri.toString()
+        }
+    }
+    val name = tree?.let { android.net.Uri.parse(it).lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/') }
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            BasicText("Music while you play", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText(
+                if (name != null) "Folder: $name. A music button shows in game; songs play inside the game, so Android doesn't stop them."
+                else "Pick a folder of songs on your phone. They play inside the game, so they don't stop when memory runs low like another music app can.",
+                style = Type.Small, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (tree != null) com.xenoorigin.xenion.ui.pixel.XenionButton("Remove", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
+            runCatching { ctx.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(tree), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            prefs.edit().remove(com.xenoorigin.xenion.engine.GameMusic.PREF).apply()
+            tree = null
+        }
+        com.xenoorigin.xenion.ui.pixel.XenionButton(if (tree != null) "Change" else "Pick folder", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
+            runCatching { pick.launch(null) }
+        }
+    }
+}
+
+/** If another music app stops while you play: Android's battery settings, to let it run freely. */
+@Composable
+private fun BatteryRow() {
+    val ctx = LocalContext.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            BasicText("Keep other music apps playing", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText("If songs from another app stop while you play, set that app (and Aqualis) to not be battery optimised here. Low memory mode in Java helps too.", style = Type.Small, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        com.xenoorigin.xenion.ui.pixel.XenionButton("Open", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
+            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                .recoverCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) }
         }
     }
 }
@@ -279,7 +330,7 @@ private fun CapePicker(vm: LauncherViewModel) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.preview(vm.gameDir)?.asImageBitmap() }
     }
     val on = values["cape"] == "1"
-    val style = values["cape_style"] ?: "tide"
+    val style = CapeArt.style(values["cape_style"])
     fun choose(id: String?) {
         scope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -297,13 +348,13 @@ private fun CapePicker(vm: LauncherViewModel) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         BasicText("Aqualis cape", style = Type.Body.copy(fontSize = 15.sp))
-        BasicText("Moves as you run and jump. With the Aqualis player list on, other Aqualis players see the Aqualis designs; your own picture stays on this phone.", style = Type.Small)
+        BasicText("Hangs and moves like real cloth. With the Aqualis player list on, other Aqualis players see the Aqualis cape; your own picture stays on this phone.", style = Type.Small)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item("off") { CapeTile("Off", !on, { choose(null) }) { BasicText("—", style = Type.Body.copy(color = Xc.Muted)) } }
             items(CapeArt.PRESETS, key = { it.id }) { p ->
                 CapeTile(p.name, on && style == p.id, { choose(p.id) }) {
                     androidx.compose.foundation.Image(androidx.compose.ui.graphics.ImageBitmap.imageResource(p.art), null, Modifier.fillMaxSize(),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
                 }
             }
             item("custom") {
@@ -311,7 +362,7 @@ private fun CapePicker(vm: LauncherViewModel) {
                     if (own != null && !(on && style == "custom")) choose("custom")
                     else pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }) {
-                    own?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.None) }
+                    own?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) }
                         ?: GlyphIcon(Glyph.PLUS, Xc.Text, Modifier.size(16.dp))
                 }
             }

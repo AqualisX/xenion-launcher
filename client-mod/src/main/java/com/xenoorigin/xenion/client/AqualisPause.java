@@ -50,31 +50,22 @@ public final class AqualisPause {
     /** Draws the panel behind the buttons, the logo and the name. Called before the buttons draw. */
     public static void render(GuiGraphics g, Font font, int width, int height, int buttonsTop) {
         int pw = panelWidth(width);
-        g.fillGradient(0, 0, pw, height, 0xE6081428, 0xE60B1F45);
-        g.fill(pw, 0, pw + 1, height, 0x5536C6FF);
-        // soft glow along the edge, breathing slowly
-        double t = (System.currentTimeMillis() % 4000L) / 4000.0;
-        int glow = (int) (0x18 + 0x18 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2)));
-        g.fillGradient(pw + 1, 0, pw + 9, height, (glow << 24) | 0x36C6FF, 0x0036C6FF);
+        g.fill(0, 0, pw, height, 0xF00B0B0D);
+        g.fill(pw, 0, pw + 1, height, 0x1FFFFFFF);
 
-        int cx = pw / 2;
+        int x = 14;
         int head = header(height);
         if (head >= 52) {
-            int lw = head >= 74 ? 64 : 44, lh = lw * LOGO_H / LOGO_W;
-            int bob = (int) Math.round(Math.sin(t * Math.PI * 2) * 1.5);
-            int top = Math.max(6, buttonsTop - head) + bob;
-            g.blit(RenderPipelines.GUI_TEXTURED, LOGO, cx - lw / 2, top, 0f, 0f, lw, lh, LOGO_W, LOGO_H, LOGO_W, LOGO_H);
-            Component name = Component.literal("AQUALIS").withStyle(ChatFormatting.BOLD);
-            g.drawCenteredString(font, name, cx, top + lh + 4, 0xFFFFFFFF);
+            int lw = 22, lh = lw * LOGO_H / LOGO_W;
+            int top = Math.max(8, buttonsTop - 30);
+            g.blit(RenderPipelines.GUI_TEXTURED, LOGO, x, top, 0f, 0f, lw, lh, LOGO_W, LOGO_H, LOGO_W, LOGO_H);
+            g.drawString(font, Component.literal("Aqualis").withStyle(ChatFormatting.BOLD), x + lw + 6, top + (lh - 8) / 2 + 1, 0xFFF2F3F5, false);
         } else {
-            Component name = Component.literal("AQUALIS").withStyle(ChatFormatting.BOLD);
-            g.drawCenteredString(font, name, cx, Math.max(4, buttonsTop - 14), 0xFFFFFFFF);
+            g.drawString(font, Component.literal("Aqualis").withStyle(ChatFormatting.BOLD), x, Math.max(4, buttonsTop - 14), 0xFFF2F3F5, false);
         }
-        // accent underline
-        g.fill(cx - 14, buttonsTop - 5, cx + 14, buttonsTop - 4, ACCENT);
         String v = version();
         if (height >= 220) {
-            g.drawString(font, "Aqualis Client" + (v.isEmpty() ? "" : " " + v), 8, height - 12, 0x99B8C7E0, false);
+            g.drawString(font, "Aqualis Client" + (v.isEmpty() ? "" : " " + v), x, height - 14, 0xFF6B6E75, false);
         }
     }
 }

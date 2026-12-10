@@ -115,7 +115,7 @@ internal fun WaypointSheet(state: PanelState) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Xc.Accent, Color(0xFF2E7BFF)))), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(38.dp).clip(CircleShape).background(androidx.compose.ui.graphics.SolidColor(Xc.Accent)), contentAlignment = Alignment.Center) {
                     ToolIcon("waypoints", Xc.Ground, Modifier.size(22.dp))
                 }
                 Column(Modifier.weight(1f)) {

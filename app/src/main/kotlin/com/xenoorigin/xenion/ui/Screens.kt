@@ -79,7 +79,7 @@ fun XenionApp(vm: LauncherViewModel) {
     vm.settingsRev.let { }
     val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
     Xc.blurDp = vm.settings.int(Setting.BlurStrength)
-    Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.OCEAN
+    Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.GRAPHITE
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
     com.xenoorigin.xenion.ui.pixel.PixelFx.sfx = vm.settings.bool(Setting.ButtonSounds)
     com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)
@@ -96,10 +96,7 @@ fun XenionApp(vm: LauncherViewModel) {
     ) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
         // ชั้นหลัง: แสงสีนุ่มๆ ที่ลอยช้าๆ ให้กระจกด้านหน้ามีอะไรให้เบลอ (+ โลก ASCII ถ้าเปิดไว้)
-        Box(Modifier.fillMaxSize().haze(haze)) {
-            GlowField(Xc.theme.glow, still = reduced, modifier = Modifier.fillMaxSize())
-            if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
-        }
+        Box(Modifier.fillMaxSize().haze(haze))
         AnimatedContent(
             modifier = Modifier.fillMaxSize().padding(start = RailW + 14.dp),
             targetState = vm.tab,
@@ -114,7 +111,6 @@ fun XenionApp(vm: LauncherViewModel) {
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
                 Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }
-                Tab.STORE -> Page(haze, "store") { StorePage(vm) }
                 Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
             }
         }
@@ -135,22 +131,21 @@ private val RailW = 148.dp
 @Composable
 private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
     Column(
-        Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp).width(RailW).fillMaxHeight()
-            .glass(haze, 12.dp).padding(8.dp),
+        Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp).width(RailW).fillMaxHeight()
+            .glass(haze, 10.dp).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            XenionMark(28.dp)
-            BasicText("Aqualis", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = (-0.2).sp))
+            XenionMark(22.dp)
+            BasicText("Aqualis", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, letterSpacing = (-0.2).sp))
         }
         RailItem(Glyph.PLAY, "Home", vm.tab == Tab.HOME) { vm.tab = Tab.HOME }
         RailItem(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
         RailItem(Glyph.MODS, "Mods", vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
         RailItem(Glyph.ACCOUNTS, "Accounts", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
-        RailItem(Glyph.STORE, "Store", vm.tab == Tab.STORE) { vm.tab = Tab.STORE }
         RailItem(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
     }
 }
@@ -158,14 +153,13 @@ private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
 @Composable
 private fun RailItem(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = label }.then(if (selected) Modifier.glassChip(10.dp, selected = true) else Modifier.clip(RoundedCornerShape(10.dp)))
+        Modifier.fillMaxWidth().height(42.dp).semantics { contentDescription = label }.clip(RoundedCornerShape(8.dp))
+            .background(if (selected) Color.White.copy(alpha = 0.08f) else Color.Transparent)
             .pressable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (selected) com.xenoorigin.xenion.ui.pixel.MaterialTile(com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, Modifier.size(28.dp)) {
-            GlyphIcon(glyph, Color.White, Modifier.size(16.dp))
-        } else Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { GlyphIcon(glyph, Xc.Muted, Modifier.size(17.dp)) }
-        BasicText(label, style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1, softWrap = false)
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { GlyphIcon(glyph, if (selected) Xc.Text else Xc.Muted, Modifier.size(17.dp)) }
+        BasicText(label, style = Type.Body.copy(fontSize = 14.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1, softWrap = false)
     }
 }
 
@@ -174,7 +168,7 @@ private fun RailItem(glyph: Glyph, label: String, selected: Boolean, onClick: ()
 private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(end = 14.dp, top = 12.dp, bottom = 12.dp)) {
         Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 22.sp))
+            BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 20.sp))
             content()
         }
     }

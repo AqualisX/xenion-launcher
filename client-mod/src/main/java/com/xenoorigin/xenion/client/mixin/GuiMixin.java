@@ -25,6 +25,7 @@ public abstract class GuiMixin {
         com.xenoorigin.xenion.client.KillFx.tick();
         com.xenoorigin.xenion.client.Waypoints.render(graphics);
         Hud.render(graphics);
+        com.xenoorigin.xenion.client.KillFx.renderHud(graphics);
     }
 
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)

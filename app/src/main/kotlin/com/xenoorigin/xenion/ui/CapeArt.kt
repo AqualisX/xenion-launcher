@@ -21,13 +21,14 @@ object CapeArt {
     data class Preset(val id: String, val name: String, val art: Int, val texture: Int)
 
     val PRESETS = listOf(
-        Preset("tide", "Tide", R.drawable.cape_tide, R.drawable.cape_tex_tide),
-        Preset("aurora", "Aurora", R.drawable.cape_aurora, R.drawable.cape_tex_aurora),
         Preset("mark", "Aqualis", R.drawable.cape_mark, R.drawable.cape_tex_mark),
-        Preset("frost", "Frost", R.drawable.cape_frost, R.drawable.cape_tex_frost),
-        Preset("abyss", "Abyss", R.drawable.cape_abyss, R.drawable.cape_tex_abyss),
-        Preset("coral", "Coral", R.drawable.cape_coral, R.drawable.cape_tex_coral),
     )
+
+    /** Designs from before there was one Aqualis cape: shown as the Aqualis cape. */
+    val OLD = setOf("tide", "aurora", "frost", "abyss", "coral")
+
+    /** The design id for a saved style: old designs become the Aqualis cape. */
+    fun style(saved: String?): String = when (saved) { null, in OLD -> "mark"; else -> saved }
 
     /**
      * Which cape the player wears, from the game settings: a preset id, "custom", or null for none.
@@ -35,7 +36,7 @@ object CapeArt {
      */
     fun chosen(values: Map<String, String>): String? {
         if (values["cape"] != "1") return null
-        val style = values["cape_style"] ?: "tide"
+        val style = style(values["cape_style"])
         return if (style == "custom" || PRESETS.any { it.id == style }) style else null
     }
 
@@ -56,7 +57,7 @@ object CapeArt {
     private fun pow2(n: Int) = n > 0 && (n and (n - 1)) == 0
 
     fun kind(w: Int, h: Int): Kind = when {
-        w == h * 2 && w in 64..1024 && pow2(w) -> Kind.FULL
+        w == h * 2 && w in 64..2048 && pow2(w) -> Kind.FULL
         w * 17 == h * 22 && w % 22 == 0 && w / 22 in 1..16 -> Kind.LEGACY
         w < 10 || h < 16 -> Kind.TOO_SMALL
         else -> Kind.PICTURE
@@ -83,7 +84,7 @@ object CapeArt {
         val k = kind(w, h)
         if (k == Kind.TOO_SMALL) return false
         // big photos are read smaller; cape textures are read as they are
-        val sample = if (k == Kind.PICTURE) floorPow2(maxOf(1, minOf(w / 160, h / 256))) else 1
+        val sample = if (k == Kind.PICTURE) floorPow2(maxOf(1, minOf(w / 320, h / 512))) else 1
         val src = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 })
         } ?: return false
@@ -105,9 +106,9 @@ object CapeArt {
         true
     }.getOrDefault(false)
 
-    /** A picture on the outside (40×64 at 4× scale), the rest in a darker shade of its colours. */
+    /** A picture on the outside (80×128 at 8× scale, sharp up close), the rest in a darker shade of its colours. */
     private fun fromPicture(src: Bitmap): Bitmap {
-        val s = 4
+        val s = 8
         val b = Bitmap.createBitmap(64 * s, 32 * s, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val avg = Bitmap.createScaledBitmap(src, 1, 1, true).getPixel(0, 0)
@@ -117,7 +118,12 @@ object CapeArt {
         c.drawRect(Rect(0, 1 * s, 1 * s, 17 * s), fill); c.drawRect(Rect(11 * s, 1 * s, 12 * s, 17 * s), fill) // sides
         c.drawRect(Rect(1 * s, 0, 21 * s, 1 * s), fill) // top and bottom
         val k = crop(src.width, src.height)
-        c.drawBitmap(src, Rect(k.left, k.top, k.right, k.bottom), Rect(1 * s, 1 * s, 11 * s, 17 * s), Paint(Paint.FILTER_BITMAP_FLAG))
+        // shrink big photos in halves first so the result stays sharp instead of grainy
+        var part = Bitmap.createBitmap(src, k.left, k.top, k.right - k.left, k.bottom - k.top)
+        while (part.width >= 20 * s * 2) {
+            part = Bitmap.createScaledBitmap(part, part.width / 2, part.height / 2, true)
+        }
+        c.drawBitmap(part, null, Rect(1 * s, 1 * s, 11 * s, 17 * s), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
         return b
     }
 

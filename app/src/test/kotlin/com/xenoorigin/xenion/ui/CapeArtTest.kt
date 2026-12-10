@@ -14,6 +14,18 @@ class CapeArtTest {
         assertEquals(CapeArt.Kind.TOO_SMALL, CapeArt.kind(8, 8))
     }
 
+    @Test fun oneAqualisCapeAndOldDesignsBecomeIt() {
+        assertEquals(listOf("mark"), CapeArt.PRESETS.map { it.id })
+        assertEquals("mark", CapeArt.style("tide"))
+        assertEquals("mark", CapeArt.style(null))
+        assertEquals("custom", CapeArt.style("custom"))
+        assertEquals("mark", CapeArt.chosen(mapOf("cape" to "1", "cape_style" to "aurora")))
+        assertEquals("custom", CapeArt.chosen(mapOf("cape" to "1", "cape_style" to "custom")))
+        assertEquals(null, CapeArt.chosen(mapOf("cape" to "0", "cape_style" to "mark")))
+        assertEquals(null, CapeArt.chosen(mapOf("cape" to "1", "cape_style" to "evil")))
+        assertEquals(CapeArt.Kind.FULL, CapeArt.kind(2048, 1024))
+    }
+
     @Test fun cropsTheMiddleInTheCapeShape() {
         assertEquals(CapeArt.Box(202, 0, 877, 1080), CapeArt.crop(1080, 1080))
         val tall = CapeArt.crop(100, 400)

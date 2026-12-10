@@ -6,28 +6,29 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.xenoorigin.xenion.R
 
-/** พื้นผิวของ Aqualis: น้ำเงินเข้มเกือบดำ + กระจกใส (Liquid Glass) */
+/** Aqualis surfaces: near-black, flat panels, thin light lines. */
 object Surf {
-    val App = Color(0xFF050A17)      // พื้นหลังทั้งแอป: navy ลึก
-    val Panel = Color(0xFF0C1528)    // แผงหลัก (สีสำรองเมื่อไม่มีเบลอ)
-    val Card = Color(0x14FFFFFF)     // การ์ดข้างใน: ขาวโปร่ง 8%
-    val Border = Color(0x24FFFFFF)   // เส้นขอบกระจก
-    val Outline = Color(0xFF030712)  // ขอบมืด (ใช้น้อยมาก)
-    val Text = Color(0xFFEAF2FF)
-    val Muted = Color(0xFF93A6C6)
+    val App = Color(0xFF0B0B0D)      // whole app background
+    val Panel = Color(0xFF141417)    // panels
+    val Card = Color(0x0DFFFFFF)     // cards inside a panel: white 5%
+    val Border = Color(0x1AFFFFFF)   // thin lines
+    val Outline = Color(0xFF050506)
+    val Text = Color(0xFFF2F3F5)
+    val Muted = Color(0xFF8E9199)
 }
 
 /**
- * สีของปุ่มแต่ละแบบ: base = ปลายไล่สีด้านล่าง, top = ปลายไล่สีด้านบน, hover = ตอนกด/ชี้,
- * lip = เงาใต้ปุ่ม, rim = วงโฟกัส  (ชื่อแบบเดิมคงไว้เพื่อไม่ต้องแก้ทุกที่ที่เรียก)
+ * Button colours: base = fill, hover = fill while pressed, top = a lighter fill kept for older
+ * callers, lip = unused, rim = focus ring, ink = text and icon colour on the button.
+ * Old names stay so callers don't change: EMERALD is the main (white) button.
  */
-enum class ButtonVariant(val base: Color, val hover: Color, val top: Color, val lip: Color, val rim: Color) {
-    EMERALD(Color(0xFF1F5EFF), Color(0xFF2E6BFF), Color(0xFF2FB4FF), Color(0xFF0A2E8C), Color(0xFF7FD4FF)),   // หลัก: ฟ้า → น้ำเงิน
-    MOSS(Color(0xFF1C8FD6), Color(0xFF27A0E8), Color(0xFF55CCFF), Color(0xFF0B4D7A), Color(0xFF9FE3FF)),      // ฟ้าอ่อน
-    PRISMARINE(Color(0xFF138A9C), Color(0xFF1A9DB0), Color(0xFF3CC9D6), Color(0xFF0A4B57), Color(0xFF8AEFF5)),// น้ำทะเล
-    COPPER(Color(0xFFD9822B), Color(0xFFE8913A), Color(0xFFF5B262), Color(0xFF7A4210), Color(0xFFFFCB8A)),    // อุ่น (Fabric)
-    SLATE(Color(0x1FFFFFFF), Color(0x2BFFFFFF), Color(0x2EFFFFFF), Color(0x66000000), Color(0x80FFFFFF)),     // กระจก
-    REDSTONE(Color(0xFFD63B4A), Color(0xFFE64A58), Color(0xFFF26B76), Color(0xFF6E1520), Color(0xFFFF8E98)), // อันตราย
+enum class ButtonVariant(val base: Color, val hover: Color, val top: Color, val lip: Color, val rim: Color, val ink: Color) {
+    EMERALD(Color(0xFFF2F3F5), Color(0xFFD9DCE2), Color(0xFFF2F3F5), Color(0xFF000000), Color(0xFF6CB0FF), Color(0xFF0B0B0D)), // main: white
+    MOSS(Color(0xFF2F7FEF), Color(0xFF2A70D4), Color(0xFF3C8BFA), Color(0xFF000000), Color(0xFF9CC8FF), Color(0xFFFFFFFF)),     // blue accent
+    PRISMARINE(Color(0xFF2F7FEF), Color(0xFF2A70D4), Color(0xFF3C8BFA), Color(0xFF000000), Color(0xFF9CC8FF), Color(0xFFFFFFFF)),
+    COPPER(Color(0x1FFFFFFF), Color(0x2BFFFFFF), Color(0xFFC9CCD3), Color(0xFF000000), Color(0x80FFFFFF), Color(0xFFF2F3F5)),    // neutral tag
+    SLATE(Color(0x14FFFFFF), Color(0x24FFFFFF), Color(0x14FFFFFF), Color(0xFF000000), Color(0x80FFFFFF), Color(0xFFF2F3F5)),     // quiet
+    REDSTONE(Color(0xFFE5484D), Color(0xFFCC3D42), Color(0xFFE5484D), Color(0xFF000000), Color(0xFFFF9A9D), Color(0xFFFFFFFF)), // danger
 }
 
 /** ขนาดปุ่ม (§3.2): ตัวอักษร, ความลึกขอบล่าง, padding ปกติ (บน ข้าง ล่าง) และตอนกด (บน ล่าง) หน่วย dp */

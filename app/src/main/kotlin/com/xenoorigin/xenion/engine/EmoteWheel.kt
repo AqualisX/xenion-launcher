@@ -46,7 +46,7 @@ val EMOTE_LIST = listOf(
 @Composable
 fun EmoteWheel(close: () -> Unit, play: (String) -> Unit) {
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF020A1A).copy(alpha = 0.45f))
+        Modifier.fillMaxSize().background(Color(0xFF000000).copy(alpha = 0.45f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },
         contentAlignment = Alignment.Center,
     ) {

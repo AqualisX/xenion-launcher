@@ -86,12 +86,16 @@ object ClientTools {
             Setting("time_of_day", "Time", c("sunrise", "Sunrise", "day", "Day", "sunset", "Sunset", "night", "Night"), "day"),
         )),
         Tool("cape", "Aqualis cape", "A cape that ripples as you run, jump and turn. Pick an Aqualis design or your own picture.", Group.VISUAL, listOf(
-            Setting("cape_style", "Design", c("tide", "Tide", "aurora", "Aurora", "mark", "Aqualis", "frost", "Frost", "abyss", "Abyss", "coral", "Coral", "custom", "Your picture"), "tide"),
+            Setting("cape_style", "Design", c("mark", "Aqualis", "custom", "Your picture"), "mark"),
             Setting("cape_physics", "Moves with you", ON_OFF, "on"),
         ), note = "Other Aqualis players see your design when you share in Aqualis mark. Your own picture never leaves your phone."),
-        Tool("kill_effect", "Kill effects", "Particles and a sound where something you hit dies. Only you see them.", Group.VISUAL, listOf(
-            Setting("kill_effect_style", "Effect", c("splash", "Splash", "sparkle", "Sparkle", "hearts", "Hearts"), "splash"),
-        ), note = "More effects are in the Store (Aqualis > Store)."),
+        Tool("kill_effect", "Kill animations", "What you kill plays a death animation, with a hit marker and kill pop on your screen. Only you see them.", Group.VISUAL, listOf(
+            Setting("kill_effect_style", "Animation", c(
+                "soar", "Rise away", "shatter", "Shatter", "spin", "Spin out", "launch", "Launch", "sink", "Sink",
+                "burn", "Burn up", "freeze", "Freeze", "strike", "Lightning", "hearts", "Hearts", "classic", "Classic fall",
+            ), "soar"),
+            Setting("kill_hud", "On screen", c("all", "Marker + kill pop", "marker", "Hit marker", "off", "Nothing"), "all"),
+        ), note = "Every animation is free. Picking one plays a preview in front of you."),
         Tool("clear_weather", "Clear weather", "No rain or storms on your screen.", Group.VISUAL),
         // Utility
         Tool("zoom", "Zoom", "Adds a hold-to-zoom button on the screen.", Group.UTILITY, listOf(

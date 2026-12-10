@@ -97,82 +97,152 @@ public final class Emotes {
         if (frame.size() > 256) frame.clear();
     }
 
-    /** After the game posed the model: bend it into the emote. */
+    /**
+     * After the game posed the model: bend it into the emote. Each move has a short wind-up,
+     * settles with a little spring, keeps breathing while it holds, and the head follows the hands.
+     */
     public static void pose(PlayerModel m, int entityId) {
         Object[] f = frame.get(entityId);
         if (f == null) return;
         String id = (String) f[0];
         float t = (Float) f[1];
         float len = length(id);
-        float k = id.equals("sit") || id.equals("dance") ? ease(t / 0.25f) : Math.min(ease(t / 0.2f), ease((len - t) / 0.25f));
+        // in with a springy settle, out smoothly
+        float in = spring(t, 0.32f), out = id.equals("sit") || id.equals("dance") ? 1f : ease((len - t) / 0.3f);
+        float k = in * out;
         if (k <= 0f) return;
         ModelPart head = m.head, body = m.body, ra = m.rightArm, la = m.leftArm, rl = m.rightLeg, ll = m.leftLeg;
-        float s;
+        float breathe = (float) Math.sin(t * 2.6f);
         switch (id) {
-            case "wave":
-                s = (float) Math.sin(t * 9f);
-                to(ra, -2.75f, 0f, 0.35f + 0.35f * s, k);
-                head.zRot += 0.06f * s * k;
+            case "wave": {
+                // a small dip first, then up, and the hand waves faster then slows down at the end
+                float lift = t < 0.12f ? -0.25f * (t / 0.12f) : 0f;
+                float w = (float) Math.sin((t - 0.15f) * 10.5f) * decay(t, len, 0.5f);
+                to(ra, -2.65f - lift, -0.15f, 0.30f + 0.42f * w * clamp01((t - 0.15f) * 4f), k);
+                to(la, 0.08f, 0f, -0.08f - 0.03f * breathe, k);
+                body.zRot += -0.06f * k; body.yRot += -0.12f * k;
+                head.zRot += (0.10f + 0.06f * w) * k; head.yRot += -0.25f * k;
+                head.xRot = lerp(head.xRot, -0.12f, k);
                 break;
+            }
             case "cheer": {
-                float hop = (float) Math.abs(Math.sin(t * 5.5f));
-                to(ra, -2.95f, 0f, 0.25f + 0.1f * hop, k);
-                to(la, -2.95f, 0f, -0.25f - 0.1f * hop, k);
-                m.root().y -= 2.5f * hop * k;
-                head.xRot = lerp(head.xRot, -0.3f, k);
+                // crouch, jump with both arms flying up, then pump the right fist to the beat
+                float crouch = t < 0.22f ? (float) Math.sin(t / 0.22f * Math.PI) : 0f;
+                float air = t >= 0.22f && t < 0.72f ? (float) Math.sin((t - 0.22f) / 0.5f * Math.PI) : 0f;
+                float pump = t > 0.72f ? (float) Math.abs(Math.sin((t - 0.72f) * 7f)) : 0f;
+                m.root().y += (1.6f * crouch - 4.5f * air) * k;
+                to(ra, -2.95f + 0.35f * pump, 0f, 0.22f + 0.1f * air, k);
+                to(la, -2.85f + 0.15f * air - 0.6f * crouch, 0f, -0.28f - 0.12f * air, k);
+                to(rl, 0.25f * air, 0f, 0.06f + 0.1f * air, k);
+                to(ll, -0.3f * air, 0f, -0.06f - 0.1f * air, k);
+                head.xRot = lerp(head.xRot, -0.35f - 0.15f * air + 0.1f * crouch, k);
                 break;
             }
             case "clap": {
-                float open = (float) (Math.sin(t * 13f) + 1) / 2f;
-                to(ra, -1.25f, -0.45f + 0.3f * open, 0f, k);
-                to(la, -1.25f, 0.45f - 0.3f * open, 0f, k);
+                // quick snaps together, a slower open, and a little bounce on each clap
+                float c = (float) ((t * 2.4f) % 1f);
+                float shut = c < 0.22f ? ease(c / 0.22f) : 1f - ease((c - 0.22f) / 0.78f);
+                float hit = c < 0.3f ? 1f - c / 0.3f : 0f;
+                to(ra, -1.2f - 0.08f * hit, -0.5f + 0.38f * shut, 0f, k);
+                to(la, -1.2f - 0.08f * hit, 0.5f - 0.38f * shut, 0f, k);
+                m.root().y += 0.5f * hit * k;
+                head.xRot = lerp(head.xRot, 0.05f + 0.08f * hit, k);
+                head.zRot += 0.05f * breathe * k;
                 break;
             }
-            case "bow":
-                body.xRot += 0.5f * k; body.y += 3.2f * k;
-                head.y += 4.2f * k; head.xRot = lerp(head.xRot, 0.7f, k);
-                ra.y += 3.2f * k; la.y += 3.2f * k;
-                to(ra, -0.9f, -0.5f, 0f, k);
-                la.xRot += 0.4f * k;
-                rl.z += 4f * k; ll.z += 4f * k;
+            case "bow": {
+                // hand to chest, bend from the hips, hold, then rise with a little lift
+                float a = 0.75f * (t < 0.35f ? 0f : t < 1.0f ? ease((t - 0.35f) / 0.65f) : t < 1.7f ? 1f : 1f - spring(t - 1.7f, 0.45f));
+                bendAtHips(m, a * k);
+                to(ra, -1.05f + a, -0.75f, 0.1f, k);
+                to(la, 0.45f + a * 0.5f, 0f, -0.12f, k);
+                to(rl, 0f, 0f, 0.02f, k);
+                to(ll, 0f, 0f, -0.02f, k);
+                head.xRot = lerp(head.xRot, a * 0.4f, k) + a * k;
                 break;
-            case "sit":
-                m.root().y += 10f * k;
-                to(rl, -1.45f, 0.1f, 0.07f, k);
-                to(ll, -1.45f, -0.1f, -0.07f, k);
-                to(ra, -0.35f, 0f, 0.05f, k);
-                to(la, -0.35f, 0f, -0.05f, k);
+            }
+            case "sit": {
+                // sit down, hands on knees, breathe, and look around now and then
+                float down = ease(t / 0.55f);
+                m.root().y += 10f * down * k + 0.15f * breathe * k;
+                to(rl, -1.48f, 0.18f, 0.05f, k * down);
+                to(ll, -1.48f, -0.18f, -0.05f, k * down);
+                to(ra, -0.95f + 0.03f * breathe, -0.12f, 0.04f, k);
+                to(la, -0.95f + 0.03f * breathe, 0.12f, -0.04f, k);
+                body.xRot += (0.06f + 0.02f * breathe) * k;
+                float look = (float) Math.sin(t * 0.45f) * ease((float) Math.sin(t * 0.21f));
+                head.yRot = lerp(head.yRot, 0.55f * look, k * 0.8f);
+                head.xRot = lerp(head.xRot, 0.05f + 0.04f * breathe, k * 0.6f);
                 break;
-            case "point":
-                to(ra, -1.55f + head.xRot, head.yRot - 0.1f, 0f, k);
+            }
+            case "point": {
+                // pull back a little, snap the arm out where you're looking, other hand on the hip
+                float back = t < 0.14f ? (float) Math.sin(t / 0.14f * Math.PI) : 0f;
+                to(ra, -1.55f + head.xRot + 0.35f * back, head.yRot - 0.1f, 0f, k);
+                to(la, 0.15f, 0f, -0.55f, k);
+                body.yRot += (head.yRot * 0.25f) * k;
+                body.xRot += 0.05f * k;
+                head.zRot += 0.04f * breathe * k;
                 break;
-            case "shrug":
-                s = (float) Math.sin(Math.min(1f, t / 0.5f) * Math.PI / 2);
-                to(ra, -0.35f, 0f, 0.6f, k);
-                to(la, -0.35f, 0f, -0.6f, k);
-                ra.y -= 1.5f * s * k; la.y -= 1.5f * s * k;
-                head.zRot += 0.15f * s * k;
+            }
+            case "shrug": {
+                // shoulders up with a bounce, palms out, head tilts, then everything drops
+                float up = t < 0.25f ? spring(t, 0.25f) : t < 1.25f ? 1f : 1f - ease((t - 1.25f) / 0.4f);
+                to(ra, -0.45f, 0.2f, 0.65f, k);
+                to(la, -0.45f, -0.2f, -0.65f, k);
+                ra.y -= 1.8f * up * k; la.y -= 1.8f * up * k;
+                head.y += 0.6f * up * k;
+                head.zRot += 0.2f * up * k;
+                head.xRot = lerp(head.xRot, -0.1f * up, k);
+                body.zRot += 0.03f * up * k;
                 break;
-            case "facepalm":
-                to(ra, -2.2f, 0.55f, 0f, k);
-                head.xRot = lerp(head.xRot, 0.35f, k);
-                head.yRot += 0.12f * (float) Math.sin(t * 7f) * k;
+            }
+            case "facepalm": {
+                // the hand comes up to the face, the head drops into it, then a slow head shake
+                float reach = ease(t / 0.35f);
+                float hit = t > 0.3f && t < 0.6f ? (float) Math.sin((t - 0.3f) / 0.3f * Math.PI) : 0f;
+                float shake = t > 0.6f ? (float) Math.sin((t - 0.6f) * 6f) * decay(t - 0.6f, len - 0.6f, 0.2f) : 0f;
+                to(ra, -2.25f + 0.15f * hit, 0.6f, 0f, k * reach);
+                to(la, 0.1f, 0f, -0.06f, k);
+                head.xRot = lerp(head.xRot, 0.4f + 0.12f * hit, k * reach);
+                head.yRot += 0.16f * shake * k;
+                body.xRot += 0.08f * reach * k;
+                m.root().y += 0.4f * reach * k;
                 break;
+            }
             case "dance": {
-                float b = t * 6f;
-                s = (float) Math.sin(b);
-                float c = (float) Math.cos(b);
-                body.yRot += 0.3f * s * k;
-                to(ra, -2.4f + 0.6f * s, 0f, 0.4f, k);
-                to(la, -0.4f - 0.6f * s, 0f, -0.4f + 0.3f * c, k);
-                to(rl, 0.35f * s, 0f, 0.05f, k);
-                to(ll, -0.35f * s, 0f, -0.05f, k);
-                m.root().y -= 1.2f * Math.abs(c) * k;
-                head.zRot += 0.15f * c * k;
+                // two beats a second; every four beats switch between stepping with pumping arms
+                // and arms up swaying side to side
+                float beat = t * 2f;
+                float ph = (float) (beat % 1f);
+                float bounce = (float) Math.pow(Math.sin(ph * Math.PI), 2);
+                float side = (float) Math.sin(beat * Math.PI);
+                float c8 = (float) (beat % 8f);
+                float u = c8 < 4f ? ease((c8 - 3.7f) / 0.3f) : 1f - ease((c8 - 7.7f) / 0.3f); // 0 = stepping, 1 = arms up
+                m.root().y += (0.9f * bounce - 0.3f) * k;
+                m.root().x += 0.9f * side * k;
+                body.yRot += 0.28f * side * k;
+                body.zRot += -0.06f * side * k;
+                to(ra, lerp(-1.1f - 0.7f * Math.max(0f, side), -2.7f, u), 0f, lerp(0.35f, 0.35f + 0.3f * side, u), k);
+                to(la, lerp(-1.1f - 0.7f * Math.max(0f, -side), -2.7f, u), 0f, lerp(-0.35f, -0.35f + 0.3f * side, u), k);
+                to(rl, -0.45f * Math.max(0f, side) * bounce, 0f, 0.06f, k);
+                to(ll, -0.45f * Math.max(0f, -side) * bounce, 0f, -0.06f, k);
+                head.xRot = lerp(head.xRot, 0.12f * bounce - 0.05f, k);
+                head.zRot += -0.14f * side * k;
                 break;
             }
             default: break;
         }
+    }
+
+    /** Bends the upper body forward by [a] radians around the hips, carrying head and arms along. */
+    private static void bendAtHips(PlayerModel m, float a) {
+        float cy = 12f - 12f * (float) Math.cos(a), cz = -12f * (float) Math.sin(a);
+        m.body.xRot += a; m.body.y += cy; m.body.z += cz;
+        m.head.y += cy; m.head.z += cz;
+        float sy = cy + 2f * (float) Math.cos(a) - 2f, sz = cz + 2f * (float) Math.sin(a);
+        m.rightArm.y += sy; m.rightArm.z += sz;
+        m.leftArm.y += sy; m.leftArm.z += sz;
     }
 
     private static void to(ModelPart p, float x, float y, float z, float k) {
@@ -181,9 +251,23 @@ public final class Emotes {
 
     private static float lerp(float a, float b, float k) { return a + (b - a) * k; }
 
+    private static float clamp01(float x) { return Math.max(0f, Math.min(1f, x)); }
+
     private static float ease(float x) {
         if (x <= 0f) return 0f;
         if (x >= 1f) return 1f;
         return x * x * (3f - 2f * x);
+    }
+
+    /** 0 → 1 over about [time] seconds, going a little past 1 and settling back (a damped spring). */
+    static float spring(float t, float time) {
+        if (t <= 0f) return 0f;
+        float x = t / time;
+        return 1f - (float) (Math.exp(-4.2f * x) * Math.cos(5.2f * x));
+    }
+
+    /** 1 at the start, easing to [floor] by the end: motion that tires out. */
+    private static float decay(float t, float len, float floor) {
+        return floor + (1f - floor) * (1f - clamp01(t / Math.max(0.01f, len)));
     }
 }

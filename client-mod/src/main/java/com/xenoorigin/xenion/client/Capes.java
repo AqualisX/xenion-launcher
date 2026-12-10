@@ -14,15 +14,29 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Aqualis capes: the player's pick (an Aqualis design or their own picture) and a small cloth
- * simulation per player. Only your own cape is drawn; your own picture never leaves the phone.
- * The cape is a strip of {@link #SEGMENTS} pieces; each piece swings toward where the wind of your
- * movement pushes it, pulled along by the piece above it, so it ripples, trails and settles.
+ * Aqualis capes: the player's pick (the Aqualis cape or their own picture) and a cloth simulation
+ * per player. Your own picture never leaves the phone.
+ *
+ * The cape is a chain of {@link #SEGMENTS} pieces hanging from the top of your back, simulated
+ * with real forces in your body's frame: gravity, air drag from how you actually move (so it
+ * trails when you run and lifts when you fall), the push of speeding up and stopping, and a little
+ * flutter in strong wind. It can't pass through your back and resists folding sharply, like fabric.
  */
 public final class Capes {
-    public static final int SEGMENTS = 8;
-    public static final Set<String> PRESETS = Set.of("tide", "aurora", "mark", "frost", "abyss", "coral");
+    public static final int SEGMENTS = 12;
+    public static final Set<String> PRESETS = Set.of("mark");
+    /** Older picks from before there was one Aqualis cape: shown as the Aqualis cape. */
+    private static final Set<String> OLD = Set.of("tide", "aurora", "frost", "abyss", "coral");
     private static final Identifier CUSTOM = Identifier.fromNamespaceAndPath("xenion-client", "cape/custom");
+    /** Your picture, drawn smoothly (not in blocky pixels) since it's bigger than a normal cape. */
+    private static final class Smooth extends DynamicTexture {
+        Smooth(NativeImage img) {
+            super(() -> "aqualis cape", img);
+            this.sampler = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR);
+        }
+    }
+
+    private static final Identifier MARK = Identifier.fromNamespaceAndPath("xenion-client", "textures/cape/mark.png");
     private static final Map<Integer, Sim> sims = new HashMap<>();
     private static long customStamp = -1, lastCheck;
     private static boolean customReady;
@@ -30,11 +44,14 @@ public final class Capes {
 
     private Capes() {}
 
-    /** One cape's state: angle of each piece from hanging straight down (degrees, + = out behind you). */
+    /** One cape's state: the chain's points in model pixels (y down, z out behind you), and the body's motion. */
     public static final class Sim {
         public final float[] angle = new float[SEGMENTS];
-        public final float[] speed = new float[SEGMENTS];
-        public float time;
+        final float[] py = new float[SEGMENTS + 1], pz = new float[SEGMENTS + 1];
+        final float[] oy = new float[SEGMENTS + 1], oz = new float[SEGMENTS + 1];
+        double lx, ly, lz;
+        float vf, vu, af, au;  // body speed forward / up (px/s) and its change (px/s²)
+        float time;
         long last;
         boolean started;
     }
@@ -51,18 +68,18 @@ public final class Capes {
     /** Another Aqualis player's preset cape texture, or null. Pictures people upload are never shared. */
     public static Identifier peerTexture(int entityId) {
         String c = peerCapes.get(entityId);
-        if (c == null || !PRESETS.contains(c)) return null;
-        return Identifier.fromNamespaceAndPath("xenion-client", "textures/cape/" + c + ".png");
+        if (c == null || !(PRESETS.contains(c) || OLD.contains(c))) return null;
+        return MARK;
     }
 
     public static boolean physics() { return !"off".equals(AqualisConfig.str("cape_physics", "on")); }
 
     /** The texture to draw, or null for none (unknown pick, or the own picture isn't there). */
     public static Identifier texture() {
-        String style = AqualisConfig.str("cape_style", "tide");
+        String style = AqualisConfig.str("cape_style", "mark");
         if (style.equals("custom")) return custom() ? CUSTOM : null;
-        if (!PRESETS.contains(style)) return null;
-        return Identifier.fromNamespaceAndPath("xenion-client", "textures/cape/" + style + ".png");
+        if (!PRESETS.contains(style) && !OLD.contains(style)) return null;
+        return MARK;
     }
 
     /** Loads config/aqualis-cape.png (checked every 2 seconds for changes). Render thread. */
@@ -76,13 +93,13 @@ public final class Capes {
             long stamp = Files.getLastModifiedTime(f).toMillis() ^ Files.size(f);
             if (stamp == customStamp) return customReady;
             customStamp = stamp;
-            if (Files.size(f) > 2_000_000) { customReady = false; return false; }
+            if (Files.size(f) > 6_000_000) { customReady = false; return false; }
             NativeImage img;
             try (InputStream in = Files.newInputStream(f)) { img = NativeImage.read(in); }
             int w = img.getWidth(), h = img.getHeight();
             // the launcher saves it as 64×32 or a 2:1 multiple of it
-            if (w != h * 2 || w < 64 || w > 1024 || (w & (w - 1)) != 0) { img.close(); customReady = false; return false; }
-            Minecraft.getInstance().getTextureManager().register(CUSTOM, new DynamicTexture(() -> "aqualis cape", img));
+            if (w != h * 2 || w < 64 || w > 2048 || (w & (w - 1)) != 0) { img.close(); customReady = false; return false; }
+            Minecraft.getInstance().getTextureManager().register(CUSTOM, new Smooth(img));
             customReady = true;
         } catch (Exception e) {
             customReady = false;
@@ -90,47 +107,98 @@ public final class Capes {
         return customReady;
     }
 
-    /** Steps one player's cape and returns it. lean/lean2/flap are the game's own cape values for this frame. */
-    public static Sim step(int id, float lean, float lean2, float flap) {
+    static final float LEN = 16f / SEGMENTS;
+    static final float GRAVITY = 160f;   // px/s², about 10 m/s²
+    static final float DRAG = 2.6f;      // per second: how hard moving air pulls the cloth along
+    static final float BACK = 2.05f;     // the back of the body (z), where the cape hangs from
+    static final float BEND = (float) Math.toRadians(28);  // most one piece bends from the one above
+    static final float MIN = (float) Math.toRadians(4);    // hangs just off the back and legs
+    static final float MAX = (float) Math.toRadians(160);  // at most flies up behind the head
+
+    /**
+     * Steps one player's cape. x/y/z are where the player is drawn this frame (blocks), bodyRot the
+     * way their body faces (degrees). lean/flap are the game's own cape values, used when physics is off.
+     */
+    public static Sim step(int id, double x, double y, double z, float bodyRot, float lean, float flap) {
         long now = System.nanoTime();
         Sim s = sims.computeIfAbsent(id, k -> new Sim());
-        float base = 6f + lean / 2f + flap;
-        if (!s.started) {
-            for (int i = 0; i < SEGMENTS; i++) s.angle[i] = base;
-            s.started = true; s.last = now;
+        if (!s.started || !physics()) {
+            reset(s, x, y, z, now);
+            if (!physics()) { float base = 6f + lean / 2f + flap; java.util.Arrays.fill(s.angle, base); return s; }
         }
         float dt = Math.min(0.05f, (now - s.last) / 1e9f);
+        if (dt < 0.001f) return s; // drawn twice in one frame (e.g. the inventory): already stepped
         s.last = now;
-        if (!physics()) {
-            for (int i = 0; i < SEGMENTS; i++) { s.angle[i] = base; s.speed[i] = 0; }
-            return s;
-        }
-        if (dt <= 0f) return s;
+
+        // the body's motion in its own frame: forward and up, in px/s
+        double dx = x - s.lx, dy = y - s.ly, dz = z - s.lz;
+        s.lx = x; s.ly = y; s.lz = z;
+        if (dx * dx + dy * dy + dz * dz > 9.0) { reset(s, x, y, z, now); return s; } // teleported
+        double yaw = Math.toRadians(bodyRot);
+        float fwd = (float) ((-Math.sin(yaw) * dx + Math.cos(yaw) * dz) * 16.0 / dt);
+        float up = (float) (dy * 16.0 / dt);
+        float k = Math.min(1f, dt / 0.06f); // smooth the per-frame noise of drawn positions
+        float nvf = s.vf + (fwd - s.vf) * k, nvu = s.vu + (up - s.vu) * k;
+        float ka = Math.min(1f, dt / 0.1f);
+        s.af += (clamp((nvf - s.vf) / dt, 900f) - s.af) * ka;
+        s.au += (clamp((nvu - s.vu) / dt, 900f) - s.au) * ka;
+        s.vf = nvf; s.vu = nvu;
         s.time += dt;
-        float wind = Math.max(0f, Math.min(1f, lean / 40f));
-        // a few small steps keep the springs steady at any frame rate
-        int steps = Math.max(1, (int) Math.ceil(dt / 0.008f));
+
+        int steps = Math.max(1, (int) Math.ceil(dt / (1f / 120f)));
         float h = dt / steps;
-        for (int n = 0; n < steps; n++) {
-            for (int i = 0; i < SEGMENTS; i++) {
-                float k = i / (float) (SEGMENTS - 1);
-                float gust = (float) Math.sin(s.time * (2.2f + wind * 5f) + i * 0.9f) * (1.5f + wind * 9f) * k;
-                float target = base * (1f + 0.45f * k) + gust;
-                float above = i == 0 ? base : s.angle[i - 1];
-                float acc = 55f * (target - s.angle[i]) + 70f * (above - s.angle[i]) - 11f * s.speed[i];
-                s.speed[i] += acc * h;
-                s.angle[i] += s.speed[i] * h;
-            }
-        }
+        for (int n = 0; n < steps; n++) integrate(s, h);
         for (int i = 0; i < SEGMENTS; i++) {
-            float min = i == 0 ? 0f : Math.max(0f, s.angle[i - 1] - 28f);
-            float max = i == 0 ? 110f : Math.min(120f, s.angle[i - 1] + 28f);
-            if (s.angle[i] < min) { s.angle[i] = min; s.speed[i] = Math.max(0f, s.speed[i]); }
-            if (s.angle[i] > max) { s.angle[i] = max; s.speed[i] = Math.min(0f, s.speed[i]); }
+            s.angle[i] = (float) Math.toDegrees(Math.atan2(s.pz[i + 1] - s.pz[i], s.py[i + 1] - s.py[i]));
         }
         sweep(now);
         return s;
     }
+
+    /** One small step: forces on each point, then the cloth's length, stiffness and the back. */
+    static void integrate(Sim s, float h) {
+        // in the body's frame "behind" is +z and "down" is +y; the air moves past at minus the body's speed
+        float windZ = s.vf, windY = s.vu;          // air speed relative to the body, along +z and +y
+        float pushZ = s.af, pushY = s.au;           // speeding up pushes the cloth back, like in a car
+        float strong = Math.min(1f, (float) Math.sqrt(windZ * windZ + windY * windY) / 110f);
+        for (int i = 1; i <= SEGMENTS; i++) {
+            float vy = (s.py[i] - s.oy[i]) / h, vz = (s.pz[i] - s.oz[i]) / h;
+            float ay = GRAVITY + pushY + DRAG * (windY - vy);
+            float az = pushZ + DRAG * (windZ - vz);
+            // flutter: the free end shivers in strong wind
+            float t = i / (float) SEGMENTS;
+            az += (float) Math.sin(s.time * 17f + i * 1.3f) * 140f * strong * t * t;
+            float ny = s.py[i] + (s.py[i] - s.oy[i]) * 0.995f + ay * h * h;
+            float nz = s.pz[i] + (s.pz[i] - s.oz[i]) * 0.995f + az * h * h;
+            s.oy[i] = s.py[i]; s.oz[i] = s.pz[i];
+            s.py[i] = ny; s.pz[i] = nz;
+        }
+        // then the cloth itself, from the shoulders down: each piece keeps its length, bends at most
+        // BEND from the one above (fabric doesn't fold flat) and stays behind the back (angle ≥ MIN)
+        s.py[0] = 0f; s.pz[0] = BACK;
+        float prev = Float.NaN;
+        for (int i = 1; i <= SEGMENTS; i++) {
+            float a = (float) Math.atan2(s.pz[i] - s.pz[i - 1], s.py[i] - s.py[i - 1]);
+            if (!Float.isNaN(prev)) a = Math.max(prev - BEND, Math.min(prev + BEND, a));
+            a = Math.max(MIN, Math.min(MAX, a));
+            s.py[i] = s.py[i - 1] + LEN * (float) Math.cos(a);
+            s.pz[i] = s.pz[i - 1] + LEN * (float) Math.sin(a);
+            prev = a;
+        }
+    }
+
+    private static void reset(Sim s, double x, double y, double z, long now) {
+        for (int i = 0; i <= SEGMENTS; i++) {
+            s.py[i] = s.oy[i] = i * LEN * (float) Math.cos(MIN);
+            s.pz[i] = s.oz[i] = BACK + i * LEN * (float) Math.sin(MIN);
+        }
+        java.util.Arrays.fill(s.angle, (float) Math.toDegrees(MIN));
+        s.lx = x; s.ly = y; s.lz = z;
+        s.vf = s.vu = s.af = s.au = 0f;
+        s.last = now; s.started = true;
+    }
+
+    private static float clamp(float v, float m) { return Math.max(-m, Math.min(m, v)); }
 
     /** Forget capes of players we haven't drawn for 10 seconds. */
     private static void sweep(long now) {

@@ -1,6 +1,8 @@
 package com.xenoorigin.xenion.client.mixin;
 
 import com.xenoorigin.xenion.client.AqualisPause;
+import com.xenoorigin.xenion.client.FlatButton;
+import com.xenoorigin.xenion.client.FlatButton.Kind;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
@@ -64,7 +66,7 @@ public abstract class PauseScreenMixin extends Screen {
     @Unique
     private void aqualis$build() {
         int pw = AqualisPause.panelWidth(width);
-        int x = 12, bw = pw - 24, half = (bw - 4) / 2, h = 20, gap = 4;
+        int x = 14, bw = pw - 28, half = (bw - 4) / 2, h = 20, gap = 5;
         boolean linked = AqualisPause.linked();
         boolean lan = minecraft.hasSingleplayerServer() && minecraft.getSingleplayerServer() != null
             && !minecraft.getSingleplayerServer().isPublished();
@@ -81,17 +83,15 @@ public abstract class PauseScreenMixin extends Screen {
         int[] y = {top};
         Runnable next = () -> y[0] += h + gap;
 
-        aqualis$add(Button.builder(Component.translatable("menu.returnToGame"), b -> {
+        aqualis$add(new FlatButton(x, y[0], bw, h, Component.translatable("menu.returnToGame"), b -> {
             minecraft.setScreen(null);
             minecraft.mouseHandler.grabMouse();
-        }).bounds(x, y[0], bw, h).build());
+        }, Kind.PRIMARY));
         next.run();
         if (linked) {
-            aqualis$add(Button.builder(Component.literal("Aqualis Settings"), b -> AqualisPause.ask("menu"))
-                .bounds(x, y[0], bw, h).build());
+            aqualis$add(new FlatButton(x, y[0], bw, h, Component.literal("Aqualis Settings"), b -> AqualisPause.ask("menu"), Kind.NORMAL));
             next.run();
-            aqualis$add(Button.builder(Component.literal("Waypoints"), b -> AqualisPause.ask("waypoints"))
-                .bounds(x, y[0], bw, h).build());
+            aqualis$add(new FlatButton(x, y[0], bw, h, Component.literal("Waypoints"), b -> AqualisPause.ask("waypoints"), Kind.NORMAL));
             next.run();
         }
         aqualis$add(aqualis$open(Component.translatable("gui.advancements"),
@@ -110,23 +110,22 @@ public abstract class PauseScreenMixin extends Screen {
         }
         next.run();
         if (linked) {
-            aqualis$add(Button.builder(Component.literal("Discord"), b -> AqualisPause.ask("discord"))
-                .bounds(x, y[0], bw, h).build());
+            aqualis$add(new FlatButton(x, y[0], bw, h, Component.literal("Discord"), b -> AqualisPause.ask("discord"), Kind.NORMAL));
             next.run();
         }
         y[0] += 6;
-        Button quit = Button.builder(CommonComponents.disconnectButtonLabel(local), b -> {
+        Button quit = new FlatButton(x, y[0], bw, h, CommonComponents.disconnectButtonLabel(local), b -> {
             b.active = false;
             minecraft.getReportingContext().draftReportHandled(minecraft, this,
                 () -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE), true);
-        }).bounds(x, y[0], bw, h).build();
+        }, Kind.DANGER);
         disconnectButton = quit;
         aqualis$add(quit);
     }
 
     @Unique
     private Button aqualis$open(Component label, Supplier<Screen> screen, int x, int y, int w, int h) {
-        return Button.builder(label, b -> minecraft.setScreen(screen.get())).bounds(x, y, w, h).build();
+        return new FlatButton(x, y, w, h, label, b -> minecraft.setScreen(screen.get()), Kind.NORMAL);
     }
 
     @Unique

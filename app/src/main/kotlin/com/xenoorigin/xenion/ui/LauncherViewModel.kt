@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-enum class Tab { HOME, PROFILES, MODS, SKINS, STORE, SETTINGS }
+enum class Tab { HOME, PROFILES, MODS, SKINS, SETTINGS }
 
 data class Profile(
     val id: String,
@@ -349,12 +349,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (acc == null) { launchError = "Add an account first (Accounts → Offline)."; return }
         launchError = null
         launchStatus = "Getting ready…"
-        val mem = settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb))
+        val low = settings.bool(Setting.LowMemory)
+        val mem = settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb)).let { if (low) LowMemory.memory(it) else it }
         val engine = EngineSettings(mem, settings.int(Setting.ResolutionScale), settings.choice(Setting.Renderer))
         viewModelScope.launch {
             val err = withContext(Dispatchers.IO) {
                 val player = playerFor(acc) ?: return@withContext "Couldn't sign in to Microsoft again. Sign in once more in Accounts."
                 splitSharedMods()
+                if (low) runCatching { LowMemory.apply(gameDir) }
                 GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, onModsChecked = { r ->
                     if (r.turnedOff.isNotEmpty()) viewModelScope.launch {
                         notice = "Turned off ${r.turnedOff.size} mod${if (r.turnedOff.size > 1) "s" else ""} made for another game version: ${r.turnedOff.joinToString(", ")}"

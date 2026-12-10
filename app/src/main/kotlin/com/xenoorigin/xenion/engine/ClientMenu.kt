@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -87,11 +89,15 @@ private const val ALL = "All"
 
 // ================================================================== Client menu
 
-/** Aqualis Client menu: every in-game mod as a card. Tap a card to switch it, the gear for its settings. */
+/**
+ * Aqualis Client settings, laid out like a settings app: categories on the left, the mods of that
+ * category in the middle (switch on the right), and the picked mod's settings on the right.
+ */
 @Composable
 internal fun ClientMenu(state: PanelState) {
     var group by remember { mutableStateOf(ALL) }
     var query by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf<String?>(null) }
     val q = query.trim().lowercase()
     val shown = ClientTools.TOOLS.filter { t ->
         (group == ALL || t.group.title == group) &&
@@ -100,106 +106,139 @@ internal fun ClientMenu(state: PanelState) {
     val onCount = ClientTools.TOOLS.count { state.isOn(it.key) }
 
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF020A1A).copy(alpha = 0.55f)).pressable { state.menuOpen = false },
+        Modifier.fillMaxSize().background(Color(0xFF000000).copy(alpha = 0.6f)).pressable { state.menuOpen = false },
         contentAlignment = Alignment.Center,
     ) {
-        val shape = RoundedCornerShape(18.dp)
-        Column(
-            Modifier.padding(horizontal = 24.dp, vertical = 14.dp).widthIn(max = 820.dp).fillMaxWidth().fillMaxSize()
-                .glassPanel(18.dp, 0.92f)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Row(
+            Modifier.padding(horizontal = 20.dp, vertical = 14.dp).widthIn(max = 960.dp).fillMaxSize()
+                .glassPanel(14.dp, 0.97f)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
         ) {
-            // header
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                XenionMark(34.dp)
-                Column {
-                    BasicText("Aqualis Client", style = Type.Title.copy(fontSize = 19.sp))
-                    BasicText("$onCount of ${ClientTools.TOOLS.size} on", style = Type.Small)
+            // categories
+            Column(Modifier.width(176.dp).fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                    XenionMark(24.dp)
+                    Column {
+                        BasicText("Aqualis", style = Type.Label.copy(fontSize = 15.sp))
+                        BasicText("$onCount of ${ClientTools.TOOLS.size} on", style = Type.Small.copy(fontSize = 11.sp))
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                SearchBox(query, { query = it.take(40) }, Modifier.widthIn(max = 260.dp).weight(1f, fill = false))
-                XenionButton("Edit HUD", size = ButtonSize.SM, enableParticles = false, enabled = state.clientOn) {
-                    state.menuOpen = false; state.hudEdit = true
-                }
-                RoundIcon(Glyph.CLOSE, "Close") { state.menuOpen = false }
-            }
-            if (!state.clientOn) {
-                BasicText(
-                    "Aqualis Client is off for this game. Turn it on in the launcher's Mods tab, then restart the game. You can still pick tools now.",
-                    style = Type.Small.copy(color = Warn),
-                )
-            }
-            // groups
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (listOf(ALL) + ClientTools.Group.entries.map { it.title }).forEach { g ->
                     val n = if (g == ALL) ClientTools.TOOLS.size else ClientTools.TOOLS.count { it.group.title == g }
-                    Pill("$g  $n", g == group) { group = g }
+                    SideItem(g, n, g == group) { group = g; picked = null }
                 }
+                Spacer(Modifier.weight(1f))
+                SideAction("Edit HUD", state.clientOn) { state.menuOpen = false; state.hudEdit = true }
+                SideAction("Move buttons", true) { state.menuOpen = false; state.buttonsEdit = true }
+                SideAction("Close", true) { state.menuOpen = false }
             }
-            // cards
-            if (shown.isEmpty()) {
-                BasicText("Nothing matches \"${query.trim()}\".", style = Type.Body.copy(color = Xc.Muted), modifier = Modifier.padding(8.dp))
-            }
-            LazyVerticalGrid(
-                GridCells.Adaptive(168.dp),
-                Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (group == ALL && q.isEmpty()) {
-                    ClientTools.Group.entries.forEach { g ->
-                        item(key = "h-${g.name}", span = { GridItemSpan(maxLineSpan) }) {
-                            BasicText(g.title.uppercase(), style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Accent), modifier = Modifier.padding(top = 4.dp))
-                        }
-                        items(shown.filter { it.group == g }, key = { it.key }) { t -> ToolCard(state, t) }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Surf.Border))
+            // mods
+            Column(Modifier.weight(1f).fillMaxHeight().padding(top = 14.dp, start = 14.dp, end = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SearchBox(query, { query = it.take(40) }, Modifier.fillMaxWidth())
+                if (!state.clientOn) BasicText(
+                    "Aqualis Client is off for this game. Turn it on in the launcher's Mods tab, then restart the game. You can still pick mods now.",
+                    style = Type.Small.copy(color = Warn),
+                )
+                if (shown.isEmpty()) BasicText("Nothing matches \"${query.trim()}\".", style = Type.Body.copy(color = Xc.Muted), modifier = Modifier.padding(8.dp))
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 10.dp)) {
+                    items(shown.size, key = { shown[it].key }) { i ->
+                        val t = shown[i]
+                        ToolRow(state, t, t.key == picked) { picked = t.key }
+                        if (i < shown.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 42.dp).height(1.dp).background(Surf.Border))
                     }
-                } else {
-                    items(shown, key = { it.key }) { t -> ToolCard(state, t) }
                 }
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Surf.Border))
+            // the picked mod
+            Column(Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val t = picked?.let { ClientTools.tool(it) }
+                if (t == null) {
+                    BasicText("Settings", style = Type.Label)
+                    BasicText("Tap a mod to see what it does and change how it looks.", style = Type.Small)
+                } else ToolDetail(state, t)
             }
         }
     }
 }
 
 @Composable
-private fun ToolCard(state: PanelState, t: ClientTools.Tool) {
-    val on = state.isOn(t.key)
-    val shape = RoundedCornerShape(14.dp)
-    val hasSettings = t.settings.isNotEmpty() || t.onHud || t.note != null
-    Column(
-        Modifier.fillMaxWidth().height(128.dp).glassTile(14.dp, on)
-            .semantics { stateDescription = if (on) "On" else "Off" }
-            .pressable { state.setValue(t.key, if (on) "0" else "1") }
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+private fun SideItem(label: String, count: Int, on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(8.dp))
+            .background(if (on) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+            .semantics { stateDescription = if (on) "Selected" else "Not selected" }
+            .pressable(onClick = onClick).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(34.dp).clip(CircleShape).background(if (on) Brush.verticalGradient(listOf(Xc.Accent, Color(0xFF2E7BFF))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f)))),
-                contentAlignment = Alignment.Center,
-            ) { ToolIcon(t.key, if (on) Xc.Ground else Xc.Text, Modifier.size(20.dp)) }
-            Spacer(Modifier.weight(1f))
-            if (hasSettings) RoundIcon(Glyph.SETTINGS, "${t.title} settings", 30) { state.settingsFor = t.key }
-            Spacer(Modifier.size(4.dp))
-            XSwitch(on) { state.setValue(t.key, if (it) "1" else "0") }
-        }
-        BasicText(t.title, style = Type.Body.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(
-            if (t.note != null && on) t.note else t.help,
-            style = Type.Small.copy(color = if (t.note != null && on) Warn else Xc.Muted, lineHeight = 15.sp),
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
+        BasicText(label, style = Type.Body.copy(fontSize = 13.sp, color = if (on) Xc.Text else Xc.Muted), modifier = Modifier.weight(1f), maxLines = 1)
+        BasicText("$count", style = Type.Mono.copy(fontSize = 11.sp, color = Xc.Muted))
     }
+}
+
+@Composable
+private fun SideAction(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(8.dp))
+            .border(1.dp, Surf.Border, RoundedCornerShape(8.dp))
+            .pressable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) { BasicText(label, style = Type.Body.copy(fontSize = 13.sp, color = if (enabled) Xc.Text else Xc.Muted)) }
+    Spacer(Modifier.size(6.dp))
+}
+
+/** One mod in the list: icon, name, one line of help, and its switch. */
+@Composable
+private fun ToolRow(state: PanelState, t: ClientTools.Tool, selected: Boolean, onPick: () -> Unit) {
+    val on = state.isOn(t.key)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .background(if (selected) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+            .semantics { stateDescription = if (on) "On" else "Off" }
+            .pressable(onClick = onPick).padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ToolIcon(t.key, if (on) Xc.Accent else Xc.Muted, Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(t.title, style = Type.Body.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(t.help, style = Type.Small.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        XSwitch(on) { state.setValue(t.key, if (it) "1" else "0") }
+    }
+}
+
+/** A mod's name, what it does, its choices and, for HUD tools, the shared HUD look. */
+@Composable
+private fun ToolDetail(state: PanelState, t: ClientTools.Tool, onDone: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ToolIcon(t.key, Xc.Text, Modifier.size(26.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(t.title, style = Type.Title.copy(fontSize = 17.sp))
+            BasicText(t.group.title, style = Type.Small.copy(fontSize = 11.sp))
+        }
+        XSwitch(state.isOn(t.key)) { state.setValue(t.key, if (it) "1" else "0") }
+    }
+    BasicText(t.help, style = Type.Body.copy(color = Xc.Muted, fontSize = 12.sp, lineHeight = 17.sp))
+    t.note?.let { BasicText(it, style = Type.Small.copy(color = Warn)) }
+    t.settings.forEach { s -> ChoiceRow(state, s) }
+    if (t.key == "waypoints") XenionButton("Open my waypoints", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enabled = state.clientOn) {
+        state.settingsFor = null; state.menuOpen = false; state.waypointsOpen = true
+    }
+    if (t.onHud) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Surf.Border))
+        BasicText("HUD look (all HUD mods)", style = Type.Small)
+        ClientTools.HUD_SETTINGS.forEach { s -> ChoiceRow(state, s) }
+        XenionButton("Move & resize on screen", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enabled = state.clientOn) {
+            state.settingsFor = null; state.menuOpen = false; state.hudEdit = true
+        }
+    }
+    if (onDone != null) XenionButton("Done", Modifier.fillMaxWidth(), size = ButtonSize.SM, onClick = onDone)
 }
 
 @Composable
 private fun SearchBox(value: String, onChange: (String) -> Unit, modifier: Modifier) {
     Row(
-        modifier.height(40.dp).glassTile(20.dp)
-            .border(1.dp, Surf.Border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
+        modifier.height(38.dp).glassTile(8.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         GlyphIcon(Glyph.SEARCH, Xc.Muted, Modifier.size(16.dp))
@@ -232,8 +271,9 @@ private fun RoundIcon(glyph: Glyph, label: String, sizeDp: Int = 40, onClick: ()
 @Composable
 internal fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp))
-            .background(if (on) Xc.Accent else Color.White.copy(alpha = 0.08f))
+        Modifier.height(32.dp).clip(RoundedCornerShape(8.dp))
+            .background(if (on) Xc.Text else Color.White.copy(alpha = 0.06f))
+            .border(1.dp, if (on) Color.Transparent else Surf.Border, RoundedCornerShape(8.dp))
             .semantics { stateDescription = if (on) "Selected" else "Not selected" }
             .pressable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
@@ -247,41 +287,15 @@ internal fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
 internal fun ToolSettings(state: PanelState, key: String) {
     val t = ClientTools.tool(key) ?: run { state.settingsFor = null; return }
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF020A1A).copy(alpha = 0.5f)).pressable { state.settingsFor = null },
+        Modifier.fillMaxSize().background(Color(0xFF000000).copy(alpha = 0.55f)).pressable { state.settingsFor = null },
         contentAlignment = Alignment.Center,
     ) {
-        val shape = RoundedCornerShape(18.dp)
         Column(
-            Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().glassPanel(18.dp, 0.94f)
+            Modifier.padding(16.dp).widthIn(max = 440.dp).fillMaxWidth().glassPanel(14.dp, 0.97f)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Xc.Accent, Color(0xFF2E7BFF)))), contentAlignment = Alignment.Center) {
-                    ToolIcon(t.key, Xc.Ground, Modifier.size(24.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    BasicText(t.title, style = Type.Title.copy(fontSize = 18.sp))
-                    BasicText(t.group.title, style = Type.Small)
-                }
-                XSwitch(state.isOn(t.key)) { state.setValue(t.key, if (it) "1" else "0") }
-            }
-            BasicText(t.help, style = Type.Body.copy(color = Xc.Muted))
-            t.note?.let { BasicText(it, style = Type.Small.copy(color = Warn)) }
-            t.settings.forEach { s -> ChoiceRow(state, s) }
-            if (t.key == "waypoints") XenionButton("Open my waypoints", Modifier.fillMaxWidth(), size = ButtonSize.SM, enableParticles = false, enabled = state.clientOn) {
-                state.settingsFor = null; state.menuOpen = false; state.waypointsOpen = true
-            }
-            if (t.onHud) {
-                BasicText("These apply to every HUD tool.", style = Type.Small)
-                ClientTools.HUD_SETTINGS.forEach { s -> ChoiceRow(state, s) }
-                XenionButton("Move & resize on screen", Modifier.fillMaxWidth(), size = ButtonSize.SM, enableParticles = false, enabled = state.clientOn) {
-                    state.settingsFor = null; state.menuOpen = false; state.hudEdit = true
-                }
-            }
-            XenionButton("Done", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { state.settingsFor = null }
-        }
+        ) { ToolDetail(state, t) { state.settingsFor = null } }
     }
 }
 
@@ -500,6 +514,7 @@ private fun DrawScope.drawTool(key: String, c: Color) {
         "no_hurt_cam" -> shape(12f, 20f, 4f, 12f, 3.5f, 8f, 6f, 5f, 9.5f, 5f, 12f, 8f, 14.5f, 5f, 18f, 5f, 20.5f, 8f, 20f, 12f)
         "time_changer" -> arc(4f, 4f, 16f, 16f, 60f, 260f).also { line(16f, 4.8f, 13f, 9f, 13.5f, 14f, 19.2f, 16.5f) }
         "kill_effect" -> { line(5f, 19f, 15f, 9f); line(13f, 7f, 17f, 11f); line(4f, 20f, 6f, 18f); line(18.5f, 3f, 18.5f, 7f); line(16.5f, 5f, 20.5f, 5f); dot(20.5f, 9.5f, 1f) }
+        "music" -> { ring(6.5f, 17.5f, 2.6f); ring(16.5f, 15.5f, 2.6f); line(9.1f, 17.5f, 9.1f, 5.5f, 19.1f, 3.5f, 19.1f, 15.5f); line(9.1f, 9f, 19.1f, 7f) }
         "lyrics" -> { ring(8f, 17f, 2.8f); line(10.8f, 17f, 10.8f, 5f, 18f, 3.5f, 18f, 7f, 10.8f, 8.5f) }
         "emotes" -> { ring(12f, 12f, 9f); dot(9f, 10f); dot(15f, 10f); arc(7.5f, 9.5f, 9f, 7f, 20f, 140f) }
         "steady_fps" -> { arc(3f, 5f, 18f, 18f, 180f, 180f); line(12f, 14f, 16.5f, 8.5f); dot(12f, 14f, 1.6f); line(4f, 19.5f, 8f, 18f, 12f, 19.5f, 16f, 18f, 20f, 19.5f) }

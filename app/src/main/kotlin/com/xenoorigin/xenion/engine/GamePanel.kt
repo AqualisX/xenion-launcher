@@ -102,7 +102,8 @@ object GamePanel {
             statsOn = LauncherPreferences.DEFAULT_PREF?.getBoolean(STATS_PREF, false) ?: false,
             reduceMotion = prefs.getString("reduce_motion", null) == "true",
         )
-        state.dockX = prefs.getFloat(DOCK_X, -1f); state.dockY = prefs.getFloat(DOCK_Y, -1f)
+        state.dock.putAll(DockLayout.decode(prefs.getString(DockLayout.PREF, null)))
+        state.look = DockLook(host.buttonStyle, host.buttonColor, host.buttonOpacity, host.buttonRound)
         // Aqualis Client (the Fabric mod) and the tools the player picked for it
         runCatching {
             val dir = File(net.kdt.pojavlaunch.Tools.DIR_GAME_NEW)
@@ -121,19 +122,30 @@ object GamePanel {
             setContent { Overlay(state, host) }
         }
         content.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        // The floating buttons live in their own small view. A full-screen view would also take every
+        // Each round button lives in its own small view. A full-screen view would also take every
         // other finger while one holds Zoom or Freelook, and the game would never see the finger that turns the camera.
-        val dockView = ComposeView(activity).apply {
-            tag = DOCK_TAG
-            setViewTreeLifecycleOwner(activity)
-            setViewTreeViewModelStoreOwner(activity)
-            setViewTreeSavedStateRegistryOwner(activity)
+        val placers = DockLayout.KEYS.map { key ->
+            val v = ComposeView(activity).apply {
+                setViewTreeLifecycleOwner(activity)
+                setViewTreeViewModelStoreOwner(activity)
+                setViewTreeSavedStateRegistryOwner(activity)
+                setContent { if (dockShown(state, key)) DockButton(state, key) }
+            }
+            content.addView(v, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val place = {
+                val slot = state.dock[key] ?: DockLayout.default(key)
+                val (x, y) = DockLayout.toPx(slot, content.width, content.height, v.width)
+                v.translationX = x; v.translationY = y
+            }
+            v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+            place
         }
-        val mover = DockMover(dockView, content, state) { x, y -> prefs.edit().putFloat(DOCK_X, x).putFloat(DOCK_Y, y).apply() }
-        dockView.setContent { if (!state.open && !state.menuOpen && !state.hudEdit && !state.waypointsOpen && !state.emotesOpen) Dock(state, mover) }
-        content.addView(dockView, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        dockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mover.place() }
-        content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mover.place() }
+        content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placers.forEach { it() } }
+        state.saveDock = { layout ->
+            state.dock.putAll(layout)
+            prefs.edit().putString(DockLayout.PREF, DockLayout.encode(state.dock)).apply()
+            content.post { placers.forEach { it() } }
+        }
         (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.menuOpen && !state.hudEdit && !state.waypointsOpen }.start() }
 
         // The Aqualis pause menu's launcher buttons (see ClientTools.parseUi)
@@ -161,7 +173,7 @@ object GamePanel {
         var emotesOff: (() -> Unit)? = null
         state.syncList = {
             val share = state.values["badge_share"] == "on"
-            val style = state.values["cape_style"] ?: "tide"
+            val style = state.values["cape_style"] ?: "mark"
             val capeOn = state.isOn("cape")
             list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null)) }
             if (!share) list.execute { emotesOff?.invoke() }
@@ -208,7 +220,16 @@ object GamePanel {
             }, 15, 15, java.util.concurrent.TimeUnit.SECONDS)
         emotesOff = { emotes.follow(null) }
         // Lyrics HUD: the song playing on the phone, line by line (see LyricsFeed)
-        if (state.clientOn) LyricsFeed(activity.applicationContext, enabled = { state.isOn("lyrics") }) { msg ->
+        // Music from a folder on the phone, played here in the game so Android doesn't stop it (see GameMusic)
+        GameMusic.folder(prefs)?.let { tree ->
+            val music = GameMusic(activity.applicationContext, tree)
+            state.music = music
+            music.load()
+            activity.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) music.release()
+            })
+        }
+        if (state.clientOn) LyricsFeed(activity.applicationContext, enabled = { state.isOn("lyrics") }, local = { state.music?.nowPlaying() }) { msg ->
             if (state.token.isNotEmpty()) ClientTools.send("${state.token} $msg")
         }.start()
         state.playEmote = { id ->
@@ -256,9 +277,14 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var waypointsOpen by mutableStateOf(false)
     /** Tool whose settings sheet is open. */
     var settingsFor by mutableStateOf<String?>(null)
-    /** Floating buttons' top-left corner in px; -1 = default spot. */
-    var dockX by mutableFloatStateOf(-1f)
-    var dockY by mutableFloatStateOf(-1f)
+    /** Where each round button sits and its size (see [DockLayout]). */
+    val dock = mutableStateMapOf<String, DockLayout.Slot>()
+    /** The look of the game's own buttons, which the round buttons follow. */
+    var look by mutableStateOf(DockLook("glass", 0xFF2E8BFF.toInt(), 60, 100))
+    /** The round-button editor is open. */
+    var buttonsEdit by mutableStateOf(false)
+    /** Saves a new button layout and moves the buttons (set by GamePanel). */
+    var saveDock: (Map<String, DockLayout.Slot>) -> Unit = {}
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     /** Updates the Aqualis player list after the player changes what they share (set by GamePanel). */
@@ -267,6 +293,9 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var playEmote: (String) -> Unit = {}
     /** The emote wheel is open. */
     var emotesOpen by mutableStateOf(false)
+    /** Aqualis' own music player, when the player picked a music folder in the launcher. */
+    var music: GameMusic? = null
+    var musicOpen by mutableStateOf(false)
 
     fun isOn(key: String) = values[key] == "1"
 
@@ -327,7 +356,7 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     }
 }
 
-private val Sheet = androidx.compose.ui.graphics.Color(0xFF10264A)
+private val Sheet = androidx.compose.ui.graphics.Color(0xFF111113)
 private val Tile = com.xenoorigin.xenion.ui.pixel.Surf.Card
 private val Warn = Color(0xFFFFB26B)
 private val Danger = Color(0xFFFF9A8F)
@@ -377,7 +406,9 @@ private fun Overlay(state: PanelState, host: GameHost) {
         val fade = fadeIn(tween(dur)) to fadeOut(tween(dur * 3 / 4))
         AnimatedVisibility(state.menuOpen, enter = fade.first, exit = fade.second) { ClientMenu(state) }
         if (state.hudEdit) HudEditor(state)
+        if (state.buttonsEdit) DockEditor(state)
         if (state.waypointsOpen) WaypointSheet(state)
+        AnimatedVisibility(state.musicOpen, enter = fade.first, exit = fade.second) { state.music?.let { MusicSheet(it) { state.musicOpen = false } } }
         AnimatedVisibility(state.emotesOpen, enter = fade.first, exit = fade.second) {
             EmoteWheel(close = { state.emotesOpen = false }, play = { state.playEmote(it) })
         }
@@ -447,79 +478,70 @@ private fun ModsTab(state: PanelState) {
     }
 }
 
-/** Keeps the floating buttons' small view where the player put it, inside the screen. */
-internal class DockMover(private val view: View, private val parent: View, private val state: PanelState, private val save: (Float, Float) -> Unit) {
-    private fun maxX() = (parent.width - view.width).coerceAtLeast(0).toFloat()
-    private fun maxY() = (parent.height - view.height).coerceAtLeast(0).toFloat()
+/** The game's button look (style, colour, opacity, corners), shared by the round buttons. */
+data class DockLook(val style: String, val color: Int, val opacity: Int, val round: Int)
 
-    fun place() {
-        if (parent.width == 0) return
-        val density = view.resources.displayMetrics.density
-        // default: top centre, just right of the middle, clear of the engine's own buttons
-        view.translationX = if (state.dockX < 0) maxX() * 0.42f else state.dockX.coerceIn(0f, maxX())
-        view.translationY = if (state.dockY < 0) 10 * density else state.dockY.coerceIn(0f, maxY())
-    }
-
-    fun moveBy(dx: Float, dy: Float) {
-        state.dockX = (view.translationX + dx).coerceIn(0f, maxX())
-        state.dockY = (view.translationY + dy).coerceIn(0f, maxY())
-        view.translationX = state.dockX; view.translationY = state.dockY
-    }
-
-    fun done() = save(state.dockX, state.dockY)
+internal fun dockShape(look: DockLook) = when {
+    look.style == "blocky" || look.round == 0 -> RoundedCornerShape(4.dp)
+    look.round < 0 || look.round >= 100 -> CircleShape
+    else -> RoundedCornerShape(percent = (look.round / 2).coerceIn(0, 50))
 }
 
-/**
- * Floating buttons over the game: the Aqualis button opens the Client menu (drag it to move it),
- * and hold buttons for Zoom and Freelook when they're on.
- */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+/** A round button's face in the game's own button look; [active] = held or flashing. */
+internal fun Modifier.dockFace(look: DockLook, size: androidx.compose.ui.unit.Dp, active: Boolean): Modifier {
+    val shape = dockShape(look)
+    val a = look.opacity.coerceIn(10, 100) / 100f
+    val fill = when {
+        active -> Xc.Accent
+        look.style == "outline" -> Color.Black.copy(alpha = 0.18f * a)
+        look.style == "solid" -> Color(look.color).copy(alpha = a)
+        else -> Color(0xFF111113).copy(alpha = 0.55f + 0.4f * a)
+    }
+    val line = if (look.style == "outline") Color.White.copy(alpha = 0.85f * a) else Color.White.copy(alpha = 0.16f)
+    return this.size(size).clip(shape).background(fill).border(if (look.style == "outline") 2.dp else 1.dp, line, shape)
+}
+
+/** Which round buttons show right now. */
+private fun dockShown(state: PanelState, key: String): Boolean {
+    if (state.open || state.menuOpen || state.hudEdit || state.waypointsOpen || state.emotesOpen || state.buttonsEdit || state.musicOpen) return false
+    return dockWanted(state, key)
+}
+
+/** Which round buttons the player has (their mod is on). */
+internal fun dockWanted(state: PanelState, key: String): Boolean = when (key) {
+    "menu" -> true
+    "zoom" -> state.clientOn && state.isOn("zoom")
+    "freelook" -> state.clientOn && state.isOn("freelook")
+    "waypoint" -> state.clientOn && state.isOn("waypoints") && state.values["wp_quick"] != "off"
+    "emote" -> state.clientOn && state.isOn("emotes")
+    "music" -> state.music != null
+    else -> false
+}
+
 @Composable
-private fun Dock(state: PanelState, mover: DockMover) {
-    val btn = 48.dp
-    val slop = with(LocalDensity.current) { 8.dp.toPx() }
-    Column(
-        Modifier.padding(4.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // screen (raw) coordinates: the view moves under the finger while dragging
-        var pointer by remember { mutableIntStateOf(-1) }
-        var lastX by remember { mutableFloatStateOf(0f) }
-        var lastY by remember { mutableFloatStateOf(0f) }
-        var travelled by remember { mutableFloatStateOf(0f) }
-        Box(
-            Modifier.size(btn).clip(CircleShape).background(Sheet.copy(alpha = 0.72f))
-                .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
-                .semantics { contentDescription = "Aqualis Client menu. Drag to move." }
-                .pointerInteropFilter { e ->
-                    when (e.actionMasked) {
-                        android.view.MotionEvent.ACTION_DOWN -> {
-                            pointer = e.getPointerId(0); lastX = e.rawX; lastY = e.rawY; travelled = 0f
-                        }
-                        android.view.MotionEvent.ACTION_MOVE -> {
-                            val i = e.findPointerIndex(pointer)
-                            if (i >= 0) {
-                                val x = e.getRawX(i); val y = e.getRawY(i)
-                                travelled += kotlin.math.abs(x - lastX) + kotlin.math.abs(y - lastY)
-                                if (travelled > slop) mover.moveBy(x - lastX, y - lastY)
-                                lastX = x; lastY = y
-                            }
-                        }
-                        android.view.MotionEvent.ACTION_UP -> {
-                            if (travelled > slop) mover.done() else state.menuOpen = true
-                            pointer = -1
-                        }
-                        android.view.MotionEvent.ACTION_CANCEL -> { if (travelled > slop) mover.done(); pointer = -1 }
-                    }
-                    true
-                },
+private fun DockButton(state: PanelState, key: String) {
+    val btn = (state.dock[key] ?: DockLayout.default(key)).size.dp
+    when (key) {
+        "menu" -> Box(
+            Modifier.dockFace(state.look, btn, false).semantics { contentDescription = "Aqualis Client menu" }.pressable { state.menuOpen = true },
             contentAlignment = Alignment.Center,
-        ) { XenionMark(28.dp) }
-        if (state.clientOn && state.isOn("zoom")) HoldButton(btn, "zoom", "Hold to zoom", state::zoom)
-        if (state.clientOn && state.isOn("freelook")) HoldButton(btn, "freelook", "Hold to look around", state::freelook)
-        if (state.clientOn && state.isOn("waypoints") && state.values["wp_quick"] != "off") QuickWaypointButton(btn, state)
-        if (state.clientOn && state.isOn("emotes")) EmoteButton(btn, state)
+        ) { XenionMark(btn * 0.55f) }
+        "zoom" -> HoldButton(btn, state.look, "zoom", "Hold to zoom", state::zoom)
+        "freelook" -> HoldButton(btn, state.look, "freelook", "Hold to look around", state::freelook)
+        "waypoint" -> QuickWaypointButton(btn, state)
+        "emote" -> EmoteButton(btn, state)
+        "music" -> MusicButton(btn, state)
+    }
+}
+
+/** The face of a round button for the editor (no actions). */
+@Composable
+internal fun DockFaceIcon(key: String, size: androidx.compose.ui.unit.Dp) {
+    when (key) {
+        "menu" -> XenionMark(size * 0.55f)
+        "emote" -> EmoteGlyph("wave", Modifier.size(size * 0.5f))
+        "waypoint" -> ToolIcon("waypoints", Xc.Text, Modifier.size(size * 0.46f))
+        else -> ToolIcon(key, Xc.Text, Modifier.size(size * 0.46f))
     }
 }
 
@@ -527,12 +549,11 @@ private fun Dock(state: PanelState, mover: DockMover) {
 @Composable
 private fun EmoteButton(btn: androidx.compose.ui.unit.Dp, state: PanelState) {
     Box(
-        Modifier.size(btn).clip(CircleShape).background(Sheet.copy(alpha = 0.72f))
-            .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
+        Modifier.dockFace(state.look, btn, false)
             .semantics { contentDescription = "Emotes" }
             .pressable { state.emotesOpen = true },
         contentAlignment = Alignment.Center,
-    ) { EmoteGlyph("wave", Modifier.size(24.dp)) }
+    ) { EmoteGlyph("wave", Modifier.size(btn * 0.5f)) }
 }
 
 @Composable
@@ -540,9 +561,7 @@ private fun QuickWaypointButton(btn: androidx.compose.ui.unit.Dp, state: PanelSt
     var flash by remember { mutableStateOf(false) }
     LaunchedEffect(flash) { if (flash) { kotlinx.coroutines.delay(350); flash = false } }
     Box(
-        Modifier.size(btn).clip(CircleShape)
-            .background(if (flash) Xc.Accent else Sheet.copy(alpha = 0.72f))
-            .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
+        Modifier.dockFace(state.look, btn, flash)
             .semantics { contentDescription = "Set a waypoint here. Hold to set it at the block you look at." }
             .pointerInput(Unit) {
                 detectTapGestures(
@@ -552,8 +571,8 @@ private fun QuickWaypointButton(btn: androidx.compose.ui.unit.Dp, state: PanelSt
             },
         contentAlignment = Alignment.Center,
     ) {
-        ToolIcon("waypoints", if (flash) Xc.Ground else Xc.Text, Modifier.size(22.dp))
-        Box(Modifier.align(Alignment.BottomEnd).padding(5.dp).size(14.dp).clip(CircleShape).background(Xc.Accent), contentAlignment = Alignment.Center) {
+        ToolIcon("waypoints", if (flash) Xc.Ground else Xc.Text, Modifier.size(btn * 0.46f))
+        Box(Modifier.align(Alignment.BottomEnd).padding(btn * 0.1f).size(btn * 0.29f).clip(CircleShape).background(Xc.Accent), contentAlignment = Alignment.Center) {
             GlyphIcon(Glyph.PLUS, Xc.Ground, Modifier.size(9.dp))
         }
     }
@@ -587,7 +606,7 @@ private fun ControlsTab(state: PanelState, host: GameHost) {
         size = it; host.setButtonSize(it); state.buttonsDirty = true
     }
     Divider()
-    ButtonLook(host)
+    ButtonLook(host) { state.look = it }
     Divider()
     SliderRow("Hold to break", "How long to hold before a tap becomes a hold.", press, 100, 1000, 50, "ms") { press = it; host.setLongPressMs(it) }
     Divider()
@@ -603,12 +622,12 @@ private val SHAPES = listOf("Own shape" to -1, "Square" to 0, "Rounded" to 40, "
 
 /** The player's button look: style, colour, opacity and corner shape. The buttons behind the menu change as you pick. */
 @Composable
-private fun ButtonLook(host: GameHost) {
+private fun ButtonLook(host: GameHost, onLook: (DockLook) -> Unit = {}) {
     var style by remember { mutableStateOf(host.buttonStyle) }
     var color by remember { mutableIntStateOf(host.buttonColor) }
     var opacity by remember { mutableIntStateOf(host.buttonOpacity) }
     var round by remember { mutableIntStateOf(host.buttonRound) }
-    fun apply() = host.setButtonLook(style, color, opacity, round)
+    fun apply() { host.setButtonLook(style, color, opacity, round); onLook(DockLook(style, color, opacity, round)) }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicText("Button look", style = Type.Body.copy(fontSize = 15.sp))
         BasicText(
@@ -736,13 +755,11 @@ private object PlayTimer {
 
 /** Round button that is "on" only while a finger holds it (zoom, freelook). */
 @Composable
-private fun HoldButton(btn: androidx.compose.ui.unit.Dp, icon: String, label: String, onHold: (Boolean) -> Unit) {
+private fun HoldButton(btn: androidx.compose.ui.unit.Dp, look: DockLook, icon: String, label: String, onHold: (Boolean) -> Unit) {
     var held by remember { mutableStateOf(false) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (held) onHold(false) } }
     Box(
-        Modifier.size(btn).clip(CircleShape)
-            .background(if (held) Xc.Accent else Sheet.copy(alpha = 0.72f))
-            .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
+        Modifier.dockFace(look, btn, held)
             .semantics { contentDescription = label }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -756,5 +773,5 @@ private fun HoldButton(btn: androidx.compose.ui.unit.Dp, icon: String, label: St
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { ToolIcon(icon, if (held) Xc.Ground else Xc.Text, Modifier.size(22.dp)) }
+    ) { ToolIcon(icon, if (held) Xc.Ground else Xc.Text, Modifier.size(btn * 0.46f)) }
 }

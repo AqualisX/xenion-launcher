@@ -13,11 +13,17 @@ import java.net.URLEncoder
 import java.util.concurrent.Executors
 
 /**
- * In-game lyrics: reads the song playing on the phone (any music app with a media session),
+ * In-game lyrics: reads the song playing in Aqualis' own music player, or else on the phone (any music app with a media session),
  * gets its timed lyrics from LRCLIB (lrclib.net, free and open; we send title, artist, album and
  * length) and tells the mod the current line. Runs only while the Lyrics tool is on.
  */
-class LyricsFeed(private val ctx: Context, private val enabled: () -> Boolean, private val send: (String) -> Unit) {
+class LyricsFeed(
+    private val ctx: Context,
+    private val enabled: () -> Boolean,
+    /** The song Aqualis' own music player is playing and where it is (ms), or null when it isn't playing. */
+    private val local: () -> Pair<Track, Long>? = { null },
+    private val send: (String) -> Unit,
+) {
     data class Line(val ms: Long, val text: String)
     data class Track(val title: String, val artist: String, val album: String, val seconds: Int) {
         val key get() = "$artist|$title|$seconds".lowercase()
@@ -45,6 +51,7 @@ class LyricsFeed(private val ctx: Context, private val enabled: () -> Boolean, p
 
     private fun step() {
         if (!enabled()) { clear(); return }
+        local()?.let { (t, pos) -> follow(t, pos); return }
         if (!MediaAccess.granted(ctx)) {
             keepAlive("song", "Allow music access: Aqualis > Settings > Game > Lyrics")
             return
@@ -53,6 +60,11 @@ class LyricsFeed(private val ctx: Context, private val enabled: () -> Boolean, p
         val c = mgr.getActiveSessions(MediaAccess.component(ctx)).firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
         if (c == null) { clear(); return }
         val t = trackOf(c) ?: run { clear(); return }
+        follow(t, position(c.playbackState ?: return))
+    }
+
+    /** Shows the line of [t] playing at [pos] ms, fetching its lyrics when the song changes. */
+    private fun follow(t: Track, pos: Long) {
         if (t.key != track?.key) {
             track = t; lines = null; shown = null
             send("song " + "${t.title} - ${t.artist}".take(100))
@@ -60,7 +72,6 @@ class LyricsFeed(private val ctx: Context, private val enabled: () -> Boolean, p
             cleared = false
             synchronized(cache) { cache[t.key] }?.let { lines = it } ?: net.execute { fetch(t) }
         }
-        val pos = position(c.playbackState ?: return)
         val text = lines?.let { currentLine(it, pos + 150) } ?: ""
         if (text != shown) {
             shown = text

@@ -10,7 +10,8 @@ class AqualisListTest {
     private val token = "0123456789abcdef0123"
 
     @Test fun ownPictureIsNeverShared() {
-        assertEquals("tide", AqualisList.sharedCape("tide"))
+        assertEquals("mark", AqualisList.sharedCape("tide"))
+        assertEquals("mark", AqualisList.sharedCape("mark"))
         assertNull(AqualisList.sharedCape("custom"))
         assertNull(AqualisList.sharedCape(null))
     }

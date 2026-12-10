@@ -35,7 +35,7 @@ public abstract class CapeLayerMixin {
         if (tex == null) return;
         ci.cancel();
 
-        Capes.Sim sim = Capes.step(state.id, state.capeLean, state.capeLean2, state.capeFlap);
+        Capes.Sim sim = Capes.step(state.id, state.x, state.y, state.z, state.bodyRot, state.capeLean, state.capeFlap);
         float[] a = sim.angle.clone();
 
         pose.pushPose();

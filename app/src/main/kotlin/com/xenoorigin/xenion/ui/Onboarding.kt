@@ -269,7 +269,7 @@ private fun ThemeStep(vm: LauncherViewModel, onBack: () -> Unit, onNext: () -> U
     vm.settingsRev.let { }
     val current = vm.settings.choice(Setting.AppTheme)
     Column(Modifier.fillMaxSize()) {
-        StepTitle("Pick a look", "Three calm blues. You can change it later in Settings.")
+        StepTitle("Pick an accent", "Aqualis is black and white with one accent colour. You can change it later in Settings.")
         Row(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             XTheme.entries.forEach { t ->
                 val on = t.label == current
@@ -281,10 +281,9 @@ private fun ThemeStep(vm: LauncherViewModel, onBack: () -> Unit, onNext: () -> U
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(Modifier.weight(1f).fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).background(t.bg)) {
-                        GlowField(t.glow, still = true, Modifier.fillMaxSize())
                         Box(
-                            Modifier.align(Alignment.BottomStart).padding(8.dp).size(36.dp, 10.dp).clip(RoundedCornerShape(5.dp))
-                                .background(Brush.horizontalGradient(listOf(t.link, t.bar))),
+                            Modifier.align(Alignment.BottomStart).padding(8.dp).size(36.dp, 8.dp).clip(RoundedCornerShape(4.dp))
+                                .background(t.bar),
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

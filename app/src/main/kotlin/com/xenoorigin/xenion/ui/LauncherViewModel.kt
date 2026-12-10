@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-enum class Tab { HOME, PROFILES, MODS, SKINS, SETTINGS }
+enum class Tab { HOME, PROFILES, MODS, SKINS, STORE, SETTINGS }
 
 data class Profile(
     val id: String,
@@ -60,6 +60,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** เพิ่มทุกครั้งที่ภาพแบนเนอร์หน้า Home เปลี่ยน (ให้หน้า Home โหลดภาพใหม่) */
     var bannerRev by mutableStateOf(0)
+    /** Goes up when the cape choice changes, so the 3D players load it again. */
+    var capeRev by mutableStateOf(0)
 
     fun loadVersions() {
         if (versionsLoading) return

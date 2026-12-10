@@ -28,6 +28,8 @@ object Pose {
     const val WAVE_SECONDS = 2.6
     private const val RAISE = 0.35
     private const val SIT_EASE = 0.7
+    /** How far the cape hangs out from the back when standing still (degrees). */
+    const val CAPE_REST = 7.0
 
     /** ท่าที่ให้เลือกในหน้า Home (ตามลำดับที่แสดง) */
     val PICKABLE = listOf(Action.WAVE, Action.DANCE, Action.SIT, Action.SWORD, Action.STRETCH, Action.LOOK, Action.CHEER)
@@ -146,6 +148,31 @@ object Pose {
             PartName.RIGHT_LEG to legR,
             PartName.LEFT_LEG to legL,
         )
+    }
+
+    /**
+     * The cape's swing at time t: x = how far it lifts away from the back (degrees, more = further out),
+     * z = a small side-to-side sway. Standing it hangs a little out and breathes; hops and cheers
+     * flick it up, dancing swings it, sitting lays it back.
+     */
+    fun cape(t: Double, action: Action?, start: Double?, reduced: Boolean = false): Rot {
+        val idle = if (reduced) 0.0 else 2.5 * sin(t * 1.1) + 1.2 * sin(t * 2.3)
+        var x = CAPE_REST + idle
+        var z = if (reduced) 0.0 else 1.5 * sin(t * 0.8)
+        val tw = if (action != null && start != null) t - start else -1.0
+        if (action != null && tw in 0.0..action.seconds) {
+            val e = envelope(action, tw)
+            when (action) {
+                Action.HOP -> x += 22 * hopHeight(tw, 0.6)
+                Action.CHEER -> x += 26 * hopHeight(tw, 0.9)
+                Action.DANCE -> { x += 10 * e + 8 * abs(sin(2 * PI * 2 * tw)) * e; z += 9 * sin(PI * tw) * e }
+                Action.SIT -> x = lerp(x, 34.0, e)
+                Action.SWORD -> x += 14 * strike(tw)
+                Action.STRETCH -> x += 4 * e
+                Action.WAVE, Action.LOOK -> {}
+            }
+        }
+        return Rot(x = x.toFloat(), z = z.toFloat())
     }
 
     /** ความสูงของการกระโดด 0..1 (โค้งละ period วินาที) */

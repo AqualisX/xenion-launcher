@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(56, "1.9.0", "Kill effects, lyrics and your cape on Home", "Pick a free kill effect (Splash, Sparkle, Hearts) in the new Store; more effects are shown there and go on sale soon. Lyrics shows the words of the song playing on your phone while you play (Client menu > HUD). Your cape now shows on the 3D player in the app, and Home is back to the earlier layout.", "Dec 2026"),
         NewsItem(55, "1.8.0", "Emotes and Steady FPS", "Tap the new emote button in game to wave, dance, cheer, clap, bow, sit, point, shrug or facepalm. Aqualis players who share in Aqualis mark see each other\u2019s emotes on the same server. Steady FPS (Client menu > Performance) shortens the view distance when frames drop and brings it back when there is room.", "Dec 2026"),
         NewsItem(54, "1.7.1", "See other Aqualis players", "Turn on Client menu > Aqualis mark > Show to other Aqualis players and you will see the Aqualis mark and Aqualis capes on other players who did the same. Off unless you turn it on; your own cape picture is never shared.", "Dec 2026"),
         NewsItem(53, "1.7.0", "Capes and a clean glass look", "Wear an Aqualis cape in game: six designs or your own picture, with cloth that sways as you move (Accounts page, or Client menu > Cape). Your name tag now shows the Aqualis mark. The whole app and the in-game menus have a cleaner blue glass look.", "Dec 2026"),

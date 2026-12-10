@@ -70,7 +70,7 @@ fun SettingsPage(vm: LauncherViewModel) {
         Chips(TAB_NAMES.values.toList(), TAB_NAMES.getValue(tab), { n -> tab = TAB_NAMES.entries.first { it.value == n }.key },
             Modifier.horizontalScroll(rememberScrollState()))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider(); DiscordRow(); Divider()
+            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider(); DiscordRow(); Divider(); LyricsAccessRow(); Divider()
                 GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once."); Divider()
                 GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news."); Divider() }
             Setting.all.filter { it.tab == tab }.forEach { s ->
@@ -131,6 +131,34 @@ private fun TermsRow(vm: LauncherViewModel) {
         }
         com.xenoorigin.xenion.ui.pixel.XenionButton("Open", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
             vm.settings.set(Setting.AcceptedTerms, 0)
+        }
+    }
+}
+
+/** เนื้อเพลงในเกม: ขอสิทธิ์ดูว่าเพลงอะไรกำลังเล่น (ปิดไว้จนกว่าผู้เล่นจะอนุญาต) */
+@Composable
+private fun LyricsAccessRow() {
+    val ctx = LocalContext.current
+    var granted by remember { mutableStateOf(com.xenoorigin.xenion.engine.MediaAccess.granted(ctx)) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) granted = com.xenoorigin.xenion.engine.MediaAccess.granted(ctx)
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
+            BasicText("Lyrics", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText(
+                if (granted) "Music access is on. Turn on Lyrics in the Client menu (HUD) to see the words in game."
+                else "Lets Aqualis see which song is playing, for the Lyrics HUD. If Android says it's a restricted setting: App info > \u22EE > Allow restricted settings, then try again.",
+                style = Type.Small, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        com.xenoorigin.xenion.ui.pixel.XenionButton(if (granted) "Change" else "Allow", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
+            com.xenoorigin.xenion.engine.MediaAccess.ask(ctx)
         }
     }
 }
@@ -207,7 +235,7 @@ fun AccountsPage(vm: LauncherViewModel) {
     var addingOffline by remember { mutableStateOf(false) }
     val list = vm.accounts
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion))
+        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.accounts.isEmpty()) {
                 BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
@@ -226,6 +254,16 @@ fun AccountsPage(vm: LauncherViewModel) {
     }
     if (addingOffline) OfflineDialog(vm) { addingOffline = false }
     vm.deviceLogin?.let { MicrosoftCodeDialog(vm, it) }
+}
+
+/** The cape texture the player wears (null for none), loaded again when the choice changes. */
+@Composable
+internal fun rememberCape(vm: LauncherViewModel): android.graphics.Bitmap? {
+    val ctx = LocalContext.current
+    val cape by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, vm.capeRev, vm.gameDir) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.texture(ctx, vm.gameDir) }
+    }
+    return cape
 }
 
 /** Aqualis cape: off, an Aqualis design or your own picture. Saved for the game (Aqualis Client draws it). */
@@ -248,7 +286,7 @@ private fun CapePicker(vm: LauncherViewModel) {
                 com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, "cape", id != null)
                 if (id != null) com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, "cape_style", id)
             }
-            rev++
+            rev++; vm.capeRev++
         }
     }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -259,7 +297,7 @@ private fun CapePicker(vm: LauncherViewModel) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         BasicText("Aqualis cape", style = Type.Body.copy(fontSize = 15.sp))
-        BasicText("Moves as you run and jump. Only you see it for now; your own picture stays on this phone.", style = Type.Small)
+        BasicText("Moves as you run and jump. With the Aqualis player list on, other Aqualis players see the Aqualis designs; your own picture stays on this phone.", style = Type.Small)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item("off") { CapeTile("Off", !on, { choose(null) }) { BasicText("—", style = Type.Body.copy(color = Xc.Muted)) } }
             items(CapeArt.PRESETS, key = { it.id }) { p ->

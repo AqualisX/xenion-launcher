@@ -17,6 +17,23 @@ data class Part(val name: PartName, val pivot: Vec3, val base: List<Face>, val o
 
 class SkinModel(val parts: List<Part>) {
     companion object {
+        /**
+         * The cape: 10×16×1 behind the back, hanging from the shoulders (pivot at the top edge), on a
+         * 64×32 cape texture. A little behind the jacket layer so the two never fight. The side you see
+         * from behind gets the outside of the cape (u 1, v 1), the side against the back the inside (u 12).
+         */
+        fun cape(): Part {
+            val faces = box(-5f, 8f, CAPE_BACK - 1f, 10f, 16f, 1f, 0f to 0f, 0f)
+            val front = faces.first { it.side == Side.FRONT }; val back = faces.first { it.side == Side.BACK }
+            val swapped = faces.map {
+                when (it.side) { Side.FRONT -> it.copy(uv = back.uv); Side.BACK -> it.copy(uv = front.uv); else -> it }
+            }
+            return Part(PartName.BODY, Vec3(0f, 24f, CAPE_BACK), swapped, emptyList())
+        }
+
+        /** Where the cape's inner side sits (just behind the body's 0.25 px jacket layer at z = -2.25). */
+        const val CAPE_BACK = -2.35f
+
         fun classic(): SkinModel = SkinModel(
             listOf(
                 part(PartName.HEAD, Vec3(0f, 24f, 0f), -4f, 24f, -4f, 8f, 8f, 8f, 0f to 0f, 32f to 0f, 0.5f),

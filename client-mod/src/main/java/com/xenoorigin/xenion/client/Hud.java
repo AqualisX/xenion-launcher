@@ -27,7 +27,7 @@ public final class Hud {
     public static volatile boolean editing;
 
     static final String[] ORDER = {"fps", "ping", "cps", "coords", "direction", "biome", "speed", "clock", "day",
-            "session", "potions", "items", "armor", "keystrokes"};
+            "session", "potions", "items", "armor", "keystrokes", "lyrics"};
 
     private static final int ON_BG = 0xD9FFFFFF, ON_TEXT = 0xFF0B1220;
     private static long lastReport = 0, sessionStart = 0;
@@ -131,11 +131,39 @@ public final class Hud {
             case "items": return items(mc);
             case "armor": return armor(mc);
             case "keystrokes": return keystrokes(mc);
+            case "lyrics": return lyrics(mc);
             default: return null;
         }
     }
 
     private static Block text(Font font, String s) { return lines(font, List.of(s)); }
+
+    /** Song on the first line (dim, small), the current lyrics line under it. */
+    private static Block lyrics(Minecraft mc) {
+        String song, line;
+        if (Lyrics.showing()) { song = Lyrics.song(); line = Lyrics.line(); }
+        else if (editing) { song = "Song - Artist"; line = "Lyrics show here"; }
+        else return null;
+        Font font = mc.font;
+        String top = song.isEmpty() ? "" : "\u266A " + song;
+        int w = Math.max(font.width(line), (int) (font.width(top) * 0.75f)) + 6;
+        int h = (top.isEmpty() ? 0 : 8) + font.lineHeight + 5;
+        return new Block() {
+            public int w() { return w; }
+            public int h() { return h; }
+            public void draw(GuiGraphics g) {
+                if (bg() != 0) g.fill(0, 0, w, h, bg());
+                int y = 2;
+                if (!top.isEmpty()) {
+                    g.pose().pushMatrix(); g.pose().translate(3, y); g.pose().scale(0.75f, 0.75f);
+                    g.drawString(font, top, 0, 0, dim(), shadow());
+                    g.pose().popMatrix();
+                    y += 8;
+                }
+                g.drawString(font, line, 3, y + 1, textColor(), shadow());
+            }
+        };
+    }
 
     private static Block lines(Font font, List<String> ls) {
         int w = 0;

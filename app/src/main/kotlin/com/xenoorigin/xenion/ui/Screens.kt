@@ -114,6 +114,7 @@ fun XenionApp(vm: LauncherViewModel) {
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
                 Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }
+                Tab.STORE -> Page(haze, "store") { StorePage(vm) }
                 Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
             }
         }
@@ -149,6 +150,7 @@ private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
         RailItem(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
         RailItem(Glyph.MODS, "Mods", vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
         RailItem(Glyph.ACCOUNTS, "Accounts", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
+        RailItem(Glyph.STORE, "Store", vm.tab == Tab.STORE) { vm.tab = Tab.STORE }
         RailItem(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
     }
 }

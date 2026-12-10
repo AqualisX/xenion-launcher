@@ -67,6 +67,8 @@ object ClientTools {
         Tool("day", "Day counter", "Days passed in this world.", Group.HUD),
         Tool("session", "Session time", "How long you've been playing this world.", Group.HUD),
         Tool("items", "Arrows & blocks", "How many arrows and blocks you're carrying.", Group.HUD),
+        Tool("lyrics", "Lyrics", "The words of the song playing on your phone (Spotify, YouTube Music and others), in time with the music.", Group.HUD,
+            note = "Needs music access: Aqualis > Settings > Game > Lyrics. The song's name, artist, album and length go to LRCLIB (lrclib.net) to find the words."),
         // Visual
         Tool("fullbright", "Fullbright", "See in the dark without torches or night vision.", Group.VISUAL,
             note = "Some servers don't allow it."),
@@ -87,6 +89,9 @@ object ClientTools {
             Setting("cape_style", "Design", c("tide", "Tide", "aurora", "Aurora", "mark", "Aqualis", "frost", "Frost", "abyss", "Abyss", "coral", "Coral", "custom", "Your picture"), "tide"),
             Setting("cape_physics", "Moves with you", ON_OFF, "on"),
         ), note = "Other Aqualis players see your design when you share in Aqualis mark. Your own picture never leaves your phone."),
+        Tool("kill_effect", "Kill effects", "Particles and a sound where something you hit dies. Only you see them.", Group.VISUAL, listOf(
+            Setting("kill_effect_style", "Effect", c("splash", "Splash", "sparkle", "Sparkle", "hearts", "Hearts"), "splash"),
+        ), note = "More effects are in the Store (Aqualis > Store)."),
         Tool("clear_weather", "Clear weather", "No rain or storms on your screen.", Group.VISUAL),
         // Utility
         Tool("zoom", "Zoom", "Adds a hold-to-zoom button on the screen.", Group.UTILITY, listOf(

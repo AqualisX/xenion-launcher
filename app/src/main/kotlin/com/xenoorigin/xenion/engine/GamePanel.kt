@@ -207,6 +207,10 @@ object GamePanel {
                 list.execute { if (android.os.SystemClock.elapsedRealtime() - lastNear > 20_000) emotes.follow(null) }
             }, 15, 15, java.util.concurrent.TimeUnit.SECONDS)
         emotesOff = { emotes.follow(null) }
+        // Lyrics HUD: the song playing on the phone, line by line (see LyricsFeed)
+        if (state.clientOn) LyricsFeed(activity.applicationContext, enabled = { state.isOn("lyrics") }) { msg ->
+            if (state.token.isNotEmpty()) ClientTools.send("${state.token} $msg")
+        }.start()
         state.playEmote = { id ->
             val t = state.token
             list.execute {
@@ -276,6 +280,8 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
             if (clientOn && t.isNotEmpty()) ClientTools.send(ClientTools.setMessage(t, key, value))
         }
         if (key == "badge_share" || key == "cape_style" || key == "cape") syncList()
+        // picking a kill effect plays it once in front of you
+        if (key == "kill_effect_style" && clientOn && t.isNotEmpty()) io.execute { ClientTools.send("$t killfx $value") }
     }
 
     /** A HUD tool's place from the HUD editor: sent live while dragging, saved when [save]. */

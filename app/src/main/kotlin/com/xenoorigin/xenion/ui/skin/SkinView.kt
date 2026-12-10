@@ -42,11 +42,13 @@ fun SkinView(
     request: PoseRequest? = null,
     tapRandom: Boolean = false,
     fitMoves: Boolean = false,
+    cape: android.graphics.Bitmap? = null,
 ) {
     val context = LocalContext.current
     val renderer = remember { SkinRenderer() }
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(request) { request?.let { renderer.play(it.action) } }
+    LaunchedEffect(cape) { renderer.setCape(cape) }
 
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
     androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves }

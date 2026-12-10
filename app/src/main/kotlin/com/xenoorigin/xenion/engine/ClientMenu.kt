@@ -499,6 +499,8 @@ private fun DrawScope.drawTool(key: String, c: Color) {
         "low_fire" -> { shape(12f, 3f, 16f, 9f, 18f, 14f, 15.5f, 19.5f, 12f, 21f, 8.5f, 19.5f, 6f, 14f, 8.5f, 10f, 10.5f, 12.5f); }
         "no_hurt_cam" -> shape(12f, 20f, 4f, 12f, 3.5f, 8f, 6f, 5f, 9.5f, 5f, 12f, 8f, 14.5f, 5f, 18f, 5f, 20.5f, 8f, 20f, 12f)
         "time_changer" -> arc(4f, 4f, 16f, 16f, 60f, 260f).also { line(16f, 4.8f, 13f, 9f, 13.5f, 14f, 19.2f, 16.5f) }
+        "kill_effect" -> { line(5f, 19f, 15f, 9f); line(13f, 7f, 17f, 11f); line(4f, 20f, 6f, 18f); line(18.5f, 3f, 18.5f, 7f); line(16.5f, 5f, 20.5f, 5f); dot(20.5f, 9.5f, 1f) }
+        "lyrics" -> { ring(8f, 17f, 2.8f); line(10.8f, 17f, 10.8f, 5f, 18f, 3.5f, 18f, 7f, 10.8f, 8.5f) }
         "emotes" -> { ring(12f, 12f, 9f); dot(9f, 10f); dot(15f, 10f); arc(7.5f, 9.5f, 9f, 7f, 20f, 140f) }
         "steady_fps" -> { arc(3f, 5f, 18f, 18f, 180f, 180f); line(12f, 14f, 16.5f, 8.5f); dot(12f, 14f, 1.6f); line(4f, 19.5f, 8f, 18f, 12f, 19.5f, 16f, 18f, 20f, 19.5f) }
         "cape" -> { shape(7f, 4f, 17f, 4f, 19f, 20f, 12f, 17.5f, 5f, 20f); line(9f, 4f, 9f, 8f); line(15f, 4f, 15f, 8f) }

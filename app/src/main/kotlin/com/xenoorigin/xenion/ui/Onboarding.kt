@@ -90,6 +90,10 @@ object Legal {
         "Play recap (optional)" to
             "If you turn on Play recap, Aqualis counts how long you play each version so it can show you a year-end recap. " +
             "It is off unless you choose it, it stays on this phone and is never sent anywhere. You can turn it off any time in Settings.",
+        "Lyrics and kill effects (optional)" to
+            "Lyrics are off unless you turn them on and allow music access. Then Aqualis reads which song is playing on this phone " +
+            "and sends its title, artist, album and length to LRCLIB (lrclib.net) to get the words; nothing else about you is sent. " +
+            "Kill effects are drawn only on your screen and send nothing.",
         "Mods and the game engine" to
             "Mods come from third parties and you install them at your own risk. The game engine is a modified version of Amethyst-Android " +
             "(a PojavLauncher fork) under the GNU LGPL v3.0; its source code is at github.com/XenoORIGIN/aqualis-engine. " +

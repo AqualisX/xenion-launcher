@@ -22,6 +22,7 @@ public abstract class GuiMixin {
         com.xenoorigin.xenion.client.Badges.tick();
         com.xenoorigin.xenion.client.Emotes.tick();
         com.xenoorigin.xenion.client.SteadyFps.tick();
+        com.xenoorigin.xenion.client.KillFx.tick();
         com.xenoorigin.xenion.client.Waypoints.render(graphics);
         Hud.render(graphics);
     }

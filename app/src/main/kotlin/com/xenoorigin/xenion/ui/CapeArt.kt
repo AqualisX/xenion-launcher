@@ -17,16 +17,38 @@ import java.io.File
  * It stays on the phone: the game reads it from there and only draws it on your own player.
  */
 object CapeArt {
-    data class Preset(val id: String, val name: String, val art: Int)
+    /** [art] = the outside, for the picker; [texture] = the full cape texture (the same one the game draws). */
+    data class Preset(val id: String, val name: String, val art: Int, val texture: Int)
 
     val PRESETS = listOf(
-        Preset("tide", "Tide", R.drawable.cape_tide),
-        Preset("aurora", "Aurora", R.drawable.cape_aurora),
-        Preset("mark", "Aqualis", R.drawable.cape_mark),
-        Preset("frost", "Frost", R.drawable.cape_frost),
-        Preset("abyss", "Abyss", R.drawable.cape_abyss),
-        Preset("coral", "Coral", R.drawable.cape_coral),
+        Preset("tide", "Tide", R.drawable.cape_tide, R.drawable.cape_tex_tide),
+        Preset("aurora", "Aurora", R.drawable.cape_aurora, R.drawable.cape_tex_aurora),
+        Preset("mark", "Aqualis", R.drawable.cape_mark, R.drawable.cape_tex_mark),
+        Preset("frost", "Frost", R.drawable.cape_frost, R.drawable.cape_tex_frost),
+        Preset("abyss", "Abyss", R.drawable.cape_abyss, R.drawable.cape_tex_abyss),
+        Preset("coral", "Coral", R.drawable.cape_coral, R.drawable.cape_tex_coral),
     )
+
+    /**
+     * Which cape the player wears, from the game settings: a preset id, "custom", or null for none.
+     * Same rule as the picker and the game: off unless "cape" is "1"; an unknown style means none.
+     */
+    fun chosen(values: Map<String, String>): String? {
+        if (values["cape"] != "1") return null
+        val style = values["cape_style"] ?: "tide"
+        return if (style == "custom" || PRESETS.any { it.id == style }) style else null
+    }
+
+    /** The full cape texture to show on the 3D player in the app, or null for no cape. */
+    fun texture(context: Context, gameDir: File): Bitmap? = runCatching {
+        when (val id = chosen(com.xenoorigin.xenion.engine.ClientTools.read(gameDir))) {
+            null -> null
+            "custom" -> file(gameDir).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path) }?.takeIf { it.width == it.height * 2 }
+            else -> PRESETS.first { it.id == id }.let { p ->
+                BitmapFactory.decodeResource(context.resources, p.texture, BitmapFactory.Options().apply { inScaled = false })
+            }
+        }
+    }.getOrNull()
 
     /** FULL: already a cape texture. LEGACY: the old 22×17 cape layout. PICTURE: any other picture, put on the outside. */
     enum class Kind { FULL, LEGACY, PICTURE, TOO_SMALL }

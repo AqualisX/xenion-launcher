@@ -34,6 +34,15 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var last: Action? = null
 
     private val model = SkinModel.classic()
+    private val capePart = SkinModel.cape()
+    /** A cape change waiting for the GL thread (null inside = take the cape off). */
+    private class CapeSet(val bmp: Bitmap?)
+    @Volatile private var pendingCape: CapeSet? = null
+    /** Kept so the cape comes back when the GL surface is made again. */
+    @Volatile private var capeBitmap: Bitmap? = null
+    private var capeTexture = 0
+    private var hasCape = false
+    private var capeBuffer: Pair<FloatBuffer, Int>? = null
     private val start = SystemClock.uptimeMillis()
     private var program = 0
     private var texture = 0
@@ -43,6 +52,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private val buffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
 
     fun setSkin(bitmap: Bitmap) { pendingSkin = bitmap }
+    /** Shows this cape texture (2:1, cape layout) on the player's back; null takes it off. */
+    fun setCape(bitmap: Bitmap?) { capeBitmap = bitmap; pendingCape = CapeSet(bitmap) }
     fun wave() = play(Action.WAVE)
     fun play(a: Action) { action = a; actionStart = now(); last = a }
     /** A move other than the last one. */
@@ -51,8 +62,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         program = link(VERTEX, FRAGMENT)
-        val ids = IntArray(1); GLES20.glGenTextures(1, ids, 0); texture = ids[0]
+        val ids = IntArray(2); GLES20.glGenTextures(2, ids, 0); texture = ids[0]; capeTexture = ids[1]
         model.parts.forEach { buffers[it.name] = build(it) }
+        capeBuffer = build(capePart, 64f, 32f)
+        hasCape = false
+        capeBitmap?.let { pendingCape = CapeSet(it) }
         GLES20.glClearColor(0f, 0f, 0f, 0f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         hasSkin = false
@@ -66,6 +80,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true; if (MotionPolicy.autoWaveAllowed(reducedMotion)) wave(); lastAuto = now() }
+        pendingCape?.let { c -> pendingCape = null; hasCape = c.bmp != null; c.bmp?.let { upload(it, capeTexture) } }
         if (!hasSkin) return
         val t = now()
         val a = action; val st = actionStart
@@ -99,10 +114,24 @@ class SkinRenderer : GLSurfaceView.Renderer {
             buf.position(5); GLES20.glVertexAttribPointer(aShade, 1, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aShade)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
         }
+        val cb = capeBuffer
+        if (hasCape && cb != null) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, capeTexture)
+            draw(cb, partMatrix(global, capePart, Pose.cape(t, action, actionStart, reducedMotion)), uMvp, aPos, aUv, aShade)
+        }
     }
 
-    private fun upload(bmp: Bitmap) {
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+    private fun draw(b: Pair<FloatBuffer, Int>, mvp: Mat4, uMvp: Int, aPos: Int, aUv: Int, aShade: Int) {
+        val (buf, count) = b
+        GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp.m, 0)
+        buf.position(0); GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aPos)
+        buf.position(3); GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aUv)
+        buf.position(5); GLES20.glVertexAttribPointer(aShade, 1, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aShade)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
+    }
+
+    private fun upload(bmp: Bitmap, into: Int = texture) {
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, into)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
@@ -111,7 +140,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
     }
 
     /** สามเหลี่ยมของทุกด้าน (ฐานก่อน ชั้นนอกทีหลัง) เลื่อน UV เข้าด้านในเล็กน้อยกันสีขอบเพื่อนบ้านซึม */
-    private fun build(part: Part): Pair<FloatBuffer, Int> {
+    private fun build(part: Part, texW: Float = 64f, texH: Float = 64f): Pair<FloatBuffer, Int> {
         val faces = part.base + part.overlay
         val data = FloatArray(faces.size * 6 * FLOATS)
         var i = 0
@@ -121,7 +150,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
                 val c = f.corners[k]; val (u, v) = f.uv[k]
                 val iu = u + (cu - u).coerceIn(-1f, 1f) * INSET; val iv = v + (cv - v).coerceIn(-1f, 1f) * INSET
                 data[i++] = c.x; data[i++] = c.y; data[i++] = c.z
-                data[i++] = iu / 64f; data[i++] = iv / 64f; data[i++] = f.side.shade
+                data[i++] = iu / texW; data[i++] = iv / texH; data[i++] = f.side.shade
             }
         }
         val fb = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()

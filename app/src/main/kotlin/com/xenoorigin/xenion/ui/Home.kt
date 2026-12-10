@@ -111,7 +111,7 @@ private val Label = TextStyle(fontFamily = Silkscreen, fontSize = 10.sp, letterS
 private val OnArt = Color(0xFFDCE7FA)
 
 /** การ์ดพื้นทึบมุมมนขอบบาง (แบบเดียวกันทั้งหน้า) */
-private fun Modifier.card(): Modifier = this.clip(CardShape).background(Surf.Panel).border(1.dp, Surf.Border, CardShape)
+private fun Modifier.card(): Modifier = this.glassPanel(16.dp, 0.82f)
 
 /**
  * หน้า Home (แนวนอน)
@@ -500,7 +500,7 @@ private fun NewsCard(news: List<NewsItem>, build: Int, glassy: Boolean = false) 
     val shape = CardShape
     Column(
         Modifier.fillMaxSize().then(
-            if (glassy) Modifier.clip(shape).background(Surf.Panel.copy(alpha = 0.78f)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            if (glassy) Modifier.glassPanel(16.dp, 0.72f)
             else Modifier.card(),
         ).padding(start = 12.dp, end = 12.dp, top = 12.dp),
     ) {

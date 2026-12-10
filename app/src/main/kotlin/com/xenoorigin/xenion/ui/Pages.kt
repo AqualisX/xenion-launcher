@@ -41,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -219,10 +221,83 @@ fun AccountsPage(vm: LauncherViewModel) {
                 BigButton("Add offline account", primary = false) { addingOffline = true }
             }
             if (vm.loginStatus.isNotEmpty() && vm.deviceLogin == null) BasicText(vm.loginStatus, style = Type.Small)
+            CapePicker(vm)
         }
     }
     if (addingOffline) OfflineDialog(vm) { addingOffline = false }
     vm.deviceLogin?.let { MicrosoftCodeDialog(vm, it) }
+}
+
+/** Aqualis cape: off, an Aqualis design or your own picture. Saved for the game (Aqualis Client draws it). */
+@Composable
+private fun CapePicker(vm: LauncherViewModel) {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var rev by remember { mutableStateOf(0) }
+    val values by androidx.compose.runtime.produceState(emptyMap<String, String>(), rev) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.read(vm.gameDir) }
+    }
+    val own by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, rev) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.preview(vm.gameDir)?.asImageBitmap() }
+    }
+    val on = values["cape"] == "1"
+    val style = values["cape_style"] ?: "tide"
+    fun choose(id: String?) {
+        scope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, "cape", id != null)
+                if (id != null) com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, "cape_style", id)
+            }
+            rev++
+        }
+    }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.save(ctx, uri, vm.gameDir) }
+            if (ok) choose("custom") else vm.notice = "Couldn't use that picture as a cape."
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicText("Aqualis cape", style = Type.Body.copy(fontSize = 15.sp))
+        BasicText("Moves as you run and jump. Only you see it for now; your own picture stays on this phone.", style = Type.Small)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item("off") { CapeTile("Off", !on, { choose(null) }) { BasicText("—", style = Type.Body.copy(color = Xc.Muted)) } }
+            items(CapeArt.PRESETS, key = { it.id }) { p ->
+                CapeTile(p.name, on && style == p.id, { choose(p.id) }) {
+                    androidx.compose.foundation.Image(androidx.compose.ui.graphics.ImageBitmap.imageResource(p.art), null, Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                }
+            }
+            item("custom") {
+                CapeTile(if (own != null) "Yours" else "Your picture", on && style == "custom", {
+                    if (own != null && !(on && style == "custom")) choose("custom")
+                    else pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) {
+                    own?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.None) }
+                        ?: GlyphIcon(Glyph.PLUS, Xc.Text, Modifier.size(16.dp))
+                }
+            }
+            if (own != null) item("change") {
+                CapeTile("New picture", false, {
+                    pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { GlyphIcon(Glyph.IMAGE, Xc.Text, Modifier.size(16.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CapeTile(label: String, selected: Boolean, onClick: () -> Unit, art: @Composable () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            Modifier.width(48.dp).height(76.dp).clip(shape).background(Xc.Text.copy(alpha = 0.06f))
+                .border(if (selected) 2.dp else 1.dp, if (selected) Xc.Accent else Xc.Text.copy(alpha = 0.14f), shape)
+                .pressable(onClick = onClick).semantics { contentDescription = "Cape: $label" + if (selected) ", chosen" else "" },
+            contentAlignment = Alignment.Center,
+        ) { art() }
+        BasicText(label, style = Type.Small.copy(fontSize = 11.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1)
+    }
 }
 
 @Composable
@@ -306,7 +381,7 @@ private fun Dialog(onDismiss: () -> Unit, content: @Composable androidx.compose.
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.width(540.dp).clip(RoundedCornerShape(12.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).padding(2.dp)
-                .clip(RoundedCornerShape(10.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Panel).padding(22.dp),
+                .glassPanel(20.dp, 0.97f).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )

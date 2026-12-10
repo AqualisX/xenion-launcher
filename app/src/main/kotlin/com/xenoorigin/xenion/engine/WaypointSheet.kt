@@ -1,5 +1,9 @@
 package com.xenoorigin.xenion.engine
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import com.xenoorigin.xenion.ui.glassTile
+import com.xenoorigin.xenion.ui.glassPanel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -105,13 +109,13 @@ internal fun WaypointSheet(state: PanelState) {
     ) {
         val shape = RoundedCornerShape(18.dp)
         Column(
-            Modifier.padding(12.dp).widthIn(max = 540.dp).fillMaxWidth().fillMaxHeight().clip(shape).background(Panel).border(1.dp, Surf.Border, shape)
+            Modifier.padding(12.dp).widthIn(max = 540.dp).fillMaxWidth().fillMaxHeight().glassPanel(18.dp, 0.92f)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Xc.Accent), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(38.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Xc.Accent, Color(0xFF2E7BFF)))), contentAlignment = Alignment.Center) {
                     ToolIcon("waypoints", Xc.Ground, Modifier.size(22.dp))
                 }
                 Column(Modifier.weight(1f)) {
@@ -192,7 +196,7 @@ private fun ColorDot(c: Int, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PointRow(state: PanelState, p: WaypointLink.Point, here: Boolean, onEdit: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = if (p.on) 0.07f else 0.03f))
+        Modifier.fillMaxWidth().glassTile(14.dp).graphicsLayer { alpha = if (p.on) 1f else 0.6f }
             .border(1.dp, Surf.Border, RoundedCornerShape(12.dp)).pressable(onClick = onEdit).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -311,7 +315,7 @@ private fun DialogCard(close: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val shape = RoundedCornerShape(18.dp)
         Column(
-            Modifier.width(420.dp).clip(shape).background(Panel).border(1.dp, Surf.Border, shape)
+            Modifier.width(420.dp).glassPanel(18.dp, 0.96f)
                 .verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) { content() }

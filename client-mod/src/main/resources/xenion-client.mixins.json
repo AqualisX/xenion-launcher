@@ -16,7 +16,9 @@
     "CameraMixin",
     "EntityMixin",
     "FramerateLimitTrackerMixin",
-    "PauseScreenMixin"
+    "PauseScreenMixin",
+    "CapeLayerMixin",
+    "AvatarRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -98,16 +98,6 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier.size(22.
     Canvas(modifier) { drawGlyph(glyph, color) }
 }
 
-/** ไอคอนหยุด (สี่เหลี่ยมทึบ) สำหรับปุ่ม STOP */
-val STOP_GLYPH = List(12) { if (it in 2..9) "..########.." else "............" }
-
-fun DrawScope.drawPixels(rows: List<String>, c: Color) {
-    val n = rows.size
-    val cell = kotlin.math.floor(size.minDimension / n).coerceAtLeast(1f)
-    val ox = kotlin.math.floor((size.width - cell * n) / 2); val oy = kotlin.math.floor((size.height - cell * n) / 2)
-    rows.forEachIndexed { y, row -> row.forEachIndexed { x, ch -> if (ch == '#') drawRect(c, Offset(ox + x * cell, oy + y * cell), Size(cell, cell)) } }
-}
-
 private const val PUZZLE = "M3.5 6.5 h4.5 a2.5 2.5 0 1 1 5 0 H17.5 v4.5 a2.5 2.5 0 1 1 0 5 V19.5 H3.5 Z"
 
 /** ไอคอนเส้นเรียบ (วาดบนตาราง 24 หน่วย เส้นหนา 2 ปลายมน) */

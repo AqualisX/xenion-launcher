@@ -1,5 +1,7 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.ui.glassTile
+import com.xenoorigin.xenion.ui.glassPanel
 import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
@@ -248,7 +250,7 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     }
 }
 
-private val Sheet = com.xenoorigin.xenion.ui.pixel.Surf.Panel
+private val Sheet = androidx.compose.ui.graphics.Color(0xFF10264A)
 private val Tile = com.xenoorigin.xenion.ui.pixel.Surf.Card
 private val Warn = Color(0xFFFFB26B)
 private val Danger = Color(0xFFFF9A8F)
@@ -270,8 +272,7 @@ private fun Overlay(state: PanelState, host: GameHost) {
         ) {
             val shape = RoundedCornerShape(12.dp)
             Column(
-                Modifier.padding(12.dp).width(470.dp).fillMaxHeight().clip(shape).background(Sheet)
-                    .border(2.dp, com.xenoorigin.xenion.ui.pixel.Surf.Outline, shape)
+                Modifier.padding(12.dp).width(470.dp).fillMaxHeight().glassPanel(18.dp, 0.92f)
                     // keep taps inside the sheet from reaching the scrim (no press animation on the sheet)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                     .padding(18.dp),
@@ -338,7 +339,7 @@ private fun PlayTab(state: PanelState, host: GameHost) {
 @Composable
 private fun ActionTile(title: String, hint: String, modifier: Modifier, danger: Boolean = false, onClick: () -> Unit) {
     Column(
-        modifier.height(72.dp).clip(RoundedCornerShape(10.dp)).background(Tile).pressable(onClick = onClick).padding(12.dp),
+        modifier.height(72.dp).glassTile(14.dp).pressable(onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         BasicText(hint, style = Type.Mono.copy(fontSize = 12.sp, color = if (danger) Danger else Xc.Accent))

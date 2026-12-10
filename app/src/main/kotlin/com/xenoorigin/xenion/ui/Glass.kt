@@ -73,3 +73,35 @@ fun Modifier.pressable(enabled: Boolean = true, role: Role = Role.Button, onClic
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = onClick)
 }
+
+/**
+ * Clean blue Liquid Glass without blur, so it also works over the running game:
+ * a deep blue tint you can see through a little, a soft light along the top, a faint blue glow
+ * in the corner and a bright rim that fades downward.
+ */
+fun Modifier.glassPanel(radius: Dp = 20.dp, opacity: Float = 0.86f): Modifier {
+    val shape = RoundedCornerShape(radius)
+    val accent = Xc.Accent
+    return this
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(Color(0xFF10264A).copy(alpha = opacity), Color(0xFF081630).copy(alpha = opacity))))
+        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent), center = Offset(0f, 0f), radius = 900f))
+        .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.09f), 0.35f to Color.Transparent))
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), accent.copy(alpha = 0.10f), Color.White.copy(alpha = 0.05f))), shape)
+}
+
+/** A glass tile inside a panel; selected = lit with the accent colour. */
+fun Modifier.glassTile(radius: Dp = 14.dp, selected: Boolean = false): Modifier {
+    val shape = RoundedCornerShape(radius)
+    val accent = Xc.Accent
+    return this
+        .clip(shape)
+        .background(
+            if (selected) Brush.verticalGradient(listOf(accent.copy(alpha = 0.26f), accent.copy(alpha = 0.12f)))
+            else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.04f))),
+        )
+        .border(1.dp, Brush.verticalGradient(
+            if (selected) listOf(accent.copy(alpha = 0.85f), accent.copy(alpha = 0.35f))
+            else listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.06f)),
+        ), shape)
+}

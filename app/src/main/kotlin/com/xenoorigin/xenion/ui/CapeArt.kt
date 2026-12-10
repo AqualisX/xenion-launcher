@@ -1,0 +1,110 @@
+package com.xenoorigin.xenion.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.net.Uri
+import com.xenoorigin.xenion.R
+import java.io.File
+
+/**
+ * The player's cape picture for Aqualis Client. Whatever they pick is turned into a cape texture
+ * (64×32 layout, or a 2:1 multiple) and saved as config/aqualis-cape.png in the game folder.
+ * It stays on the phone: the game reads it from there and only draws it on your own player.
+ */
+object CapeArt {
+    data class Preset(val id: String, val name: String, val art: Int)
+
+    val PRESETS = listOf(
+        Preset("tide", "Tide", R.drawable.cape_tide),
+        Preset("aurora", "Aurora", R.drawable.cape_aurora),
+        Preset("mark", "Aqualis", R.drawable.cape_mark),
+        Preset("frost", "Frost", R.drawable.cape_frost),
+        Preset("abyss", "Abyss", R.drawable.cape_abyss),
+        Preset("coral", "Coral", R.drawable.cape_coral),
+    )
+
+    /** FULL: already a cape texture. LEGACY: the old 22×17 cape layout. PICTURE: any other picture, put on the outside. */
+    enum class Kind { FULL, LEGACY, PICTURE, TOO_SMALL }
+
+    private fun pow2(n: Int) = n > 0 && (n and (n - 1)) == 0
+
+    fun kind(w: Int, h: Int): Kind = when {
+        w == h * 2 && w in 64..1024 && pow2(w) -> Kind.FULL
+        w * 17 == h * 22 && w % 22 == 0 && w / 22 in 1..16 -> Kind.LEGACY
+        w < 10 || h < 16 -> Kind.TOO_SMALL
+        else -> Kind.PICTURE
+    }
+
+    /** Largest power of two not above n (at least 1). */
+    fun floorPow2(n: Int): Int { var p = 1; while (p * 2 <= n) p *= 2; return p }
+
+    /** The centred part of a w×h picture with the cape's 10:16 shape. */
+    data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    fun crop(w: Int, h: Int): Box =
+        if (w * 16 > h * 10) { val cw = h * 10 / 16; Box((w - cw) / 2, 0, (w - cw) / 2 + cw, h) }
+        else { val ch = w * 16 / 10; Box(0, (h - ch) / 2, w, (h - ch) / 2 + ch) }
+
+    fun file(gameDir: File) = File(gameDir, "config/aqualis-cape.png")
+
+    /** Reads the picture, makes it a cape and saves it. False if it can't be read. */
+    fun save(context: Context, uri: Uri, gameDir: File): Boolean = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val w = bounds.outWidth; val h = bounds.outHeight
+        if (w <= 0 || h <= 0 || w > 8192 || h > 8192) return false
+        val k = kind(w, h)
+        if (k == Kind.TOO_SMALL) return false
+        // big photos are read smaller; cape textures are read as they are
+        val sample = if (k == Kind.PICTURE) floorPow2(maxOf(1, minOf(w / 160, h / 256))) else 1
+        val src = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 })
+        } ?: return false
+        val out = when (k) {
+            Kind.FULL -> src.copy(Bitmap.Config.ARGB_8888, false)
+            Kind.LEGACY -> {
+                val m = minOf(8, floorPow2(src.width / 22))
+                Bitmap.createBitmap(64 * m, 32 * m, Bitmap.Config.ARGB_8888).also { b ->
+                    Canvas(b).drawBitmap(src, null, Rect(0, 0, 22 * m, 17 * m), Paint())
+                }
+            }
+            else -> fromPicture(src)
+        }
+        val f = file(gameDir)
+        f.parentFile?.mkdirs()
+        val tmp = File(f.parentFile, f.name + ".part")
+        tmp.outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        true
+    }.getOrDefault(false)
+
+    /** A picture on the outside (40×64 at 4× scale), the rest in a darker shade of its colours. */
+    private fun fromPicture(src: Bitmap): Bitmap {
+        val s = 4
+        val b = Bitmap.createBitmap(64 * s, 32 * s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val avg = Bitmap.createScaledBitmap(src, 1, 1, true).getPixel(0, 0)
+        val dark = Color.rgb(Color.red(avg) * 6 / 10, Color.green(avg) * 6 / 10, Color.blue(avg) * 6 / 10)
+        val fill = Paint().apply { color = dark }
+        c.drawRect(Rect(12 * s, 1 * s, 22 * s, 17 * s), fill) // inside
+        c.drawRect(Rect(0, 1 * s, 1 * s, 17 * s), fill); c.drawRect(Rect(11 * s, 1 * s, 12 * s, 17 * s), fill) // sides
+        c.drawRect(Rect(1 * s, 0, 21 * s, 1 * s), fill) // top and bottom
+        val k = crop(src.width, src.height)
+        c.drawBitmap(src, Rect(k.left, k.top, k.right, k.bottom), Rect(1 * s, 1 * s, 11 * s, 17 * s), Paint(Paint.FILTER_BITMAP_FLAG))
+        return b
+    }
+
+    /** The outside of the saved own cape, for the picker. */
+    fun preview(gameDir: File): Bitmap? = runCatching {
+        val f = file(gameDir)
+        if (!f.isFile) return null
+        val b = BitmapFactory.decodeFile(f.path) ?: return null
+        val u = b.width / 64f
+        Bitmap.createBitmap(b, (1 * u).toInt(), (1 * u).toInt(), (10 * u).toInt().coerceAtLeast(1), (16 * u).toInt().coerceAtLeast(1))
+    }.getOrNull()
+}

@@ -83,6 +83,10 @@ object ClientTools {
         Tool("time_changer", "Time changer", "Pick the time of day you see. Only on your screen.", Group.VISUAL, listOf(
             Setting("time_of_day", "Time", c("sunrise", "Sunrise", "day", "Day", "sunset", "Sunset", "night", "Night"), "day"),
         )),
+        Tool("cape", "Aqualis cape", "A cape that ripples as you run, jump and turn. Pick an Aqualis design or your own picture.", Group.VISUAL, listOf(
+            Setting("cape_style", "Design", c("tide", "Tide", "aurora", "Aurora", "mark", "Aqualis", "frost", "Frost", "abyss", "Abyss", "coral", "Coral", "custom", "Your picture"), "tide"),
+            Setting("cape_physics", "Moves with you", ON_OFF, "on"),
+        ), note = "Only you see it for now. Your own picture never leaves your phone."),
         Tool("clear_weather", "Clear weather", "No rain or storms on your screen.", Group.VISUAL),
         // Utility
         Tool("zoom", "Zoom", "Adds a hold-to-zoom button on the screen.", Group.UTILITY, listOf(
@@ -98,6 +102,7 @@ object ClientTools {
             Setting("wp_death", "Mark where you die", ON_OFF, "on"),
             Setting("wp_quick", "Quick button on screen", ON_OFF, "on"),
         )),
+        Tool("badge", "Aqualis mark", "The Aqualis logo in front of your name tag (turn on Own nametag to see it).", Group.UTILITY, defaultOn = true),
         Tool("pause_menu", "Aqualis pause menu", "Pause shows the Aqualis panel: Client settings, Waypoints, Discord and the game's own buttons.", Group.UTILITY,
             note = "Off: the game's own pause menu.", defaultOn = true),
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),

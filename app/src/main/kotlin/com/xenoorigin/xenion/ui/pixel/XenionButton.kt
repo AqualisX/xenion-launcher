@@ -105,7 +105,7 @@ fun XenionButton(
         else glint.snapTo(0f)
     }
 
-    val radius = when (cornerStyle) { CornerStyle.EXTRA_ROUND -> 22.dp; else -> (12 + size.font / 2).dp }
+    val radius = 999.dp // ทรงแคปซูลเสมอ (Liquid Glass)
     val shape = RoundedCornerShape(radius)
     val glass = variant.isGlass
     val top = if (enabled) variant.top else desat(variant.top)
@@ -122,7 +122,7 @@ fun XenionButton(
                     drawRoundRect(variant.rim, Offset(-o, -o), Size(this.size.width + 2 * o, this.size.height + 2 * o), CornerRadius(radius.toPx() + o), style = Stroke(2.dp.toPx()))
                 }
             }
-            .then(if (glass || !enabled) Modifier else Modifier.shadow((if (down) 4 else 12).dp, shape, ambientColor = variant.lip, spotColor = variant.base))
+            .then(if (glass || !enabled) Modifier else Modifier.shadow((if (down) 3 else 8).dp, shape, ambientColor = variant.base.copy(alpha = 0.5f), spotColor = variant.top))
             .clip(shape)
             .background(if (glass) Brush.verticalGradient(listOf(top, base)) else Brush.linearGradient(listOf(top, base), Offset.Zero, Offset(0f, Float.POSITIVE_INFINITY)))
             .drawWithContent {
@@ -137,7 +137,7 @@ fun XenionButton(
                 }
                 drawContent()
             }
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (glass) 0.22f else 0.35f), Color.White.copy(alpha = 0.04f))), shape)
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (glass) 0.30f else 0.40f), Color.White.copy(alpha = 0.06f))), shape)
             .clickable(source, indication = null, enabled = live, role = Role.Button) {
                 if (enableSfx) PixelSfx.click()
                 if (enableParticles) particles.burst(bounds, variant.rim, density)

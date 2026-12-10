@@ -346,7 +346,7 @@ private fun ModSheet(vm: LauncherViewModel, h: ModHit) {
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(20.dp)).background(Surf.Panel.copy(alpha = 0.97f))
+            Modifier.fillMaxSize().padding(6.dp).glassPanel(20.dp, 0.97f)
                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
                 .clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .padding(18.dp),

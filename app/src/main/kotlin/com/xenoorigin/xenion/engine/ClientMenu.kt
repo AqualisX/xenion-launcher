@@ -1,5 +1,8 @@
 package com.xenoorigin.xenion.engine
 
+import androidx.compose.ui.graphics.Brush
+import com.xenoorigin.xenion.ui.glassTile
+import com.xenoorigin.xenion.ui.glassPanel
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -97,13 +100,13 @@ internal fun ClientMenu(state: PanelState) {
     val onCount = ClientTools.TOOLS.count { state.isOn(it.key) }
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).pressable { state.menuOpen = false },
+        Modifier.fillMaxSize().background(Color(0xFF020A1A).copy(alpha = 0.55f)).pressable { state.menuOpen = false },
         contentAlignment = Alignment.Center,
     ) {
         val shape = RoundedCornerShape(18.dp)
         Column(
             Modifier.padding(horizontal = 24.dp, vertical = 14.dp).widthIn(max = 820.dp).fillMaxWidth().fillMaxSize()
-                .clip(shape).background(Sheet.copy(alpha = 0.96f)).border(1.dp, Surf.Border, shape)
+                .glassPanel(18.dp, 0.92f)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -167,9 +170,7 @@ private fun ToolCard(state: PanelState, t: ClientTools.Tool) {
     val shape = RoundedCornerShape(14.dp)
     val hasSettings = t.settings.isNotEmpty() || t.onHud || t.note != null
     Column(
-        Modifier.fillMaxWidth().height(128.dp).clip(shape)
-            .background(if (on) Xc.Accent.copy(alpha = 0.16f) else CardBg)
-            .border(1.dp, if (on) Xc.Accent.copy(alpha = 0.7f) else Surf.Border, shape)
+        Modifier.fillMaxWidth().height(128.dp).glassTile(14.dp, on)
             .semantics { stateDescription = if (on) "On" else "Off" }
             .pressable { state.setValue(t.key, if (on) "0" else "1") }
             .padding(12.dp),
@@ -177,7 +178,7 @@ private fun ToolCard(state: PanelState, t: ClientTools.Tool) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Xc.Accent else Color.White.copy(alpha = 0.08f)),
+                Modifier.size(34.dp).clip(CircleShape).background(if (on) Brush.verticalGradient(listOf(Xc.Accent, Color(0xFF2E7BFF))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f)))),
                 contentAlignment = Alignment.Center,
             ) { ToolIcon(t.key, if (on) Xc.Ground else Xc.Text, Modifier.size(20.dp)) }
             Spacer(Modifier.weight(1f))
@@ -197,7 +198,7 @@ private fun ToolCard(state: PanelState, t: ClientTools.Tool) {
 @Composable
 private fun SearchBox(value: String, onChange: (String) -> Unit, modifier: Modifier) {
     Row(
-        modifier.height(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.25f))
+        modifier.height(40.dp).glassTile(20.dp)
             .border(1.dp, Surf.Border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -246,18 +247,18 @@ internal fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
 internal fun ToolSettings(state: PanelState, key: String) {
     val t = ClientTools.tool(key) ?: run { state.settingsFor = null; return }
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pressable { state.settingsFor = null },
+        Modifier.fillMaxSize().background(Color(0xFF020A1A).copy(alpha = 0.5f)).pressable { state.settingsFor = null },
         contentAlignment = Alignment.Center,
     ) {
         val shape = RoundedCornerShape(18.dp)
         Column(
-            Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().clip(shape).background(Sheet).border(1.dp, Surf.Border, shape)
+            Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().glassPanel(18.dp, 0.94f)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Xc.Accent), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Xc.Accent, Color(0xFF2E7BFF)))), contentAlignment = Alignment.Center) {
                     ToolIcon(t.key, Xc.Ground, Modifier.size(24.dp))
                 }
                 Column(Modifier.weight(1f)) {
@@ -403,7 +404,7 @@ internal fun HudEditor(state: PanelState) {
         Column(
             Modifier.align(if ((sel?.let { placeOf(it).second } ?: 1f) < 0.5f) Alignment.BottomCenter else Alignment.TopCenter)
                 .padding(10.dp).widthIn(max = 560.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp)).background(Sheet.copy(alpha = 0.94f)).border(1.dp, Surf.Border, RoundedCornerShape(16.dp))
+                .glassPanel(16.dp, 0.9f)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -498,6 +499,8 @@ private fun DrawScope.drawTool(key: String, c: Color) {
         "low_fire" -> { shape(12f, 3f, 16f, 9f, 18f, 14f, 15.5f, 19.5f, 12f, 21f, 8.5f, 19.5f, 6f, 14f, 8.5f, 10f, 10.5f, 12.5f); }
         "no_hurt_cam" -> shape(12f, 20f, 4f, 12f, 3.5f, 8f, 6f, 5f, 9.5f, 5f, 12f, 8f, 14.5f, 5f, 18f, 5f, 20.5f, 8f, 20f, 12f)
         "time_changer" -> arc(4f, 4f, 16f, 16f, 60f, 260f).also { line(16f, 4.8f, 13f, 9f, 13.5f, 14f, 19.2f, 16.5f) }
+        "cape" -> { shape(7f, 4f, 17f, 4f, 19f, 20f, 12f, 17.5f, 5f, 20f); line(9f, 4f, 9f, 8f); line(15f, 4f, 15f, 8f) }
+        "badge" -> { shape(4f, 15f, 9f, 6f, 15f, 6f, 10f, 15f); shape(11f, 18f, 15f, 11f, 20f, 11f, 16f, 18f) }
         "clear_weather" -> { arc(3f, 9f, 9f, 9f, 90f, 180f); arc(7f, 5f, 11f, 11f, 180f, 180f); arc(13f, 9f, 8f, 9f, -90f, 180f); line(7.5f, 18f, 17.5f, 18f) }
         "zoom" -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20f, 20f); line(10.5f, 7.5f, 10.5f, 13.5f); line(7.5f, 10.5f, 13.5f, 10.5f) }
         "freelook" -> { arc(2.5f, 5f, 19f, 14f, 200f, 140f); arc(2.5f, 5f, 19f, 14f, 20f, 140f); ring(12f, 12f, 3f) }

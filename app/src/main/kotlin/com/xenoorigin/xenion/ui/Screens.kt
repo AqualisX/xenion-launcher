@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -39,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,6 +84,7 @@ fun XenionApp(vm: LauncherViewModel) {
     val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
     Xc.blurDp = vm.settings.int(Setting.BlurStrength)
     Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.OCEAN
+    Xc.accent = Accent.of(vm.settings.choice(Setting.AccentColor)).takeIf { it != Accent.AQUALIS }
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
     com.xenoorigin.xenion.ui.pixel.PixelFx.sfx = vm.settings.bool(Setting.ButtonSounds)
     com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)
@@ -101,7 +106,7 @@ fun XenionApp(vm: LauncherViewModel) {
             if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
         }
         AnimatedContent(
-            modifier = Modifier.fillMaxSize().padding(start = RailW + 14.dp),
+            modifier = Modifier.fillMaxSize().padding(top = BarH + 14.dp),
             targetState = vm.tab,
             transitionSpec = {
                 (fadeIn(tween(260)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 14 })
@@ -114,10 +119,11 @@ fun XenionApp(vm: LauncherViewModel) {
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
                 Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }
+                Tab.STATS -> Page(haze, "stats") { StatsPage(vm) }
                 Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
             }
         }
-        SideRail(vm, haze)
+        TopBar(vm, haze)
         LaunchOverlay(vm, haze)
         NoticeBar(vm, haze)
         if (introDone && vm.settings.int(Setting.AcceptedTerms) < Legal.TERMS_VERSION)
@@ -128,49 +134,91 @@ fun XenionApp(vm: LauncherViewModel) {
     }
 }
 
-private val RailW = 148.dp
+internal val BarH = 46.dp
 
-/** แถบเมนูด้านซ้าย: จอแนวนอนของมือถือเตี้ย ย้ายเมนูมาด้านข้างเพื่อให้หน้าเนื้อหาใช้ความสูงได้เต็มจอ */
+private data class TabItem(val tab: Tab, val label: String)
+private val TABS = listOf(
+    TabItem(Tab.HOME, "Home"), TabItem(Tab.PROFILES, "Versions"), TabItem(Tab.MODS, "Mods"),
+    TabItem(Tab.SKINS, "Accounts"), TabItem(Tab.STATS, "Stats"), TabItem(Tab.SETTINGS, "Settings"),
+)
+
+/**
+ * Tabs along the top: the logo on the left, the pages in the middle and your account on the right.
+ * The picked tab sits on a soft accent pill that slides from tab to tab.
+ */
 @Composable
-private fun SideRail(vm: LauncherViewModel, haze: HazeState) {
-    Column(
-        Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp).width(RailW).fillMaxHeight()
-            .glass(haze, 12.dp).padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+private fun TopBar(vm: LauncherViewModel, haze: HazeState) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp)) {
+        val roomy = maxWidth > 720.dp
         Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().height(BarH).glass(haze, 10.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            XenionMark(28.dp)
-            BasicText("Aqualis", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = (-0.2).sp))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                XenionMark(24.dp)
+                if (roomy) BasicText("Aqualis", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, letterSpacing = (-0.2).sp))
+            }
+            TabStrip(vm)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) { AccountButton(vm, showName = roomy) }
         }
-        RailItem(Glyph.PLAY, "Home", vm.tab == Tab.HOME) { vm.tab = Tab.HOME }
-        RailItem(Glyph.DOWNLOAD, "Versions", vm.tab == Tab.PROFILES) { vm.tab = Tab.PROFILES }
-        RailItem(Glyph.MODS, "Mods", vm.tab == Tab.MODS) { vm.tab = Tab.MODS }
-        RailItem(Glyph.ACCOUNTS, "Accounts", vm.tab == Tab.SKINS) { vm.tab = Tab.SKINS }
-        RailItem(Glyph.SETTINGS, "Settings", vm.tab == Tab.SETTINGS) { vm.tab = Tab.SETTINGS }
     }
 }
 
 @Composable
-private fun RailItem(glyph: Glyph, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun TabStrip(vm: LauncherViewModel) {
+    val widths = remember { mutableStateMapOf<Tab, Pair<Float, Float>>() }
+    val sel = widths[vm.tab]
+    val x by androidx.compose.animation.core.animateFloatAsState(sel?.first ?: 0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f), label = "x")
+    val w by androidx.compose.animation.core.animateFloatAsState(sel?.second ?: 0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f), label = "w")
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(Modifier.height(34.dp)) {
+        if (sel != null) Box(
+            Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }.width(with(density) { w.toDp() }).fillMaxHeight()
+                .clip(RoundedCornerShape(10.dp)).background(Xc.Accent.copy(alpha = 0.18f)),
+        )
+        Row(Modifier.fillMaxHeight()) {
+            TABS.forEach { t ->
+                val on = vm.tab == t.tab
+                val color by androidx.compose.animation.animateColorAsState(if (on) Xc.Text else Xc.Muted, tween(180), label = "c")
+                Box(
+                    Modifier.fillMaxHeight()
+                        .onGloballyPositioned { c -> widths[t.tab] = c.positionInParent().x to c.size.width.toFloat() }
+                        .clip(RoundedCornerShape(10.dp))
+                        .pressable(role = androidx.compose.ui.semantics.Role.Tab) { vm.tab = t.tab }
+                        .semantics { contentDescription = t.label + if (on) ", selected" else "" }
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(t.label, style = Type.Body.copy(fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = color), maxLines = 1, softWrap = false)
+                }
+            }
+        }
+    }
+}
+
+/** Your account at the right of the bar: a round initial and the name; tap to manage accounts. */
+@Composable
+private fun AccountButton(vm: LauncherViewModel, showName: Boolean) {
+    val acc = vm.accounts.activeAccount
+    val name = acc?.name ?: "Add account"
     Row(
-        Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = label }.then(if (selected) Modifier.glassChip(10.dp, selected = true) else Modifier.clip(RoundedCornerShape(10.dp)))
-            .pressable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).pressable { vm.tab = Tab.SKINS }
+            .semantics { contentDescription = "Account: $name" }.padding(start = 3.dp, end = if (showName) 12.dp else 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (selected) com.xenoorigin.xenion.ui.pixel.MaterialTile(com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, Modifier.size(28.dp)) {
-            GlyphIcon(glyph, Color.White, Modifier.size(16.dp))
-        } else Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { GlyphIcon(glyph, Xc.Muted, Modifier.size(17.dp)) }
-        BasicText(label, style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1, softWrap = false)
+        Box(
+            Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Brush.linearGradient(listOf(com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD.top, com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD.base))),
+            contentAlignment = Alignment.Center,
+        ) { BasicText(name.take(1).uppercase(), style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)) }
+        if (showName) BasicText(name, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
     }
 }
 
 /** หน้าย่อย: กระจกใหญ่ใต้แถบบน หัวข้อเป็นตัว monospace แบบ ~/ชื่อหน้า */
 @Composable
 private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+    Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
         Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 22.sp))
             content()

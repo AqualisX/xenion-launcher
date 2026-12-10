@@ -17,14 +17,15 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
     class Choice(key: String, tab: Tab2, title: String, help: String, val options: List<String>, val defaultChoice: String, live: Boolean = true) : Setting(key, tab, title, help, live)
 
     companion object {
-        val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Stop the Home picture drifting, Steve's idle moves and the soft background motion.", false)
+        val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Stop Steve's idle moves, the Play glow and the soft background motion.", false)
         val AsciiBackground = Toggle("ascii_bg", Tab2.APPEARANCE, "ASCII Earth", "Show the animated ASCII planet behind the Versions, Mods, Accounts and Settings pages.", false)
         val UiSize = Choice("ui_size", Tab2.APPEARANCE, "Interface size", "Auto fits the app to your screen. Pick a size if text looks too big or small.", listOf("Auto", "Small", "Normal", "Large", "Huge"), "Auto")
         val ButtonSounds = Toggle("btn_sfx", Tab2.APPEARANCE, "Button sounds", "A short, soft click when you tap a button.", false)
         val ButtonParticles = Toggle("btn_particles", Tab2.APPEARANCE, "Button particles", "Little sparks pop out when you tap a button.", false)
         val BlurStrength = Slider("blur", Tab2.APPEARANCE, "Glass blur", "How strongly glass panels blur what is behind them.", 0, 40, 22, "dp", 2)
+        val AccentColor = Choice("accent", Tab2.APPEARANCE, "Accent colour", "The colour of buttons, tabs and highlights.", com.xenoorigin.xenion.ui.Accent.entries.map { it.label }, com.xenoorigin.xenion.ui.Accent.AQUALIS.label)
         val AppTheme = Choice("theme", Tab2.APPEARANCE, "Theme", "The main colour of Aqualis.", XTheme.entries.map { it.label }, XTheme.OCEAN.label)
-        val PlayRecap = Toggle("play_recap", Tab2.GAME, "Play recap", "Count your play time for a year-end recap. It stays on this phone and is never sent anywhere.", false)
+        val PlayRecap = Toggle("play_recap", Tab2.GAME, "Play recap", "Count your play time for the Stats page and Home. It stays on this phone and is never sent anywhere.", false)
         val AutoUpdate = Toggle("auto_update", Tab2.GAME, "Check for updates on launch", "Look for a new Aqualis build each time the app opens.", true)
         val KeepOpen = Toggle("keep_open", Tab2.GAME, "Keep launcher in memory", "Faster return after closing the game, uses more RAM.", false, live = false)
         val Renderer = Choice("renderer", Tab2.GRAPHICS, "Renderer", "How Minecraft's OpenGL is translated for your phone.", listOf("Auto", "GL4ES", "MobileGlues", "Zink (Vulkan)"), "Auto", live = false)
@@ -41,7 +42,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val AcceptedTerms = Slider("terms_accepted", Tab2.GAME, "Accepted terms", "", 0, 99, 0, "", 1, live = false)
 
         val all: List<Setting> by lazy {
-            listOf(AppTheme, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FpsLimit,
+            listOf(AppTheme, AccentColor, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FpsLimit,
                 ButtonSize, ButtonOpacity, LookSensitivity, Vibrate, LowMemory, JavaMemory)
         }
 

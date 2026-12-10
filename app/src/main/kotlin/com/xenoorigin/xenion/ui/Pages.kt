@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,7 +101,26 @@ private fun SettingRow(vm: LauncherViewModel, s: Setting, totalRamMb: Long) {
                 val range = if (s === Setting.JavaMemory) Setting.javaMemoryRange(totalRamMb) else s.min..s.max
                 XSlider(vm.settings.int(s).coerceIn(range), range.first, range.last, s.step, s.unit) { vm.settings.set(s, it) }
             }
-            is Setting.Choice -> Chips(s.options, vm.settings.choice(s), { vm.settings.set(s, it) })
+            is Setting.Choice -> if (s === Setting.AccentColor) AccentDots(vm.settings.choice(s)) { vm.settings.set(s, it) }
+                else Chips(s.options, vm.settings.choice(s), { vm.settings.set(s, it) })
+        }
+    }
+}
+
+/** Round colour dots; the picked one has a ring. */
+@Composable
+internal fun AccentDots(picked: String, onPick: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Accent.entries.forEach { a ->
+            val on = a.label == picked
+            Box(
+                Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .then(if (on) Modifier.border(2.dp, Color.White, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                    .pressable(role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(a.label) }
+                    .semantics { contentDescription = a.label + if (on) ", selected" else "" }
+                    .padding(if (on) 5.dp else 4.dp)
+                    .background(Brush.linearGradient(listOf(a.top, a.base)), androidx.compose.foundation.shape.CircleShape),
+            )
         }
     }
 }

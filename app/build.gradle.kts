@@ -5,14 +5,15 @@ plugins {
 
 android {
     namespace = "com.xenoorigin.xenion"
+    testOptions { unitTests.isIncludeAndroidResources = true }
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 31
         targetSdk = 34
-        versionCode = 58
-        versionName = "2.0.1"
+        versionCode = 59
+        versionName = "2.1.0"
         ndk { abiFilters += "arm64-v8a" }
         // Client ID ของแอปบน Azure (ไม่ใช่ความลับ) — ใส่ผ่าน env XENION_MS_CLIENT_ID หรือ gradle property xenion.msClientId
         val msClientId = System.getenv("XENION_MS_CLIENT_ID") ?: (project.findProperty("xenion.msClientId") as String?) ?: ""
@@ -67,6 +68,11 @@ dependencies {
     implementation(project(":engine")) // เครื่องยนต์เกม (Amethyst, LGPLv3)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // org.json จริงสำหรับเทสต์ (ของ Android ใน unit test เป็นแค่ stub)
+    // screen pictures of the app in unit tests (Robolectric draws Compose on the JVM); only run with AQUALIS_SHOTS=dir
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 // ---- Rust core: คอมไพล์ด้วย cargo แล้วใส่ .so เข้า APK (arm64, จัดตำแหน่ง 16 KB) ----

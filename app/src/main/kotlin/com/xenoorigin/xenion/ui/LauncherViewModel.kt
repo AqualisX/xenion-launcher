@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-enum class Tab { HOME, PROFILES, MODS, SKINS, SETTINGS }
+enum class Tab { HOME, PROFILES, MODS, SKINS, STATS, SETTINGS }
 
 data class Profile(
     val id: String,
@@ -216,6 +216,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var modStatus by mutableStateOf("")
     var modsRev by mutableStateOf(0)
         private set
+    /** bumped when the Client mods file changes from the app (Home's "On now" switches) */
+    var clientRev by mutableStateOf(0)
     private var searchJob: kotlinx.coroutines.Job? = null
 
     fun searchMods(debounce: Boolean = false) {

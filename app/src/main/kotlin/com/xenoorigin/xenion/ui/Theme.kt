@@ -35,8 +35,28 @@ enum class XTheme(
         listOf(Color(0xFF3A3FD9), Color(0xFF2E7BFF), Color(0xFF1A1060))),
 }
 
+/**
+ * The colour the player picks for buttons, the selected tab and highlights (Settings > Appearance).
+ * AQUALIS follows the theme; the others replace its highlight colours.
+ */
+enum class Accent(val label: String, val base: Color, val top: Color, val lip: Color, val rim: Color, val link: Color) {
+    AQUALIS("Aqualis", Color(0xFF1F5EFF), Color(0xFF2FB4FF), Color(0xFF0A2E8C), Color(0xFF7FD4FF), Color(0xFF7FD4FF)),
+    CYAN("Cyan", Color(0xFF0E9BB8), Color(0xFF3BD7EA), Color(0xFF07495A), Color(0xFF8AF0FA), Color(0xFF7FEAF7)),
+    VIOLET("Violet", Color(0xFF6A4BFF), Color(0xFF9A86FF), Color(0xFF2A1A80), Color(0xFFC2B6FF), Color(0xFFB7A9FF)),
+    GREEN("Green", Color(0xFF1E9E5A), Color(0xFF45D68A), Color(0xFF0A4D2A), Color(0xFF9AF0C2), Color(0xFF86E8B4)),
+    AMBER("Amber", Color(0xFFD9861E), Color(0xFFF7B955), Color(0xFF6E3F08), Color(0xFFFFD69A), Color(0xFFFFCB7A)),
+    PINK("Pink", Color(0xFFD63A8A), Color(0xFFF77AB8), Color(0xFF6E1442), Color(0xFFFFB0D6), Color(0xFFFF9CCB)),
+    RED("Red", Color(0xFFD63B4A), Color(0xFFF26B76), Color(0xFF6E1520), Color(0xFFFF8E98), Color(0xFFFF8E98));
+
+    companion object {
+        fun of(label: String?) = entries.firstOrNull { it.label == label } ?: AQUALIS
+    }
+}
+
 object Xc {
     var theme by mutableStateOf(XTheme.OCEAN)
+    /** null = use the theme's own colours */
+    var accent by mutableStateOf<Accent?>(null)
     var blurDp by mutableStateOf(22)
     val Ground get() = theme.bg
     val Rail get() = theme.rail
@@ -45,14 +65,14 @@ object Xc {
     val CardLine get() = theme.line
     val Text get() = theme.text
     val Muted get() = theme.muted
-    val Orange get() = theme.bar
+    val Orange get() = accent?.top ?: theme.bar
     val OrangeLip get() = theme.lip
     val Ink get() = theme.ink
     val Green get() = theme.face
     val GreenLip get() = theme.lip
     val Shade = Color(0xFF2B2B33)
     val AsciiInk = Color(0x8C9DB0CC)
-    val Accent get() = theme.link // สีเน้น: หัวข้อและข้อความสำคัญ
+    val Accent get() = accent?.link ?: theme.link // สีเน้น: หัวข้อและข้อความสำคัญ
 }
 
 val PixelFont = FontFamily(Font(R.font.inter_semibold, FontWeight.Bold))

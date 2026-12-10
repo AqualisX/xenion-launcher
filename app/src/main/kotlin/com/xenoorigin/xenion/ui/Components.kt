@@ -90,7 +90,7 @@ fun PixelProgress(fraction: Float?, modifier: Modifier = Modifier, @Suppress("UN
     com.xenoorigin.xenion.ui.pixel.ExpBar(fraction, modifier)
 }
 
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE }
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, STATS }
 
 /** ไอคอนเส้นเรียบของ Aqualis */
 @Composable
@@ -148,6 +148,7 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
         Glyph.CHECK -> line(5f, 12.5f, 10f, 17.5f, 19f, 7f)
         Glyph.SEARCH -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20f, 20f) }
         Glyph.EXTERNAL -> { line(14f, 4f, 20f, 4f, 20f, 10f); line(20f, 4f, 11f, 13f); line(18f, 14f, 18f, 20f, 4f, 20f, 4f, 6f, 10f, 6f) }
+        Glyph.STATS -> { line(5f, 20f, 5f, 13f); line(12f, 20f, 12f, 5f); line(19f, 20f, 19f, 10f) }
         Glyph.STORE -> { shape(4.5f, 8f, 19.5f, 8f, 18.5f, 20.5f, 5.5f, 20.5f); line(8.5f, 10.5f, 8.5f, 6.5f, 10f, 4f, 14f, 4f, 15.5f, 6.5f, 15.5f, 10.5f) }
     }
 }

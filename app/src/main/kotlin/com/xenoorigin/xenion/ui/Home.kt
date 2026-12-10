@@ -104,32 +104,32 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** เงาแข็งใต้ตัวหนังสือบนภาพ */
-private val TextShadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 3f), 0f)
-private val CardShape = RoundedCornerShape(14.dp)
-private val Label = TextStyle(fontFamily = Silkscreen, fontSize = 10.sp, letterSpacing = 1.5.sp, color = Surf.Muted)
+private val TextShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 8f)
 private val OnArt = Color(0xFFDCE7FA)
+private val SectionLabel get() = Type.Small.copy(fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
 
-/** การ์ดพื้นทึบมุมมนขอบบาง (แบบเดียวกันทั้งหน้า) */
-private fun Modifier.card(): Modifier = this.glassPanel(16.dp, 0.82f)
+/** "Good morning" until noon, "Good afternoon" until 5 pm, "Good evening" until 10 pm, then "Good night". */
+internal fun greeting(hour: Int): String = when (hour) {
+    in 5..11 -> "Good morning"
+    in 12..16 -> "Good afternoon"
+    in 17..21 -> "Good evening"
+    else -> "Good night"
+}
 
 /**
- * หน้า Home (แนวนอน)
- * ซ้าย = แบนเนอร์ใหญ่: ภาพพื้นหลังที่เลือกเองได้ (ค่อยๆ ขยับช้าๆ) + Steve + บัญชี + เวอร์ชัน + ปุ่ม PLAY + เวลาเล่น
- * ขวา = "เล่นล่าสุด" (เลือกเวอร์ชันได้ในแตะเดียว) และข่าวอัปเดตของ Xenion
- * การ์ดทั้งสามเลื่อนขึ้นมาทีละใบแบบสปริงตอนเปิดหน้า; ลดการเคลื่อนไหว = แสดงทันที ภาพไม่ขยับ
+ * Home (landscape), a dashboard:
+ * top = a greeting with your name and today's date;
+ * middle = your player card: the 3D player with a name tag, the version, today's time, streak and Play;
+ * bottom = Client mods (how many are on), what's new, and the mods that are on now.
+ * Cards rise in one after another; Reduce motion shows them at once.
  */
 @Composable
 fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean) {
     val ctx = LocalContext.current
-    var picking by remember { mutableStateOf(false) }
     var choosingArt by remember { mutableStateOf(false) }
-    var bannerIn by remember { mutableStateOf(still) }
+    var heroIn by remember { mutableStateOf(still) }
     val stats by produceState(PlayStats(), vm.tab, vm.launching) {
         value = withContext(Dispatchers.IO) { PlayStats.read(PlayStats.file(ctx.filesDir)) }
-    }
-    val installed by produceState(emptyList<String>(), vm.installedRev) {
-        value = withContext(Dispatchers.IO) { InstalledVersions.list(vm.gameDir, vm.javaOk) }
     }
     val news by produceState(News.BUILT_IN) {
         value = withContext(Dispatchers.IO) { News.load(ctx.cacheDir) }
@@ -137,41 +137,36 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
     val build = remember { runCatching { com.xenoorigin.xenion.update.Updater.currentVersionCode(ctx) }.getOrDefault(0) }
 
     Box(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxSize().padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Entrance(0, still, Modifier.weight(1.55f).fillMaxHeight(), onDone = { bannerIn = true }) {
-                BannerCard(
-                    vm, stats, still,
-                    skinOn = showSkin && bannerIn && !picking && !choosingArt && !vm.launching,
-                    onPick = { vm.tab = Tab.PROFILES }, onArt = { choosingArt = true },
-                )
+            Entrance(0, still, Modifier.fillMaxWidth()) { Greeting(vm) { choosingArt = true } }
+            Entrance(1, still, Modifier.fillMaxWidth().weight(1.1f), onDone = { heroIn = true }) {
+                HeroCard(vm, stats, still, skinOn = showSkin && heroIn && !choosingArt && !vm.launching)
             }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                // จอเตี้ย (มือถือแนวนอน) แสดง 2 แถว ข่าวจะได้มีที่; แท็บเล็ตแสดง 3
-                val rowsShown = if (maxHeight < 400.dp) 2 else 3
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Entrance(1, still, Modifier.fillMaxWidth()) { MainVersionCard(vm, compact = true, Modifier.fillMaxWidth()) }
-                    Entrance(2, still, Modifier.fillMaxWidth().weight(1f)) { NewsCard(news, build) }
+            Entrance(2, still, Modifier.fillMaxWidth().weight(1f)) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ClientModsCard(vm, still, Modifier.weight(1f).fillMaxHeight())
+                    NewsCard(news, build, Modifier.weight(1.15f).fillMaxHeight())
+                    OnNowCard(vm, Modifier.weight(1f).fillMaxHeight())
                 }
             }
         }
-
         AnimatedVisibility(choosingArt, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
             ArtSheet(vm, haze) { choosingArt = false }
         }
     }
 }
 
-/** การ์ดโผล่ขึ้นมาทีละใบ: เลื่อนขึ้น + ขยายจาก 97% + จางเข้า แบบสปริง (หน่วงตามลำดับ) */
+/** Cards come in one by one: rise a little, grow from 96% and fade in, on a soft spring. */
 @Composable
 private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () -> Unit = {}, content: @Composable () -> Unit) {
     val p = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (!still) {
-            delay(60L + 150L * index)
-            p.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = 140f))
+            delay(40L + 110L * index)
+            p.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 170f))
         }
         onDone()
     }
@@ -179,23 +174,168 @@ private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () 
         modifier.graphicsLayer {
             val v = p.value
             alpha = v.coerceIn(0f, 1f)
-            // the picture slides in from the left, the cards on the right from the right, all rising a little
-            translationX = (1f - v) * (if (index == 0) -48 else 56).dp.toPx()
-            translationY = (1f - v) * 28.dp.toPx()
-            val s = 0.94f + 0.06f * v
+            translationY = (1f - v) * 22.dp.toPx()
+            val s = 0.96f + 0.04f * v
             scaleX = s; scaleY = s
-            rotationZ = (1f - v) * (if (index == 0) -1.2f else 1.2f)
         },
     ) { content() }
 }
 
-/** The lines over the picture come up one after another, after the card itself. */
-private fun Modifier.rise(index: Int, still: Boolean): Modifier = composed {
-    val p = remember { Animatable(if (still) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!still) { delay(380L + 110L * index); p.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 180f)) }
+// ------------------------------------------------------------------------------------------------ greeting
+
+@Composable
+private fun Greeting(vm: LauncherViewModel, onArt: () -> Unit) {
+    val now = remember { java.time.LocalDateTime.now() }
+    val name = vm.accounts.activeAccount?.name
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            BasicText(
+                greeting(now.hour) + (name?.let { ", $it" } ?: ""),
+                style = Type.Title.copy(fontSize = 22.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            BasicText(
+                now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.ENGLISH)) + "  ·  Everything at a glance",
+                style = Type.Small, maxLines = 1,
+            )
+        }
+        IconChip(Glyph.IMAGE, "Change the player card picture", Modifier, onArt)
     }
-    graphicsLayer { alpha = p.value.coerceIn(0f, 1f); translationY = (1f - p.value) * 18.dp.toPx() }
+}
+
+// ------------------------------------------------------------------------------------------------ player card
+
+@Composable
+private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean, skinOn: Boolean) {
+    val ctx = LocalContext.current
+    val art by produceState<Pair<ImageBitmap, Boolean>?>(null, vm.bannerRev) {
+        value = withContext(Dispatchers.IO) { BannerArt.load(ctx)?.let { (b, own) -> b.asImageBitmap() to own } }
+    }
+    val shape = RoundedCornerShape(18.dp)
+    BoxWithConstraints(Modifier.fillMaxSize().clip(shape).background(Surf.Panel)) {
+        val cardW = maxWidth
+        Crossfade(art, animationSpec = tween(if (still) 0 else 600), label = "art") { a ->
+            if (a != null) Image(
+                a.first, contentDescription = null, contentScale = ContentScale.Crop,
+                filterQuality = if (a.second) FilterQuality.Medium else FilterQuality.Low,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        // dark on the left so the words read well, a soft accent light behind the player
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Surf.App.copy(alpha = 0.92f), 0.55f to Surf.App.copy(alpha = 0.55f), 1f to Surf.App.copy(alpha = 0.25f))))
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xc.Accent.copy(alpha = 0.22f), Color.Transparent), center = Offset.Unspecified, radius = 700f)))
+        Box(Modifier.fillMaxSize().border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))), shape))
+
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            // the player, with a name tag over its head
+            Column(
+                Modifier.width((cardW * 0.2f).coerceIn(110.dp, 200.dp)).fillMaxHeight().padding(top = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                NameTag(vm.accounts.activeAccount?.name ?: "Player")
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    if (skinOn) SkinView(
+                        skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
+                        still = vm.settings.bool(Setting.ReduceMotion),
+                        cape = rememberCape(vm),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            HeroInfo(vm, stats, Modifier.weight(1f).padding(vertical = 14.dp))
+            PlayBlock(vm, still, Modifier.padding(end = 18.dp).width((cardW * 0.26f).coerceIn(170.dp, 280.dp)))
+        }
+    }
+}
+
+/** "Name  You" over the player's head, like the game's own name tag. */
+@Composable
+private fun NameTag(name: String) {
+    Row(
+        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.55f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+            .padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        BasicText(name, style = Type.Body.copy(fontSize = 12.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+        BasicText(
+            "You", style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Xc.Accent.copy(alpha = 0.45f)).padding(horizontal = 5.dp, vertical = 1.dp),
+        )
+    }
+}
+
+@Composable
+private fun HeroInfo(vm: LauncherViewModel, stats: PlayStats, modifier: Modifier) {
+    val p = vm.selected
+    val fabric = p.loader == "Fabric"
+    val modsOn by produceState(0, vm.modsRev, vm.tab) {
+        value = if (!fabric) 0 else withContext(Dispatchers.IO) { Mods.list(Mods.dir(vm.gameDir, VersionLabel.gameVersion(p.versionId))).count { it.enabled } }
+    }
+    val pack by produceState<String?>(null, vm.modsRev, vm.tab) {
+        value = if (!fabric) null else withContext(Dispatchers.IO) { vm.activeModpackTitle() }
+    }
+    val today = remember { java.time.LocalDate.now() }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FabricPill()
+            val line = when {
+                p.state == InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
+                p.state == InstallState.NOT_INSTALLED -> "Not installed yet"
+                fabric && pack != null -> "Modpack: $pack  ·  $modsOn mods"
+                fabric -> "$modsOn mods on"
+                vm.fabricFor(p.versionId) != null -> "Mods are in the Fabric version"
+                else -> "No mods"
+            }
+            BasicText(line, style = Type.Small.copy(color = OnArt), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        // the version, big; tap to see versions
+        BasicText(
+            "Minecraft " + VersionLabel.gameVersion(p.versionId),
+            style = Type.Title.copy(fontSize = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp, color = Color.White, shadow = TextShadow),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
+                .semantics { contentDescription = "Minecraft ${VersionLabel.gameVersion(p.versionId)}. Tap for versions." },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val streak = stats.streak(today)
+            StatChip(Glyph.CLOCK, "Today " + PlayStats.formatDuration(stats.on(today)))
+            if (stats.totalSeconds >= 60) StatChip(Glyph.STATS, PlayStats.formatDuration(stats.totalSeconds) + " total")
+            if (streak > 0) StatChip(Glyph.CHECK, if (streak == 1) "Played today" else "$streak days in a row")
+            else if (stats.lastPlayedMs > 0) StatChip(Glyph.CLOCK, "Last " + PlayStats.formatAgo(stats.lastPlayedMs, System.currentTimeMillis()).lowercase())
+        }
+    }
+}
+
+@Composable
+private fun StatChip(glyph: Glyph, text: String) {
+    Row(
+        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        GlyphIcon(glyph, Xc.Accent, Modifier.size(11.dp))
+        BasicText(text, style = Type.Small.copy(fontSize = 11.sp, color = OnArt), maxLines = 1)
+    }
+}
+
+@Composable
+private fun PlayBlock(vm: LauncherViewModel, still: Boolean, modifier: Modifier) {
+    val p = vm.selected
+    val enabled = HomeRules.playEnabled(p.state)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.fillMaxWidth())
+        XenionButton(
+            when { enabled -> "Play"; p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install" },
+            Modifier.fillMaxWidth().playGlow(enabled && !vm.launching, still),
+            variant = ButtonVariant.EMERALD,
+            size = ButtonSize.HERO,
+            icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
+            enabled = p.state != InstallState.INSTALLING,
+            isLoading = vm.launching && vm.launchStatus != null,
+            enableHeroGlint = true,
+        ) { vm.play() }
+        BasicText(VersionLabel.title(p.versionId), style = Type.Small.copy(fontSize = 11.sp, color = OnArt.copy(alpha = 0.8f)), maxLines = 1)
+    }
 }
 
 /** A soft light that breathes around the Play button. */
@@ -208,173 +348,132 @@ private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed 
         if (!on) return@drawBehind
         val k = breathe?.value ?: 0.5f
         val r = 16.dp.toPx()
-        for (i in 1..4) {
-            val o = (i * 3f + k * 4f).dp.toPx()
+        for (i in 1..3) {
+            val o = (i * 3f + k * 3f).dp.toPx()
             drawRoundRect(
-                glow.copy(alpha = (0.16f - i * 0.03f) * (0.6f + 0.4f * k)),
+                glow.copy(alpha = (0.14f - i * 0.03f) * (0.6f + 0.4f * k)),
                 topLeft = Offset(-o, -o), size = Size(size.width + 2 * o, size.height + 2 * o), cornerRadius = CornerRadius(r + o),
             )
         }
     }
 }
 
-// ------------------------------------------------------------------------------------------------ แบนเนอร์
-
-@Composable
-private fun BannerCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean, skinOn: Boolean, onPick: () -> Unit, onArt: () -> Unit) {
-    val ctx = LocalContext.current
-    val art by produceState<Pair<ImageBitmap, Boolean>?>(null, vm.bannerRev) {
-        value = withContext(Dispatchers.IO) { BannerArt.load(ctx)?.let { (b, own) -> b.asImageBitmap() to own } }
-    }
-    BoxWithConstraints(Modifier.fillMaxSize().card()) {
-        // ภาพพื้นหลัง: ขยับช้าๆ ไปมา (Ken Burns) 28 วิ/รอบ; เปลี่ยนภาพ = ค่อยๆ จางสลับ
-        val drift = if (!still) rememberInfiniteTransition(label = "drift").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(28_000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "kb",
-        ) else null
-        Crossfade(art, animationSpec = tween(if (still) 0 else 700), label = "art") { a ->
-            if (a != null) Image(
-                a.first, contentDescription = null, contentScale = ContentScale.Crop,
-                filterQuality = if (a.second) FilterQuality.Medium else FilterQuality.Low,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    val t = drift?.value ?: 0.5f
-                    val s = 1.05f + 0.07f * t
-                    scaleX = s; scaleY = s
-                    translationX = (t - 0.5f) * size.width * 0.035f
-                    translationY = (0.5f - t) * size.height * 0.015f
-                },
-            ) else Box(Modifier.fillMaxSize().background(Surf.Card))
-        }
-        // เงาให้ตัวหนังสืออ่านง่าย: มืดลงด้านล่างและด้านซ้าย
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))))
-        // moving water along the bottom of the picture
-        WaterLayer(still, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.3f))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.62f to Color.Transparent)))
-
-        // Steve ยืนด้านขวาบนแนวหญ้าของภาพเริ่มต้น (เท้าอยู่ราว 8.5% เหนือขอบล่างของภาพ OpenGL)
-        val skinH = (maxHeight * 0.76f).coerceAtLeast(120.dp)
-        if (skinOn) SkinView(
-            skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
-            still = vm.settings.bool(Setting.ReduceMotion),
-            cape = rememberCape(vm),
-            modifier = Modifier.align(Alignment.BottomEnd)
-                .offset(y = skinH * 0.085f - 24.dp).width(maxWidth * 0.4f).height(skinH),
-        )
-
-        AccountPill(vm, Modifier.align(Alignment.TopStart).padding(12.dp))
-        IconChip(Glyph.IMAGE, "Change background art", Modifier.align(Alignment.TopEnd).padding(12.dp), onArt)
-
-        HeroBlock(vm, stats, still, onPick, Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 16.dp).width(maxWidth * 0.58f))
-    }
-}
-
-@Composable
-private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, onPick: () -> Unit, modifier: Modifier) {
-    val p = vm.selected
-    val fabric = p.loader == "Fabric"
-    val modsOn by produceState(0, vm.modsRev, vm.tab) {
-        value = if (!fabric) 0 else withContext(Dispatchers.IO) { Mods.list(Mods.dir(vm.gameDir, VersionLabel.gameVersion(p.versionId))).count { it.enabled } }
-    }
-    val pack by produceState<String?>(null, vm.modsRev, vm.tab) {
-        value = if (!fabric) null else withContext(Dispatchers.IO) { vm.activeModpackTitle() }
-    }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.rise(0, still), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FabricPill()
-            val line = when {
-                p.state == InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
-                p.state == InstallState.NOT_INSTALLED -> "Not installed yet"
-                fabric && pack != null -> "Modpack: $pack  ·  $modsOn mods"
-                fabric -> "$modsOn mods on"
-                vm.fabricFor(p.versionId) != null -> "Mods are in the Fabric version"
-                else -> "No mods"
-            }
-            BasicText(line, style = Type.Body.copy(fontSize = 12.sp, color = OnArt, shadow = TextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        // ชื่อเวอร์ชันตัวใหญ่ แตะเพื่อเปลี่ยน; เปลี่ยนแล้วเลื่อนสลับขึ้นนุ่มๆ
-        Row(
-            Modifier.rise(1, still).clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { onPick() }
-                .semantics { contentDescription = "Minecraft ${MainVersion.GAME}. Tap for version details." }
-                .padding(end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            AnimatedContent(
-                p.versionId,
-                transitionSpec = {
-                    if (still) EnterTransition.None togetherWith ExitTransition.None
-                    else (slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(240))) togetherWith
-                        (slideOutVertically(tween(220)) { -it / 2 } + fadeOut(tween(160)))
-                },
-                label = "title",
-            ) { id ->
-                BasicText(
-                    VersionLabel.gameVersion(id),
-                    style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, letterSpacing = (-0.5).sp, color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 4f), 18f)),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Box(Modifier.rise(2, still)) { PlayTimeLine(stats, still, vm.settings.bool(Setting.PlayRecap)) }
-        if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.padding(vertical = 2.dp))
-        val enabled = HomeRules.playEnabled(p.state)
-        XenionButton(
-            when { enabled -> "Play"; p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install ${MainVersion.GAME}" },
-            Modifier.rise(3, still).padding(top = 4.dp).playGlow(enabled && !vm.launching, still).fillMaxWidth().widthIn(max = 300.dp),
-            variant = ButtonVariant.EMERALD,
-            size = ButtonSize.HERO,
-            icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
-            enabled = p.state != InstallState.INSTALLING,
-            isLoading = vm.launching && vm.launchStatus != null,
-            enableHeroGlint = true,
-        ) { vm.play() }
-    }
-}
-
-/** "14h 20m played · last 2h ago" ตัวเลขนับขึ้นตอนเปิดหน้า */
-@Composable
-private fun PlayTimeLine(stats: PlayStats, still: Boolean, recap: Boolean) {
-    val minutes by animateIntAsState((stats.totalSeconds / 60).toInt(), if (still) snap() else tween(1100, easing = FastOutSlowInEasing), label = "mins")
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        GlyphIcon(Glyph.CLOCK, ButtonVariant.EMERALD.top, Modifier.size(12.dp))
-        val ago = if (stats.lastPlayedMs > 0) PlayStats.formatAgo(stats.lastPlayedMs, System.currentTimeMillis()).lowercase() else null
-        val line = when {
-            recap && stats.totalSeconds >= 60 -> "${PlayStats.formatDuration(minutes * 60L)} played" + (ago?.let { "  ·  last $it" } ?: "")
-            ago != null -> "Last played $ago"
-            else -> "Ready when you are"
-        }
-        BasicText(line, style = Type.Body.copy(fontSize = 12.sp, color = OnArt, shadow = TextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** ป้ายบัญชีมุมซ้ายบนของแบนเนอร์ (แตะไปหน้าบัญชี) */
-@Composable
-private fun AccountPill(vm: LauncherViewModel, modifier: Modifier) {
-    val acc = vm.accounts.activeAccount
-    val shape = RoundedCornerShape(10.dp)
-    Row(
-        modifier.clip(shape).background(Color.Black.copy(alpha = 0.5f)).border(1.dp, Color.White.copy(alpha = 0.1f), shape)
-            .pressable { vm.tab = Tab.SKINS }.padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        MaterialTile(ButtonVariant.PRISMARINE, Modifier.size(30.dp)) { GlyphIcon(Glyph.ACCOUNTS, Color.White, Modifier.size(12.dp)) }
-        Column {
-            BasicText(acc?.name ?: "Add account", style = Type.Body.copy(fontSize = 13.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(
-                when (acc?.type) { AccountType.MICROSOFT -> "Microsoft"; AccountType.OFFLINE -> "Offline"; null -> "Tap to add" },
-                style = Type.Small.copy(fontSize = 11.sp, color = OnArt.copy(alpha = 0.8f)),
-            )
-        }
-    }
-}
-
-/** ปุ่มไอคอนสี่เหลี่ยมบนภาพ (44dp ตามขนาดแตะขั้นต่ำ) */
+/** Round icon button (44dp, the smallest comfortable touch size). */
 @Composable
 private fun IconChip(glyph: Glyph, label: String, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Box(
-        modifier.size(44.dp).clip(shape).background(Color.Black.copy(alpha = 0.5f)).border(1.dp, Color.White.copy(alpha = 0.1f), shape)
+        modifier.size(44.dp).clip(shape).background(Surf.Card).border(1.dp, Surf.Border, shape)
             .pressable(onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { GlyphIcon(glyph, Color.White, Modifier.size(16.dp)) }
+    ) { GlyphIcon(glyph, Xc.Text, Modifier.size(16.dp)) }
+}
+
+// ------------------------------------------------------------------------------------------------ bottom cards
+
+private fun Modifier.dashCard(): Modifier = this.glassPanel(16.dp, 0.8f).padding(12.dp)
+
+/** How many of the in-game Client mods are on, as a ring, and per group. */
+@Composable
+private fun ClientModsCard(vm: LauncherViewModel, still: Boolean, modifier: Modifier) {
+    val values by produceState(emptyMap<String, String>(), vm.tab, vm.launching, vm.clientRev) {
+        value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.gameDir) }.getOrDefault(emptyMap()) }
+    }
+    val tools = com.xenoorigin.xenion.engine.ClientTools.TOOLS
+    val on = tools.count { values[it.key] == "1" }
+    val frac by androidx.compose.animation.core.animateFloatAsState(
+        if (tools.isEmpty()) 0f else on.toFloat() / tools.size, if (still) snap() else tween(900, easing = FastOutSlowInEasing), label = "ring",
+    )
+    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText("CLIENT MODS", style = SectionLabel)
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val accent = Xc.Accent
+            Box(Modifier.size(84.dp).semantics(mergeDescendants = true) { contentDescription = "$on of ${tools.size} client mods on" }, contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val sw = 7.dp.toPx()
+                    val tl = Offset(sw / 2, sw / 2); val sz = Size(size.width - sw, size.height - sw)
+                    drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                    drawArc(accent, -90f, 360f * frac, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    BasicText("$on", style = Type.Title.copy(fontSize = 24.sp))
+                    BasicText("of ${tools.size} on", style = Type.Small.copy(fontSize = 10.sp))
+                }
+            }
+            val groups = com.xenoorigin.xenion.engine.ClientTools.Group.entries
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                groups.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { g ->
+                            val all = tools.filter { it.group == g }
+                            val n = all.count { values[it.key] == "1" }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                BasicText(g.title, style = Type.Small.copy(fontSize = 11.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                BasicText("$n of ${all.size}", style = Type.Mono.copy(fontSize = 10.sp, color = Xc.Muted), maxLines = 1)
+                                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.08f))) {
+                                    if (n > 0) Box(Modifier.fillMaxWidth(n.toFloat() / all.size.coerceAtLeast(1)).height(3.dp).clip(RoundedCornerShape(2.dp)).background(accent))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewsCard(news: List<NewsItem>, build: Int, modifier: Modifier) {
+    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        BasicText("WHAT'S NEW", style = SectionLabel)
+        LazyColumn(Modifier.fillMaxSize()) {
+            itemsIndexed(news, key = { _, n -> n.build }) { i, n ->
+                Column(Modifier.animateItem().fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val isNew = News.tag(n, build) == NewsTag.NEW
+                        if (isNew) BasicText(
+                            "NEW", style = Type.Small.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Xc.Accent.copy(alpha = 0.5f)).padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                        BasicText("v${n.version}${if (n.date.isNotEmpty()) "  ·  ${n.date}" else ""}", style = Type.Mono.copy(fontSize = 10.sp, color = Xc.Muted), maxLines = 1)
+                    }
+                    BasicText(n.title, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (n.summary.isNotEmpty()) BasicText(n.summary, style = Type.Small.copy(fontSize = 11.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (i < news.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Surf.Border))
+            }
+        }
+    }
+}
+
+/** The Client mods that are on right now; switch one off here before you play. */
+@Composable
+private fun OnNowCard(vm: LauncherViewModel, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    val values by produceState(emptyMap<String, String>(), vm.tab, vm.launching, vm.clientRev) {
+        value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.gameDir) }.getOrDefault(emptyMap()) }
+    }
+    val on = com.xenoorigin.xenion.engine.ClientTools.TOOLS.filter { values[it.key] == "1" }
+    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        BasicText("ON NOW", style = SectionLabel)
+        if (on.isEmpty()) BasicText("Nothing on. Open the Client menu in game to turn mods on.", style = Type.Small.copy(fontSize = 11.sp), modifier = Modifier.padding(top = 6.dp))
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(on, key = { it.key }) { t ->
+                Row(Modifier.animateItem().fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.xenoorigin.xenion.engine.ToolIcon(t.key, Xc.Accent, Modifier.size(16.dp))
+                    BasicText(t.title, style = Type.Body.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Box(Modifier.graphicsLayer { scaleX = 0.72f; scaleY = 0.72f }) {
+                        XSwitch(true) {
+                            scope.launch {
+                                withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, t.key, false) }
+                                vm.clientRev++
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ เล่นล่าสุด
@@ -384,29 +483,6 @@ internal fun lastPlayedRows(stats: PlayStats, installed: List<String>, limit: In
     val played = stats.recent().filter { it.first in installed }
     val rest = installed.filter { id -> played.none { it.first == id } }.map { it to null }
     return (played + rest).take(limit)
-}
-
-// ------------------------------------------------------------------------------------------------ ข่าว
-
-@Composable
-private fun NewsCard(news: List<NewsItem>, build: Int) {
-    Column(Modifier.fillMaxSize().card().padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
-        BasicText("WHAT'S NEW", style = Label, modifier = Modifier.padding(bottom = 6.dp))
-        LazyColumn(Modifier.fillMaxSize()) {
-            itemsIndexed(news, key = { _, n -> n.build }) { i, n ->
-                Column(Modifier.animateItem().fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val tag = News.tag(n, build)
-                        PixelBadge(tag.label, if (tag == NewsTag.NEW) ButtonVariant.EMERALD else ButtonVariant.SLATE)
-                        BasicText("v${n.version}${if (n.date.isNotEmpty()) "  ·  ${n.date}" else ""}", style = Type.Mono.copy(fontSize = 11.sp, color = Surf.Muted), maxLines = 1)
-                    }
-                    BasicText(n.title, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (n.summary.isNotEmpty()) BasicText(n.summary, style = Type.Small.copy(fontSize = 12.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                if (i < news.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Surf.Border))
-            }
-        }
-    }
 }
 
 // ------------------------------------------------------------------------------------------------ แผงเลือกเวอร์ชัน / ภาพพื้นหลัง
@@ -447,8 +523,8 @@ private fun ArtSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) 
                 .clickable(remember { MutableInteractionSource() }, indication = null) { }.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            BasicText("BACKGROUND ART", style = Label.copy(fontSize = 11.sp, color = Surf.Text))
-            BasicText("Pick a picture for your Home banner. It stays on this phone.", style = Type.Small)
+            BasicText("PLAYER CARD PICTURE", style = SectionLabel.copy(color = Surf.Text))
+            BasicText("Pick a picture for your player card on Home. It stays on this phone.", style = Type.Small)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 item("xenion") {
                     ArtTile("Aqualis", selected = !own, onClick = { apply { BannerArt.reset(ctx); true } }) {

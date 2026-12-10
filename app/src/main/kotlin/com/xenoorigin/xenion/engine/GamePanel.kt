@@ -735,7 +735,7 @@ private object PlayTimer {
         val countTime = activity.getSharedPreferences("xenion", 0).getString("play_recap", null) == "true"
         val io = java.util.concurrent.Executors.newSingleThreadExecutor()
         val main = android.os.Handler(android.os.Looper.getMainLooper())
-        io.execute { runCatching { com.xenoorigin.xenion.ui.PlayStats.addTick(file, 0, System.currentTimeMillis(), version) } }
+        io.execute { runCatching { com.xenoorigin.xenion.ui.PlayStats.addTick(file, 0, System.currentTimeMillis(), version, newSession = countTime) } }
         var last = android.os.SystemClock.elapsedRealtime()
         main.postDelayed(object : Runnable {
             override fun run() {

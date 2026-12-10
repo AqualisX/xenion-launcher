@@ -37,15 +37,15 @@ class HomeDataTest {
 
     @Test fun newsReadsGithubReleasesAndTagsTheCurrentOneNew() {
         val json = """[
-          {"tag_name":"build-50","name":"1.1.0: Shaders","body":"- Shader packs from Modrinth\n- fixes","published_at":"2027-01-03T10:00:00Z","draft":false},
+          {"tag_name":"build-900","name":"1.1.0: Shaders","body":"- Shader packs from Modrinth\n- fixes","published_at":"2027-01-03T10:00:00Z","draft":false},
           {"tag_name":"v-weird","name":"skip me","body":"","published_at":"2027-01-01T00:00:00Z"},
           {"tag_name":"build-39","name":"draft","body":"x","published_at":"2027-01-02T00:00:00Z","draft":true}
         ]"""
         val r = News.parseReleases(json)
         assertEquals(1, r.size)
-        assertEquals(NewsItem(50, "1.1.0", "Shaders", "Shader packs from Modrinth", "Jan 2027"), r[0])
+        assertEquals(NewsItem(900, "1.1.0", "Shaders", "Shader packs from Modrinth", "Jan 2027"), r[0])
         val all = News.merge(r)
-        assertEquals(50, all.first().build)
+        assertEquals(900, all.first().build)
         assertEquals(NewsTag.NEW, News.tag(all.first(), 38))
         assertEquals(NewsTag.UPDATE, News.tag(all.first { it.build == 35 }, 38))
         assertTrue(News.parseReleases("not json").isEmpty())

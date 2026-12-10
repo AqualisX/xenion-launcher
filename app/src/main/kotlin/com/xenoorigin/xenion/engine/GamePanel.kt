@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -216,6 +217,13 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     fun edit(on: Boolean) = command { ClientTools.editMessage(it, on) }
     /** Sends "wp ..." (see [WaypointLink]). */
     fun waypoint(message: String) = command { "$it $message" }
+    private var quickColor = 0
+
+    /** The dock's waypoint button: a new point (auto-named) in the next colour. */
+    fun quickWaypoint(look: Boolean) {
+        val c = WaypointLink.COLORS[quickColor++ % WaypointLink.COLORS.size]
+        waypoint(if (look) WaypointLink.look(c, "") else WaypointLink.here(c, ""))
+    }
 
     private fun command(message: (String) -> String) {
         val t = token
@@ -412,6 +420,32 @@ private fun Dock(state: PanelState, mover: DockMover) {
         ) { XenionMark(28.dp) }
         if (state.clientOn && state.isOn("zoom")) HoldButton(btn, "zoom", "Hold to zoom", state::zoom)
         if (state.clientOn && state.isOn("freelook")) HoldButton(btn, "freelook", "Hold to look around", state::freelook)
+        if (state.clientOn && state.isOn("waypoints") && state.values["wp_quick"] != "off") QuickWaypointButton(btn, state)
+    }
+}
+
+/** Tap: a waypoint where you stand. Hold: at the block you're looking at. The mod confirms on screen. */
+@Composable
+private fun QuickWaypointButton(btn: androidx.compose.ui.unit.Dp, state: PanelState) {
+    var flash by remember { mutableStateOf(false) }
+    LaunchedEffect(flash) { if (flash) { kotlinx.coroutines.delay(350); flash = false } }
+    Box(
+        Modifier.size(btn).clip(CircleShape)
+            .background(if (flash) Xc.Accent else Sheet.copy(alpha = 0.72f))
+            .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
+            .semantics { contentDescription = "Set a waypoint here. Hold to set it at the block you look at." }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { flash = true; state.quickWaypoint(look = false) },
+                    onLongPress = { flash = true; state.quickWaypoint(look = true) },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        ToolIcon("waypoints", if (flash) Xc.Ground else Xc.Text, Modifier.size(22.dp))
+        Box(Modifier.align(Alignment.BottomEnd).padding(5.dp).size(14.dp).clip(CircleShape).background(Xc.Accent), contentAlignment = Alignment.Center) {
+            GlyphIcon(Glyph.PLUS, Xc.Ground, Modifier.size(9.dp))
+        }
     }
 }
 

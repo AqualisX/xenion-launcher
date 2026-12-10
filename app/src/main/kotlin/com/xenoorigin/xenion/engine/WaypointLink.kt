@@ -21,7 +21,8 @@ object WaypointLink {
 
     private const val MAX_COORD = 30_000_000
 
-    fun enc(s: String): String = URLEncoder.encode(cleanName(s), "UTF-8")
+    /** URL-encoded name; "-" stands for "no name" (the mod picks one), so the command never ends in a space. */
+    fun enc(s: String): String = cleanName(s).let { if (it.isEmpty()) "-" else URLEncoder.encode(it, "UTF-8") }
     private fun dec(s: String): String = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault("")
 
     /** Same rule as the mod: no control characters, at most 32 characters. */

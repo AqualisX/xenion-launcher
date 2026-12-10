@@ -94,6 +94,7 @@ object ClientTools {
             Setting("wp_arrows", "Arrow when off screen", ON_OFF, "on"),
             Setting("wp_arrive", "Message when you arrive", ON_OFF, "on"),
             Setting("wp_death", "Mark where you die", ON_OFF, "on"),
+            Setting("wp_quick", "Quick button on screen", ON_OFF, "on"),
         )),
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),
         Tool("chat_time", "Chat time", "Puts the time in front of each chat message.", Group.UTILITY),

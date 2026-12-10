@@ -14,6 +14,9 @@ class WaypointLinkTest {
         assertEquals("wp at -120 64 300 ff5555 Mine", WaypointLink.at(-120, 64, 300, 0xFF5555, "Mine"))
         assertNull(WaypointLink.at(40_000_000, 0, 0, 0, "x"))
         assertNull(WaypointLink.rename(3, "   "))
+        // a blank name must not leave a trailing space (the mod splits on spaces)
+        assertEquals("wp here 3aa8ff -", WaypointLink.here(0x3AA8FF, ""))
+        assertEquals("wp look 3aa8ff -", WaypointLink.look(0x3AA8FF, "  "))
         assertEquals("wp del 7", WaypointLink.delete(7))
         assertEquals("wp on 2 0", WaypointLink.on(2, false))
     }

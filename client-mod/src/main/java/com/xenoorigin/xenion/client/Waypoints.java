@@ -224,7 +224,7 @@ public final class Waypoints {
     }
 
     private static String nameOr(String encoded, String world) {
-        String n = cleanName(dec(encoded));
+        String n = encoded.equals("-") ? "" : cleanName(dec(encoded));
         return n.isEmpty() ? "Point " + (inWorld(world).size() + 1) : n;
     }
 

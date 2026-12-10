@@ -111,6 +111,44 @@ class ModrinthTest {
         } catch (e: IllegalStateException) { }
     }
 
+    @Test fun searchReadsIconCategoriesAndLicense() {
+        val json = """{"hits":[{"project_id":"A","slug":"a","title":"A","author":"me","description":"d","downloads":5,
+            "icon_url":"https://cdn.modrinth.com/data/A/icon.png","display_categories":["fabric","optimization"],"license":"MIT","follows":7}]}"""
+        val a = Modrinth.parseSearch(json)[0]
+        assertEquals("https://cdn.modrinth.com/data/A/icon.png", a.iconUrl)
+        assertEquals(listOf("optimization"), a.categories)
+        assertEquals("MIT", a.license); assertEquals(7L, a.follows)
+        assertEquals("https://modrinth.com/mod/a", a.pageUrl)
+    }
+
+    @Test fun parsesProjectForInstalledModInfo() {
+        val p = Modrinth.parseProject("""{"id":"SOD","slug":"sodium","title":"Sodium","description":"Fast","downloads":10,"followers":3,
+            "icon_url":"https://cdn.modrinth.com/i.png","categories":["fabric","optimization"],"license":{"id":"LGPL-3.0-only"}}""")
+        assertEquals("Sodium", p.title); assertEquals("LGPL-3.0-only", p.license); assertEquals(listOf("optimization"), p.categories)
+    }
+
+    @Test fun installsTheVersionThePlayerPicked() {
+        val mods = File(tmp.root, "mods-pin")
+        val got = mutableListOf<String>()
+        val old = Modrinth.parseVersions("[${version("SOD", "sodium-old.jar")}]")[0]
+        ModInstaller.install(listOf("SOD"), "1.21.11", mods, pinned = old, fetch = { "[" + version("SOD", "sodium-new.jar") + "]" }, download = fakeDownload(got))
+        assertEquals(listOf("sodium-old.jar"), got)
+        assertEquals("sodium-old.jar", ModIndex(mods).filenameOf("SOD"))
+        assertEquals("SOD", ModIndex(mods).projectOf("sodium-old.jar.disabled"))
+    }
+
+    @Test fun remembersModTitleAndIcon() {
+        val mods = File(tmp.root, "mods-meta")
+        ModIndex(mods).putMeta("SOD", "Sodium\tX", "https://cdn.modrinth.com/i.png")
+        val again = ModIndex(mods)
+        assertEquals("Sodium X", again.titleOf("SOD"))
+        assertEquals("https://cdn.modrinth.com/i.png", again.iconOf("SOD"))
+        assertEquals(null, again.titleOf("nope"))
+        assertTrue(ModIcons.isAllowed("https://cdn.modrinth.com/data/a/icon.png"))
+        assertFalse(ModIcons.isAllowed("https://evil.example/icon.png"))
+        assertFalse(ModIcons.isAllowed("http://cdn.modrinth.com/a.png"))
+    }
+
     @Test fun shortCounts() {
         assertEquals("950", shortCount(950)); assertEquals("1.5K", shortCount(1500)); assertEquals("12M", shortCount(12_000_000))
     }

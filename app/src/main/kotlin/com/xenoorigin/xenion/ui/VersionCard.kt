@@ -1,0 +1,162 @@
+package com.xenoorigin.xenion.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.xenoorigin.xenion.R
+import com.xenoorigin.xenion.ui.pixel.ButtonSize
+import com.xenoorigin.xenion.ui.pixel.ButtonVariant
+import com.xenoorigin.xenion.ui.pixel.ExpBar
+import com.xenoorigin.xenion.ui.pixel.XenionButton
+
+/** เวอร์ชันที่ Aqualis รองรับตอนนี้ (ทดสอบบนมือถือแล้ว) */
+object MainVersion {
+    const val GAME = LauncherViewModel.M1_VERSION
+    const val NAME = "Mounts of Mayhem"
+    const val RELEASED = "Dec 9, 2025"
+    val ART = R.drawable.version_mounts_of_mayhem
+}
+
+private val TestedGreen = Color(0xFF4ADE80)
+
+/** ไอคอน loader Fabric (จาก Modrinth) */
+@Composable
+fun FabricIcon(size: Dp, tint: Color = Color.White, modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.ic_loader_fabric), null, modifier.size(size), colorFilter = ColorFilter.tint(tint))
+}
+
+/** ป้ายเม็ดยา: ไอคอน + ข้อความ บนพื้นโปร่ง */
+@Composable
+fun Pill(text: String, color: Color, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.clip(shape).background(Color.Black.copy(alpha = 0.35f)).background(color.copy(alpha = 0.16f))
+            .border(1.dp, color.copy(alpha = 0.45f), shape).padding(start = 7.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        icon()
+        BasicText(text, style = Type.Small.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+    }
+}
+
+@Composable
+fun FabricPill(modifier: Modifier = Modifier) =
+    Pill("Fabric", Color(0xFFDBD0B4), modifier) { FabricIcon(13.dp, Color(0xFFF1E9D2)) }
+
+@Composable
+fun TestedPill(modifier: Modifier = Modifier) =
+    Pill("Tested", TestedGreen, modifier) { GlyphIcon(Glyph.CHECK, TestedGreen, Modifier.size(12.dp)) }
+
+/**
+ * การ์ดเวอร์ชันหลัก: ภาพอัปเดต + ชื่อ + ป้าย Tested/Fabric; แบบเต็มมีปุ่มติดตั้งและแถบความคืบหน้า
+ * compact = การ์ดเล็กบนหน้า Home (แตะเพื่อไปหน้า Versions)
+ */
+@Composable
+fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier = Modifier) {
+    val p = vm.selected
+    val installing = p.state == InstallState.INSTALLING
+    val ready = p.state == InstallState.INSTALLED
+    val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
+    Column(
+        modifier.clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .then(if (compact) Modifier.pressable { vm.tab = Tab.PROFILES } else Modifier)
+            .semantics { contentDescription = "Minecraft ${MainVersion.GAME}, ${MainVersion.NAME}, Fabric, tested" },
+    ) {
+        Box(Modifier.fillMaxWidth().height(if (compact) 96.dp else 190.dp)) {
+            Image(painterResource(MainVersion.ART), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE6050A17))))
+            Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TestedPill(); FabricPill()
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 10.dp)) {
+                BasicText(
+                    MainVersion.NAME, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = Type.Title.copy(fontSize = if (compact) 17.sp else 24.sp, color = Color.White),
+                )
+                BasicText(
+                    "Minecraft ${MainVersion.GAME}" + if (compact) "" else "  ·  Released ${MainVersion.RELEASED}",
+                    style = Type.Small.copy(color = Color.White.copy(alpha = 0.78f)),
+                )
+            }
+        }
+        val status = when {
+            installing -> vm.progress?.label ?: "Installing…"
+            ready -> "Installed and ready to play"
+            else -> "Not installed yet"
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (ready) GlyphIcon(Glyph.CHECK, TestedGreen, Modifier.size(14.dp))
+                BasicText(status, Modifier.weight(1f), style = Type.Body.copy(color = if (ready) Xc.Text else Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!compact) when {
+                    ready -> XenionButton("Play", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false) { vm.tab = Tab.HOME; vm.play() }
+                    !installing -> XenionButton("Install", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false, enabled = vm.installingId == null) { vm.installMain() }
+                }
+            }
+            if (installing) ExpBar(vm.progress?.fraction)
+        }
+    }
+}
+
+/** หน้า Versions: ตอนนี้มีแค่ Fabric 1.21.11 */
+@Composable
+fun VersionsPage(vm: LauncherViewModel) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth > 620.dp
+        val cardW = maxWidth * 0.6f
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.then(if (wide) Modifier.width(cardW) else Modifier.fillMaxWidth()).verticalScroll(rememberScrollState())) {
+                MainVersionCard(vm, compact = false, Modifier.fillMaxWidth())
+                if (!wide) Box(Modifier.padding(top = 14.dp)) { AboutVersions() }
+            }
+            if (wide) Box(Modifier.weight(1f)) { AboutVersions() }
+        }
+    }
+}
+
+@Composable
+private fun AboutVersions() {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BasicText("One version, done well", style = Type.Label.copy(fontSize = 16.sp))
+        BasicText(
+            "Aqualis is tuned for Minecraft ${MainVersion.GAME} with Fabric, so mods and the in-game tools work out of the box. " +
+                "More versions will come after we test them on phones.",
+            style = Type.Body.copy(color = Xc.Muted, lineHeight = 19.sp),
+        )
+        BasicText(
+            "Install downloads the game from Mojang, then Java and the Fabric loader, in one go.",
+            style = Type.Small.copy(lineHeight = 17.sp),
+        )
+    }
+}

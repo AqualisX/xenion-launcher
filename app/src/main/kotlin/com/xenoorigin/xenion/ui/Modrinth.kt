@@ -16,7 +16,14 @@ data class ModHit(
     val author: String,
     val description: String,
     val downloads: Long,
-)
+    val iconUrl: String? = null,
+    /** หมวด (ไม่รวมชื่อ loader) เช่น optimization, utility */
+    val categories: List<String> = emptyList(),
+    val license: String = "",
+    val follows: Long = 0,
+) {
+    val pageUrl get() = "https://modrinth.com/mod/${slug.ifEmpty { id }}"
+}
 
 /** ไฟล์ .jar ที่จะโหลด พร้อม hash ไว้ตรวจว่าโหลดมาครบและไม่ถูกแก้ */
 data class ModDownload(val url: String, val filename: String, val sha512: String, val size: Long)
@@ -30,6 +37,10 @@ data class ModVersion(
     val file: ModDownload,
     /** project id ของม็อดที่ต้องลงคู่กัน (required) */
     val requires: List<String>,
+    val name: String = "",
+    /** วันที่ปล่อย "2025-12-09" */
+    val published: String = "",
+    val downloads: Long = 0,
 )
 
 /** คุยกับ Modrinth API v2 (https://docs.modrinth.com/api/) — เฉพาะม็อด Fabric */
@@ -67,8 +78,34 @@ object Modrinth {
                     author = it.optString("author"),
                     description = it.optString("description"),
                     downloads = it.optLong("downloads"),
+                    iconUrl = it.optString("icon_url").takeIf { u -> u.startsWith("https://") },
+                    categories = it.optJSONArray("display_categories").strings().filter { c -> c !in LOADERS },
+                    license = it.optString("license"),
+                    follows = it.optLong("follows"),
                 )
             }
+    }
+
+    private val LOADERS = setOf("fabric", "forge", "neoforge", "quilt", "liteloader", "modloader", "rift")
+    private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }
+
+    fun projectUrl(id: String) = "$API/project/${enc(id)}"
+
+    /** ข้อมูลม็อดจาก /project/{id} (ใช้ตอนเปิด Info ของม็อดที่ลงไว้แล้ว) */
+    fun parseProject(json: String): ModHit {
+        val o = JSONObject(json)
+        return ModHit(
+            id = o.getString("id"),
+            slug = o.optString("slug"),
+            title = o.optString("title"),
+            author = "",
+            description = o.optString("description"),
+            downloads = o.optLong("downloads"),
+            iconUrl = o.optString("icon_url").takeIf { it.startsWith("https://") },
+            categories = o.optJSONArray("categories").strings().filter { it !in LOADERS },
+            license = o.optJSONObject("license")?.optString("id").orEmpty(),
+            follows = o.optLong("followers"),
+        )
     }
 
     fun parseVersions(json: String): List<ModVersion> {
@@ -90,6 +127,9 @@ object Modrinth {
                 type = v.optString("version_type"),
                 file = ModDownload(f.getString("url"), f.getString("filename"), sha512, f.optLong("size")),
                 requires = requires.distinct(),
+                name = v.optString("name"),
+                published = v.optString("date_published").take(10),
+                downloads = v.optLong("downloads"),
             )
         }
     }
@@ -161,6 +201,38 @@ class ModIndex(private val modsDir: File) {
 
     fun isInstalled(projectId: String) = fileOf(projectId) != null
 
+    /** ชื่อไฟล์ที่ลงไว้ของม็อดนี้ (ไม่สนว่าเปิด/ปิด) */
+    fun filenameOf(projectId: String): String? = map[projectId]
+
+    /** project id ของไฟล์ม็อดในเครื่อง (ไฟล์ที่ไม่ได้มาจาก Modrinth = null) */
+    fun projectOf(filename: String): String? {
+        val n = filename.removeSuffix(".disabled")
+        return map.entries.firstOrNull { it.value == n }?.key
+    }
+
+    // ชื่อและไอคอนของม็อด (mods/.aqualis-meta.txt บรรทัดละ "projectId<TAB>title<TAB>iconUrl")
+    private val metaFile = File(modsDir, ".aqualis-meta.txt")
+    private val meta = LinkedHashMap<String, Pair<String, String>>()
+
+    init {
+        if (metaFile.isFile) metaFile.readLines().forEach { line ->
+            val p = line.split('\t')
+            if (p.size == 3) meta[p[0]] = p[1] to p[2]
+        }
+    }
+
+    fun titleOf(projectId: String): String? = meta[projectId]?.first?.ifBlank { null }
+    fun iconOf(projectId: String): String? = meta[projectId]?.second?.takeIf { it.startsWith("https://") }
+
+    fun putMeta(projectId: String, title: String, iconUrl: String?) {
+        fun clean(x: String) = x.replace('\t', ' ').replace('\n', ' ')
+        meta[projectId] = clean(title) to clean(iconUrl.orEmpty())
+        modsDir.mkdirs()
+        val tmp = File(modsDir, ".aqualis-meta.txt.part")
+        tmp.writeText(meta.entries.joinToString("") { "${it.key}\t${it.value.first}\t${it.value.second}\n" })
+        if (!tmp.renameTo(metaFile)) { metaFile.delete(); tmp.renameTo(metaFile) }
+    }
+
     fun put(projectId: String, filename: String) {
         map[projectId] = filename
         modsDir.mkdirs()
@@ -182,6 +254,8 @@ object ModInstaller {
         fetch: (String) -> String = Modrinth::get,
         download: (ModDownload, File) -> File = Modrinth::download,
         onStep: (String) -> Unit = {},
+        /** เวอร์ชันที่ผู้ใช้เลือกเอง (ของ project นั้น); null = เลือกตัวเสถียรใหม่สุดให้ */
+        pinned: ModVersion? = null,
     ): ModInstallResult {
         // 1) หาเวอร์ชันของทุกตัว รวมถึงตัวที่ต้องใช้ (required) แบบไล่ต่อกันไป
         val plan = LinkedHashMap<String, ModVersion>()
@@ -191,7 +265,7 @@ object ModInstaller {
             val p = queue.removeFirst()
             if (!seen.add(p)) continue
             onStep("Finding $p…")
-            val v = Modrinth.pick(Modrinth.parseVersions(fetch(Modrinth.versionsUrl(p, gameVersion))))
+            val v = (if (pinned != null && p == pinned.projectId) pinned else Modrinth.pick(Modrinth.parseVersions(fetch(Modrinth.versionsUrl(p, gameVersion)))))
                 ?: throw IllegalStateException("$p has no Fabric version for $gameVersion yet")
             if (!Modrinth.isSafe(v.file)) throw IllegalStateException("$p has a file Aqualis won't download")
             seen.add(v.projectId)

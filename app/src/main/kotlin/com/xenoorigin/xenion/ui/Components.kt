@@ -90,7 +90,7 @@ fun PixelProgress(fraction: Float?, modifier: Modifier = Modifier, @Suppress("UN
     com.xenoorigin.xenion.ui.pixel.ExpBar(fraction, modifier)
 }
 
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK }
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL }
 
 /** ไอคอนเส้นเรียบของ Aqualis */
 @Composable
@@ -108,6 +108,8 @@ fun DrawScope.drawPixels(rows: List<String>, c: Color) {
     rows.forEachIndexed { y, row -> row.forEachIndexed { x, ch -> if (ch == '#') drawRect(c, Offset(ox + x * cell, oy + y * cell), Size(cell, cell)) } }
 }
 
+private const val PUZZLE = "M3.5 6.5 h4.5 a2.5 2.5 0 1 1 5 0 H17.5 v4.5 a2.5 2.5 0 1 1 0 5 V19.5 H3.5 Z"
+
 /** ไอคอนเส้นเรียบ (วาดบนตาราง 24 หน่วย เส้นหนา 2 ปลายมน) */
 private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
     val u = size.minDimension / 24f
@@ -124,7 +126,13 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
     when (g) {
         Glyph.HOME -> { line(3f, 11f, 12f, 3.5f, 21f, 11f); line(5.5f, 9.5f, 5.5f, 20f, 18.5f, 20f, 18.5f, 9.5f); line(10f, 20f, 10f, 15f, 14f, 15f, 14f, 20f) }
         Glyph.PROFILES -> { shape(12f, 3.5f, 21f, 8f, 12f, 12.5f, 3f, 8f); line(3f, 12.5f, 12f, 17f, 21f, 12.5f); line(3f, 16.5f, 12f, 21f, 21f, 16.5f) }
-        Glyph.MODS -> { shape(12f, 2.5f, 20.5f, 7f, 20.5f, 17f, 12f, 21.5f, 3.5f, 17f, 3.5f, 7f); line(3.5f, 7f, 12f, 11.5f, 20.5f, 7f); line(12f, 11.5f, 12f, 21.5f) }
+        // ชิ้นจิ๊กซอว์ = ส่วนเสริม
+        Glyph.MODS -> drawPath(
+            androidx.compose.ui.graphics.vector.PathParser().parsePathString(PUZZLE).toPath().apply {
+                transform(androidx.compose.ui.graphics.Matrix().apply { translate(ox, oy); scale(u, u) })
+            },
+            c, style = st,
+        )
         Glyph.SKINS -> shape(8.5f, 3.5f, 3.5f, 7f, 5.5f, 11f, 8f, 10f, 8f, 20.5f, 16f, 20.5f, 16f, 10f, 18.5f, 11f, 20.5f, 7f, 15.5f, 3.5f, 12f, 5.5f)
         Glyph.SETTINGS -> {
             ring(12f, 12f, 3.2f); ring(12f, 12f, 7.2f)
@@ -145,5 +153,10 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
         Glyph.RIGHT -> line(9f, 5f, 16f, 12f, 9f, 19f)
         Glyph.IMAGE -> { shape(3f, 4.5f, 21f, 4.5f, 21f, 19.5f, 3f, 19.5f); ring(8.5f, 9.5f, 1.6f); line(3.5f, 17f, 9f, 12f, 13f, 16f, 16f, 13.5f, 20.5f, 17.5f) }
         Glyph.CLOCK -> { ring(12f, 12f, 9f); line(12f, 7f, 12f, 12f, 15.5f, 14f) }
+        Glyph.INFO -> { ring(12f, 12f, 9f); line(12f, 11f, 12f, 16.5f); drawCircle(c, 1.35f * u, Offset(ox + 12f * u, oy + 7.6f * u)) }
+        Glyph.CLOSE -> { line(6.5f, 6.5f, 17.5f, 17.5f); line(17.5f, 6.5f, 6.5f, 17.5f) }
+        Glyph.CHECK -> line(5f, 12.5f, 10f, 17.5f, 19f, 7f)
+        Glyph.SEARCH -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20f, 20f) }
+        Glyph.EXTERNAL -> { line(14f, 4f, 20f, 4f, 20f, 10f); line(20f, 4f, 11f, 13f); line(18f, 14f, 18f, 20f, 4f, 20f, 4f, 6f, 10f, 6f) }
     }
 }

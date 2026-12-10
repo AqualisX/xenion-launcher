@@ -142,22 +142,19 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
                 BannerCard(
                     vm, stats, still,
                     skinOn = showSkin && bannerIn && !picking && !choosingArt && !vm.launching,
-                    onPick = { picking = true }, onArt = { choosingArt = true },
+                    onPick = { vm.tab = Tab.PROFILES }, onArt = { choosingArt = true },
                 )
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                 // จอเตี้ย (มือถือแนวนอน) แสดง 2 แถว ข่าวจะได้มีที่; แท็บเล็ตแสดง 3
                 val rowsShown = if (maxHeight < 400.dp) 2 else 3
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Entrance(1, still, Modifier.fillMaxWidth()) { LastPlayedCard(vm, stats, installed, still, rowsShown) }
+                    Entrance(1, still, Modifier.fillMaxWidth()) { MainVersionCard(vm, compact = true, Modifier.fillMaxWidth()) }
                     Entrance(2, still, Modifier.fillMaxWidth().weight(1f)) { NewsCard(news, build) }
                 }
             }
         }
 
-        AnimatedVisibility(picking, enter = fadeIn(tween(140)), exit = fadeOut(tween(100))) {
-            VersionPicker(vm, haze, installed) { picking = false }
-        }
         AnimatedVisibility(choosingArt, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
             ArtSheet(vm, haze) { choosingArt = false }
         }
@@ -241,7 +238,7 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelBadge(p.loader.uppercase(), if (fabric) ButtonVariant.COPPER else ButtonVariant.SLATE)
+            FabricPill()
             val line = when {
                 p.state == InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
                 p.state == InstallState.NOT_INSTALLED -> "Not installed yet"
@@ -254,7 +251,7 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
         // ชื่อเวอร์ชันตัวใหญ่ แตะเพื่อเปลี่ยน; เปลี่ยนแล้วเลื่อนสลับขึ้นนุ่มๆ
         Row(
             Modifier.clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { onPick() }
-                .semantics { contentDescription = "Version ${VersionLabel.title(p.versionId)}. Tap to change." }
+                .semantics { contentDescription = "Minecraft ${MainVersion.GAME}. Tap for version details." }
                 .padding(end = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -273,20 +270,17 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box(Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                GlyphIcon(Glyph.UP, Color.White, Modifier.size(11.dp))
-            }
         }
         PlayTimeLine(stats, still, vm.settings.bool(Setting.PlayRecap))
         if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.padding(vertical = 2.dp))
         val enabled = HomeRules.playEnabled(p.state)
         XenionButton(
-            if (enabled) "Play" else "Install first",
+            when { enabled -> "Play"; p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install ${MainVersion.GAME}" },
             Modifier.padding(top = 4.dp).fillMaxWidth().widthIn(max = 300.dp),
             variant = ButtonVariant.EMERALD,
             size = ButtonSize.HERO,
             icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
-            enabled = enabled,
+            enabled = p.state != InstallState.INSTALLING,
             isLoading = vm.launching && vm.launchStatus != null,
             enableHeroGlint = true,
         ) { vm.play() }
@@ -350,70 +344,6 @@ internal fun lastPlayedRows(stats: PlayStats, installed: List<String>, limit: In
     return (played + rest).take(limit)
 }
 
-@Composable
-private fun LastPlayedCard(vm: LauncherViewModel, stats: PlayStats, installed: List<String>, still: Boolean, limit: Int) {
-    Column(Modifier.fillMaxWidth().card().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BasicText("LAST PLAYED", style = Label, modifier = Modifier.weight(1f))
-            Row(
-                Modifier.clip(RoundedCornerShape(6.dp)).pressable { vm.tab = Tab.PROFILES }
-                    .semantics { contentDescription = "All versions" }.padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                BasicText("ALL", style = Label.copy(color = ButtonVariant.EMERALD.top))
-                GlyphIcon(Glyph.RIGHT, ButtonVariant.EMERALD.top, Modifier.size(9.dp))
-            }
-        }
-        val rows = lastPlayedRows(stats, installed, limit)
-        if (rows.isEmpty()) {
-            BasicText("Nothing installed yet. Pick a version to get started.", style = Type.Small)
-            XenionButton("Get a version", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { vm.tab = Tab.PROFILES }
-        }
-        val now = remember(stats) { System.currentTimeMillis() }
-        rows.forEach { (id, play) ->
-            ProfileRow(id, play, now, selected = id == vm.selectedVersion, still = still) { vm.selectVersion(id) }
-        }
-    }
-}
-
-@Composable
-private fun ProfileRow(id: String, play: VersionPlay?, now: Long, selected: Boolean, still: Boolean, onClick: () -> Unit) {
-    val bar by animateDpAsState(if (selected) 22.dp else 0.dp, if (still) snap() else spring(dampingRatio = 0.6f, stiffness = 400f), label = "bar")
-    val bg by animateColorAsState(if (selected) Color(0xFF2B3036) else Surf.Card, tween(if (still) 0 else 220), label = "bg")
-    val shape = RoundedCornerShape(9.dp)
-    Row(
-        Modifier.fillMaxWidth().height(50.dp).clip(shape).background(bg)
-            .border(1.dp, if (selected) ButtonVariant.EMERALD.base.copy(alpha = 0.55f) else Surf.Border, shape)
-            .pressable(role = Role.RadioButton) { onClick() }
-            .semantics { contentDescription = "${VersionLabel.title(id)}${if (selected) ", selected" else ""}" }
-            .padding(end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.width(3.dp).height(bar).clip(RoundedCornerShape(2.dp)).background(ButtonVariant.EMERALD.top))
-        VersionTile(id, Modifier.size(30.dp))
-        Column(Modifier.weight(1f)) {
-            val title = if (VersionLabel.isFabric(id)) "Fabric ${VersionLabel.gameVersion(id)}" else "Vanilla $id"
-            BasicText(title, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = if (play == null) "Never played" else
-                "${PlayStats.formatAgo(play.lastPlayedMs, now)}${if (play.seconds >= 60) " · ${PlayStats.formatDuration(play.seconds)}" else ""}"
-            BasicText(sub, style = Type.Small.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        AnimatedVisibility(selected, enter = if (still) EnterTransition.None else scaleIn(spring(dampingRatio = 0.5f)) + fadeIn(), exit = fadeOut(tween(120))) {
-            Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(ButtonVariant.EMERALD.top))
-        }
-    }
-}
-
-/** ไอคอนเวอร์ชัน: บล็อกหญ้าพิกเซล (Vanilla) หรือก้อนทองแดง (Fabric) */
-@Composable
-private fun VersionTile(id: String, modifier: Modifier) {
-    if (VersionLabel.isFabric(id)) {
-        MaterialTile(ButtonVariant.COPPER, modifier) { GlyphIcon(Glyph.MODS, Color.White, Modifier.size(12.dp)) }
-        return
-    }
-    MaterialTile(ButtonVariant.MOSS, modifier) { GlyphIcon(Glyph.PROFILES, Color.White, Modifier.size(12.dp)) }
-}
-
 // ------------------------------------------------------------------------------------------------ ข่าว
 
 @Composable
@@ -438,41 +368,6 @@ private fun NewsCard(news: List<NewsItem>, build: Int) {
 }
 
 // ------------------------------------------------------------------------------------------------ แผงเลือกเวอร์ชัน / ภาพพื้นหลัง
-
-/** เลือกเวอร์ชันที่ติดตั้งแล้วได้จากหน้า Home เลย (แผงเด้งขึ้นเหนือปุ่ม PLAY) */
-@Composable
-private fun VersionPicker(vm: LauncherViewModel, haze: HazeState, ids: List<String>, close: () -> Unit) {
-    Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { close() },
-        contentAlignment = Alignment.BottomStart,
-    ) {
-        Column(
-            Modifier.padding(start = 30.dp, bottom = 92.dp).width(290.dp).glass(haze, 12.dp)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { }.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            BasicText("INSTALLED", style = Label, modifier = Modifier.padding(start = 4.dp))
-            if (ids.isEmpty()) BasicText("Nothing installed yet.", style = Type.Small, modifier = Modifier.padding(4.dp))
-            LazyColumn(Modifier.heightIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(ids, key = { it }) { id ->
-                    val sel = id == vm.selectedVersion
-                    Row(
-                        Modifier.fillMaxWidth().height(44.dp).glassChip(8.dp, sel).pressable { vm.selectVersion(id); close() }.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        VersionTile(id, Modifier.size(24.dp))
-                        BasicText(VersionLabel.title(id), style = Type.Mono.copy(fontSize = 14.sp), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (VersionLabel.isFabric(id)) PixelBadge("FABRIC", ButtonVariant.COPPER)
-                    }
-                }
-            }
-            XenionButton("All versions", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) {
-                close(); vm.tab = Tab.PROFILES
-            }
-        }
-    }
-}
 
 /** เลือกภาพแบนเนอร์: ภาพของ Xenion, รูปจากเครื่อง (ตัวเลือกรูปของระบบ ไม่ต้องขอสิทธิ์) หรือภาพหน้าจอจากเกม */
 @Composable

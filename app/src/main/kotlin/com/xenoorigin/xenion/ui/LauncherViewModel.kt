@@ -149,13 +149,57 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- เวอร์ชันหลัก: Fabric 1.21.11 (ตอนนี้ Aqualis รองรับเวอร์ชันเดียว) ----
+    /** id ของ Fabric 1.21.11 ที่ติดตั้งแล้ว; null = ยังไม่ได้ติดตั้ง */
+    fun mainFabric(): String? = fabricFor(M1_VERSION)
+
+    /** ติดตั้งในครั้งเดียว: เกม 1.21.11 (+ Java) ถ้ายังไม่มี แล้วต่อด้วย Fabric และเลือกให้เลย */
+    fun installMain() {
+        if (installingId != null) return
+        installingId = MAIN_KEY
+        statusFile.delete()
+        progress = InstallProgress("Starting…", null)
+        val poll = viewModelScope.launch {
+            while (isActive) {
+                val text = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
+                ProgressParser.parse(text)?.let { progress = it }
+                delay(300)
+            }
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                fun free() = StatFs(files.path).availableBytes / 1_000_000
+                if (!isInstalled(M1_VERSION)) {
+                    val g = XenionCore.downloadGame(M1_VERSION, gameDir.absolutePath, free(), statusFile.absolutePath)
+                    if (!g.startsWith("OK:")) return@withContext g
+                    val major = g.substringAfterLast(':').toIntOrNull() ?: 21
+                    installJavaFor(major)?.let { return@withContext it }
+                    InstalledVersions.markInstalled(gameDir, M1_VERSION, major)
+                }
+                InstalledVersions.fabricFor(gameDir, M1_VERSION, javaOk)?.let { return@withContext "OK:$it" }
+                statusFile.delete()
+                val r = XenionCore.installFabric(M1_VERSION, gameDir.absolutePath, free(), statusFile.absolutePath)
+                if (!r.startsWith("OK:")) return@withContext r
+                val fid = r.removePrefix("OK:")
+                if (!InstalledVersions.ensureClientJar(gameDir, fid)) return@withContext "ERR:Couldn't copy the game for Fabric. Check free space and try again."
+                InstalledVersions.markInstalled(gameDir, fid, InstalledVersions.javaFor(gameDir, M1_VERSION) ?: 21)
+                r
+            }
+            poll.cancel()
+            progress = null
+            installingId = null
+            installedRev++
+            profiles = scanProfiles()
+            if (result.startsWith("OK:")) {
+                selectVersion(result.removePrefix("OK:"))
+                notice = "Fabric $M1_VERSION is ready. Tap Play."
+            } else notice = result.removePrefix("ERR:")
+        }
+    }
+
     // ---- โหลดม็อดจาก Modrinth ----
     /** เกมเวอร์ชันที่จะหาม็อดให้: Fabric ที่เลือกอยู่ ไม่งั้น Fabric ตัวใหม่สุดที่ลงไว้; null = ยังไม่มี Fabric */
-    fun modGameVersion(): String? {
-        installedRev.let { }
-        if (VersionLabel.isFabric(selectedVersion) && isInstalled(selectedVersion)) return VersionLabel.gameVersion(selectedVersion)
-        return InstalledVersions.list(gameDir, javaOk).lastOrNull { VersionLabel.isFabric(it) }?.let { VersionLabel.gameVersion(it) }
-    }
+    fun modGameVersion(): String? = if (mainFabric() != null) M1_VERSION else null
 
     var modQuery by mutableStateOf("")
     var modHits by mutableStateOf<List<ModHit>>(emptyList())
@@ -201,18 +245,54 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { splitSharedMods() }
             modsRev++
+            mainFabric()?.let { if (it != selectedVersion) selectVersion(it) }
         }
     }
 
+    // ---- แผง Info ของม็อด: ข้อมูล + เลือกเวอร์ชันที่จะลง ----
+    var modSheet by mutableStateOf<ModHit?>(null)
+        private set
+    var sheetVersions by mutableStateOf<List<ModVersion>?>(null)
+        private set
+    var sheetError by mutableStateOf<String?>(null)
+        private set
+    private var sheetJob: kotlinx.coroutines.Job? = null
+
+    fun openMod(hit: ModHit) {
+        val gv = modGameVersion() ?: M1_VERSION
+        modSheet = hit; sheetVersions = null; sheetError = null
+        sheetJob?.cancel()
+        sheetJob = viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Modrinth.parseVersions(Modrinth.get(Modrinth.versionsUrl(hit.id, gv))) } }
+            r.onSuccess { sheetVersions = it }.onFailure { sheetError = "Couldn't load versions from Modrinth. Check your internet." }
+        }
+    }
+
+    /** Info ของม็อดที่ลงไว้แล้ว (รู้แค่ project id): ดึงข้อมูลจาก Modrinth ก่อน */
+    fun openInstalledMod(projectId: String, title: String, iconUrl: String?) {
+        openMod(ModHit(projectId, "", title, "", "", 0, iconUrl))
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Modrinth.parseProject(Modrinth.get(Modrinth.projectUrl(projectId))) } }
+            r.onSuccess { if (modSheet?.id == projectId) modSheet = it }
+        }
+    }
+
+    fun closeMod() { sheetJob?.cancel(); modSheet = null; sheetVersions = null; sheetError = null }
+
+    /** ชื่อไฟล์ของม็อดนี้ที่ลงไว้ (ใช้บอกว่าเวอร์ชันไหนคือตัวที่ลงอยู่) */
+    fun installedFile(projectId: String): String? { modsRev.let { }; return modsDir()?.let { ModIndex(it).filenameOf(projectId) } }
+
     /** ลงม็อด (และตัวที่ต้องใช้) ให้เกมเวอร์ชันของ Fabric */
-    fun installMods(projects: List<String>, key: String, label: String) {
+    fun installMods(projects: List<String>, key: String, label: String, pinned: ModVersion? = null, meta: ModHit? = null) {
         val gv = modGameVersion() ?: return
         if (modBusy != null) return
         modBusy = key; modStatus = "Getting $label…"
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    ModInstaller.install(projects, gv, Mods.dir(gameDir, gv)) { step -> viewModelScope.launch { modStatus = step } }
+                    val dir = Mods.dir(gameDir, gv)
+                    ModInstaller.install(projects, gv, dir, onStep = { step -> viewModelScope.launch { modStatus = step } }, pinned = pinned)
+                        .also { meta?.let { m -> ModIndex(dir).putMeta(m.id, m.title, m.iconUrl) } }
                 }
             }
             modBusy = null; modsRev++
@@ -424,14 +504,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** เวอร์ชันที่จะเล่น: Fabric 1.21.11 เสมอ (ยังไม่ติดตั้ง = ปุ่ม Play กลายเป็นปุ่มติดตั้ง) */
     val selected: Profile get() {
-        val id = selectedVersion
+        val f = mainFabric()
+        val id = f ?: M1_VERSION
         val state = when {
-            installingId == id -> InstallState.INSTALLING
-            isInstalled(id) -> InstallState.INSTALLED
+            installingId == MAIN_KEY -> InstallState.INSTALLING
+            f != null -> InstallState.INSTALLED
             else -> InstallState.NOT_INSTALLED
         }
-        return Profile(id, VersionLabel.title(id), VersionLabel.loader(id), id, InstalledVersions.javaFor(gameDir, id) ?: 21, state)
+        return Profile(id, "$M1_VERSION Fabric", "Fabric", id, InstalledVersions.javaFor(gameDir, id) ?: 21, state)
     }
     val installing: Boolean get() = profiles.any { it.state == InstallState.INSTALLING }
 
@@ -451,7 +533,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             InstallState.INSTALLED -> { launching = true; return }
             InstallState.INSTALLING -> "Still installing — hang on."
             InstallState.UNAVAILABLE -> "${p.loader} profiles are coming with the mods update."
-            InstallState.NOT_INSTALLED -> { tab = Tab.PROFILES; "Install ${p.title} first." }
+            InstallState.NOT_INSTALLED -> { installMain(); return }
         }
     }
 
@@ -487,5 +569,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** เวอร์ชันที่ผู้ใช้ยืนยันว่าเล่นได้บนเครื่อง (ผ่าน launcher อื่น): Java 21, LWJGL 3.3.3 */
         const val M1_VERSION = "1.21.11"
+        const val MAIN_KEY = "main:1.21.11"
     }
 }

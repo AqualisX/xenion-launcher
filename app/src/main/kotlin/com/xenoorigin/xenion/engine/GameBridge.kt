@@ -42,6 +42,43 @@ object GameBridge {
         return File(Tools.DIR_GAME_NEW)
     }
 
+    /** Button layout the game will use (file name), or null for Aqualis's default. */
+    fun currentControls(ctx: Context): String? {
+        ensureConstants(ctx)
+        val path = LauncherPreferences.DEFAULT_PREF?.getString("defaultCtrl", null) ?: return null
+        return File(path).takeIf { it.isFile && it.absolutePath != File(Tools.CTRLDEF_FILE).absolutePath }?.name
+    }
+
+    /** Back to the Aqualis default layout. */
+    fun resetControls(ctx: Context) {
+        ensureConstants(ctx)
+        LauncherPreferences.DEFAULT_PREF?.edit()?.putString("defaultCtrl", Tools.CTRLDEF_FILE)?.apply()
+        LauncherPreferences.PREF_DEFAULTCTRL_PATH = Tools.CTRLDEF_FILE
+    }
+
+    /**
+     * Imports a button layout from another launcher (see [ControlImport]), saves it in the engine's
+     * controlmap folder and makes it the one the game uses. Background thread only.
+     */
+    fun importControls(ctx: Context, text: String, fileName: String): ControlImport.Result {
+        ensureConstants(ctx)
+        val bounds = ctx.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+        val density = ctx.resources.displayMetrics.density
+        val screen = ControlImport.Screen(maxOf(bounds.width(), bounds.height()) / density, minOf(bounds.width(), bounds.height()) / density)
+        val r = ControlImport.convert(text, fileName, screen)
+        val dir = File(Tools.CTRLMAP_PATH).apply { mkdirs() }
+        val base = ControlImport.fileName(r.name).removeSuffix(".json")
+        var f = File(dir, "$base.json")
+        var n = 2
+        while (f.exists()) f = File(dir, "$base-${n++}.json")
+        val tmp = File(dir, f.name + ".part")
+        tmp.writeText(r.json)
+        if (!tmp.renameTo(f)) { tmp.delete(); throw IllegalStateException("Couldn't save the layout") }
+        LauncherPreferences.DEFAULT_PREF?.edit()?.putString("defaultCtrl", f.absolutePath)?.apply()
+        LauncherPreferences.PREF_DEFAULTCTRL_PATH = f.absolutePath
+        return r.copy(name = f.name)
+    }
+
     private fun ensureConstants(ctx: Context) {
         if (Tools.DIR_GAME_NEW == null || LauncherPreferences.DEFAULT_PREF == null) LauncherPreferences.loadPreferences(ctx.applicationContext)
         Tools.switchDemo(false)
@@ -65,7 +102,7 @@ object GameBridge {
             if (com.xenoorigin.xenion.ui.VersionLabel.isFabric(versionId)) {
                 // ม็อดของเวอร์ชันนี้เข้าไปอยู่ใน mods/ แล้วปิดตัวที่ทำมาสำหรับเกม/Java รุ่นอื่น (ไม่งั้น Fabric จะไม่เปิดเกม)
                 val gv = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(versionId)
-                com.xenoorigin.xenion.ui.ModSets.activate(dir, gv)
+                com.xenoorigin.xenion.ui.ModSets.activate(dir, com.xenoorigin.xenion.ui.ModSets.activeKey(dir, gv))
                 ClientMod.sync(activity, dir)
                 runCatching { ClientTools.prepare(dir) }
                 status("Checking mods…")

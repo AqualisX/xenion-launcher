@@ -34,6 +34,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
@@ -81,6 +82,7 @@ import net.kdt.pojavlaunch.prefs.LauncherPreferences
 /** Xenion's in-game panel, laid over the engine's game screen. Replaces the engine's MORE drawer. */
 object GamePanel {
     private const val TAG_KEY = "xenion-panel"
+    private const val DOCK_TAG = "xenion-dock"
     private const val STATS_PREF = "xenion_stats_overlay"
     internal const val DOCK_X = "game_dock_x"
     internal const val DOCK_Y = "game_dock_y"
@@ -113,9 +115,22 @@ object GamePanel {
             setViewTreeLifecycleOwner(activity)
             setViewTreeViewModelStoreOwner(activity)
             setViewTreeSavedStateRegistryOwner(activity)
-            setContent { Overlay(state, host) { x, y -> prefs.edit().putFloat(DOCK_X, x).putFloat(DOCK_Y, y).apply() } }
+            setContent { Overlay(state, host) }
         }
         content.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // The floating buttons live in their own small view. A full-screen view would also take every
+        // other finger while one holds Zoom or Freelook, and the game would never see the finger that turns the camera.
+        val dockView = ComposeView(activity).apply {
+            tag = DOCK_TAG
+            setViewTreeLifecycleOwner(activity)
+            setViewTreeViewModelStoreOwner(activity)
+            setViewTreeSavedStateRegistryOwner(activity)
+        }
+        val mover = DockMover(dockView, content, state) { x, y -> prefs.edit().putFloat(DOCK_X, x).putFloat(DOCK_Y, y).apply() }
+        dockView.setContent { if (!state.open && !state.menuOpen && !state.hudEdit) Dock(state, mover) }
+        content.addView(dockView, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        dockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mover.place() }
+        content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mover.place() }
         (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.menuOpen && !state.hudEdit }.start() }
 
         // The engine's menu button and the MENU button in the control layout now open our panel,
@@ -211,10 +226,9 @@ private val Danger = Color(0xFFFF9A8F)
 private val TABS = listOf("Play", "Mods", "Graphics", "Controls", "Performance")
 
 @Composable
-private fun Overlay(state: PanelState, host: GameHost, saveDock: (Float, Float) -> Unit) {
+private fun Overlay(state: PanelState, host: GameHost) {
     val dur = if (state.reduceMotion) 0 else 220
     Box(Modifier.fillMaxSize()) {
-        if (!state.open && !state.menuOpen && !state.hudEdit) Dock(state, saveDock)
 
         AnimatedVisibility(state.open, enter = fadeIn(tween(dur)), exit = fadeOut(tween(dur))) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pressable { close(state, host) })
@@ -322,43 +336,77 @@ private fun ModsTab(state: PanelState) {
     }
 }
 
-/**
- * Floating buttons over the game: the Aqualis button opens the game menu on the Mods tab (drag it to move it),
- * and, when Zoom is on, a hold-to-zoom button under it.
- */
-@Composable
-private fun Dock(state: PanelState, saveDock: (Float, Float) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val d = LocalDensity.current
-        val btn = 48.dp
-        val btnPx = with(d) { btn.toPx() }
-        val maxX = with(d) { maxWidth.toPx() } - btnPx
-        val maxY = with(d) { maxHeight.toPx() } - btnPx * 3.5f
+/** Keeps the floating buttons' small view where the player put it, inside the screen. */
+internal class DockMover(private val view: View, private val parent: View, private val state: PanelState, private val save: (Float, Float) -> Unit) {
+    private fun maxX() = (parent.width - view.width).coerceAtLeast(0).toFloat()
+    private fun maxY() = (parent.height - view.height).coerceAtLeast(0).toFloat()
+
+    fun place() {
+        if (parent.width == 0) return
+        val density = view.resources.displayMetrics.density
         // default: top centre, just right of the middle, clear of the engine's own buttons
-        val x = if (state.dockX < 0) maxX * 0.42f else state.dockX.coerceIn(0f, maxX.coerceAtLeast(0f))
-        val y = if (state.dockY < 0) with(d) { 10.dp.toPx() } else state.dockY.coerceIn(0f, maxY.coerceAtLeast(0f))
-        Column(
-            Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) },
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                Modifier.size(btn).clip(CircleShape).background(Sheet.copy(alpha = 0.72f))
-                    .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
-                    .semantics { contentDescription = "Aqualis Client menu. Drag to move." }
-                    .pointerInput(Unit) { detectTapGestures { state.menuOpen = true } }
-                    .pointerInput(maxX, maxY) {
-                        detectDragGestures(onDragEnd = { saveDock(state.dockX, state.dockY) }) { change, drag ->
-                            change.consume()
-                            state.dockX = (x.takeIf { state.dockX < 0 } ?: state.dockX).plus(drag.x).coerceIn(0f, maxX.coerceAtLeast(0f))
-                            state.dockY = (y.takeIf { state.dockY < 0 } ?: state.dockY).plus(drag.y).coerceIn(0f, maxY.coerceAtLeast(0f))
+        view.translationX = if (state.dockX < 0) maxX() * 0.42f else state.dockX.coerceIn(0f, maxX())
+        view.translationY = if (state.dockY < 0) 10 * density else state.dockY.coerceIn(0f, maxY())
+    }
+
+    fun moveBy(dx: Float, dy: Float) {
+        state.dockX = (view.translationX + dx).coerceIn(0f, maxX())
+        state.dockY = (view.translationY + dy).coerceIn(0f, maxY())
+        view.translationX = state.dockX; view.translationY = state.dockY
+    }
+
+    fun done() = save(state.dockX, state.dockY)
+}
+
+/**
+ * Floating buttons over the game: the Aqualis button opens the Client menu (drag it to move it),
+ * and hold buttons for Zoom and Freelook when they're on.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun Dock(state: PanelState, mover: DockMover) {
+    val btn = 48.dp
+    val slop = with(LocalDensity.current) { 8.dp.toPx() }
+    Column(
+        Modifier.padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // screen (raw) coordinates: the view moves under the finger while dragging
+        var pointer by remember { mutableIntStateOf(-1) }
+        var lastX by remember { mutableFloatStateOf(0f) }
+        var lastY by remember { mutableFloatStateOf(0f) }
+        var travelled by remember { mutableFloatStateOf(0f) }
+        Box(
+            Modifier.size(btn).clip(CircleShape).background(Sheet.copy(alpha = 0.72f))
+                .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
+                .semantics { contentDescription = "Aqualis Client menu. Drag to move." }
+                .pointerInteropFilter { e ->
+                    when (e.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            pointer = e.getPointerId(0); lastX = e.rawX; lastY = e.rawY; travelled = 0f
                         }
-                    },
-                contentAlignment = Alignment.Center,
-            ) { XenionMark(28.dp) }
-            if (state.clientOn && state.isOn("zoom")) HoldButton(btn, "zoom", "Hold to zoom", state::zoom)
-            if (state.clientOn && state.isOn("freelook")) HoldButton(btn, "freelook", "Hold to look around", state::freelook)
-        }
+                        android.view.MotionEvent.ACTION_MOVE -> {
+                            val i = e.findPointerIndex(pointer)
+                            if (i >= 0) {
+                                val x = e.getRawX(i); val y = e.getRawY(i)
+                                travelled += kotlin.math.abs(x - lastX) + kotlin.math.abs(y - lastY)
+                                if (travelled > slop) mover.moveBy(x - lastX, y - lastY)
+                                lastX = x; lastY = y
+                            }
+                        }
+                        android.view.MotionEvent.ACTION_UP -> {
+                            if (travelled > slop) mover.done() else state.menuOpen = true
+                            pointer = -1
+                        }
+                        android.view.MotionEvent.ACTION_CANCEL -> { if (travelled > slop) mover.done(); pointer = -1 }
+                    }
+                    true
+                },
+            contentAlignment = Alignment.Center,
+        ) { XenionMark(28.dp) }
+        if (state.clientOn && state.isOn("zoom")) HoldButton(btn, "zoom", "Hold to zoom", state::zoom)
+        if (state.clientOn && state.isOn("freelook")) HoldButton(btn, "freelook", "Hold to look around", state::freelook)
     }
 }
 

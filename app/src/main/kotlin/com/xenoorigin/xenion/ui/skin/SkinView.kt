@@ -63,17 +63,31 @@ fun SkinView(modifier: Modifier = Modifier, skinHash: String? = null, still: Boo
                     setRenderer(renderer)
                     renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                     var lastX = 0f; var lastY = 0f; var moved = 0f
-                    setOnTouchListener { _, ev ->
+                    var lastT = 0L; var speed = 0f
+                    setOnTouchListener { v, ev ->
                         when (ev.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> { lastX = ev.x; lastY = ev.y; moved = 0f }
+                            MotionEvent.ACTION_DOWN -> {
+                                lastX = ev.x; lastY = ev.y; moved = 0f; lastT = ev.eventTime; speed = 0f
+                                renderer.grab()
+                                v.parent?.requestDisallowInterceptTouchEvent(true)
+                            }
                             MotionEvent.ACTION_MOVE -> {
                                 val dx = ev.x - lastX; val dy = ev.y - lastY
                                 moved += abs(dx) + abs(dy)
                                 renderer.yaw += dx * 0.5f
                                 renderer.pitch = (renderer.pitch + dy * 0.3f).coerceIn(-25f, 35f)
-                                lastX = ev.x; lastY = ev.y
+                                val dtMs = (ev.eventTime - lastT).coerceAtLeast(1L)
+                                // smoothed drag speed (degrees per second) for the flick
+                                speed = speed * 0.4f + (dx * 0.5f * 1000f / dtMs) * 0.6f
+                                lastX = ev.x; lastY = ev.y; lastT = ev.eventTime
                             }
-                            MotionEvent.ACTION_UP -> if (moved < 12f) renderer.wave()
+                            MotionEvent.ACTION_UP -> {
+                                // a finger that stopped before lifting doesn't flick
+                                val flick = if (ev.eventTime - lastT > 80L) 0f else speed
+                                renderer.letGo(if (moved < 12f) 0f else flick)
+                                if (moved < 12f) renderer.wave()
+                            }
+                            MotionEvent.ACTION_CANCEL -> renderer.letGo(0f)
                         }
                         true
                     }

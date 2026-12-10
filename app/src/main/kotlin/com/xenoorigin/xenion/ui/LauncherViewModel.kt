@@ -229,6 +229,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Texture packs, shaders and modpacks */
+    val packs = PacksModel(viewModelScope, gameDir, app.cacheDir, { modGameVersion() }, { modsRev++ })
+
+    /** Title of the modpack the game plays with now; null = the player's own mods. */
+    fun activeModpackTitle(): String? {
+        modsRev.let { }
+        val gv = modGameVersion() ?: return null
+        val key = ModSets.activeKey(gameDir, gv)
+        if (key == gv) return null
+        return Packs.modpacks(gameDir).firstOrNull { it.key == key }?.title ?: "a modpack"
+    }
+
     /** โฟลเดอร์ม็อดของเวอร์ชันที่หน้า Mods กำลังจัดการ; null = ยังไม่มี Fabric */
     fun modsDir(): File? = modGameVersion()?.let { Mods.dir(gameDir, it) }
 

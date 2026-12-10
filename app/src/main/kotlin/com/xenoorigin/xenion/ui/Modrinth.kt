@@ -47,7 +47,7 @@ data class ModVersion(
 object Modrinth {
     const val API = "https://api.modrinth.com/v2"
     private const val CDN_HOST = "cdn.modrinth.com"
-    private const val USER_AGENT = "AqualisClient/1.3.0 (Android)"
+    private const val USER_AGENT = "AqualisClient/1.4.0 (Android)"
 
     /** ชุดเพิ่ม FPS: Fabric API + ม็อดที่ช่วยเรื่องเฟรมเรตและ RAM */
     val FPS_PACK = listOf("fabric-api", "sodium", "lithium", "ferrite-core", "immediatelyfast")
@@ -138,10 +138,27 @@ object Modrinth {
     fun pick(list: List<ModVersion>): ModVersion? = list.firstOrNull { it.type == "release" } ?: list.firstOrNull()
 
     /** โหลดเฉพาะจาก CDN ของ Modrinth ผ่าน https, ชื่อไฟล์ต้องเป็น .jar ปลอดภัย และต้องมี sha512 */
-    fun isSafe(d: ModDownload): Boolean {
+    fun isSafe(d: ModDownload, ext: String = ".jar"): Boolean {
         val u = runCatching { URL(d.url) }.getOrNull() ?: return false
-        return u.protocol == "https" && u.host == CDN_HOST && Mods.safeName(d.filename) == d.filename &&
-            d.sha512.matches(Regex("^[0-9a-f]{128}$"))
+        val nameOk = if (ext == ".jar") Mods.safeName(d.filename) == d.filename else Packs.safeName(d.filename, ext) == d.filename
+        return u.protocol == "https" && u.host == CDN_HOST && nameOk && d.sha512.matches(Regex("^[0-9a-f]{128}$"))
+    }
+
+    /** Downloads [url] (Modrinth CDN, https only) into [dest], checking SHA-512 before it lands. */
+    fun downloadTo(url: String, sha512: String, dest: File) {
+        val u = URL(url)
+        require(u.protocol == "https" && u.host == CDN_HOST) { "Unsafe download: $url" }
+        dest.parentFile?.mkdirs()
+        val tmp = File(dest.parentFile, dest.name + ".part")
+        val c = u.openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15_000; c.readTimeout = 30_000
+            c.setRequestProperty("User-Agent", USER_AGENT)
+            if (c.responseCode != 200) throw IllegalStateException("Download failed: HTTP ${c.responseCode}")
+            c.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+        } catch (e: Exception) { tmp.delete(); throw e } finally { c.disconnect() }
+        if (sha512(tmp) != sha512) { tmp.delete(); throw IllegalStateException("${dest.name} didn't download correctly") }
+        if (!tmp.renameTo(dest)) { dest.delete(); if (!tmp.renameTo(dest)) { tmp.delete(); throw IllegalStateException("Couldn't save ${dest.name}") } }
     }
 
     fun get(url: String): String {
@@ -156,8 +173,8 @@ object Modrinth {
     }
 
     /** โหลดลง dir/<filename>.part แล้วตรวจ sha512 ก่อนคืนไฟล์ .part (ผู้เรียกเป็นคนย้ายเข้าที่) */
-    fun download(d: ModDownload, dir: File): File {
-        require(isSafe(d)) { "Unsafe download: ${d.filename}" }
+    fun download(d: ModDownload, dir: File, ext: String = ".jar"): File {
+        require(isSafe(d, ext)) { "Unsafe download: ${d.filename}" }
         dir.mkdirs()
         val tmp = File(dir, "${d.filename}.part")
         val c = URL(d.url).openConnection() as HttpURLConnection

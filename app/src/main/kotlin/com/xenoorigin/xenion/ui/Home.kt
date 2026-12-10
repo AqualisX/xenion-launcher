@@ -64,6 +64,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -167,8 +170,8 @@ private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () 
     val p = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (!still) {
-            delay(40L + 90L * index)
-            p.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 170f))
+            delay(60L + 150L * index)
+            p.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = 140f))
         }
         onDone()
     }
@@ -176,11 +179,43 @@ private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () 
         modifier.graphicsLayer {
             val v = p.value
             alpha = v.coerceIn(0f, 1f)
-            translationY = (1f - v) * 36.dp.toPx()
-            val s = 0.97f + 0.03f * v
+            // the picture slides in from the left, the cards on the right from the right, all rising a little
+            translationX = (1f - v) * (if (index == 0) -48 else 56).dp.toPx()
+            translationY = (1f - v) * 28.dp.toPx()
+            val s = 0.94f + 0.06f * v
             scaleX = s; scaleY = s
+            rotationZ = (1f - v) * (if (index == 0) -1.2f else 1.2f)
         },
     ) { content() }
+}
+
+/** The lines over the picture come up one after another, after the card itself. */
+private fun Modifier.rise(index: Int, still: Boolean): Modifier = composed {
+    val p = remember { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!still) { delay(380L + 110L * index); p.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 180f)) }
+    }
+    graphicsLayer { alpha = p.value.coerceIn(0f, 1f); translationY = (1f - p.value) * 18.dp.toPx() }
+}
+
+/** A soft light that breathes around the Play button. */
+private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed {
+    val breathe = if (on && !still) rememberInfiniteTransition(label = "glow").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b",
+    ) else null
+    val glow = ButtonVariant.EMERALD.top
+    drawBehind {
+        if (!on) return@drawBehind
+        val k = breathe?.value ?: 0.5f
+        val r = 16.dp.toPx()
+        for (i in 1..4) {
+            val o = (i * 3f + k * 4f).dp.toPx()
+            drawRoundRect(
+                glow.copy(alpha = (0.16f - i * 0.03f) * (0.6f + 0.4f * k)),
+                topLeft = Offset(-o, -o), size = Size(size.width + 2 * o, size.height + 2 * o), cornerRadius = CornerRadius(r + o),
+            )
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ แบนเนอร์
@@ -211,6 +246,8 @@ private fun BannerCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean, 
         }
         // เงาให้ตัวหนังสืออ่านง่าย: มืดลงด้านล่างและด้านซ้าย
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))))
+        // moving water along the bottom of the picture
+        WaterLayer(still, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.3f))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.62f to Color.Transparent)))
 
         // Steve ยืนด้านขวาบนแนวหญ้าของภาพเริ่มต้น (เท้าอยู่ราว 8.5% เหนือขอบล่างของภาพ OpenGL)
@@ -237,7 +274,7 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
         value = if (!fabric) 0 else withContext(Dispatchers.IO) { Mods.list(Mods.dir(vm.gameDir, VersionLabel.gameVersion(p.versionId))).count { it.enabled } }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.rise(0, still), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FabricPill()
             val line = when {
                 p.state == InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
@@ -250,7 +287,7 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
         }
         // ชื่อเวอร์ชันตัวใหญ่ แตะเพื่อเปลี่ยน; เปลี่ยนแล้วเลื่อนสลับขึ้นนุ่มๆ
         Row(
-            Modifier.clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { onPick() }
+            Modifier.rise(1, still).clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { onPick() }
                 .semantics { contentDescription = "Minecraft ${MainVersion.GAME}. Tap for version details." }
                 .padding(end = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -271,12 +308,12 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
                 )
             }
         }
-        PlayTimeLine(stats, still, vm.settings.bool(Setting.PlayRecap))
+        Box(Modifier.rise(2, still)) { PlayTimeLine(stats, still, vm.settings.bool(Setting.PlayRecap)) }
         if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.padding(vertical = 2.dp))
         val enabled = HomeRules.playEnabled(p.state)
         XenionButton(
             when { enabled -> "Play"; p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install ${MainVersion.GAME}" },
-            Modifier.padding(top = 4.dp).fillMaxWidth().widthIn(max = 300.dp),
+            Modifier.rise(3, still).padding(top = 4.dp).playGlow(enabled && !vm.launching, still).fillMaxWidth().widthIn(max = 300.dp),
             variant = ButtonVariant.EMERALD,
             size = ButtonSize.HERO,
             icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,

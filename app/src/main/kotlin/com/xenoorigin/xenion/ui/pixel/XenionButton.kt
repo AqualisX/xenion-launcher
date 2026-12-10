@@ -101,7 +101,7 @@ fun XenionButton(
     // แสงนุ่มที่ไหลผ่านปุ่มหลักเป็นระยะ (ปุ่ม PLAY)
     val glint = remember { Animatable(0f) }
     LaunchedEffect(enableHeroGlint, reduced, live) {
-        if (enableHeroGlint && !reduced && live) glint.animateTo(1f, infiniteRepeatable(tween(4200, easing = LinearEasing)))
+        if (enableHeroGlint && !reduced && live) glint.animateTo(1f, infiniteRepeatable(tween(3400, easing = LinearEasing)))
         else glint.snapTo(0f)
     }
 
@@ -131,7 +131,9 @@ fun XenionButton(
                 val g = glint.value
                 if (g in 0.7f..0.95f && live) {
                     val x = (g - 0.7f) / 0.25f * (this.size.width * 1.6f) - this.size.width * 0.3f
-                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent), x - 60.dp.toPx(), x + 60.dp.toPx()))
+                    // a wide soft shine with a thin bright line in the middle
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent), x - 60.dp.toPx(), x + 60.dp.toPx()))
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent), x - 8.dp.toPx(), x + 8.dp.toPx()))
                 }
                 drawContent()
             }

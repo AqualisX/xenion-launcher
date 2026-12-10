@@ -69,16 +69,22 @@ import java.io.File
 @Composable
 fun ModsPage(vm: LauncherViewModel) {
     var browse by rememberSaveable { mutableStateOf(false) }
+    var category by rememberSaveable { mutableStateOf("Mods") }
+    val kind = PackKind.entries.firstOrNull { it.label == category }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SegTabs(listOf("Installed", "Get mods"), if (browse) "Get mods" else "Installed") { browse = it == "Get mods" }
+                Chips(listOf("Mods") + PackKind.entries.map { it.label }, category, { category = it })
                 Box(Modifier.weight(1f))
                 FabricPill()
                 BasicText("  ${MainVersion.GAME}", style = Type.Small.copy(color = Xc.Text))
             }
             if (vm.mainFabric() == null) NeedFabric(vm)
-            else if (browse) GetMods(vm) else InstalledMods(vm) { browse = true }
+            else if (kind != null) PacksPage(vm, kind)
+            else {
+                SegTabs(listOf("Installed", "Get mods"), if (browse) "Get mods" else "Installed") { browse = it == "Get mods" }
+                if (browse) GetMods(vm) else InstalledMods(vm) { browse = true }
+            }
         }
         AnimatedVisibility(vm.modSheet != null, enter = fadeIn(tween(160)) + scaleIn(tween(220), initialScale = 0.97f), exit = fadeOut(tween(120))) {
             vm.modSheet?.let { ModSheet(vm, it) }
@@ -184,6 +190,14 @@ private fun InstalledMods(vm: LauncherViewModel, onBrowse: () -> Unit) {
     }
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        vm.activeModpackTitle()?.let { pack ->
+            item(key = "pack") {
+                Row(Modifier.fillMaxWidth().glassChip(12.dp, selected = true).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlyphIcon(Glyph.INFO, Xc.Accent, Modifier.size(16.dp))
+                    BasicText("You're playing with the modpack $pack, so these are its mods. Pick \"My mods\" in Modpacks to go back.", Modifier.weight(1f), style = Type.Small.copy(color = Xc.Text))
+                }
+            }
+        }
         item(key = "head") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {

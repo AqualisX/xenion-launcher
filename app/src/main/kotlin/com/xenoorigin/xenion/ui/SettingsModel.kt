@@ -168,7 +168,7 @@ data class ModFile(val file: File) {
 
 object Mods {
     /** โฟลเดอร์ม็อดของเกมเวอร์ชัน gv (แต่ละเวอร์ชันมีชุดของตัวเอง ดู ModSets) */
-    fun dir(gameDir: File, gv: String) = ModSets.dirFor(gameDir, gv)
+    fun dir(gameDir: File, gv: String) = ModSets.dirFor(gameDir, ModSets.activeKey(gameDir, gv))
 
     fun list(dir: File): List<ModFile> =
         dir.listFiles()?.filter { it.isFile && (it.name.endsWith(".jar") || it.name.endsWith(".jar.disabled")) }

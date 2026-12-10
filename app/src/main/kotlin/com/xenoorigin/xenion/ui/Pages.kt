@@ -32,6 +32,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +75,7 @@ fun SettingsPage(vm: LauncherViewModel) {
                 SettingRow(vm, s, totalRamMb)
                 Divider()
             }
+            if (tab == Tab2.TOUCH) ControlsImportRow()
             if (tab == Tab2.JAVA) InfoRows(totalRamMb)
             if (tab == Tab2.APPEARANCE) {
                 BasicText("Fonts: Inter, JetBrains Mono, Pixelify Sans — SIL Open Font License 1.1", style = Type.Small, modifier = Modifier.padding(top = 10.dp))
@@ -333,4 +335,65 @@ fun LaunchOverlay(vm: LauncherViewModel, haze: HazeState) {
         }
         LaunchedEffect(Unit) { com.xenoorigin.xenion.ui.pixel.PixelSfx.launchReady(); (ctx as? android.app.Activity)?.let { vm.startGame(it, totalRamMb) } }
     }
+}
+
+/** Button layout: import one from another launcher (Pojav, Amethyst, Mojo, Zalith 2, FCL) or go back to Aqualis's. */
+@Composable
+private fun ControlsImportRow() {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var current by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        current = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.GameBridge.currentControls(ctx) }.getOrNull() }
+    }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true; status = "Reading the layout…"
+        scope.launch {
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val name = ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "Imported.json"
+                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { i ->
+                        val b = i.readNBytes(4_000_001); if (b.size > 4_000_000) throw com.xenoorigin.xenion.engine.ControlImport.ImportException("That file is too big to be a button layout."); b
+                    } ?: throw IllegalStateException("Couldn't open the file")
+                    com.xenoorigin.xenion.engine.GameBridge.importControls(ctx, String(bytes, Charsets.UTF_8), name)
+                }
+            }
+            busy = false
+            r.onSuccess { res ->
+                current = res.name
+                status = "Imported from ${res.format.label}: ${res.buttons} buttons" +
+                    (if (res.joysticks > 0) ", ${res.joysticks} joystick" else "") +
+                    (if (res.skipped > 0) ". ${res.skipped} hidden or unsupported buttons were left out" else "") +
+                    ". It's used the next time you play; fine-tune it with Edit buttons in game."
+            }.onFailure { e ->
+                status = (e as? com.xenoorigin.xenion.engine.ControlImport.ImportException)?.message ?: "Couldn't import that file: ${e.message ?: "unknown error"}"
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                BasicText("Button layout", style = Type.Body.copy(fontSize = 15.sp))
+                BasicText(
+                    "In use: " + (current ?: "Aqualis default") + ". Import a layout file from PojavLauncher, Amethyst, Mojo, Zalith 2 or Fold Craft Launcher.",
+                    style = Type.Small,
+                )
+            }
+            com.xenoorigin.xenion.ui.pixel.XenionButton("Import", size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = !busy, enableParticles = false) {
+                picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            }
+            if (current != null) com.xenoorigin.xenion.ui.pixel.XenionButton("Use default", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = !busy, enableParticles = false) {
+                scope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.GameBridge.resetControls(ctx) } }
+                    current = null; status = "Back to the Aqualis default layout."
+                }
+            }
+        }
+        if (status.isNotEmpty()) BasicText(status, style = Type.Small.copy(color = Xc.Accent))
+    }
+    Divider()
 }

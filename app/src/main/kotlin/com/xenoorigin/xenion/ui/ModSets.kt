@@ -19,6 +19,20 @@ object ModSets {
 
     private fun safe(gv: String) = gv.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "_" }
 
+    private fun activeFile(gameDir: File, gv: String) = File(gameDir, "xenion-mods/.active-${safe(gv)}")
+
+    /** Which mod set game version [gv] plays with: its own ([gv]) or a modpack's ("gv+slug", see Packs.setKey). */
+    fun activeKey(gameDir: File, gv: String): String {
+        val k = activeFile(gameDir, gv).takeIf { it.isFile }?.readText()?.trim().orEmpty()
+        return if (k.startsWith("$gv+") && k.length > gv.length + 1) k else gv
+    }
+
+    fun setActive(gameDir: File, gv: String, key: String) {
+        val f = activeFile(gameDir, gv)
+        f.parentFile?.mkdirs()
+        if (key == gv) f.delete() else f.writeText(key)
+    }
+
     fun owner(gameDir: File): String? = File(live(gameDir), OWNER).takeIf { it.isFile }?.readText()?.trim()
 
     private fun setOwner(gameDir: File, v: String) {
@@ -32,7 +46,8 @@ object ModSets {
     @Synchronized
     fun dirFor(gameDir: File, gv: String): File {
         val o = owner(gameDir)
-        return if (o == gv || o == null) live(gameDir) else parked(gameDir, gv)
+        // not split yet (no owner): what's in mods/ belongs to the plain game version, never to a modpack
+        return if (o == gv || (o == null && !gv.contains('+'))) live(gameDir) else parked(gameDir, gv)
     }
 
     private fun moveAll(from: File, to: File) {
@@ -51,7 +66,11 @@ object ModSets {
     fun activate(gameDir: File, gv: String) {
         val cur = owner(gameDir)
         if (cur == gv) return
-        if (cur == null) { setOwner(gameDir, gv); return } // ยังไม่ได้แยก: ถือว่าที่มีอยู่เป็นของ gv
+        if (cur == null) { // ยังไม่ได้แยก: ถือว่าที่มีอยู่เป็นของเกมเวอร์ชันนั้น (ไม่ใช่ของ modpack)
+            if (!gv.contains('+')) { setOwner(gameDir, gv); return }
+            setOwner(gameDir, gv.substringBefore('+'))
+            return activate(gameDir, gv)
+        }
         if (cur != NONE) { moveAll(live(gameDir), parked(gameDir, cur)); setOwner(gameDir, NONE) }
         moveAll(parked(gameDir, gv), live(gameDir))
         setOwner(gameDir, gv)

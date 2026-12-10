@@ -16,6 +16,15 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var yaw = 25f
     @Volatile var pitch = 8f
     @Volatile var reducedMotion = false
+    /** Finger on the model: no spin, no settling. */
+    @Volatile var dragging = false
+    /** Degrees per second left over from a flick. */
+    @Volatile var spin = 0f
+    @Volatile private var releasedAt = 0.0
+    private var lastFrame = 0.0
+
+    fun grab() { dragging = true; spin = 0f }
+    fun letGo(degPerSec: Float) { spin = SkinSpin.release(degPerSec); releasedAt = now(); dragging = false }
     @Volatile private var pendingSkin: Bitmap? = null
     @Volatile private var action: Action? = null
     @Volatile private var actionStart: Double? = null
@@ -59,6 +68,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
         if (a != null && st != null && t - st <= a.seconds) lastAuto = maxOf(lastAuto, st + a.seconds)
         if (MotionPolicy.autoWaveAllowed(reducedMotion) && t - lastAuto > Pose.AUTO_EVERY) {
             play(Pose.AUTO_CYCLE[autoIndex++ % Pose.AUTO_CYCLE.size]); lastAuto = t
+        }
+        val dt = (t - lastFrame).toFloat().coerceIn(0f, 0.1f); lastFrame = t
+        if (!dragging) {
+            val n = SkinSpin.step(SkinSpin.State(yaw, pitch, spin), dt, (t - releasedAt).toFloat(), t, reducedMotion)
+            yaw = n.yaw; pitch = n.pitch; spin = n.spin
         }
         val pose = Pose.at(t, action, actionStart, reducedMotion)
         val global = viewMatrix(aspect, yaw, pitch) * Mat4.translate(0f, Pose.lift(t, action, actionStart), 0f)

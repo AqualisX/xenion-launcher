@@ -67,6 +67,7 @@ object GameBridge {
                 val gv = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(versionId)
                 com.xenoorigin.xenion.ui.ModSets.activate(dir, gv)
                 ClientMod.sync(activity, dir)
+                runCatching { ClientTools.prepare(dir) }
                 status("Checking mods…")
                 runCatching { com.xenoorigin.xenion.ui.ModCompat.reconcile(File(dir, "mods"), gv, javaMajor) }.onSuccess(onModsChecked)
             }

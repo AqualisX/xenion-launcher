@@ -1,0 +1,19 @@
+package com.xenoorigin.xenion.client.mixin;
+
+import com.xenoorigin.xenion.client.Cps;
+import net.minecraft.client.Minecraft;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** Counts attack and use clicks for the CPS readout. */
+@Mixin(Minecraft.class)
+public abstract class MinecraftMixin {
+    @Inject(method = "startAttack", at = @At("HEAD"))
+    private void aqualis$attack(CallbackInfoReturnable<Boolean> cir) { Cps.left(); }
+
+    @Inject(method = "startUseItem", at = @At("HEAD"))
+    private void aqualis$use(CallbackInfo ci) { Cps.right(); }
+}

@@ -23,6 +23,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
+import java.io.File
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -46,6 +63,9 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.ui.Chips
+import com.xenoorigin.xenion.ui.Glyph
+import com.xenoorigin.xenion.ui.GlyphIcon
+import com.xenoorigin.xenion.ui.XenionMark
 import com.xenoorigin.xenion.ui.Divider
 import com.xenoorigin.xenion.ui.Type
 import com.xenoorigin.xenion.ui.XSlider
@@ -62,6 +82,8 @@ import net.kdt.pojavlaunch.prefs.LauncherPreferences
 object GamePanel {
     private const val TAG_KEY = "xenion-panel"
     private const val STATS_PREF = "xenion_stats_overlay"
+    internal const val DOCK_X = "game_dock_x"
+    internal const val DOCK_Y = "game_dock_y"
 
     fun attach(activity: EngineActivity) {
         val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
@@ -70,10 +92,20 @@ object GamePanel {
         FpsListener.start()
         EngineLog.line("game version: ${activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION)}")
         PlayTimer.start(activity, activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION))
+        val prefs = activity.getSharedPreferences("xenion", 0)
         val state = PanelState(
             statsOn = LauncherPreferences.DEFAULT_PREF?.getBoolean(STATS_PREF, false) ?: false,
-            reduceMotion = activity.getSharedPreferences("xenion", 0).getString("reduce_motion", null) == "true",
+            reduceMotion = prefs.getString("reduce_motion", null) == "true",
         )
+        state.dockX = prefs.getFloat(DOCK_X, -1f); state.dockY = prefs.getFloat(DOCK_Y, -1f)
+        // Aqualis Client (the Fabric mod) and the tools the player picked for it
+        runCatching {
+            val dir = File(net.kdt.pojavlaunch.Tools.DIR_GAME_NEW)
+            state.gameDir = dir
+            state.clientOn = File(dir, "mods/${ClientMod.FILE}").isFile
+            state.token = ClientTools.token(dir)
+            state.tools.putAll(ClientTools.read(dir))
+        }
         val view = ComposeView(activity).apply {
             tag = TAG_KEY
             // The engine's game screen doesn't hand its lifecycle to the views it holds,
@@ -81,7 +113,7 @@ object GamePanel {
             setViewTreeLifecycleOwner(activity)
             setViewTreeViewModelStoreOwner(activity)
             setViewTreeSavedStateRegistryOwner(activity)
-            setContent { Overlay(state, host) }
+            setContent { Overlay(state, host) { x, y -> prefs.edit().putFloat(DOCK_X, x).putFloat(DOCK_Y, y).apply() } }
         }
         content.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open }.start() }
@@ -108,18 +140,42 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var statsOn by mutableStateOf(statsOn)
     /** Button size changed while open: rebuild the buttons when the panel closes. */
     var buttonsDirty = false
+    var gameDir: File? = null
+    /** Aqualis Client is in mods/ and on. */
+    var clientOn = false
+    var token = ""
+    val tools = mutableStateMapOf<String, Boolean>()
+    /** Floating buttons' top-left corner in px; -1 = default spot. */
+    var dockX by mutableFloatStateOf(-1f)
+    var dockY by mutableFloatStateOf(-1f)
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    fun setTool(key: String, on: Boolean) {
+        tools[key] = on
+        val dir = gameDir; val t = token
+        io.execute {
+            dir?.let { runCatching { ClientTools.save(it, key, on) } }
+            if (clientOn && t.isNotEmpty()) ClientTools.send(ClientTools.setMessage(t, key, on))
+        }
+    }
+
+    fun zoom(held: Boolean) {
+        val t = token
+        if (clientOn && t.isNotEmpty()) io.execute { ClientTools.send(ClientTools.zoomMessage(t, held)) }
+    }
 }
 
 private val Sheet = com.xenoorigin.xenion.ui.pixel.Surf.Panel
 private val Tile = com.xenoorigin.xenion.ui.pixel.Surf.Card
 private val Warn = Color(0xFFFFB26B)
 private val Danger = Color(0xFFFF9A8F)
-private val TABS = listOf("Play", "Graphics", "Controls", "Performance")
+private val TABS = listOf("Play", "Mods", "Graphics", "Controls", "Performance")
 
 @Composable
-private fun Overlay(state: PanelState, host: GameHost) {
+private fun Overlay(state: PanelState, host: GameHost, saveDock: (Float, Float) -> Unit) {
     val dur = if (state.reduceMotion) 0 else 220
     Box(Modifier.fillMaxSize()) {
+        if (!state.open) Dock(state, saveDock)
 
         AnimatedVisibility(state.open, enter = fadeIn(tween(dur)), exit = fadeOut(tween(dur))) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pressable { close(state, host) })
@@ -141,8 +197,8 @@ private fun Overlay(state: PanelState, host: GameHost) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        BasicText("~/xenion", style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Accent))
-                        BasicText("Game menu", style = Type.Body.copy(fontSize = 20.sp))
+                        BasicText("Aqualis", style = Type.Label.copy(fontSize = 13.sp, color = Xc.Accent))
+                        BasicText("Game menu", style = Type.Title.copy(fontSize = 20.sp))
                     }
                     com.xenoorigin.xenion.ui.pixel.XenionButton("Back to game", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) { close(state, host) }
                 }
@@ -150,6 +206,7 @@ private fun Overlay(state: PanelState, host: GameHost) {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     when (state.tab) {
                         "Play" -> PlayTab(state, host)
+                        "Mods" -> ModsTab(state)
                         "Graphics" -> GraphicsTab(state, host)
                         "Controls" -> ControlsTab(state, host)
                         else -> PerformanceTab(host)
@@ -197,6 +254,85 @@ private fun ActionTile(title: String, hint: String, modifier: Modifier, danger: 
     ) {
         BasicText(hint, style = Type.Mono.copy(fontSize = 12.sp, color = if (danger) Danger else Xc.Accent))
         BasicText(title, style = Type.Body.copy(fontSize = 14.sp, color = if (danger) Danger else Xc.Text))
+    }
+}
+
+@Composable
+private fun ModsTab(state: PanelState) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+        XenionMark(36.dp)
+        Column(Modifier.weight(1f)) {
+            BasicText("Aqualis Client", style = Type.Body.copy(fontSize = 16.sp))
+            BasicText(
+                if (state.clientOn) "Changes apply right away and are kept for next time."
+                else "Aqualis Client is off. Turn it on in the launcher's Mods tab, then restart the game.",
+                style = Type.Small.copy(color = if (state.clientOn) Xc.Muted else Warn),
+            )
+        }
+    }
+    ClientTools.TOOLS.forEachIndexed { i, t ->
+        if (i > 0) Divider()
+        SwitchRow(t.title, t.help, state.tools[t.key] == true) { state.setTool(t.key, it) }
+    }
+}
+
+/**
+ * Floating buttons over the game: the Aqualis button opens the game menu on the Mods tab (drag it to move it),
+ * and, when Zoom is on, a hold-to-zoom button under it.
+ */
+@Composable
+private fun Dock(state: PanelState, saveDock: (Float, Float) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val d = LocalDensity.current
+        val btn = 48.dp
+        val btnPx = with(d) { btn.toPx() }
+        val maxX = with(d) { maxWidth.toPx() } - btnPx
+        val maxY = with(d) { maxHeight.toPx() } - btnPx * 2.3f
+        // default: top centre, just right of the middle, clear of the engine's own buttons
+        val x = if (state.dockX < 0) maxX * 0.62f else state.dockX.coerceIn(0f, maxX.coerceAtLeast(0f))
+        val y = if (state.dockY < 0) with(d) { 10.dp.toPx() } else state.dockY.coerceIn(0f, maxY.coerceAtLeast(0f))
+        Column(
+            Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) },
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier.size(btn).clip(CircleShape).background(Sheet.copy(alpha = 0.72f))
+                    .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
+                    .semantics { contentDescription = "Aqualis mods. Drag to move." }
+                    .pointerInput(Unit) { detectTapGestures { state.tab = "Mods"; state.open = true } }
+                    .pointerInput(maxX, maxY) {
+                        detectDragGestures(onDragEnd = { saveDock(state.dockX, state.dockY) }) { change, drag ->
+                            change.consume()
+                            state.dockX = (x.takeIf { state.dockX < 0 } ?: state.dockX).plus(drag.x).coerceIn(0f, maxX.coerceAtLeast(0f))
+                            state.dockY = (y.takeIf { state.dockY < 0 } ?: state.dockY).plus(drag.y).coerceIn(0f, maxY.coerceAtLeast(0f))
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { XenionMark(28.dp) }
+            if (state.clientOn && state.tools["zoom"] == true) {
+                var held by remember { mutableStateOf(false) }
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (held) state.zoom(false) } }
+                Box(
+                    Modifier.size(btn).clip(CircleShape)
+                        .background(if (held) Xc.Accent else Sheet.copy(alpha = 0.72f))
+                        .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
+                        .semantics { contentDescription = "Hold to zoom" }
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown().consume()
+                                held = true; state.zoom(true)
+                                do {
+                                    val e = awaitPointerEvent()
+                                    e.changes.forEach { it.consume() }
+                                } while (e.changes.any { it.pressed })
+                                held = false; state.zoom(false)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { GlyphIcon(Glyph.SEARCH, if (held) Xc.Ground else Xc.Text, Modifier.size(22.dp)) }
+            }
+        }
     }
 }
 

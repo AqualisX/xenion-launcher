@@ -203,20 +203,22 @@ private fun InstalledMods(vm: LauncherViewModel, onBrowse: () -> Unit) {
             }
         }
         items(mods, key = { it.first.file.name }) { (m, info) ->
-            val (pid, title, icon) = info
+            val (pid, title0, icon) = info
+            val builtIn = m.file.name.removeSuffix(".disabled") == com.xenoorigin.xenion.engine.ClientMod.FILE
+            val title = if (builtIn) "Aqualis Client" else title0
             Row(
                 Modifier.fillMaxWidth().glassChip(12.dp, selected = false)
                     .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ModIcon(icon, 40.dp)
+                if (builtIn) XenionMark(40.dp) else ModIcon(icon, 40.dp)
                 Column(Modifier.weight(1f)) {
                     BasicText(title ?: m.name, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (m.enabled) Xc.Text else Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText((if (m.enabled) "On" else "Off") + if (title != null) "  ·  ${m.name}" else "", style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText((if (m.enabled) "On" else "Off") + when { builtIn -> "  ·  Built in: HUD, zoom, keystrokes"; title != null -> "  ·  ${m.name}"; else -> "" }, style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (pid != null) IconButton(Glyph.INFO, "About ${title ?: m.name}") { vm.openInstalledMod(pid, title ?: m.name, icon) }
                 val confirming = confirmRemove == m.file
-                XenionButton(if (confirming) "Tap to remove" else "Remove", variant = if (confirming) ButtonVariant.REDSTONE else ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) {
+                if (!builtIn) XenionButton(if (confirming) "Tap to remove" else "Remove", variant = if (confirming) ButtonVariant.REDSTONE else ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) {
                     if (!confirming) { confirmRemove = m.file; return@XenionButton }
                     confirmRemove = null
                     scope.launch {

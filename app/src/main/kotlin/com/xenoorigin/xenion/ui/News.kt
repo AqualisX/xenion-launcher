@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(45, "1.1.0", "Aqualis Client in game", "Fabric 1.21.11 only, mod icons and versions, plus in-game tools: FPS, ping, CPS, keystrokes, coordinates, zoom, toggle sprint and FPS boost.", "Dec 2026"),
         NewsItem(43, "1.0.0", "Hello, Aqualis", "A new name, a calm blue glass look, smooth motion and a first-run setup.", "Dec 2026"),
         NewsItem(39, "0.20.1", "Mods per version", "Each game version keeps its own mods, and mods for another version are turned off before playing.", "Dec 2026"),
         NewsItem(38, "0.20.0", "A brand-new Home", "Last played profiles, news and your own background art.", "Dec 2026"),

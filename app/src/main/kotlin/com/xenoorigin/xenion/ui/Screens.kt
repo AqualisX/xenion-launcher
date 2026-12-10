@@ -110,7 +110,7 @@ fun XenionApp(vm: LauncherViewModel) {
             label = "tab",
         ) { tab ->
             when (tab) {
-                Tab.HOME -> HomeScreen(vm, haze, showSkin = introDone, still = reduced)
+                Tab.HOME -> HomeScreen(vm, haze, showSkin = introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION, still = reduced)
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
                 Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }

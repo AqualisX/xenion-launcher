@@ -228,7 +228,7 @@ private fun InstalledMods(vm: LauncherViewModel, onBrowse: () -> Unit) {
                 if (builtIn) XenionMark(40.dp) else ModIcon(icon, 40.dp)
                 Column(Modifier.weight(1f)) {
                     BasicText(title ?: m.name, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (m.enabled) Xc.Text else Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText((if (m.enabled) "On" else "Off") + when { builtIn -> "  ·  Built in: 31 in-game mods"; title != null -> "  ·  ${m.name}"; else -> "" }, style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText((if (m.enabled) "On" else "Off") + when { builtIn -> "  ·  Built in: ${com.xenoorigin.xenion.engine.ClientTools.TOOLS.size} in-game mods"; title != null -> "  ·  ${m.name}"; else -> "" }, style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (pid != null) IconButton(Glyph.INFO, "About ${title ?: m.name}") { vm.openInstalledMod(pid, title ?: m.name, icon) }
                 val confirming = confirmRemove == m.file

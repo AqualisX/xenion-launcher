@@ -127,11 +127,11 @@ object GamePanel {
             setViewTreeSavedStateRegistryOwner(activity)
         }
         val mover = DockMover(dockView, content, state) { x, y -> prefs.edit().putFloat(DOCK_X, x).putFloat(DOCK_Y, y).apply() }
-        dockView.setContent { if (!state.open && !state.menuOpen && !state.hudEdit) Dock(state, mover) }
+        dockView.setContent { if (!state.open && !state.menuOpen && !state.hudEdit && !state.waypointsOpen) Dock(state, mover) }
         content.addView(dockView, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         dockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mover.place() }
         content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mover.place() }
-        (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.menuOpen && !state.hudEdit }.start() }
+        (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.menuOpen && !state.hudEdit && !state.waypointsOpen }.start() }
 
         // The engine's menu button and the MENU button in the control layout now open our panel,
         // except inside the controls editor, which keeps the engine's own editor menu.
@@ -165,6 +165,8 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var menuOpen by mutableStateOf(false)
     /** The HUD editor is open over the game. */
     var hudEdit by mutableStateOf(false)
+    /** The waypoint list is open. */
+    var waypointsOpen by mutableStateOf(false)
     /** Tool whose settings sheet is open. */
     var settingsFor by mutableStateOf<String?>(null)
     /** Floating buttons' top-left corner in px; -1 = default spot. */
@@ -212,6 +214,8 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     fun zoom(held: Boolean) = command { ClientTools.zoomMessage(it, held) }
     fun freelook(held: Boolean) = command { ClientTools.freelookMessage(it, held) }
     fun edit(on: Boolean) = command { ClientTools.editMessage(it, on) }
+    /** Sends "wp ..." (see [WaypointLink]). */
+    fun waypoint(message: String) = command { "$it $message" }
 
     private fun command(message: (String) -> String) {
         val t = token
@@ -270,6 +274,7 @@ private fun Overlay(state: PanelState, host: GameHost) {
         val fade = fadeIn(tween(dur)) to fadeOut(tween(dur * 3 / 4))
         AnimatedVisibility(state.menuOpen, enter = fade.first, exit = fade.second) { ClientMenu(state) }
         if (state.hudEdit) HudEditor(state)
+        if (state.waypointsOpen) WaypointSheet(state)
         AnimatedVisibility(state.settingsFor != null, enter = fade.first, exit = fade.second) {
             state.settingsFor?.let { ToolSettings(state, it) }
         }

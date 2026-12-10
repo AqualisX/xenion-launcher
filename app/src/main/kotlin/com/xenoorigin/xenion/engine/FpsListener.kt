@@ -18,6 +18,12 @@ object FpsListener {
     @Volatile private var started = false
     @Volatile private var boxes: List<ClientTools.Box> = emptyList()
     @Volatile private var boxesAt = 0L
+    @Volatile private var waypoints: WaypointLink.Report? = null
+    @Volatile private var waypointsAt = 0L
+
+    /** The mod's waypoint list, while the waypoint sheet asks for it; null when nothing came in the last 2.5 seconds. */
+    fun waypoints(): WaypointLink.Report? =
+        if (SystemClock.elapsedRealtime() - waypointsAt > 2500) null else waypoints
 
     fun start() {
         if (started) return
@@ -29,14 +35,16 @@ object FpsListener {
                     // IPv4 on purpose: Android's getLoopbackAddress() is ::1, but the game sends to 127.0.0.1
                     s.bind(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), PORT))
                     EngineLog.line("FPS listener ready on 127.0.0.1:$PORT")
-                    val buf = ByteArray(2048)
+                    val buf = ByteArray(16384)
                     var first = true
                     while (true) {
                         val p = DatagramPacket(buf, buf.size)
                         s.receive(p)
                         val text = String(p.data, 0, p.length, Charsets.US_ASCII)
-                        val hud = ClientTools.parseBoxes(text)
-                        if (hud != null) {
+                        val hud = if (text.startsWith("wps ")) null else ClientTools.parseBoxes(text)
+                        if (text.startsWith("wps ")) {
+                            WaypointLink.parse(text)?.let { waypoints = it; waypointsAt = SystemClock.elapsedRealtime() }
+                        } else if (hud != null) {
                             boxes = hud; boxesAt = SystemClock.elapsedRealtime()
                         } else {
                             last = text

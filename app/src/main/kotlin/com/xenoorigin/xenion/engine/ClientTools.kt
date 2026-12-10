@@ -39,6 +39,8 @@ object ClientTools {
 
     private fun c(vararg pairs: String) = pairs.toList().chunked(2).map { Choice(it[0], it[1]) }
 
+    private val ON_OFF = c("on", "On", "off", "Off")
+
     private val COLORS = c("white", "White", "aqua", "Aqua", "blue", "Blue", "green", "Green", "yellow", "Yellow", "pink", "Pink")
 
     /** Settings for every HUD tool together (look of the text and boxes). */
@@ -86,6 +88,13 @@ object ClientTools {
         )),
         Tool("freelook", "Freelook", "Adds a hold button: look around your player without turning.", Group.UTILITY,
             note = "Some servers don't allow it."),
+        Tool("waypoints", "Waypoints", "Mark places with a name and colour: a beam of light, a frame around the block and how far it is.", Group.UTILITY, listOf(
+            Setting("wp_beam", "Beam of light", ON_OFF, "on"),
+            Setting("wp_box", "Frame around the block", ON_OFF, "on"),
+            Setting("wp_arrows", "Arrow when off screen", ON_OFF, "on"),
+            Setting("wp_arrive", "Message when you arrive", ON_OFF, "on"),
+            Setting("wp_death", "Mark where you die", ON_OFF, "on"),
+        )),
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),
         Tool("chat_time", "Chat time", "Puts the time in front of each chat message.", Group.UTILITY),
         Tool("hide_scoreboard", "Hide scoreboard", "Hides the scoreboard on the right side.", Group.UTILITY),

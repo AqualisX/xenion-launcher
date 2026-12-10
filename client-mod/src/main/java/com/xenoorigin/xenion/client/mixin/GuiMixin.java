@@ -19,6 +19,7 @@ public abstract class GuiMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void xenion$renderHud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
         FpsMeter.tick();
+        com.xenoorigin.xenion.client.Waypoints.render(graphics);
         Hud.render(graphics);
     }
 

@@ -229,7 +229,7 @@ private fun RoundIcon(glyph: Glyph, label: String, sizeDp: Int = 40, onClick: ()
 }
 
 @Composable
-private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
+internal fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.height(34.dp).clip(RoundedCornerShape(17.dp))
             .background(if (on) Xc.Accent else Color.White.copy(alpha = 0.08f))
@@ -269,6 +269,9 @@ internal fun ToolSettings(state: PanelState, key: String) {
             BasicText(t.help, style = Type.Body.copy(color = Xc.Muted))
             t.note?.let { BasicText(it, style = Type.Small.copy(color = Warn)) }
             t.settings.forEach { s -> ChoiceRow(state, s) }
+            if (t.key == "waypoints") XenionButton("Open my waypoints", Modifier.fillMaxWidth(), size = ButtonSize.SM, enableParticles = false, enabled = state.clientOn) {
+                state.settingsFor = null; state.menuOpen = false; state.waypointsOpen = true
+            }
             if (t.onHud) {
                 BasicText("These apply to every HUD tool.", style = Type.Small)
                 ClientTools.HUD_SETTINGS.forEach { s -> ChoiceRow(state, s) }
@@ -498,6 +501,7 @@ private fun DrawScope.drawTool(key: String, c: Color) {
         "clear_weather" -> { arc(3f, 9f, 9f, 9f, 90f, 180f); arc(7f, 5f, 11f, 11f, 180f, 180f); arc(13f, 9f, 8f, 9f, -90f, 180f); line(7.5f, 18f, 17.5f, 18f) }
         "zoom" -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20f, 20f); line(10.5f, 7.5f, 10.5f, 13.5f); line(7.5f, 10.5f, 13.5f, 10.5f) }
         "freelook" -> { arc(2.5f, 5f, 19f, 14f, 200f, 140f); arc(2.5f, 5f, 19f, 14f, 20f, 140f); ring(12f, 12f, 3f) }
+        "waypoints" -> { shape(12f, 21f, 6f, 12.5f, 6f, 8f, 9f, 4f, 15f, 4f, 18f, 8f, 18f, 12.5f); ring(12f, 9f, 2.2f) }
         "toggle_sprint" -> { line(5f, 6f, 11f, 12f, 5f, 18f); line(12f, 6f, 18f, 12f, 12f, 18f) }
         "chat_time" -> { shape(4f, 5f, 20f, 5f, 20f, 16f, 11f, 16f, 7f, 20f, 7f, 16f, 4f, 16f); line(8f, 9f, 16f, 9f); line(8f, 12.5f, 13f, 12.5f) }
         "hide_scoreboard" -> { line(9f, 6f, 20f, 6f); line(9f, 12f, 20f, 12f); line(9f, 18f, 20f, 18f); dot(5f, 6f); dot(5f, 12f); dot(5f, 18f); line(3f, 21f, 21f, 3f) }

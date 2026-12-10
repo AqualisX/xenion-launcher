@@ -15,5 +15,6 @@ public abstract class GameRendererMixin {
     private void aqualis$zoom(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Float> cir) {
         float f = Zoom.factor();
         if (f != 1f) cir.setReturnValue(cir.getReturnValueF() * f);
+        if (useFovSetting) com.xenoorigin.xenion.client.Waypoints.lastFov = cir.getReturnValueF();
     }
 }

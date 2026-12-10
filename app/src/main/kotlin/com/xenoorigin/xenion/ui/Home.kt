@@ -46,6 +46,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -119,7 +121,7 @@ internal fun greeting(hour: Int): String = when (hour) {
 /**
  * Home (landscape), a dashboard:
  * top = a greeting with your name and today's date;
- * middle = your player card: the 3D player with a name tag, the version, today's time, streak and Play;
+ * middle = your player card: your skin's face with a name tag, the version, today's time, streak and Play;
  * bottom = Client mods (how many are on), what's new, and the mods that are on now.
  * Cards rise in one after another; Reduce motion shows them at once.
  */
@@ -127,7 +129,6 @@ internal fun greeting(hour: Int): String = when (hour) {
 fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean) {
     val ctx = LocalContext.current
     var choosingArt by remember { mutableStateOf(false) }
-    var heroIn by remember { mutableStateOf(still) }
     val stats by produceState(PlayStats(), vm.tab, vm.launching) {
         value = withContext(Dispatchers.IO) { PlayStats.read(PlayStats.file(ctx.filesDir)) }
     }
@@ -142,8 +143,8 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Entrance(0, still, Modifier.fillMaxWidth()) { Greeting(vm) { choosingArt = true } }
-            Entrance(1, still, Modifier.fillMaxWidth().weight(1.1f), onDone = { heroIn = true }) {
-                HeroCard(vm, stats, still, skinOn = showSkin && heroIn && !choosingArt && !vm.launching)
+            Entrance(1, still, Modifier.fillMaxWidth().weight(1.1f)) {
+                HeroCard(vm, stats, still)
             }
             Entrance(2, still, Modifier.fillMaxWidth().weight(1f)) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -205,7 +206,7 @@ private fun Greeting(vm: LauncherViewModel, onArt: () -> Unit) {
 // ------------------------------------------------------------------------------------------------ player card
 
 @Composable
-private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean, skinOn: Boolean) {
+private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
     val ctx = LocalContext.current
     val art by produceState<Pair<ImageBitmap, Boolean>?>(null, vm.bannerRev) {
         value = withContext(Dispatchers.IO) { BannerArt.load(ctx)?.let { (b, own) -> b.asImageBitmap() to own } }
@@ -225,21 +226,29 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean, sk
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xc.Accent.copy(alpha = 0.22f), Color.Transparent), center = Offset.Unspecified, radius = 700f)))
         Box(Modifier.fillMaxSize().border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))), shape))
 
+        val faceGlow = Xc.Accent
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            // the player, with a name tag over its head
+            // the player's face, with a name tag over it
             Column(
-                Modifier.width((cardW * 0.2f).coerceIn(110.dp, 200.dp)).fillMaxHeight().padding(top = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                Modifier.padding(start = 18.dp, end = 18.dp).fillMaxHeight().padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 NameTag(vm.accounts.activeAccount?.name ?: "Player")
-                Box(Modifier.fillMaxWidth().weight(1f)) {
-                    if (skinOn) SkinView(
-                        skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
-                        still = vm.settings.bool(Setting.ReduceMotion),
-                        cape = rememberCape(vm),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                val faceShape = RoundedCornerShape(16.dp)
+                com.xenoorigin.xenion.ui.skin.SkinFaceImage(
+                    com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
+                    Modifier.weight(1f, fill = false).aspectRatio(1f).sizeIn(maxWidth = 120.dp, maxHeight = 120.dp)
+                        .drawBehind {
+                            // a soft accent light around the face
+                            for (i in 1..3) {
+                                val o = (i * 3).dp.toPx()
+                                drawRoundRect(faceGlow.copy(alpha = 0.16f - i * 0.04f), Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(16.dp.toPx() + o))
+                            }
+                        }
+                        .clip(faceShape).border(2.dp, Color.White.copy(alpha = 0.18f), faceShape)
+                        .semantics { contentDescription = "Your skin" }
+                        .pressable { vm.tab = Tab.SKINS },
+                )
             }
             HeroInfo(vm, stats, Modifier.weight(1f).padding(vertical = 14.dp))
             PlayBlock(vm, still, Modifier.padding(end = 18.dp).width((cardW * 0.26f).coerceIn(170.dp, 280.dp)))

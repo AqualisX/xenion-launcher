@@ -47,6 +47,18 @@ class ScreenShots {
     @Test fun app() {
         assumeTrue(out != null)
         val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        // a made-up skin so the face has something to show (no network in tests)
+        run {
+            val px = IntArray(64 * 64) { 0xFF3B2A1E.toInt() }
+            for (y in 8 until 16) for (x in 8 until 16) px[y * 64 + x] = if (y < 10) 0xFF3B2A1E.toInt() else 0xFFC9946B.toInt()
+            px[12 * 64 + 9] = 0xFFFFFFFF.toInt(); px[12 * 64 + 10] = 0xFF3A55C8.toInt(); px[12 * 64 + 13] = 0xFF3A55C8.toInt(); px[12 * 64 + 14] = 0xFFFFFFFF.toInt()
+            for (x in 11 until 13) px[14 * 64 + x] = 0xFF8A5A3C.toInt()
+            for (x in 10 until 14) px[15 * 64 + x] = 0xFF5A3A26.toInt()
+            for (y in 8 until 16) for (x in 40 until 48) px[y * 64 + x] = 0
+            val f = File(RuntimeEnvironment.getApplication().filesDir, "skins/${com.xenoorigin.xenion.ui.skin.SkinRepository.STEVE_HASH}.png")
+            f.parentFile!!.mkdirs()
+            f.outputStream().use { android.graphics.Bitmap.createBitmap(px, 64, 64, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
         vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }

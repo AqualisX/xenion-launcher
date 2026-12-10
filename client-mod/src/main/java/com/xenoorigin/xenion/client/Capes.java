@@ -19,11 +19,11 @@ import java.util.Set;
  *
  * The cape is a chain of {@link #SEGMENTS} pieces hanging from the top of your back, simulated
  * with real forces in your body's frame: gravity, air drag from how you actually move (so it
- * trails when you run and lifts when you fall), the push of speeding up and stopping, and a little
- * flutter in strong wind. It can't pass through your back and resists folding sharply, like fabric.
+ * trails when you run and lifts when you fall), smoothed so it moves calmly, and a light flutter
+ * only at high speed. It can't pass through your back and resists folding sharply, like fabric.
  */
 public final class Capes {
-    public static final int SEGMENTS = 12;
+    public static final int SEGMENTS = 8;
     public static final Set<String> PRESETS = Set.of("mark");
     /** Older picks from before there was one Aqualis cape: shown as the Aqualis cape. */
     private static final Set<String> OLD = Set.of("tide", "aurora", "frost", "abyss", "coral");
@@ -50,7 +50,7 @@ public final class Capes {
         final float[] py = new float[SEGMENTS + 1], pz = new float[SEGMENTS + 1];
         final float[] oy = new float[SEGMENTS + 1], oz = new float[SEGMENTS + 1];
         double lx, ly, lz;
-        float vf, vu, af, au;  // body speed forward / up (px/s) and its change (px/s²)
+        float vf, vu;          // body speed forward / up (px/s), smoothed
         float time;
         long last;
         boolean started;
@@ -109,11 +109,11 @@ public final class Capes {
 
     static final float LEN = 16f / SEGMENTS;
     static final float GRAVITY = 160f;   // px/s², about 10 m/s²
-    static final float DRAG = 2.6f;      // per second: how hard moving air pulls the cloth along
+    static final float DRAG = 6f;        // per second: how hard moving air pulls the cloth along (high = calm)
     static final float BACK = 2.05f;     // the back of the body (z), where the cape hangs from
-    static final float BEND = (float) Math.toRadians(28);  // most one piece bends from the one above
+    static final float BEND = (float) Math.toRadians(22);  // most one piece bends from the one above
     static final float MIN = (float) Math.toRadians(4);    // hangs just off the back and legs
-    static final float MAX = (float) Math.toRadians(160);  // at most flies up behind the head
+    static final float MAX = (float) Math.toRadians(110);  // at most a little past level behind
 
     /**
      * Steps one player's cape. x/y/z are where the player is drawn this frame (blocks), bodyRot the
@@ -137,15 +137,13 @@ public final class Capes {
         double yaw = Math.toRadians(bodyRot);
         float fwd = (float) ((-Math.sin(yaw) * dx + Math.cos(yaw) * dz) * 16.0 / dt);
         float up = (float) (dy * 16.0 / dt);
-        float k = Math.min(1f, dt / 0.06f); // smooth the per-frame noise of drawn positions
-        float nvf = s.vf + (fwd - s.vf) * k, nvu = s.vu + (up - s.vu) * k;
-        float ka = Math.min(1f, dt / 0.1f);
-        s.af += (clamp((nvf - s.vf) / dt, 900f) - s.af) * ka;
-        s.au += (clamp((nvu - s.vu) / dt, 900f) - s.au) * ka;
-        s.vf = nvf; s.vu = nvu;
+        // smooth over ~0.15 s: drawn positions jitter frame to frame, and the cloth shouldn't
+        float k = Math.min(1f, dt / 0.15f);
+        s.vf += (clamp(fwd, 600f) - s.vf) * k;
+        s.vu += (clamp(up, 600f) - s.vu) * k;
         s.time += dt;
 
-        int steps = Math.max(1, (int) Math.ceil(dt / (1f / 120f)));
+        int steps = Math.max(1, (int) Math.ceil(dt / (1f / 60f)));
         float h = dt / steps;
         for (int n = 0; n < steps; n++) integrate(s, h);
         for (int i = 0; i < SEGMENTS; i++) {
@@ -158,18 +156,19 @@ public final class Capes {
     /** One small step: forces on each point, then the cloth's length, stiffness and the back. */
     static void integrate(Sim s, float h) {
         // in the body's frame "behind" is +z and "down" is +y; the air moves past at minus the body's speed
-        float windZ = s.vf, windY = s.vu;          // air speed relative to the body, along +z and +y
-        float pushZ = s.af, pushY = s.au;           // speeding up pushes the cloth back, like in a car
-        float strong = Math.min(1f, (float) Math.sqrt(windZ * windZ + windY * windY) / 110f);
+        float windZ = s.vf * 0.35f, windY = s.vu * 0.5f; // air speed relative to the body, along +z and +y
+        // flutter only when really fast (sprint-jumping, elytra), and only a little
+        float strong = clamp(((float) Math.sqrt(windZ * windZ + windY * windY) - 40f) / 80f, 1f);
+        if (strong < 0f) strong = 0f;
         for (int i = 1; i <= SEGMENTS; i++) {
             float vy = (s.py[i] - s.oy[i]) / h, vz = (s.pz[i] - s.oz[i]) / h;
-            float ay = GRAVITY + pushY + DRAG * (windY - vy);
-            float az = pushZ + DRAG * (windZ - vz);
+            float ay = GRAVITY + DRAG * (windY - vy);
+            float az = DRAG * (windZ - vz);
             // flutter: the free end shivers in strong wind
             float t = i / (float) SEGMENTS;
-            az += (float) Math.sin(s.time * 17f + i * 1.3f) * 140f * strong * t * t;
-            float ny = s.py[i] + (s.py[i] - s.oy[i]) * 0.995f + ay * h * h;
-            float nz = s.pz[i] + (s.pz[i] - s.oz[i]) * 0.995f + az * h * h;
+            az += (float) Math.sin(s.time * 9f + i * 1.1f) * 35f * strong * t * t;
+            float ny = s.py[i] + (s.py[i] - s.oy[i]) * 0.95f + ay * h * h;
+            float nz = s.pz[i] + (s.pz[i] - s.oz[i]) * 0.95f + az * h * h;
             s.oy[i] = s.py[i]; s.oz[i] = s.pz[i];
             s.py[i] = ny; s.pz[i] = nz;
         }
@@ -194,7 +193,7 @@ public final class Capes {
         }
         java.util.Arrays.fill(s.angle, (float) Math.toDegrees(MIN));
         s.lx = x; s.ly = y; s.lz = z;
-        s.vf = s.vu = s.af = s.au = 0f;
+        s.vf = s.vu = 0f;
         s.last = now; s.started = true;
     }
 

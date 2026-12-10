@@ -95,7 +95,7 @@ fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier 
     ) {
         Box(Modifier.fillMaxWidth().height(if (compact) 96.dp else 190.dp)) {
             Image(painterResource(MainVersion.ART), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE60B0B0D))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE6050A17))))
             Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TestedPill(); FabricPill()
             }

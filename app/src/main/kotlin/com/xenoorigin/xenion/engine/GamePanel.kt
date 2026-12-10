@@ -356,7 +356,7 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     }
 }
 
-private val Sheet = androidx.compose.ui.graphics.Color(0xFF111113)
+private val Sheet = androidx.compose.ui.graphics.Color(0xFF10264A)
 private val Tile = com.xenoorigin.xenion.ui.pixel.Surf.Card
 private val Warn = Color(0xFFFFB26B)
 private val Danger = Color(0xFFFF9A8F)
@@ -495,7 +495,7 @@ internal fun Modifier.dockFace(look: DockLook, size: androidx.compose.ui.unit.Dp
         active -> Xc.Accent
         look.style == "outline" -> Color.Black.copy(alpha = 0.18f * a)
         look.style == "solid" -> Color(look.color).copy(alpha = a)
-        else -> Color(0xFF111113).copy(alpha = 0.55f + 0.4f * a)
+        else -> Color(0xFF0B1A33).copy(alpha = 0.55f + 0.4f * a)
     }
     val line = if (look.style == "outline") Color.White.copy(alpha = 0.85f * a) else Color.White.copy(alpha = 0.16f)
     return this.size(size).clip(shape).background(fill).border(if (look.style == "outline") 2.dp else 1.dp, line, shape)

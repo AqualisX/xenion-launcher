@@ -34,7 +34,7 @@ fun ExpBar(fraction: Float?, modifier: Modifier = Modifier) {
         if (fraction == null) crawl.animateTo(1f, infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing)))
     }
     val accent = com.xenoorigin.xenion.ui.Xc.Accent
-    Canvas(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50))) {
+    Canvas(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))) {
         val r = CornerRadius(size.height / 2)
         drawRoundRect(Color.White.copy(alpha = 0.08f), cornerRadius = r)
         val (x0, w) = if (fraction == null) {
@@ -43,7 +43,11 @@ fun ExpBar(fraction: Float?, modifier: Modifier = Modifier) {
         } else 0f to size.width * shown.value
         val left = x0.coerceAtLeast(0f); val right = (x0 + w).coerceAtMost(size.width)
         if (right > left) {
-            drawRoundRect(accent, Offset(left, 0f), Size(right - left, size.height), r)
+            drawRoundRect(
+                Brush.horizontalGradient(listOf(accent, Color(0xFF1F5EFF)), left, right),
+                Offset(left, 0f), Size(right - left, size.height), r,
+            )
+            drawRoundRect(Color.White.copy(alpha = 0.25f), Offset(left, 0f), Size(right - left, size.height * 0.45f), r)
         }
     }
 }

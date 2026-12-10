@@ -90,36 +90,63 @@ fun XenionButton(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val focused by source.collectIsFocusedAsState()
+    val reduced = PixelFx.reducedMotion
     val live = enabled && !isLoading
     val down = pressed && live
-    val scale by animateFloatAsState(if (down) 0.97f else 1f, spring(0.8f, Spring.StiffnessMedium), label = "scale")
+    val scale by animateFloatAsState(if (down) 0.96f else 1f, spring(0.6f, Spring.StiffnessMedium), label = "scale")
+    val density = LocalDensity.current.density
+    val particles = LocalParticles.current
+    var bounds by remember { mutableStateOf(Rect.Zero) }
 
-    // Flat and quiet: one fill, a thin line on the quiet ones, no glow or shine.
-    val shape = RoundedCornerShape(10.dp)
-    val quiet = variant.isGlass || variant == ButtonVariant.COPPER
-    val fill = if (down) variant.hover else variant.base
+    // แสงนุ่มที่ไหลผ่านปุ่มหลักเป็นระยะ (ปุ่ม PLAY)
+    val glint = remember { Animatable(0f) }
+    LaunchedEffect(enableHeroGlint, reduced, live) {
+        if (enableHeroGlint && !reduced && live) glint.animateTo(1f, infiniteRepeatable(tween(3400, easing = LinearEasing)))
+        else glint.snapTo(0f)
+    }
+
+    val radius = 999.dp // ทรงแคปซูลเสมอ (Liquid Glass)
+    val shape = RoundedCornerShape(radius)
+    val glass = variant.isGlass
+    val top = if (enabled) variant.top else desat(variant.top)
+    val base = if (enabled) (if (down) variant.hover else variant.base) else desat(variant.base)
 
     Box(
         modifier
-            .graphicsLayer { alpha = if (enabled) 1f else 0.4f; scaleX = scale; scaleY = scale }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f; scaleX = scale; scaleY = scale }
             .defaultMinSize(minWidth = size.minWidth.dp)
+            .onGloballyPositioned { bounds = it.boundsInRoot() }
             .drawBehind {
                 if (focused && live) {
                     val o = 3.dp.toPx()
-                    drawRoundRect(variant.rim, Offset(-o, -o), Size(this.size.width + 2 * o, this.size.height + 2 * o), CornerRadius(10.dp.toPx() + o), style = Stroke(2.dp.toPx()))
+                    drawRoundRect(variant.rim, Offset(-o, -o), Size(this.size.width + 2 * o, this.size.height + 2 * o), CornerRadius(radius.toPx() + o), style = Stroke(2.dp.toPx()))
                 }
             }
+            .then(if (glass || !enabled) Modifier else Modifier.shadow((if (down) 3 else 8).dp, shape, ambientColor = variant.base.copy(alpha = 0.5f), spotColor = variant.top))
             .clip(shape)
-            .background(fill)
-            .then(if (quiet) Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), shape) else Modifier)
+            .background(if (glass) Brush.verticalGradient(listOf(top, base)) else Brush.linearGradient(listOf(top, base), Offset.Zero, Offset(0f, Float.POSITIVE_INFINITY)))
+            .drawWithContent {
+                // แสงขาวบางๆ ครึ่งบน ให้ดูเป็นผิวกระจก
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = if (glass) 0.06f else 0.22f), 0.55f to Color.Transparent), size = Size(this.size.width, this.size.height))
+                val g = glint.value
+                if (g in 0.7f..0.95f && live) {
+                    val x = (g - 0.7f) / 0.25f * (this.size.width * 1.6f) - this.size.width * 0.3f
+                    // a wide soft shine with a thin bright line in the middle
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent), x - 60.dp.toPx(), x + 60.dp.toPx()))
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent), x - 8.dp.toPx(), x + 8.dp.toPx()))
+                }
+                drawContent()
+            }
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (glass) 0.30f else 0.40f), Color.White.copy(alpha = 0.06f))), shape)
             .clickable(source, indication = null, enabled = live, role = Role.Button) {
                 if (enableSfx) PixelSfx.click()
+                if (enableParticles) particles.burst(bounds, variant.rim, density)
                 onClick()
             }
             .padding(horizontal = size.padSide.dp, vertical = ((size.padTop + size.padBottom) / 2 - 1).dp),
         contentAlignment = Alignment.Center,
     ) {
-        val textColor = variant.ink
+        val textColor = Color.White
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 Row(
@@ -131,7 +158,7 @@ fun XenionButton(
                 }
                 if (isLoading) LoadingDots(size.font, textColor)
             }
-            if (sublabel != null) BasicText(sublabel, style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 12.sp, color = textColor.copy(alpha = 0.7f)))
+            if (sublabel != null) BasicText(sublabel, style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 12.sp, color = textColor.copy(alpha = 0.8f)))
         }
     }
 }
@@ -147,26 +174,29 @@ private fun LoadingDots(font: Int, color: Color) {
     BasicText("Launching" + ".".repeat(n) + " ".repeat(3 - n), style = buttonText((font * 0.85f).toInt(), color))
 }
 
-/** A small label (not a button), e.g. FABRIC: a quiet outlined tag. */
+/** ป้ายเล็ก (ไม่กดได้) เช่น FABRIC: เม็ดยาสีโปร่ง ตัวหนังสือสีของป้าย */
 @Composable
 fun PixelBadge(label: String, variant: ButtonVariant, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(6.dp)
-    val accent = variant == ButtonVariant.MOSS || variant == ButtonVariant.PRISMARINE
-    val c = if (accent) com.xenoorigin.xenion.ui.Xc.Accent else if (variant == ButtonVariant.REDSTONE) variant.base else Color(0xFFC9CCD3)
+    val shape = RoundedCornerShape(50)
     Box(
-        modifier.clip(shape).background(c.copy(alpha = 0.08f)).border(1.dp, c.copy(alpha = 0.28f), shape)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier.clip(shape).background(variant.top.copy(alpha = 0.16f)).border(1.dp, variant.top.copy(alpha = 0.4f), shape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        BasicText(label, style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.6.sp, color = c))
+        BasicText(label, style = TextStyle(fontFamily = Silkscreen, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.4.sp, color = lerp(variant.top, Color.White, 0.35f)))
     }
 }
 
-/** A small icon square on cards and menus: flat, a thin line. */
+/** ช่องไอคอนเล็กบนการ์ด/เมนู: สี่เหลี่ยมมนไล่สี + แสงบน */
 @Composable
 fun MaterialTile(variant: ButtonVariant, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(30)
     Box(
-        modifier.clip(shape).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+        modifier.clip(shape).background(Brush.verticalGradient(listOf(variant.top, variant.base)))
+            .drawWithContent {
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.25f), 0.5f to Color.Transparent))
+                drawContent()
+            }
+            .border(1.dp, Color.White.copy(alpha = 0.2f), shape),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

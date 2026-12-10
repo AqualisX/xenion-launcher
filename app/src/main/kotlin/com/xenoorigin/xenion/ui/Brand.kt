@@ -54,7 +54,8 @@ fun CinematicIntro(reduced: Boolean, onDone: () -> Unit) {
             launch { logo.animateTo(1f, tween(700, easing = LinearOutSlowInEasing)) }
             delay(320)
             launch { word.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
-            delay(650)
+            delay(200)
+            bar.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
         } else delay(450)
         out.animateTo(1f, tween(if (reduced) 200 else 420, easing = FastOutSlowInEasing))
         onDone()
@@ -66,12 +67,13 @@ fun CinematicIntro(reduced: Boolean, onDone: () -> Unit) {
             .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Skip intro") { onDone() },
         contentAlignment = Alignment.Center,
     ) {
+        GlowField(Xc.theme.glow, still = true, Modifier.fillMaxSize().graphicsLayer { alpha = logo.value })
         Column(
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.graphicsLayer { scaleX = 1f + 0.04f * out.value; scaleY = scaleX },
         ) {
             XenionMark(
-                84.dp,
+                120.dp,
                 Modifier.graphicsLayer {
                     val v = logo.value
                     alpha = v; translationY = (1f - v) * 24.dp.toPx()
@@ -81,8 +83,9 @@ fun CinematicIntro(reduced: Boolean, onDone: () -> Unit) {
             BasicText(
                 "Aqualis",
                 Modifier.graphicsLayer { alpha = word.value; translationY = (1f - word.value) * 10.dp.toPx() },
-                style = Type.Title.copy(fontSize = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp, color = Surf.Text),
+                style = Type.Title.copy(fontSize = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp, color = Surf.Text),
             )
+            Box(Modifier.width(180.dp).graphicsLayer { alpha = word.value }) { ExpBar(bar.value) }
         }
     }
 }

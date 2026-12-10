@@ -84,8 +84,9 @@ object Legal {
             "If you turn on Play recap, Aqualis counts how long you play each version so it can show you a year-end recap. " +
             "It is off unless you choose it, it stays on this phone and is never sent anywhere. You can turn it off any time in Settings.",
         "Mods and the game engine" to
-            "Mods come from third parties and you install them at your own risk. The game engine is based on Amethyst-Android " +
-            "(a PojavLauncher fork) under the GNU LGPL v3.0. Aqualis is provided as is, without any warranty.",
+            "Mods come from third parties and you install them at your own risk. The game engine is a modified version of Amethyst-Android " +
+            "(a PojavLauncher fork) under the GNU LGPL v3.0; its source code is at github.com/XenoORIGIN/aqualis-engine. " +
+            "Aqualis is provided as is, without any warranty.",
     )
 
     const val AI_NOTICE =

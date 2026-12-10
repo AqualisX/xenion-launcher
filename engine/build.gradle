@@ -17,7 +17,7 @@ android {
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild { ndkBuild { arguments 'APP_SHORT_COMMANDS=true' } }
         resValue 'string', 'curseforge_api_key', 'DUMMY'
-        resValue 'string', 'app_short_name', 'Xenion'
+        resValue 'string', 'app_short_name', 'Aqualis'
         resValue 'string', 'application_package', 'com.xenoorigin.xenion'
         resValue 'string', 'storageProviderAuthorities', 'com.xenoorigin.xenion.scoped.gamefolder'
         resValue 'string', 'shareProviderAuthority', 'com.xenoorigin.xenion.scoped.controlfolder'

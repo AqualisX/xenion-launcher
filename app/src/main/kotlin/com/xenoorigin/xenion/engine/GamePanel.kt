@@ -289,7 +289,7 @@ private fun Dock(state: PanelState, saveDock: (Float, Float) -> Unit) {
         val maxX = with(d) { maxWidth.toPx() } - btnPx
         val maxY = with(d) { maxHeight.toPx() } - btnPx * 2.3f
         // default: top centre, just right of the middle, clear of the engine's own buttons
-        val x = if (state.dockX < 0) maxX * 0.62f else state.dockX.coerceIn(0f, maxX.coerceAtLeast(0f))
+        val x = if (state.dockX < 0) maxX * 0.42f else state.dockX.coerceIn(0f, maxX.coerceAtLeast(0f))
         val y = if (state.dockY < 0) with(d) { 10.dp.toPx() } else state.dockY.coerceIn(0f, maxY.coerceAtLeast(0f))
         Column(
             Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) },
@@ -364,12 +364,62 @@ private fun ControlsTab(state: PanelState, host: GameHost) {
         size = it; host.setButtonSize(it); state.buttonsDirty = true
     }
     Divider()
+    ButtonLook(host)
+    Divider()
     SliderRow("Hold to break", "How long to hold before a tap becomes a hold.", press, 100, 1000, 50, "ms") { press = it; host.setLongPressMs(it) }
     Divider()
     SwitchRow("Touch gestures", "Tap to place, hold to break, anywhere on the screen.", gestures) { gestures = it; host.setGestures(it) }
     Divider()
     SwitchRow("Gyro aiming", "Tilt the phone to aim.", gyro) { gyro = it; host.setGyro(it) }
     if (gyro) SliderRow("Gyro speed", "How far the camera moves per tilt.", gyroSpeed, 25, 300, 5, "%") { gyroSpeed = it; host.setGyroSpeed(it) }
+}
+
+private val LOOKS = listOf("Glass" to "glass", "Solid" to "solid", "Outline" to "outline", "Blocky" to "blocky", "Layout" to "layout")
+private val SWATCHES = listOf(0xFF2E8BFF, 0xFF22B0FF, 0xFF2DD4BF, 0xFF84CC16, 0xFFF59E0B, 0xFFF43F5E, 0xFF8B5CF6, 0xFFE5E7EB).map { it.toInt() }
+private val SHAPES = listOf("Own shape" to -1, "Square" to 0, "Rounded" to 40, "Round" to 100)
+
+/** The player's button look: style, colour, opacity and corner shape. The buttons behind the menu change as you pick. */
+@Composable
+private fun ButtonLook(host: GameHost) {
+    var style by remember { mutableStateOf(host.buttonStyle) }
+    var color by remember { mutableIntStateOf(host.buttonColor) }
+    var opacity by remember { mutableIntStateOf(host.buttonOpacity) }
+    var round by remember { mutableIntStateOf(host.buttonRound) }
+    fun apply() = host.setButtonLook(style, color, opacity, round)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText("Button look", style = Type.Body.copy(fontSize = 15.sp))
+        BasicText(
+            if (style == "layout") "Each button keeps the colours you gave it in Edit buttons."
+            else "Changes show on your buttons right away. Pick Layout to use the colours you set in Edit buttons.",
+            style = Type.Small,
+        )
+        Chips(LOOKS.map { it.first }, LOOKS.first { it.second == style }.first, { label ->
+            style = LOOKS.first { it.first == label }.second; apply()
+        })
+        if (style == "glass" || style == "solid") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SWATCHES.forEach { c ->
+                    val on = c == color
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape).background(Color(c))
+                            .border(if (on) 3.dp else 1.dp, if (on) Xc.Text else Color.White.copy(alpha = 0.25f), CircleShape)
+                            .semantics { contentDescription = if (on) "Colour, selected" else "Colour" }
+                            .pressable { color = c; apply() },
+                    )
+                }
+            }
+        }
+        if (style != "layout") {
+            BasicText("Opacity", style = Type.Small.copy(color = Xc.Text))
+            XSlider(opacity, 10, 100, 5, "%") { opacity = it; apply() }
+        }
+        if (style != "layout" && style != "blocky") {
+            BasicText("Corners", style = Type.Small.copy(color = Xc.Text))
+            Chips(SHAPES.map { it.first }, SHAPES.firstOrNull { it.second == round }?.first ?: "Own shape", { label ->
+                round = SHAPES.first { it.first == label }.second; apply()
+            })
+        }
+    }
 }
 
 @Composable

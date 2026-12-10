@@ -11,6 +11,8 @@ import android.widget.Toast
 import net.kdt.pojavlaunch.LwjglGlfwKeycode
 import net.kdt.pojavlaunch.MainActivity
 import net.kdt.pojavlaunch.Tools
+import net.kdt.pojavlaunch.customcontrols.AqualisStyle
+import net.kdt.pojavlaunch.customcontrols.ControlLayout
 import net.kdt.pojavlaunch.prefs.LauncherPreferences
 import org.lwjgl.glfw.CallbackBridge
 import net.kdt.pojavlaunch.R as EngineR
@@ -73,6 +75,17 @@ class GameHost(val activity: MainActivity) {
         save { putInt("buttonscale", percent) }
     }
     fun reloadButtons() = runCatching { activity.exitEditor() }.onFailure { Log.w(TAG, "reload buttons", it) }
+
+    /** Button look, picked by the player (Aqualis engine). Applies to the buttons on screen right away. */
+    val buttonStyle: String get() = AqualisStyle.style
+    val buttonColor: Int get() = AqualisStyle.color
+    val buttonOpacity: Int get() = AqualisStyle.opacity
+    val buttonRound: Int get() = AqualisStyle.round
+    fun setButtonLook(style: String, color: Int, opacity: Int, round: Int) {
+        AqualisStyle.save(style, color, opacity, round)
+        runCatching { AqualisStyle.applyTo(activity.findViewById<ControlLayout>(EngineR.id.main_control_layout)) }
+            .onFailure { Log.w(TAG, "button look", it) }
+    }
 
     val longPressMs: Int get() = LauncherPreferences.PREF_LONGPRESS_TRIGGER
     fun setLongPressMs(ms: Int) {

@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(49, "1.4.1", "See your modpack on Home", "When you play with a modpack, Home shows its name next to the mods count.", "Dec 2026"),
         NewsItem(48, "1.4.0", "Texture packs, shaders and modpacks", "Get texture packs, shaders (with Iris) and Fabric modpacks from Modrinth in the Mods tab. Bring your buttons from Pojav, Mojo, Zalith or Fold Craft. Freelook and zoom now let you look around while you hold them, and Home moves more: water, a glowing Play button and a player you can spin.", "Dec 2026"),
         NewsItem(47, "1.3.0", "31 in-game mods, new Client menu", "A card menu with search and groups: HUD, Visual, Utility and Performance. New: freelook, custom crosshair, block outline, fullbright, time changer, clear weather, chat time, dynamic FPS and more. Move and resize your HUD right on the game screen.", "Dec 2026"),
         NewsItem(46, "1.2.0", "Your buttons, your way", "Pick a button look (Glass, Solid, Outline, Blocky) with your own colour, opacity and corners. Resize buttons by dragging the corner dot or pinching. A new default layout, and the whole game screen in Aqualis blue.", "Dec 2026"),

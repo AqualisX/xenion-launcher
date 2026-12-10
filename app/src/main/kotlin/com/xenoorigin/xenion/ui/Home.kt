@@ -273,12 +273,16 @@ private fun HeroBlock(vm: LauncherViewModel, stats: PlayStats, still: Boolean, o
     val modsOn by produceState(0, vm.modsRev, vm.tab) {
         value = if (!fabric) 0 else withContext(Dispatchers.IO) { Mods.list(Mods.dir(vm.gameDir, VersionLabel.gameVersion(p.versionId))).count { it.enabled } }
     }
+    val pack by produceState<String?>(null, vm.modsRev, vm.tab) {
+        value = if (!fabric) null else withContext(Dispatchers.IO) { vm.activeModpackTitle() }
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.rise(0, still), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FabricPill()
             val line = when {
                 p.state == InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
                 p.state == InstallState.NOT_INSTALLED -> "Not installed yet"
+                fabric && pack != null -> "Modpack: $pack  ·  $modsOn mods"
                 fabric -> "$modsOn mods on"
                 vm.fabricFor(p.versionId) != null -> "Mods are in the Fabric version"
                 else -> "No mods"

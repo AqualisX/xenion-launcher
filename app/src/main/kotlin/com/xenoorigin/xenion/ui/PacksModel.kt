@@ -182,8 +182,7 @@ class PacksModel(
 
     fun useSet(key: String) {
         val gv = gameVersion() ?: return
-        io { ModSets.setActive(gameDir, gv, key) }
-        onModsChanged()
+        io(after = onModsChanged) { ModSets.setActive(gameDir, gv, key) }
     }
 
     fun removeModpack(p: Packs.Modpack) {
@@ -197,11 +196,12 @@ class PacksModel(
         }
     }
 
-    private fun io(block: () -> Unit) {
+    private fun io(after: () -> Unit = {}, block: () -> Unit) {
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching(block) }
             r.onFailure { status = "Couldn't save that: ${it.message ?: "file error"}" }
             rev++
+            after()
         }
     }
 

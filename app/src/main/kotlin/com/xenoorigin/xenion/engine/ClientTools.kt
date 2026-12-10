@@ -105,6 +105,8 @@ object ClientTools {
         Tool("badge", "Aqualis mark", "The Aqualis logo in front of your name tag (turn on Own nametag to see it).", Group.UTILITY, listOf(
             Setting("badge_share", "Show to other Aqualis players", ON_OFF, "off"),
         ), note = "Sharing sends your player name, UUID and Aqualis cape design (never your own picture) to the Aqualis player list, and checks the names of players near you. Off: nothing is sent.", defaultOn = true),
+        Tool("emotes", "Emotes", "A button on the screen opens the emote wheel: wave, dance, cheer, clap, bow, sit, point, shrug, facepalm. Moving ends an emote.", Group.UTILITY,
+            note = "Other Aqualis players on the same server see your emotes when you share in Aqualis mark.", defaultOn = true),
         Tool("pause_menu", "Aqualis pause menu", "Pause shows the Aqualis panel: Client settings, Waypoints, Discord and the game's own buttons.", Group.UTILITY,
             note = "Off: the game's own pause menu.", defaultOn = true),
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),
@@ -114,6 +116,9 @@ object ClientTools {
         // Performance
         Tool("boost", "FPS boost", "Fast graphics, no clouds, fewer particles, shorter view distance. Your settings come back when you turn it off.", Group.PERFORMANCE),
         Tool("dynamic_fps", "Dynamic FPS", "Fewer frames in menus and while paused, to save battery and heat.", Group.PERFORMANCE),
+        Tool("steady_fps", "Steady FPS", "When frames drop, shortens the view distance a step at a time, and brings it back when there is room. Your own settings come back when you turn it off.", Group.PERFORMANCE, listOf(
+            Setting("steady_target", "Keep at least", c("30", "30 FPS", "45", "45 FPS", "60", "60 FPS"), "45"),
+        )),
         Tool("fps_cap", "FPS limit", "Caps frames per second so the phone stays cooler.", Group.PERFORMANCE, listOf(
             Setting("fps_cap_value", "Limit", c("30", "30", "45", "45", "60", "60", "90", "90", "120", "120"), "60"),
         )),

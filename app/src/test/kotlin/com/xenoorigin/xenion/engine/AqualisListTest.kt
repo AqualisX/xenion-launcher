@@ -37,10 +37,12 @@ class AqualisListTest {
         assertNull(AqualisList.peersMessage(token, emptyMap()))
     }
 
-    @Test fun nearNeedsTheLaunchToken() {
-        assertEquals(listOf("Steve", "Alex"), AqualisList.parseNear("near $token Steve Alex bad!name", token))
-        assertNull(AqualisList.parseNear("near wrongtoken0000000000 Steve", token))
-        assertNull(AqualisList.parseNear("near $token Steve", "short"))
+    @Test fun nearNeedsTheLaunchTokenAndAServerKey() {
+        assertEquals(AqualisList.Near("0123456789abcdef", listOf("Steve", "Alex")), AqualisList.parseNear("near $token 0123456789abcdef Steve Alex bad!name", token))
+        assertEquals(AqualisList.Near("-", emptyList()), AqualisList.parseNear("near $token -", token))
+        assertNull(AqualisList.parseNear("near $token Steve", token))
+        assertNull(AqualisList.parseNear("near wrongtoken0000000000 - Steve", token))
+        assertNull(AqualisList.parseNear("near $token - Steve", "short"))
     }
 
     @Test fun secretIsMadeOnceAndKept() {

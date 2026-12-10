@@ -111,12 +111,16 @@ object AqualisList {
         return found.entries.take(100).joinToString(" ", "$token peers ") { (n, c) -> if (c != null) "$n=$c" else n }
     }
 
-    /** "near <token> name …" from the mod → the names, or null if the token is wrong. */
-    fun parseNear(packet: String, token: String): List<String>? {
+    /** What the mod saw: the server key ("-" in single player) and the players around you. */
+    data class Near(val server: String, val names: List<String>)
+
+    /** "near <token> <server key> name …" from the mod, or null if the token is wrong. */
+    fun parseNear(packet: String, token: String): Near? {
         val w = packet.trim().split(' ')
-        if (w.size < 2 || w[0] != "near" || token.length < 16) return null
+        if (w.size < 3 || w[0] != "near" || token.length < 16) return null
         if (!java.security.MessageDigest.isEqual(w[1].toByteArray(), token.toByteArray())) return null
-        return w.drop(2).filter { validName(it) }.take(100)
+        val server = w[2].takeIf { it == "-" || Regex("[0-9a-f]{16}").matches(it) } ?: return null
+        return Near(server, w.drop(3).filter { validName(it) }.take(100))
     }
 
     private fun rpc(fn: String, body: String): String? = runCatching {

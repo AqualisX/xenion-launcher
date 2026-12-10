@@ -40,17 +40,17 @@ public final class Tweaks {
         return backup;
     }
 
-    private static boolean saved(String f) { return "1".equals(backup().getProperty(f + ".saved")); }
-    private static String saved(String f, String k, String def) { return backup().getProperty(f + "." + k, def); }
+    static boolean saved(String f) { return "1".equals(backup().getProperty(f + ".saved")); }
+    static String saved(String f, String k, String def) { return backup().getProperty(f + "." + k, def); }
 
-    private static void save(String f, String... kv) {
+    static void save(String f, String... kv) {
         Properties b = backup();
         for (int i = 0; i + 1 < kv.length; i += 2) b.setProperty(f + "." + kv[i], kv[i + 1]);
         b.setProperty(f + ".saved", "1");
         AqualisConfig.write(backupFile(), b);
     }
 
-    private static void drop(String f) {
+    static void drop(String f) {
         Properties b = backup();
         b.stringPropertyNames().stream().filter(k -> k.startsWith(f + ".")).forEach(b::remove);
         AqualisConfig.write(backupFile(), b);

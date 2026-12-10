@@ -84,7 +84,9 @@ object Legal {
             "Off unless you turn on \"Show to other Aqualis players\" (Client menu > Aqualis mark). When on, Aqualis sends your player name, " +
             "your Minecraft UUID and your Aqualis cape design (only the built-in designs, never your own picture) to the Aqualis player list, " +
             "and sends the names of players near you in game to check which of them use Aqualis. Nothing else is stored: no email, no IP address, no chat. " +
-            "Players not seen for 30 days are not shown. Turning it off removes your entry the next time you play.",
+            "Players not seen for 30 days are not shown. Turning it off removes your entry the next time you play. " +
+            "While it is on and you play on a server, the emotes you play are sent live, with your player name, to other Aqualis players " +
+            "on that server (the server is identified by a hash, not its address). Emotes are not stored.",
         "Play recap (optional)" to
             "If you turn on Play recap, Aqualis counts how long you play each version so it can show you a year-end recap. " +
             "It is off unless you choose it, it stays on this phone and is never sent anywhere. You can turn it off any time in Settings.",

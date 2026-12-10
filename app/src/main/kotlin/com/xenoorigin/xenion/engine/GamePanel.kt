@@ -130,7 +130,7 @@ object GamePanel {
             setViewTreeSavedStateRegistryOwner(activity)
         }
         val mover = DockMover(dockView, content, state) { x, y -> prefs.edit().putFloat(DOCK_X, x).putFloat(DOCK_Y, y).apply() }
-        dockView.setContent { if (!state.open && !state.menuOpen && !state.hudEdit && !state.waypointsOpen) Dock(state, mover) }
+        dockView.setContent { if (!state.open && !state.menuOpen && !state.hudEdit && !state.waypointsOpen && !state.emotesOpen) Dock(state, mover) }
         content.addView(dockView, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         dockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mover.place() }
         content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mover.place() }
@@ -158,27 +158,61 @@ object GamePanel {
         val list = java.util.concurrent.Executors.newSingleThreadExecutor()
         val filesDir = activity.filesDir
         val me = runCatching { net.kdt.pojavlaunch.PojavProfile.getCurrentProfileContent(activity, null) }.getOrNull()
+        var emotesOff: (() -> Unit)? = null
         state.syncList = {
             val share = state.values["badge_share"] == "on"
             val style = state.values["cape_style"] ?: "tide"
             val capeOn = state.isOn("cape")
             list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null)) }
+            if (!share) list.execute { emotesOff?.invoke() }
         }
         if (state.clientOn) state.syncList()
         val looked = HashMap<String, Long>()
+        val aqualisPlayers = java.util.Collections.synchronizedSet(HashSet<String>())
+        val lastEmoteFrom = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        // Other Aqualis players' emotes on this server: only from players the list knows, at most one per 1.5 s each
+        val emotes = EmoteLink { name, emote ->
+            val now = android.os.SystemClock.elapsedRealtime()
+            val key = name.lowercase()
+            if (state.values["badge_share"] == "on" && key in aqualisPlayers && key != me?.username?.lowercase() &&
+                now - (lastEmoteFrom[key] ?: 0L) > 1500
+            ) {
+                lastEmoteFrom[key] = now
+                if (lastEmoteFrom.size > 500) lastEmoteFrom.clear()
+                list.execute { ClientTools.send("${state.token} pemote $name $emote") }
+            }
+        }
+        var lastNear = 0L
         FpsListener.onNear = { packet ->
-            val names = AqualisList.parseNear(packet, state.token)
-            if (names != null && state.values["badge_share"] == "on" && AqualisList.configured) list.execute {
+            val near = AqualisList.parseNear(packet, state.token)
+            if (near != null && state.values["badge_share"] == "on" && AqualisList.configured) list.execute {
                 val now = android.os.SystemClock.elapsedRealtime()
-                val fresh = names.filter { n -> (looked[n.lowercase()] ?: Long.MIN_VALUE / 2) < now - 60_000 }
+                lastNear = now
+                emotes.follow(near.server.takeIf { it != "-" })
+                val fresh = near.names.filter { n -> (looked[n.lowercase()] ?: Long.MIN_VALUE / 2) < now - 60_000 }
                 if (fresh.isNotEmpty()) {
                     val found = AqualisList.lookup(fresh)
                     if (found != null) {
                         fresh.forEach { looked[it.lowercase()] = now }
                         if (looked.size > 2000) looked.clear()
+                        found.keys.forEach { aqualisPlayers.add(it.lowercase()) }
                         AqualisList.peersMessage(state.token, found)?.let { ClientTools.send(it) }
                     }
                 }
+            }
+        }
+        // Left the server (or stopped sharing): leave the emote channel
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "aqualis-near").apply { isDaemon = true } }
+            .scheduleWithFixedDelay({
+                list.execute { if (android.os.SystemClock.elapsedRealtime() - lastNear > 20_000) emotes.follow(null) }
+            }, 15, 15, java.util.concurrent.TimeUnit.SECONDS)
+        emotesOff = { emotes.follow(null) }
+        state.playEmote = { id ->
+            val t = state.token
+            list.execute {
+                if (t.isNotEmpty()) ClientTools.send("$t emote $id")
+                val name = me?.username
+                if (state.values["badge_share"] == "on" && name != null) emotes.send(name, id)
             }
         }
 
@@ -225,6 +259,10 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
 
     /** Updates the Aqualis player list after the player changes what they share (set by GamePanel). */
     var syncList: () -> Unit = {}
+    /** Plays one of your emotes (and shares it when you share in Aqualis mark); set by GamePanel. */
+    var playEmote: (String) -> Unit = {}
+    /** The emote wheel is open. */
+    var emotesOpen by mutableStateOf(false)
 
     fun isOn(key: String) = values[key] == "1"
 
@@ -334,6 +372,9 @@ private fun Overlay(state: PanelState, host: GameHost) {
         AnimatedVisibility(state.menuOpen, enter = fade.first, exit = fade.second) { ClientMenu(state) }
         if (state.hudEdit) HudEditor(state)
         if (state.waypointsOpen) WaypointSheet(state)
+        AnimatedVisibility(state.emotesOpen, enter = fade.first, exit = fade.second) {
+            EmoteWheel(close = { state.emotesOpen = false }, play = { state.playEmote(it) })
+        }
         AnimatedVisibility(state.settingsFor != null, enter = fade.first, exit = fade.second) {
             state.settingsFor?.let { ToolSettings(state, it) }
         }
@@ -472,10 +513,22 @@ private fun Dock(state: PanelState, mover: DockMover) {
         if (state.clientOn && state.isOn("zoom")) HoldButton(btn, "zoom", "Hold to zoom", state::zoom)
         if (state.clientOn && state.isOn("freelook")) HoldButton(btn, "freelook", "Hold to look around", state::freelook)
         if (state.clientOn && state.isOn("waypoints") && state.values["wp_quick"] != "off") QuickWaypointButton(btn, state)
+        if (state.clientOn && state.isOn("emotes")) EmoteButton(btn, state)
     }
 }
 
 /** Tap: a waypoint where you stand. Hold: at the block you're looking at. The mod confirms on screen. */
+@Composable
+private fun EmoteButton(btn: androidx.compose.ui.unit.Dp, state: PanelState) {
+    Box(
+        Modifier.size(btn).clip(CircleShape).background(Sheet.copy(alpha = 0.72f))
+            .border(1.5.dp, Xc.Accent.copy(alpha = 0.55f), CircleShape)
+            .semantics { contentDescription = "Emotes" }
+            .pressable { state.emotesOpen = true },
+        contentAlignment = Alignment.Center,
+    ) { EmoteGlyph("wave", Modifier.size(24.dp)) }
+}
+
 @Composable
 private fun QuickWaypointButton(btn: androidx.compose.ui.unit.Dp, state: PanelState) {
     var flash by remember { mutableStateOf(false) }

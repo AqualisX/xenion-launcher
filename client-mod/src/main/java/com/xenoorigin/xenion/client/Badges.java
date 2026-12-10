@@ -42,7 +42,8 @@ public final class Badges {
 
     /**
      * Every 5 seconds, while opted in: tells the launcher the names of the players around you
-     * ("near <token> name …", loopback only) so it can ask the Aqualis player list about them.
+     * and a key for the server ("near <token> <server key> name …", loopback only) so it can ask the
+     * Aqualis player list about them and join the server's emote channel.
      */
     public static void tick() {
         long now = System.currentTimeMillis();
@@ -58,7 +59,27 @@ public final class Badges {
             if (n != null && n.matches("[A-Za-z0-9_]{1,16}")) names.add(n);
             if (names.size() >= 100) break;
         }
-        if (!names.isEmpty()) FpsMeter.send("near " + AqualisConfig.token + " " + String.join(" ", names));
+        String srv = serverKey(mc);
+        if (!names.isEmpty() || !"-".equals(srv)) FpsMeter.send("near " + AqualisConfig.token + " " + srv + (names.isEmpty() ? "" : " " + String.join(" ", names)));
+    }
+
+    /**
+     * A short key for the server you're on (first 16 hex of SHA-256 of its address), so Aqualis
+     * players on the same server share an emote channel without the address itself being sent.
+     * "-" in single player.
+     */
+    static String serverKey(Minecraft mc) {
+        var server = mc.getCurrentServer();
+        if (server == null || mc.hasSingleplayerServer() || server.ip == null) return "-";
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(("aqualis:" + server.ip.trim().toLowerCase(Locale.ROOT)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 8; i++) b.append(String.format("%02x", h[i]));
+            return b.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return "-";
+        }
     }
 
     /** "<mark> Name" */

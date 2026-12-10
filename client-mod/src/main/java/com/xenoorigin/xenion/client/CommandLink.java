@@ -11,7 +11,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * Listens on 127.0.0.1:47654 (UDP) for the launcher's in-game menu:
  * "<token> set <key> <value>", "<token> zoom <0|1>", "<token> freelook <0|1>", "<token> edit <0|1>",
- * "<token> wp ..." (see Waypoints.command), "<token> peers name …" (other Aqualis players, see Badges).
+ * "<token> wp ..." (see Waypoints.command), "<token> peers name …" (other Aqualis players, see Badges),
+ * "<token> emote <id>" (yours) and "<token> pemote <name> <id>" (another Aqualis player's, see Emotes).
  * Messages without the right token are ignored, so other apps on the phone can't change anything.
  * Work runs on the game thread.
  */
@@ -54,6 +55,8 @@ public final class CommandLink {
             case "freelook": { boolean v = w[2].equals("1"); job = () -> { if (v && AqualisConfig.on("freelook")) Freelook.press(); else Freelook.release(); }; break; }
             case "edit": { boolean v = w[2].equals("1"); job = () -> Hud.editing = v; break; }
             case "peers": { String[] rest = java.util.Arrays.copyOfRange(w, 2, w.length); job = () -> Badges.setPeers(rest); break; }
+            case "emote": { String id = w[2]; job = () -> Emotes.playMine(id); break; }
+            case "pemote": { if (w.length != 4) return; String n = w[2], id = w[3]; job = () -> Emotes.playFor(n, id); break; }
             case "wp": { String[] rest = java.util.Arrays.copyOfRange(w, 2, w.length); job = () -> Waypoints.command(rest); break; }
             default: return;
         }

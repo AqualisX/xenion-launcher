@@ -11,8 +11,8 @@ android {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 31
         targetSdk = 34
-        versionCode = 54
-        versionName = "1.7.1"
+        versionCode = 55
+        versionName = "1.8.0"
         ndk { abiFilters += "arm64-v8a" }
         // Client ID ของแอปบน Azure (ไม่ใช่ความลับ) — ใส่ผ่าน env XENION_MS_CLIENT_ID หรือ gradle property xenion.msClientId
         val msClientId = System.getenv("XENION_MS_CLIENT_ID") ?: (project.findProperty("xenion.msClientId") as String?) ?: ""
@@ -63,6 +63,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("dev.chrisbanes.haze:haze:1.0.2")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0") // WebSocket for the Aqualis emote channel (Supabase Realtime)
     implementation(project(":engine")) // เครื่องยนต์เกม (Amethyst, LGPLv3)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // org.json จริงสำหรับเทสต์ (ของ Android ใน unit test เป็นแค่ stub)

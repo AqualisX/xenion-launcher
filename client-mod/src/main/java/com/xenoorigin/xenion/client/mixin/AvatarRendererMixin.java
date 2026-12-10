@@ -21,6 +21,7 @@ public abstract class AvatarRendererMixin {
         boolean mine = p == Minecraft.getInstance().player;
         String name = p.getGameProfile().name();
         if (!mine) Capes.setPeerCape(state.id, Badges.capeOf(name));
+        com.xenoorigin.xenion.client.Emotes.bind(p, state.id, mine);
         if (state.nameTag != null && Badges.on() && (mine || Badges.isPeer(name))) state.nameTag = Badges.mark(state.nameTag);
     }
 }

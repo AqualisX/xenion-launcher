@@ -20,6 +20,8 @@ public abstract class GuiMixin {
     private void xenion$renderHud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
         FpsMeter.tick();
         com.xenoorigin.xenion.client.Badges.tick();
+        com.xenoorigin.xenion.client.Emotes.tick();
+        com.xenoorigin.xenion.client.SteadyFps.tick();
         com.xenoorigin.xenion.client.Waypoints.render(graphics);
         Hud.render(graphics);
     }

@@ -1,13 +1,18 @@
 package com.xenoorigin.xenion.client;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -16,14 +21,45 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Badges {
     private static final FontDescription ICONS = new FontDescription.Resource(Identifier.fromNamespaceAndPath("xenion-client", "icons"));
-    /** Lower-case names of other players known to use Aqualis. */
-    public static final Set<String> peers = ConcurrentHashMap.newKeySet();
+    /** Lower-case names of other players known to use Aqualis, to their preset cape ("" for none). */
+    public static final Map<String, String> peers = new ConcurrentHashMap<>();
+    private static long lastNear;
 
     private Badges() {}
 
     public static boolean on() { return !"0".equals(AqualisConfig.str("badge", "1")); }
 
-    public static boolean isPeer(String name) { return name != null && peers.contains(name.toLowerCase(java.util.Locale.ROOT)); }
+    /** The player opted in to the Aqualis player list (Client menu > Aqualis mark). */
+    public static boolean shared() { return "on".equals(AqualisConfig.str("badge_share", "off")); }
+
+    public static boolean isPeer(String name) { return name != null && peers.containsKey(name.toLowerCase(Locale.ROOT)); }
+
+    /** A known Aqualis player's preset cape, or null. */
+    public static String capeOf(String name) {
+        String c = name == null ? null : peers.get(name.toLowerCase(Locale.ROOT));
+        return c == null || c.isEmpty() ? null : c;
+    }
+
+    /**
+     * Every 5 seconds, while opted in: tells the launcher the names of the players around you
+     * ("near <token> name …", loopback only) so it can ask the Aqualis player list about them.
+     */
+    public static void tick() {
+        long now = System.currentTimeMillis();
+        if (now - lastNear < 5000) return;
+        lastNear = now;
+        if (!shared() || !AqualisPause.linked()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        List<String> names = new ArrayList<>();
+        for (Player p : mc.level.players()) {
+            if (p == mc.player) continue;
+            String n = p.getGameProfile().name();
+            if (n != null && n.matches("[A-Za-z0-9_]{1,16}")) names.add(n);
+            if (names.size() >= 100) break;
+        }
+        if (!names.isEmpty()) FpsMeter.send("near " + AqualisConfig.token + " " + String.join(" ", names));
+    }
 
     /** "<mark> Name" */
     public static Component mark(Component name) {
@@ -31,12 +67,14 @@ public final class Badges {
         return Component.empty().append(icon).append(Component.literal(" ")).append(name);
     }
 
-    /** Replaces the list from the launcher: "peers name1 name2 …" (names only, at most 200). */
+    /** Adds Aqualis players from the launcher: "peers name[=cape] …" (at most 200 kept). */
     public static void setPeers(String[] names) {
-        peers.clear();
         for (int i = 0; i < names.length && i < 200; i++) {
-            String n = names[i];
-            if (n.matches("[A-Za-z0-9_]{1,16}")) peers.add(n.toLowerCase(java.util.Locale.ROOT));
+            String[] nc = names[i].split("=", 2);
+            if (!nc[0].matches("[A-Za-z0-9_]{1,16}")) continue;
+            String cape = nc.length == 2 && Capes.PRESETS.contains(nc[1]) ? nc[1] : "";
+            if (peers.size() >= 200 && !peers.containsKey(nc[0].toLowerCase(Locale.ROOT))) peers.clear();
+            peers.put(nc[0].toLowerCase(Locale.ROOT), cape);
         }
     }
 }

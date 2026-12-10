@@ -29,7 +29,7 @@ public final class CommandLink {
 
     private static void run() {
         try (DatagramSocket s = new DatagramSocket(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), PORT))) {
-            byte[] buf = new byte[2048];
+            byte[] buf = new byte[8192];
             while (true) {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 s.receive(p);

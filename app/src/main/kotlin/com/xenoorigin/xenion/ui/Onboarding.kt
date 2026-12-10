@@ -75,11 +75,16 @@ object Legal {
             "It does not include any game files: each player downloads them from Mojang, and you need to own Minecraft: Java Edition to play.",
         "What stays on this phone" to
             "Your accounts (offline names and Microsoft sign-in tokens), settings, mods, worlds, screenshots and logs are kept on this phone. " +
-            "Aqualis has no analytics, no ads and no tracking, and it has no server of its own that collects your data.",
+            "Aqualis has no analytics, no ads and no tracking. Its only server is the optional Aqualis player list below.",
         "Who Aqualis talks to" to
             "To work, Aqualis connects to: Mojang and Microsoft/Xbox (game files and sign-in), Modrinth (mod search and downloads), " +
             "FabricMC (the Fabric loader) and GitHub (app updates and news). Like any download, these services see your IP address " +
-            "and handle it under their own privacy policies.",
+            "and handle it under their own privacy policies. If you turn on the Aqualis player list, it also talks to Supabase (supabase.com), which hosts that list.",
+        "Aqualis player list (optional)" to
+            "Off unless you turn on \"Show to other Aqualis players\" (Client menu > Aqualis mark). When on, Aqualis sends your player name, " +
+            "your Minecraft UUID and your Aqualis cape design (only the built-in designs, never your own picture) to the Aqualis player list, " +
+            "and sends the names of players near you in game to check which of them use Aqualis. Nothing else is stored: no email, no IP address, no chat. " +
+            "Players not seen for 30 days are not shown. Turning it off removes your entry the next time you play.",
         "Play recap (optional)" to
             "If you turn on Play recap, Aqualis counts how long you play each version so it can show you a year-end recap. " +
             "It is off unless you choose it, it stays on this phone and is never sent anywhere. You can turn it off any time in Settings.",

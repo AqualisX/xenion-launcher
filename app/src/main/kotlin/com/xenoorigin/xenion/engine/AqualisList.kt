@@ -1,0 +1,136 @@
+package com.xenoorigin.xenion.engine
+
+import com.xenoorigin.xenion.BuildConfig
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.SecureRandom
+
+/**
+ * The Aqualis player list (Supabase, see supabase/ in the repo): lets players who turned on
+ * "Show to other Aqualis players" see each other's Aqualis mark and preset cape.
+ *
+ * Sends only the player name, Minecraft UUID, a per-install secret (the server keeps its hash) and
+ * the preset cape; and, to look players up, the names of players near you. Pictures you upload as
+ * a cape are never sent. Call everything here off the main thread.
+ */
+object AqualisList {
+    private val URL_BASE = BuildConfig.AQUALIS_URL.trimEnd('/')
+    private val KEY = BuildConfig.AQUALIS_KEY
+    val PRESETS = setOf("tide", "aurora", "mark", "frost", "abyss", "coral")
+    private val NAME = Regex("[A-Za-z0-9_]{1,16}")
+    private val UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+    private val SECRET = Regex("[0-9a-f]{64}")
+
+    val configured: Boolean get() = URL_BASE.startsWith("https://") && KEY.isNotBlank()
+
+    fun validName(name: String) = NAME.matches(name)
+
+    /** The cape others may see: built-in designs only, never "custom" (your own picture). */
+    fun sharedCape(style: String?): String? = style?.takeIf { it in PRESETS }
+
+    // ---- this install's secret and the name it registered (app-private files) ----
+
+    /** 64 hex chars made once per install; only its SHA-256 is stored on the server. */
+    fun secret(filesDir: File): String {
+        val f = File(filesDir, "aqualis-list.key")
+        f.takeIf { it.isFile }?.readText()?.trim()?.takeIf { SECRET.matches(it) }?.let { return it }
+        val b = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val s = b.joinToString("") { "%02x".format(it) }
+        f.writeText(s)
+        return s
+    }
+
+    private fun marker(filesDir: File) = File(filesDir, "aqualis-list.name")
+    fun registeredName(filesDir: File): String? = marker(filesDir).takeIf { it.isFile }?.readText()?.trim()?.takeIf { validName(it) }
+
+    /**
+     * Brings the server in line with the player's choice: registers (or updates the cape) when sharing
+     * is on; removes the entry this install made when it is off. Returns a line for the engine log.
+     */
+    fun sync(filesDir: File, share: Boolean, name: String?, uuid: String?, capeStyle: String?): String {
+        if (!configured) return "Aqualis player list: not set up in this build"
+        val secret = secret(filesDir)
+        val old = registeredName(filesDir)
+        if (!share) {
+            if (old == null) return "Aqualis player list: off"
+            val ok = forget(old, secret)
+            if (ok != null) marker(filesDir).delete()
+            return "Aqualis player list: off, entry removed = $ok"
+        }
+        if (name == null || !validName(name) || uuid == null || !UUID.matches(uuid)) return "Aqualis player list: no usable player name"
+        if (old != null && !old.equals(name, ignoreCase = true)) forget(old, secret)
+        val ok = claim(name, uuid, secret, sharedCape(capeStyle))
+        if (ok == true) marker(filesDir).writeText(name)
+        return when (ok) {
+            true -> "Aqualis player list: on as $name"
+            false -> "Aqualis player list: the name $name is already used by another Aqualis install"
+            null -> "Aqualis player list: could not reach the server"
+        }
+    }
+
+    // ---- requests ----
+
+    fun claimBody(name: String, uuid: String, secret: String, cape: String?) =
+        """{"p_name":"$name","p_uuid":"$uuid","p_secret":"$secret","p_cape":${cape?.let { "\"$it\"" } ?: "null"}}"""
+
+    fun lookupBody(names: List<String>) =
+        names.filter { validName(it) }.distinctBy { it.lowercase() }.take(100).joinToString(",", """{"p_names":[""", "]}") { "\"$it\"" }
+
+    fun forgetBody(name: String, secret: String) = """{"p_name":"$name","p_secret":"$secret"}"""
+
+    /** true/false from the server, or null when it could not be reached. */
+    fun claim(name: String, uuid: String, secret: String, cape: String?): Boolean? =
+        rpc("claim", claimBody(name, uuid, secret, sharedCape(cape)))?.trim()?.toBooleanStrictOrNull()
+
+    fun forget(name: String, secret: String): Boolean? =
+        rpc("forget", forgetBody(name, secret))?.trim()?.toBooleanStrictOrNull()
+
+    /** Which of these names use Aqualis, with their preset cape (null = none); null when offline. */
+    fun lookup(names: List<String>): Map<String, String?>? {
+        val body = lookupBody(names)
+        if (body == """{"p_names":[]}""") return emptyMap()
+        return rpc("lookup", body)?.let { parseLookup(it) }
+    }
+
+    /** `[{"name":"Steve","cape":"tide"},{"name":"Alex","cape":null}]` → name to cape. Ignores anything odd. */
+    fun parseLookup(json: String): Map<String, String?> {
+        val out = LinkedHashMap<String, String?>()
+        Regex("""\{[^{}]*\}""").findAll(json).forEach { m ->
+            val o = m.value
+            val name = Regex(""""name"\s*:\s*"([A-Za-z0-9_]{1,16})"""").find(o)?.groupValues?.get(1) ?: return@forEach
+            val cape = Regex(""""cape"\s*:\s*"([a-z]{1,12})"""").find(o)?.groupValues?.get(1)?.takeIf { it in PRESETS }
+            out[name] = cape
+        }
+        return out
+    }
+
+    /** "<token> peers Steve=tide Alex" for the mod (see Badges.setPeers). */
+    fun peersMessage(token: String, found: Map<String, String?>): String? {
+        if (found.isEmpty()) return null
+        return found.entries.take(100).joinToString(" ", "$token peers ") { (n, c) -> if (c != null) "$n=$c" else n }
+    }
+
+    /** "near <token> name …" from the mod → the names, or null if the token is wrong. */
+    fun parseNear(packet: String, token: String): List<String>? {
+        val w = packet.trim().split(' ')
+        if (w.size < 2 || w[0] != "near" || token.length < 16) return null
+        if (!java.security.MessageDigest.isEqual(w[1].toByteArray(), token.toByteArray())) return null
+        return w.drop(2).filter { validName(it) }.take(100)
+    }
+
+    private fun rpc(fn: String, body: String): String? = runCatching {
+        val c = URL("$URL_BASE/rest/v1/rpc/$fn").openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.connectTimeout = 8000; c.readTimeout = 8000
+            c.doOutput = true
+            c.setRequestProperty("apikey", KEY)
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("User-Agent", "AqualisClient (Android)")
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            if (c.responseCode !in 200..299) null
+            else c.inputStream.use { it.readBytes().take(65536).toByteArray().toString(Charsets.UTF_8) }
+        } finally { c.disconnect() }
+    }.getOrNull()
+}

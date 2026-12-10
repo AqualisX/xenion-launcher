@@ -41,6 +41,20 @@ public final class Capes {
 
     public static boolean on() { return AqualisConfig.on("cape"); }
 
+    /** Entity id of another Aqualis player to their preset cape (filled while their render state is built). */
+    private static final Map<Integer, String> peerCapes = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void setPeerCape(int entityId, String preset) {
+        if (preset == null) peerCapes.remove(entityId); else peerCapes.put(entityId, preset);
+    }
+
+    /** Another Aqualis player's preset cape texture, or null. Pictures people upload are never shared. */
+    public static Identifier peerTexture(int entityId) {
+        String c = peerCapes.get(entityId);
+        if (c == null || !PRESETS.contains(c)) return null;
+        return Identifier.fromNamespaceAndPath("xenion-client", "textures/cape/" + c + ".png");
+    }
+
     public static boolean physics() { return !"off".equals(AqualisConfig.str("cape_physics", "on")); }
 
     /** The texture to draw, or null for none (unknown pick, or the own picture isn't there). */
@@ -125,5 +139,6 @@ public final class Capes {
         for (Iterator<Sim> it = sims.values().iterator(); it.hasNext(); ) {
             if (now - it.next().last > 10_000_000_000L) it.remove();
         }
+        if (peerCapes.size() > 64) peerCapes.clear(); // refilled on the next frame for players in view
     }
 }

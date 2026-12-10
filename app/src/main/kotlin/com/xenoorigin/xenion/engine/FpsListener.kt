@@ -22,6 +22,8 @@ object FpsListener {
     @Volatile private var waypointsAt = 0L
     /** Gets the mod's "ui …" requests (pause menu buttons), on the listener thread. */
     @Volatile var onUi: ((String) -> Unit)? = null
+    /** Gets the mod's "near …" lists (players around you, for the Aqualis player list), on the listener thread. */
+    @Volatile var onNear: ((String) -> Unit)? = null
 
     /** The mod's waypoint list, while the waypoint sheet asks for it; null when nothing came in the last 2.5 seconds. */
     fun waypoints(): WaypointLink.Report? =
@@ -43,9 +45,11 @@ object FpsListener {
                         val p = DatagramPacket(buf, buf.size)
                         s.receive(p)
                         val text = String(p.data, 0, p.length, Charsets.US_ASCII)
-                        val hud = if (text.startsWith("wps ") || text.startsWith("ui ")) null else ClientTools.parseBoxes(text)
+                        val hud = if (text.startsWith("wps ") || text.startsWith("ui ") || text.startsWith("near ")) null else ClientTools.parseBoxes(text)
                         if (text.startsWith("ui ")) {
                             onUi?.invoke(text)
+                        } else if (text.startsWith("near ")) {
+                            onNear?.invoke(text)
                         } else if (text.startsWith("wps ")) {
                             WaypointLink.parse(text)?.let { waypoints = it; waypointsAt = SystemClock.elapsedRealtime() }
                         } else if (hud != null) {

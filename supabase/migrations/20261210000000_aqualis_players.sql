@@ -95,3 +95,6 @@ revoke all on function public.forget(text, text) from public;
 grant execute on function public.claim(text, uuid, text, text) to anon;
 grant execute on function public.lookup(text[]) to anon;
 grant execute on function public.forget(text, text) to anon;
+revoke execute on function public.claim(text, uuid, text, text) from authenticated;
+revoke execute on function public.lookup(text[]) from authenticated;
+revoke execute on function public.forget(text, text) from authenticated;

@@ -11,12 +11,18 @@ android {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 31
         targetSdk = 34
-        versionCode = 53
-        versionName = "1.7.0"
+        versionCode = 54
+        versionName = "1.7.1"
         ndk { abiFilters += "arm64-v8a" }
         // Client ID ของแอปบน Azure (ไม่ใช่ความลับ) — ใส่ผ่าน env XENION_MS_CLIENT_ID หรือ gradle property xenion.msClientId
         val msClientId = System.getenv("XENION_MS_CLIENT_ID") ?: (project.findProperty("xenion.msClientId") as String?) ?: ""
         buildConfigField("String", "MS_CLIENT_ID", "\"$msClientId\"")
+        // Aqualis player list (Supabase). The publishable key is meant to be public: the table is only
+        // reachable through its claim/lookup/forget functions (see supabase/).
+        val listUrl = System.getenv("XENION_AQUALIS_URL") ?: "https://hweucdzrpkgndroslwrb.supabase.co"
+        val listKey = System.getenv("XENION_AQUALIS_KEY") ?: "sb_publishable_j2VdeZcP8dcyltFBSZ0neQ_iW2XPVw9"
+        buildConfigField("String", "AQUALIS_URL", "\"$listUrl\"")
+        buildConfigField("String", "AQUALIS_KEY", "\"$listKey\"")
     }
 
     // กุญแจเซ็นถาวร: อ่านจากตัวแปรแวดล้อม (ในเครื่อง build หรือ GitHub Actions secrets) ไม่เก็บใน repo

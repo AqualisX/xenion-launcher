@@ -153,6 +153,35 @@ object GamePanel {
             }
         }
 
+        // The Aqualis player list: register (or remove) this player once per game, then look up the
+        // players the mod sees around you and tell the mod which of them use Aqualis.
+        val list = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val filesDir = activity.filesDir
+        val me = runCatching { net.kdt.pojavlaunch.PojavProfile.getCurrentProfileContent(activity, null) }.getOrNull()
+        state.syncList = {
+            val share = state.values["badge_share"] == "on"
+            val style = state.values["cape_style"] ?: "tide"
+            val capeOn = state.isOn("cape")
+            list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null)) }
+        }
+        if (state.clientOn) state.syncList()
+        val looked = HashMap<String, Long>()
+        FpsListener.onNear = { packet ->
+            val names = AqualisList.parseNear(packet, state.token)
+            if (names != null && state.values["badge_share"] == "on" && AqualisList.configured) list.execute {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val fresh = names.filter { n -> (looked[n.lowercase()] ?: Long.MIN_VALUE / 2) < now - 60_000 }
+                if (fresh.isNotEmpty()) {
+                    val found = AqualisList.lookup(fresh)
+                    if (found != null) {
+                        fresh.forEach { looked[it.lowercase()] = now }
+                        if (looked.size > 2000) looked.clear()
+                        AqualisList.peersMessage(state.token, found)?.let { ClientTools.send(it) }
+                    }
+                }
+            }
+        }
+
         // The engine's menu button and the MENU button in the control layout now open our panel,
         // except inside the controls editor, which keeps the engine's own editor menu.
         val open = { if (inEditor(activity)) activity.onClickedMenu() else state.open = true }
@@ -194,6 +223,9 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var dockY by mutableFloatStateOf(-1f)
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
 
+    /** Updates the Aqualis player list after the player changes what they share (set by GamePanel). */
+    var syncList: () -> Unit = {}
+
     fun isOn(key: String) = values[key] == "1"
 
     /** Sets a tool or setting: shown right away, saved for next time, and sent to the running game. */
@@ -205,6 +237,7 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
             dir?.let { runCatching { ClientTools.save(it, key, value) } }
             if (clientOn && t.isNotEmpty()) ClientTools.send(ClientTools.setMessage(t, key, value))
         }
+        if (key == "badge_share" || key == "cape_style" || key == "cape") syncList()
     }
 
     /** A HUD tool's place from the HUD editor: sent live while dragging, saved when [save]. */

@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(52, "1.6.0", "Lobby Home and Aqualis pause menu", "Home is now a living lobby: your player stands in the middle and can wave, dance, sit, swing a sword, stretch, look around and cheer. Pausing the game shows the Aqualis menu with Client settings, Waypoints and our Discord.", "Dec 2026"),
         NewsItem(51, "1.5.1", "Quick waypoint button", "A new button by the Aqualis menu: tap to set a waypoint where you stand, hold to set it at the block you look at. Turn it off in the Waypoints settings.", "Dec 2026"),
         NewsItem(50, "1.5.0", "Waypoints", "Mark places where you stand, where you look or at coordinates. Each one has a name, a colour, a beam of light, a glowing frame and its distance, plus an arrow when it's off screen. A Death point is set when you die. Points are kept per world, server and dimension. Find them in the Client menu.", "Dec 2026"),
         NewsItem(49, "1.4.1", "See your modpack on Home", "When you play with a modpack, Home shows its name next to the mods count.", "Dec 2026"),

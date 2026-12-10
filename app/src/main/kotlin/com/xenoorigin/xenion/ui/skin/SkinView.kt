@@ -26,22 +26,36 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
-/** ผู้เล่น 3D: ลากนิ้วเพื่อหมุน แตะเพื่อโบกมือ; ระหว่างโหลดสกินหรือโหลดไม่ได้ แสดงตัวเงาแทน */
+/** A move asked for from outside (the Home pose buttons); a new [id] plays it again. */
+data class PoseRequest(val action: Action, val id: Int)
+
+/**
+ * ผู้เล่น 3D: ลากนิ้วเพื่อหมุน แตะเพื่อโบกมือ (หรือท่าสุ่มเมื่อ [tapRandom]); ระหว่างโหลดสกินหรือโหลดไม่ได้ แสดงตัวเงาแทน
+ * [request] = ท่าที่ผู้ใช้เลือก เล่นทันทีเมื่อเปลี่ยน
+ */
 @SuppressLint("ClickableViewAccessibility")
 @Composable
-fun SkinView(modifier: Modifier = Modifier, skinHash: String? = null, still: Boolean = false) {
+fun SkinView(
+    modifier: Modifier = Modifier,
+    skinHash: String? = null,
+    still: Boolean = false,
+    request: PoseRequest? = null,
+    tapRandom: Boolean = false,
+    fitMoves: Boolean = false,
+) {
     val context = LocalContext.current
     val renderer = remember { SkinRenderer() }
     var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(request) { request?.let { renderer.play(it.action) } }
 
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
-    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still }
+    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves }
     LaunchedEffect(skinHash) {
         val bmp = withContext(Dispatchers.IO) { skinHash?.let { SkinRepository.load(context, it) } ?: SkinRepository.steve(context) }
         if (bmp != null) { renderer.setSkin(bmp); loaded = true }
     }
 
-    Box(modifier.semantics { contentDescription = "Player model. Drag to turn, tap to wave." }) {
+    Box(modifier.semantics { contentDescription = if (tapRandom) "Player model. Drag to turn, tap for a move." else "Player model. Drag to turn, tap to wave." }) {
         if (!loaded) PlayerSilhouette(Modifier.fillMaxSize())
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         var view by remember { mutableStateOf<GLSurfaceView?>(null) }
@@ -85,7 +99,7 @@ fun SkinView(modifier: Modifier = Modifier, skinHash: String? = null, still: Boo
                                 // a finger that stopped before lifting doesn't flick
                                 val flick = if (ev.eventTime - lastT > 80L) 0f else speed
                                 renderer.letGo(if (moved < 12f) 0f else flick)
-                                if (moved < 12f) renderer.wave()
+                                if (moved < 12f) { if (tapRandom) renderer.playRandom() else renderer.wave() }
                             }
                             MotionEvent.ACTION_CANCEL -> renderer.letGo(0f)
                         }

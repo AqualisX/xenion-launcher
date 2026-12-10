@@ -15,7 +15,8 @@
     "LivingEntityRendererMixin",
     "CameraMixin",
     "EntityMixin",
-    "FramerateLimitTrackerMixin"
+    "FramerateLimitTrackerMixin",
+    "PauseScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0

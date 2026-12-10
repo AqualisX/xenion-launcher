@@ -2,31 +2,56 @@ package com.xenoorigin.xenion.ui.skin
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.sin
+import kotlin.random.Random
 
 /** มุมหมุน (องศา) รอบจุดหมุนของแต่ละส่วน ลำดับ: z แล้ว x แล้ว y */
 data class Rot(val x: Float = 0f, val y: Float = 0f, val z: Float = 0f)
 
-/** ท่าที่ Steve เล่นเองเป็นรอบๆ หรือเมื่อถูกแตะ */
-enum class Action(val seconds: Double) {
-    WAVE(2.6),   // ยกแขนขวาโบก
-    LOOK(3.2),   // หันหัวมองซ้ายทีขวาที
-    HOP(1.2),    // กระโดดเบาๆ สองที แกว่งแขนขึ้น
+/** การขยับทั้งตัว: ยกขึ้น/ลง (พิกเซลของโมเดล) และหมุนรอบแกนตั้ง (องศา) */
+data class Root(val lift: Float = 0f, val yaw: Float = 0f)
+
+/** ท่าที่ผู้เล่นใน Lobby เล่นเอง (สุ่ม) หรือเมื่อถูกแตะ/เลือก */
+enum class Action(val seconds: Double, val label: String) {
+    WAVE(2.6, "Wave"),       // ยกแขนขวาโบก
+    LOOK(3.2, "Look around"), // หันหัวมองซ้ายทีขวาที
+    HOP(1.2, "Hop"),         // กระโดดเบาๆ สองที แกว่งแขนขึ้น
+    DANCE(4.0, "Dance"),     // ชี้ขึ้นสลับแขน ก้าวขา โยกตัว
+    SIT(5.0, "Sit"),         // นั่งลงกับพื้น มองรอบๆ แล้วลุก
+    SWORD(1.5, "Sword swing"), // ง้างแขนแล้วฟันลง
+    STRETCH(3.0, "Stretch"), // ยืดแขนขึ้นฟ้า เขย่ง
+    CHEER(1.8, "Cheer"),     // กระโดดสองทีพร้อมชูสองแขน
 }
 
 object Pose {
     const val WAVE_SECONDS = 2.6
     private const val RAISE = 0.35
+    private const val SIT_EASE = 0.7
 
-    /** ลำดับท่าที่เล่นเองทุก AUTO_EVERY วินาที */
-    val AUTO_CYCLE = listOf(Action.LOOK, Action.HOP, Action.WAVE)
+    /** ท่าที่ให้เลือกในหน้า Home (ตามลำดับที่แสดง) */
+    val PICKABLE = listOf(Action.WAVE, Action.DANCE, Action.SIT, Action.SWORD, Action.STRETCH, Action.LOOK, Action.CHEER)
+    /** เล่นท่าสุ่มเองทุก AUTO_EVERY วินาที */
     const val AUTO_EVERY = 7.0
 
+    /** ท่าสุ่มถัดไป ไม่ซ้ำท่าเดิม */
+    fun next(random: Random, last: Action?): Action {
+        val pool = Action.entries.filter { it != last }
+        return pool[random.nextInt(pool.size)]
+    }
+
     private fun smooth(t: Double): Double { val c = t.coerceIn(0.0, 1.0); return c * c * (3 - 2 * c) }
+    private fun lerp(a: Double, b: Double, k: Double) = a + (b - a) * k
 
     /** ท่าทางตอนเวลา t (วินาที); waveStart = เวลาที่เริ่มโบกมือ (null = ไม่โบก) */
     fun at(t: Double, waveStart: Double?, reduced: Boolean = false): Map<PartName, Rot> =
         at(t, if (waveStart != null) Action.WAVE else null, waveStart, reduced)
+
+    /** ค่าค่อยๆ เข้า-ออกของท่า 0..1 */
+    private fun envelope(a: Action, tw: Double): Double {
+        val ease = if (a == Action.SIT) SIT_EASE else RAISE
+        return minOf(smooth(tw / ease), smooth((a.seconds - tw) / ease))
+    }
 
     fun at(t: Double, action: Action?, start: Double?, reduced: Boolean = false): Map<PartName, Rot> {
         // ลดการเคลื่อนไหว: ยืนนิ่ง (ไม่หายใจ ไม่แกว่ง) แต่ยังทำท่าได้เมื่อผู้ใช้แตะเอง
@@ -43,7 +68,7 @@ object Pose {
         var legR = Rot(); var legL = Rot()
         val tw = if (action != null && start != null) t - start else -1.0
         if (action != null && tw in 0.0..action.seconds) {
-            val e = minOf(smooth(tw / RAISE), smooth((action.seconds - tw) / RAISE))
+            val e = envelope(action, tw)
             when (action) {
                 Action.WAVE -> {
                     // ยกแขนขึ้น ค้างไว้โบก แล้ววางลง (ค่อยๆ เข้าออกแบบนุ่ม)
@@ -59,10 +84,57 @@ object Pose {
                     headX = headX * (1 - e) + 6 * e
                 }
                 Action.HOP -> {
-                    val h = hopHeight(tw)
+                    val h = hopHeight(tw, 0.6)
                     right = Rot(x = idleRight.x, z = (idleRight.z - 28 * h).toFloat())
                     left = Rot(x = idleLeft.x, z = (idleLeft.z + 28 * h).toFloat())
                     legR = Rot(x = (-10 * h).toFloat()); legL = Rot(x = (10 * h).toFloat())
+                }
+                Action.DANCE -> {
+                    // แขนชี้ขึ้นสลับข้างทุกครึ่งวินาที ขาก้าวตามจังหวะ หัวพยักตามบีต
+                    val s = sin(2 * PI * tw)
+                    right = Rot(x = (-10 * e).toFloat(), z = (lerp(idleRight.z.toDouble(), -(20 + 130 * max(0.0, s)), e)).toFloat())
+                    left = Rot(x = (-10 * e).toFloat(), z = (lerp(idleLeft.z.toDouble(), 20 + 130 * max(0.0, -s), e)).toFloat())
+                    legR = Rot(x = (14 * s * e).toFloat()); legL = Rot(x = (-14 * s * e).toFloat())
+                    headX = lerp(headX, 10 * abs(sin(2 * PI * 2 * tw)), e)
+                    headTilt = 8 * s * e
+                }
+                Action.SIT -> {
+                    // ขาเหยียดไปข้างหน้า มือวางบนเข่า หัวมองรอบๆ
+                    legR = Rot(x = (-88 * e).toFloat(), y = (8 * e).toFloat())
+                    legL = Rot(x = (-88 * e).toFloat(), y = (-8 * e).toFloat())
+                    right = Rot(x = (lerp(idleRight.x.toDouble(), -42.0, e)).toFloat(), z = (idleRight.z * (1 - e) - 6 * e).toFloat())
+                    left = Rot(x = (lerp(idleLeft.x.toDouble(), -42.0, e)).toFloat(), z = (idleLeft.z * (1 - e) + 6 * e).toFloat())
+                    headY = lerp(headY, 28 * sin(2 * PI * tw / 2.6), e)
+                    headX = lerp(headX, 4.0, e)
+                }
+                Action.SWORD -> {
+                    // ง้าง (0–0.4) → ฟันลงเร็ว (0.4–0.6) → ค้าง → กลับ
+                    val x = when {
+                        tw < 0.4 -> lerp(idleRight.x.toDouble(), -165.0, smooth(tw / 0.4))
+                        tw < 0.6 -> lerp(-165.0, -25.0, smooth((tw - 0.4) / 0.2))
+                        tw < 1.1 -> -25.0
+                        else -> lerp(-25.0, idleRight.x.toDouble(), smooth((tw - 1.1) / 0.4))
+                    }
+                    right = Rot(x = x.toFloat(), z = (idleRight.z * (1 - e) - 8 * e).toFloat())
+                    left = Rot(x = (14 * e).toFloat(), z = (idleLeft.z * (1 - e) + 12 * e).toFloat())
+                    val k = strike(tw)
+                    legR = Rot(x = (-16 * k).toFloat()); legL = Rot(x = (14 * k).toFloat())
+                    headX = lerp(headX, 8 * k, e)
+                }
+                Action.STRETCH -> {
+                    val w = 5 * sin(2 * PI * 0.8 * tw)
+                    right = Rot(x = (idleRight.x * (1 - e)).toFloat(), z = (lerp(idleRight.z.toDouble(), -168 + w, e)).toFloat())
+                    left = Rot(x = (idleLeft.x * (1 - e)).toFloat(), z = (lerp(idleLeft.z.toDouble(), 168 + w, e)).toFloat())
+                    headX = lerp(headX, -16.0, e)
+                    headTilt = w * e
+                }
+                Action.CHEER -> {
+                    val h = hopHeight(tw, 0.9)
+                    val w = 12 * sin(2 * PI * 3 * tw)
+                    right = Rot(x = (idleRight.x * (1 - e)).toFloat(), z = (lerp(idleRight.z.toDouble(), -150 + w, e)).toFloat())
+                    left = Rot(x = (idleLeft.x * (1 - e)).toFloat(), z = (lerp(idleLeft.z.toDouble(), 150 - w, e)).toFloat())
+                    legR = Rot(x = (-12 * h).toFloat()); legL = Rot(x = (12 * h).toFloat())
+                    headX = lerp(headX, -12.0, e)
                 }
             }
         }
@@ -76,13 +148,39 @@ object Pose {
         )
     }
 
-    /** ความสูงของการกระโดด 0..1 (สองโค้งใน 1.2 วิ) */
-    private fun hopHeight(tw: Double) = abs(sin(PI * tw / 0.6)).coerceIn(0.0, 1.0)
+    /** ความสูงของการกระโดด 0..1 (โค้งละ period วินาที) */
+    private fun hopHeight(tw: Double, period: Double) = abs(sin(PI * tw / period)).coerceIn(0.0, 1.0)
 
-    /** ยกทั้งตัวขึ้น (หน่วยพิกเซลของโมเดล) ตอนกระโดด */
-    fun lift(t: Double, action: Action?, start: Double?): Float {
-        if (action != Action.HOP || start == null) return 0f
+    /** แรงฟันดาบ 0..1: สูงสุดตอนฟันลง */
+    private fun strike(tw: Double) = when {
+        tw < 0.4 -> 0.0
+        tw < 0.6 -> smooth((tw - 0.4) / 0.2)
+        tw < 1.1 -> 1.0
+        else -> 1 - smooth((tw - 1.1) / 0.4)
+    }
+
+    /** ยกทั้งตัวขึ้น (หน่วยพิกเซลของโมเดล) ตอนกระโดด/นั่ง */
+    fun lift(t: Double, action: Action?, start: Double?): Float = root(t, action, start).lift
+
+    /** การขยับทั้งตัวตอนเวลา t */
+    fun root(t: Double, action: Action?, start: Double?): Root {
+        if (action == null || start == null) return Root()
         val tw = t - start
-        return if (tw in 0.0..action.seconds) (3.5 * hopHeight(tw)).toFloat() else 0f
+        if (tw !in 0.0..action.seconds) return Root()
+        val e = envelope(action, tw)
+        return when (action) {
+            Action.HOP -> Root(lift = (3.5 * hopHeight(tw, 0.6)).toFloat())
+            Action.CHEER -> Root(lift = (4.0 * hopHeight(tw, 0.9)).toFloat())
+            Action.DANCE -> Root(lift = (1.2 * abs(sin(2 * PI * 2 * tw)) * e).toFloat(), yaw = (16 * sin(PI * tw) * e).toFloat())
+            Action.SIT -> Root(lift = (-10 * e).toFloat())
+            Action.STRETCH -> Root(lift = (0.7 * e).toFloat())
+            Action.SWORD -> Root(yaw = (when {
+                tw < 0.4 -> -18 * smooth(tw / 0.4)
+                tw < 0.6 -> lerp(-18.0, 22.0, smooth((tw - 0.4) / 0.2))
+                tw < 1.1 -> 22.0
+                else -> 22 * (1 - smooth((tw - 1.1) / 0.4))
+            }).toFloat())
+            else -> Root()
+        }
     }
 }

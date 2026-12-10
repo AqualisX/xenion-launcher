@@ -16,6 +16,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var yaw = 25f
     @Volatile var pitch = 8f
     @Volatile var reducedMotion = false
+    /** Step the camera back in narrow views so big moves stay inside. */
+    @Volatile var fitMoves = false
     /** Finger on the model: no spin, no settling. */
     @Volatile var dragging = false
     /** Degrees per second left over from a flick. */
@@ -28,7 +30,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile private var pendingSkin: Bitmap? = null
     @Volatile private var action: Action? = null
     @Volatile private var actionStart: Double? = null
-    private var autoIndex = 0
+    private val random = kotlin.random.Random(SystemClock.uptimeMillis())
+    private var last: Action? = null
 
     private val model = SkinModel.classic()
     private val start = SystemClock.uptimeMillis()
@@ -41,7 +44,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
 
     fun setSkin(bitmap: Bitmap) { pendingSkin = bitmap }
     fun wave() = play(Action.WAVE)
-    fun play(a: Action) { action = a; actionStart = now() }
+    fun play(a: Action) { action = a; actionStart = now(); last = a }
+    /** A move other than the last one. */
+    fun playRandom() = play(Pose.next(random, last))
     private fun now() = (SystemClock.uptimeMillis() - start) / 1000.0
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -67,7 +72,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         // ท่าที่ผู้ใช้สั่งหรือท่าก่อนหน้ายังเล่นอยู่: นับเวลารอบถัดไปหลังท่านั้นจบ
         if (a != null && st != null && t - st <= a.seconds) lastAuto = maxOf(lastAuto, st + a.seconds)
         if (MotionPolicy.autoWaveAllowed(reducedMotion) && t - lastAuto > Pose.AUTO_EVERY) {
-            play(Pose.AUTO_CYCLE[autoIndex++ % Pose.AUTO_CYCLE.size]); lastAuto = t
+            playRandom(); lastAuto = t
         }
         val dt = (t - lastFrame).toFloat().coerceIn(0f, 0.1f); lastFrame = t
         if (!dragging) {
@@ -75,7 +80,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
             yaw = n.yaw; pitch = n.pitch; spin = n.spin
         }
         val pose = Pose.at(t, action, actionStart, reducedMotion)
-        val global = viewMatrix(aspect, yaw, pitch) * Mat4.translate(0f, Pose.lift(t, action, actionStart), 0f)
+        val root = Pose.root(t, action, actionStart)
+        val global = viewMatrix(aspect, yaw, pitch, if (fitMoves) fitDistance(aspect) else 80f) * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
 
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)

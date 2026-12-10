@@ -134,6 +134,23 @@ object GamePanel {
         content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mover.place() }
         (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.menuOpen && !state.hudEdit && !state.waypointsOpen }.start() }
 
+        // The Aqualis pause menu's launcher buttons (see ClientTools.parseUi)
+        var lastLink = 0L
+        FpsListener.onUi = { packet ->
+            ClientTools.parseUi(packet, state.token)?.let { action ->
+                activity.runOnUiThread {
+                    when (action) {
+                        "menu" -> { state.open = false; state.waypointsOpen = false; state.menuOpen = true }
+                        "waypoints" -> { state.open = false; state.menuOpen = false; state.waypointsOpen = true }
+                        "discord" -> {
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (now - lastLink > 2000) { lastLink = now; com.xenoorigin.xenion.ui.Links.open(activity, com.xenoorigin.xenion.ui.Links.DISCORD) }
+                        }
+                    }
+                }
+            }
+        }
+
         // The engine's menu button and the MENU button in the control layout now open our panel,
         // except inside the controls editor, which keeps the engine's own editor menu.
         val open = { if (inEditor(activity)) activity.onClickedMenu() else state.open = true }

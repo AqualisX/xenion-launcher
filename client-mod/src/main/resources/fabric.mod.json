@@ -3,7 +3,7 @@
   "id": "xenion-client",
   "version": "${version}",
   "name": "Aqualis Client",
-  "description": "The in-game part of Aqualis: a movable HUD, zoom, freelook, waypoints, crosshair, visuals and performance tools.",
+  "description": "The in-game part of Aqualis: a movable HUD, zoom, freelook, waypoints, a pause menu, crosshair, visuals and performance tools.",
   "authors": ["Aqualis"],
   "environment": "client",
   "entrypoints": { "client": ["com.xenoorigin.xenion.client.XenionClient"] },

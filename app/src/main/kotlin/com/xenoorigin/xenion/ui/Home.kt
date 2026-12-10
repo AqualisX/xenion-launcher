@@ -137,25 +137,12 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
     val build = remember { runCatching { com.xenoorigin.xenion.update.Updater.currentVersionCode(ctx) }.getOrDefault(0) }
 
     Box(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxSize().padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Entrance(0, still, Modifier.weight(1.55f).fillMaxHeight(), onDone = { bannerIn = true }) {
-                BannerCard(
-                    vm, stats, still,
-                    skinOn = showSkin && bannerIn && !picking && !choosingArt && !vm.launching,
-                    onPick = { vm.tab = Tab.PROFILES }, onArt = { choosingArt = true },
-                )
-            }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                // จอเตี้ย (มือถือแนวนอน) แสดง 2 แถว ข่าวจะได้มีที่; แท็บเล็ตแสดง 3
-                val rowsShown = if (maxHeight < 400.dp) 2 else 3
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Entrance(1, still, Modifier.fillMaxWidth()) { MainVersionCard(vm, compact = true, Modifier.fillMaxWidth()) }
-                    Entrance(2, still, Modifier.fillMaxWidth().weight(1f)) { NewsCard(news, build) }
-                }
-            }
+        Entrance(0, still, Modifier.fillMaxSize().padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), onDone = { bannerIn = true }, slide = false) {
+            LobbyScene(
+                vm, stats, still, news, build,
+                skinOn = showSkin && bannerIn && !picking && !choosingArt && !vm.launching,
+                onPick = { vm.tab = Tab.PROFILES }, onArt = { choosingArt = true },
+            )
         }
 
         AnimatedVisibility(choosingArt, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
@@ -166,7 +153,7 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
 
 /** การ์ดโผล่ขึ้นมาทีละใบ: เลื่อนขึ้น + ขยายจาก 97% + จางเข้า แบบสปริง (หน่วงตามลำดับ) */
 @Composable
-private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () -> Unit = {}, content: @Composable () -> Unit) {
+private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () -> Unit = {}, slide: Boolean = true, content: @Composable () -> Unit) {
     val p = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (!still) {
@@ -180,11 +167,13 @@ private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () 
             val v = p.value
             alpha = v.coerceIn(0f, 1f)
             // the picture slides in from the left, the cards on the right from the right, all rising a little
-            translationX = (1f - v) * (if (index == 0) -48 else 56).dp.toPx()
-            translationY = (1f - v) * 28.dp.toPx()
-            val s = 0.94f + 0.06f * v
+            if (slide) {
+                translationX = (1f - v) * (if (index == 0) -48 else 56).dp.toPx()
+                translationY = (1f - v) * 28.dp.toPx()
+                rotationZ = (1f - v) * (if (index == 0) -1.2f else 1.2f)
+            }
+            val s = (if (slide) 0.94f else 0.97f) + (if (slide) 0.06f else 0.03f) * v
             scaleX = s; scaleY = s
-            rotationZ = (1f - v) * (if (index == 0) -1.2f else 1.2f)
         },
     ) { content() }
 }
@@ -220,12 +209,22 @@ private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed 
 
 // ------------------------------------------------------------------------------------------------ แบนเนอร์
 
+/**
+ * The lobby: the whole Home is one living scene. The picture drifts slowly, light motes rise,
+ * beams of light sway and water moves along the bottom. Your player stands big in the middle on a
+ * glowing ring; tap them for a random move or pick one under their feet. Around them: account and
+ * art at the top left, Play at the bottom left, the version and news on the right.
+ */
 @Composable
-private fun BannerCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean, skinOn: Boolean, onPick: () -> Unit, onArt: () -> Unit) {
+private fun LobbyScene(
+    vm: LauncherViewModel, stats: PlayStats, still: Boolean, news: List<NewsItem>, build: Int,
+    skinOn: Boolean, onPick: () -> Unit, onArt: () -> Unit,
+) {
     val ctx = LocalContext.current
     val art by produceState<Pair<ImageBitmap, Boolean>?>(null, vm.bannerRev) {
         value = withContext(Dispatchers.IO) { BannerArt.load(ctx)?.let { (b, own) -> b.asImageBitmap() to own } }
     }
+    var pose by remember { mutableStateOf<com.xenoorigin.xenion.ui.skin.PoseRequest?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize().card()) {
         // ภาพพื้นหลัง: ขยับช้าๆ ไปมา (Ken Burns) 28 วิ/รอบ; เปลี่ยนภาพ = ค่อยๆ จางสลับ
         val drift = if (!still) rememberInfiniteTransition(label = "drift").animateFloat(
@@ -244,25 +243,134 @@ private fun BannerCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean, 
                 },
             ) else Box(Modifier.fillMaxSize().background(Surf.Card))
         }
-        // เงาให้ตัวหนังสืออ่านง่าย: มืดลงด้านล่างและด้านซ้าย
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))))
-        // moving water along the bottom of the picture
-        WaterLayer(still, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.3f))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.62f to Color.Transparent)))
+        // darker at the bottom and at both sides so the text and cards read well; the middle stays bright
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+            0f to Color.Black.copy(alpha = 0.55f), 0.36f to Color.Transparent, 0.66f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f),
+        )))
+        LobbyLights(still, Modifier.fillMaxSize())
+        WaterLayer(still, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.24f))
 
-        // Steve ยืนด้านขวาบนแนวหญ้าของภาพเริ่มต้น (เท้าอยู่ราว 8.5% เหนือขอบล่างของภาพ OpenGL)
-        val skinH = (maxHeight * 0.76f).coerceAtLeast(120.dp)
-        if (skinOn) SkinView(
-            skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
-            still = vm.settings.bool(Setting.ReduceMotion),
-            modifier = Modifier.align(Alignment.BottomEnd)
-                .offset(y = skinH * 0.085f - 24.dp).width(maxWidth * 0.4f).height(skinH),
-        )
+        val sideL = (maxWidth * 0.34f).coerceIn(230.dp, 340.dp)
+        val sideR = (maxWidth * 0.30f).coerceIn(230.dp, 320.dp)
+        val middle = (maxWidth - sideL - sideR).coerceAtLeast(160.dp)
+        val poseBar = 52.dp
+        val playerH = (maxHeight - poseBar - 8.dp).coerceAtLeast(140.dp)
 
-        AccountPill(vm, Modifier.align(Alignment.TopStart).padding(12.dp))
-        IconChip(Glyph.IMAGE, "Change background art", Modifier.align(Alignment.TopEnd).padding(12.dp), onArt)
+        // the player, centred between the left and right columns, on a glowing ring
+        Box(Modifier.align(Alignment.BottomStart).offset(x = sideL).width(middle).fillMaxHeight()) {
+            Pedestal(still, Modifier.align(Alignment.BottomCenter).padding(bottom = poseBar - 6.dp).width(middle * 0.8f).height(44.dp))
+            if (skinOn) SkinView(
+                skinHash = com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
+                still = vm.settings.bool(Setting.ReduceMotion),
+                request = pose, tapRandom = true, fitMoves = true,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = poseBar + 2.dp).fillMaxWidth().height(playerH),
+            )
+            PoseBar(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(poseBar)) { a ->
+                pose = com.xenoorigin.xenion.ui.skin.PoseRequest(a, (pose?.id ?: 0) + 1)
+            }
+        }
 
-        HeroBlock(vm, stats, still, onPick, Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 16.dp).width(maxWidth * 0.58f))
+        Row(Modifier.align(Alignment.TopStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            AccountPill(vm, Modifier)
+            IconChip(Glyph.IMAGE, "Change background art", Modifier, onArt)
+        }
+        HeroBlock(vm, stats, still, onPick, Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 16.dp).width(sideL - 24.dp))
+
+        // right column: the version card and what's new
+        Column(
+            Modifier.align(Alignment.TopEnd).width(sideR).fillMaxHeight().padding(top = 12.dp, end = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.fillMaxWidth().rise(1, still)) { MainVersionCard(vm, compact = true, Modifier.fillMaxWidth()) }
+            Box(Modifier.fillMaxWidth().weight(1f).rise(2, still)) { NewsCard(news, build, glassy = true) }
+        }
+    }
+}
+
+/** Moves to pick under the player: Random first, then each move by name. */
+@Composable
+private fun PoseBar(modifier: Modifier, play: (com.xenoorigin.xenion.ui.skin.Action) -> Unit) {
+    val random = remember { kotlin.random.Random(System.nanoTime()) }
+    var last by remember { mutableStateOf<com.xenoorigin.xenion.ui.skin.Action?>(null) }
+    LazyRow(
+        modifier, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+    ) {
+        item("random") {
+            PoseChip("Random", accent = true) {
+                val a = com.xenoorigin.xenion.ui.skin.Pose.next(random, last); last = a; play(a)
+            }
+        }
+        items(com.xenoorigin.xenion.ui.skin.Pose.PICKABLE, key = { it.name }) { a ->
+            PoseChip(a.label) { last = a; play(a) }
+        }
+    }
+}
+
+@Composable
+private fun PoseChip(label: String, accent: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        Modifier.height(40.dp).clip(shape)
+            .background(if (accent) ButtonVariant.EMERALD.top.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.5f))
+            .border(1.dp, Color.White.copy(alpha = if (accent) 0.3f else 0.14f), shape)
+            .pressable(onClick = onClick).semantics { contentDescription = "Play move: $label" }
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { BasicText(label, style = Type.Body.copy(fontSize = 12.sp, color = Color.White), maxLines = 1) }
+}
+
+/** A glowing ring on the ground under the player that breathes slowly. */
+@Composable
+private fun Pedestal(still: Boolean, modifier: Modifier) {
+    val k = if (still) null else rememberInfiniteTransition(label = "ped").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p",
+    )
+    val glow = Color(0xFF36C6FF)
+    Canvas(modifier) {
+        val v = k?.value ?: 0.5f
+        drawOval(Brush.radialGradient(listOf(glow.copy(alpha = 0.32f + 0.12f * v), Color.Transparent), center = center, radius = size.width / 2f),
+            topLeft = Offset.Zero, size = size)
+        val inset = size.width * (0.18f - 0.03f * v)
+        drawOval(glow.copy(alpha = 0.55f + 0.25f * v), topLeft = Offset(inset, size.height * 0.3f),
+            size = Size(size.width - 2 * inset, size.height * 0.4f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+    }
+}
+
+/** Light motes rising through the scene and soft beams of light swaying from the top. Still with "Reduce motion". */
+@Composable
+private fun LobbyLights(still: Boolean, modifier: Modifier) {
+    val time by produceState(0f, still) {
+        if (still) return@produceState
+        val start = androidx.compose.runtime.withFrameNanos { it }
+        while (true) androidx.compose.runtime.withFrameNanos { value = (it - start) / 1_000_000_000f }
+    }
+    val motes = remember { List(28) { i -> floatArrayOf(((i * 37) % 100) / 100f, 0.03f + ((i * 13) % 7) / 100f, 1f + ((i * 29) % 3), ((i * 61) % 100) / 100f) } }
+    val light = Color(0xFFBFEFFF)
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        // beams
+        for (b in 0..2) {
+            val sway = kotlin.math.sin(time * 0.25f + b * 2.1f) * w * 0.03f
+            val x = w * (0.28f + 0.22f * b) + sway
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(x - w * 0.03f, 0f); lineTo(x + w * 0.03f, 0f)
+                lineTo(x + w * 0.13f + sway, h); lineTo(x - w * 0.02f + sway, h); close()
+            }
+            val a = 0.05f + 0.025f * kotlin.math.sin(time * 0.5f + b)
+            drawPath(path, Brush.verticalGradient(listOf(light.copy(alpha = a), Color.Transparent), startY = 0f, endY = h * 0.9f))
+        }
+        // motes
+        for (m in motes) {
+            val (x0, speed, r, phase) = m
+            val p = ((time * speed + phase) % 1f)
+            val y = h * (1f - p)
+            val x = w * x0 + kotlin.math.sin(time * 0.8f + phase * 6.28f) * 10.dp.toPx()
+            val fade = kotlin.math.sin(p * kotlin.math.PI.toFloat())
+            drawCircle(light.copy(alpha = 0.45f * fade), radius = r.dp.toPx(), center = Offset(x, y))
+        }
     }
 }
 
@@ -388,8 +496,14 @@ internal fun lastPlayedRows(stats: PlayStats, installed: List<String>, limit: In
 // ------------------------------------------------------------------------------------------------ ข่าว
 
 @Composable
-private fun NewsCard(news: List<NewsItem>, build: Int) {
-    Column(Modifier.fillMaxSize().card().padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
+private fun NewsCard(news: List<NewsItem>, build: Int, glassy: Boolean = false) {
+    val shape = CardShape
+    Column(
+        Modifier.fillMaxSize().then(
+            if (glassy) Modifier.clip(shape).background(Surf.Panel.copy(alpha = 0.78f)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            else Modifier.card(),
+        ).padding(start = 12.dp, end = 12.dp, top = 12.dp),
+    ) {
         BasicText("WHAT'S NEW", style = Label, modifier = Modifier.padding(bottom = 6.dp))
         LazyColumn(Modifier.fillMaxSize()) {
             itemsIndexed(news, key = { _, n -> n.build }) { i, n ->

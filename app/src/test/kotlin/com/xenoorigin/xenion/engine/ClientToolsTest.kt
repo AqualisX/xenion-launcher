@@ -14,7 +14,11 @@ class ClientToolsTest {
 
     @Test fun everythingStartsOffWithDefaultSettings() {
         val v = ClientTools.read(tmp.root)
-        assertTrue(ClientTools.TOOLS.none { ClientTools.isOn(v, it.key) })
+        assertTrue(ClientTools.TOOLS.filter { !it.defaultOn }.none { ClientTools.isOn(v, it.key) })
+        // the Aqualis pause menu starts on, and stays off once turned off
+        assertTrue(ClientTools.isOn(v, "pause_menu"))
+        assertTrue(ClientTools.save(tmp.root, "pause_menu", false))
+        assertFalse(ClientTools.isOn(ClientTools.read(tmp.root), "pause_menu"))
         assertEquals("plus", v["crosshair_style"])
         assertEquals("4", v["zoom_level"])
         assertEquals("box", v["hud_style"])
@@ -84,5 +88,17 @@ class ClientToolsTest {
         assertEquals(2f, boxes[1].scale)
         assertNull(ClientTools.parseBoxes("60 45"))
         assertEquals(emptyList<ClientTools.Box>(), ClientTools.parseBoxes("hud"))
+    }
+
+    @Test fun pauseMenuRequestsNeedTheTokenAndAKnownAction() {
+        val t = "0123456789abcdef0123456789abcdef"
+        assertEquals("menu", ClientTools.parseUi("ui $t menu", t))
+        assertEquals("discord", ClientTools.parseUi("ui $t discord\n", t))
+        assertEquals("waypoints", ClientTools.parseUi("ui $t waypoints", t))
+        assertNull(ClientTools.parseUi("ui wrongtoken0000000000000000000000 menu", t))
+        assertNull(ClientTools.parseUi("ui $t https://example.com", t))
+        assertNull(ClientTools.parseUi("ui $t menu extra", t))
+        assertNull(ClientTools.parseUi("ui  menu", ""))
+        assertNull(ClientTools.parseUi("57 40", t))
     }
 }

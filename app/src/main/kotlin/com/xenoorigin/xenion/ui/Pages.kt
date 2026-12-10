@@ -68,7 +68,7 @@ fun SettingsPage(vm: LauncherViewModel) {
         Chips(TAB_NAMES.values.toList(), TAB_NAMES.getValue(tab), { n -> tab = TAB_NAMES.entries.first { it.value == n }.key },
             Modifier.horizontalScroll(rememberScrollState()))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider()
+            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider(); DiscordRow(); Divider()
                 GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once."); Divider()
                 GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news."); Divider() }
             Setting.all.filter { it.tab == tab }.forEach { s ->
@@ -129,6 +129,21 @@ private fun TermsRow(vm: LauncherViewModel) {
         }
         com.xenoorigin.xenion.ui.pixel.XenionButton("Open", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
             vm.settings.set(Setting.AcceptedTerms, 0)
+        }
+    }
+}
+
+/** ลิงก์ Discord ทางการของ Aqualis */
+@Composable
+private fun DiscordRow() {
+    val ctx = LocalContext.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
+            BasicText("Aqualis Discord", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText("The official server: news, help and other players.", style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        com.xenoorigin.xenion.ui.pixel.XenionButton("Join", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
+            Links.open(ctx, Links.DISCORD)
         }
     }
 }

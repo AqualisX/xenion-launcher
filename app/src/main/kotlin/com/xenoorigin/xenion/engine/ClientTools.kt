@@ -33,6 +33,8 @@ object ClientTools {
         val settings: List<Setting> = emptyList(),
         /** Shown under the card: things the player should know before using it. */
         val note: String? = null,
+        /** On until the player turns it off. */
+        val defaultOn: Boolean = false,
     ) {
         val onHud get() = group == Group.HUD
     }
@@ -96,6 +98,8 @@ object ClientTools {
             Setting("wp_death", "Mark where you die", ON_OFF, "on"),
             Setting("wp_quick", "Quick button on screen", ON_OFF, "on"),
         )),
+        Tool("pause_menu", "Aqualis pause menu", "Pause shows the Aqualis panel: Client settings, Waypoints, Discord and the game's own buttons.", Group.UTILITY,
+            note = "Off: the game's own pause menu.", defaultOn = true),
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),
         Tool("chat_time", "Chat time", "Puts the time in front of each chat message.", Group.UTILITY),
         Tool("hide_scoreboard", "Hide scoreboard", "Hides the scoreboard on the right side.", Group.UTILITY),
@@ -124,7 +128,7 @@ object ClientTools {
     fun read(gameDir: File): Map<String, String> {
         val p = load(file(gameDir))
         val out = LinkedHashMap<String, String>()
-        TOOLS.forEach { out[it.key] = if (p.getProperty(it.key, "0").trim() == "1") "1" else "0" }
+        TOOLS.forEach { out[it.key] = if (p.getProperty(it.key, if (it.defaultOn) "1" else "0").trim() == "1") "1" else "0" }
         SETTINGS.values.forEach { s ->
             val v = p.getProperty(s.key, "").trim()
             out[s.key] = if (s.choices.any { it.value == v }) v else s.default
@@ -193,6 +197,20 @@ object ClientTools {
             if (n.any { it.isNaN() || it < 0f || it > 3f }) return@mapNotNull null
             Box(f[0], n[0], n[1], n[2], n[3], n[4])
         }
+    }
+
+    /** What the mod's pause menu may ask the launcher to open. */
+    val UI_ACTIONS = setOf("menu", "waypoints", "discord")
+
+    /**
+     * Reads the mod's "ui <token> <action>". Returns the action, or null when the token is wrong
+     * (another app on the phone can't make us open anything) or the action is unknown.
+     */
+    fun parseUi(packet: String, token: String): String? {
+        val w = packet.trim().split(' ')
+        if (w.size != 3 || w[0] != "ui" || token.length < 16) return null
+        if (!java.security.MessageDigest.isEqual(w[1].toByteArray(), token.toByteArray())) return null
+        return w[2].takeIf { it in UI_ACTIONS }
     }
 
     /** Fire and forget; call off the main thread. */

@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(67, "2.3.4", "Bolder sky colours", "Sky colours now paint the whole sky, right down to the pale haze above the horizon. Vivid is a rich blue, Deep a darker blue, Aqua a bright turquoise. Tested in real Minecraft.", "Dec 2026"),
         NewsItem(66, "2.3.3", "Skybox really shows now", "Found the real cause: the skybox was drawn every frame but facing away from you, so the game hid it. Fixed and tested in real Minecraft: northern lights, nebula and sunset now cover the sky.", "Dec 2026"),
         NewsItem(65, "2.3.2", "Sky check", "Turning on Sky colours or Skybox now shows a short check two seconds later, so we can see where the sky gets stuck on your phone. Vivid sky colours are stronger.", "Dec 2026"),
         NewsItem(64, "2.3.1", "Sky fixes", "Sky colours now change the whole sky, not just the very top: the haze near the horizon gets the same look. Skybox shows all the time unless you pick At night. Switching either one shows a short message in the game.", "Dec 2026"),

@@ -41,6 +41,7 @@ public final class Sky {
         seenSky++;
         if (!AqualisConfig.on("sky_colors")) return;
         s.skyColor = palette(s.skyColor, AqualisConfig.str("sky_palette", "vivid"));
+        lastSky = s.skyColor;
         s.sunriseAndSunsetColor = sunset(s.sunriseAndSunsetColor, AqualisConfig.str("sky_sunset", "strong"));
         if ("bright".equals(AqualisConfig.str("sky_stars", "bright"))) {
             s.starBrightness = Math.min(1f, s.starBrightness * 2.2f);
@@ -55,7 +56,17 @@ public final class Sky {
         if (level.dimensionType().skybox() != net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD) return;
         int argb = 0xFF000000 | to255(c.x) << 16 | to255(c.y) << 8 | to255(c.z);
         int out = palette(argb, AqualisConfig.str("sky_palette", "vivid"));
+        if (lastSky != 0) out = mix(out, lastSky, 0.55f); // haze leans to the sky colour
         c.set((out >> 16 & 255) / 255f, (out >> 8 & 255) / 255f, (out & 255) / 255f, c.w);
+    }
+
+    private static volatile int lastSky;
+
+    static int mix(int a, int b, float t) {
+        int r = Math.round((a >> 16 & 255) * (1 - t) + (b >> 16 & 255) * t);
+        int g = Math.round((a >> 8 & 255) * (1 - t) + (b >> 8 & 255) * t);
+        int l = Math.round((a & 255) * (1 - t) + (b & 255) * t);
+        return 0xFF000000 | r << 16 | g << 8 | l;
     }
 
     private static int to255(float v) { return Math.max(0, Math.min(255, Math.round(v * 255f))); }
@@ -97,13 +108,13 @@ public final class Sky {
         float[] hsv = hsv(argb);
         switch (look) {
             case "pastel":
-                hsv[1] *= 0.6f; hsv[2] = Math.min(1f, hsv[2] * 1.08f + 0.04f); break;
+                hsv[0] = mixHue(hsv[0], 0.75f, 0.3f); hsv[1] *= 0.45f; hsv[2] = Math.min(1f, hsv[2] * 1.12f + 0.06f); break;
             case "deep":
-                hsv[0] = mixHue(hsv[0], 0.66f, 0.35f); hsv[1] = Math.min(1f, hsv[1] * 1.3f); hsv[2] *= 0.85f; break;
+                hsv[0] = mixHue(hsv[0], 0.66f, 0.35f); hsv[1] = Math.min(1f, hsv[1] * 1.9f + 0.1f); hsv[2] *= 0.7f; break;
             case "aqua":
-                hsv[0] = mixHue(hsv[0], 0.52f, 0.45f); hsv[1] = Math.min(1f, hsv[1] * 1.2f); break;
+                hsv[0] = mixHue(hsv[0], 0.50f, 0.7f); hsv[1] = Math.min(1f, hsv[1] * 1.8f + 0.08f); break;
             default: // vivid
-                hsv[1] = Math.min(1f, hsv[1] * 1.7f); hsv[2] *= 0.9f; break;
+                hsv[0] = mixHue(hsv[0], 0.60f, 0.4f); hsv[1] = Math.min(1f, hsv[1] * 2.4f + 0.12f); hsv[2] *= 0.82f; break;
         }
         return (argb & 0xFF000000) | rgb(hsv);
     }
@@ -141,6 +152,9 @@ public final class Sky {
     /** Draws the skybox over the sky dome (overworld only). Render thread. */
     public static void drawSkybox() {
         seenDisc++;
+        if (AqualisConfig.on("sky_colors")) {
+            try { drawTint(); } catch (Throwable e) { com.mojang.logging.LogUtils.getLogger().warn("[Aqualis sky] tint failed", e); }
+        }
         if (!AqualisConfig.on("skybox")) { fade = 0; return; }
         try {
             drawSkyboxNow();
@@ -185,6 +199,41 @@ public final class Sky {
         }
         drawnBox++;
         boxProblem = "";
+    }
+
+    private static DynamicTexture white;
+
+    /** A soft layer of the chosen sky colour over the pale haze above the horizon. */
+    private static void drawTint() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || lastSky == 0) return;
+        if (mc.level.dimensionType().skybox() != net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD) return;
+        if (dome == null) buildDome();
+        if (white == null) {
+            NativeImage img = new NativeImage(1, 1, false);
+            img.setPixel(0, 0, 0xFFFFFFFF);
+            white = new DynamicTexture(() -> "aqualis sky tint", img);
+        }
+        int c = mix(lastSky, 0xFFFFFFFF, 0.12f);
+        float rain = mc.level.getRainLevel(1f);
+        GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(
+                new Matrix4f(RenderSystem.getModelViewMatrix()),
+                new Vector4f((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, 0.7f * (1f - rain * 0.8f)),
+                new Vector3f(), new Matrix4f());
+        RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        GpuBuffer indices = quads.getBuffer(domeQuads * 6);
+        var target = mc.getMainRenderTarget();
+        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                () -> "Aqualis sky tint", target.getColorTextureView(), OptionalInt.empty(),
+                target.getDepthTextureView(), OptionalDouble.empty())) {
+            pass.setPipeline(RenderPipelines.END_SKY);
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("DynamicTransforms", transform);
+            pass.bindTexture("Sampler0", white.getTextureView(), white.getSampler());
+            pass.setVertexBuffer(0, dome);
+            pass.setIndexBuffer(indices, quads.type());
+            pass.drawIndexed(0, 0, domeQuads * 6, 1);
+        }
     }
 
     /** How much of the skybox shows now: 0..1. "night" fades it out by day and in rain. */

@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,7 +68,8 @@ import com.xenoorigin.xenion.ui.ascii.AsciiBackground
 import com.xenoorigin.xenion.ui.skin.MotionPolicy
 import com.xenoorigin.xenion.ui.skin.SkinView
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
+import androidx.compose.foundation.border
+import com.xenoorigin.xenion.ui.pixel.Surf
 import kotlinx.coroutines.delay
 
 private val Ease = tween<Float>(320, easing = FastOutSlowInEasing)
@@ -82,8 +84,7 @@ fun XenionApp(vm: LauncherViewModel) {
     }
     vm.settingsRev.let { }
     val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
-    Xc.blurDp = vm.settings.int(Setting.BlurStrength)
-    Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.OCEAN
+    Xc.theme = XTheme.of(vm.settings.choice(Setting.AppTheme))
     Xc.accent = Accent.of(vm.settings.choice(Setting.AccentColor)).takeIf { it != Accent.AQUALIS }
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
     com.xenoorigin.xenion.ui.pixel.PixelFx.sfx = vm.settings.bool(Setting.ButtonSounds)
@@ -100,9 +101,8 @@ fun XenionApp(vm: LauncherViewModel) {
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
     ) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        // ชั้นหลัง: แสงสีนุ่มๆ ที่ลอยช้าๆ ให้กระจกด้านหน้ามีอะไรให้เบลอ (+ โลก ASCII ถ้าเปิดไว้)
-        Box(Modifier.fillMaxSize().haze(haze)) {
-            GlowField(Xc.theme.glow, still = reduced, modifier = Modifier.fillMaxSize())
+        // flat background in the theme colour (+ the ASCII world if it is on)
+        Box(Modifier.fillMaxSize()) {
             if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
         }
         AnimatedContent(
@@ -175,7 +175,7 @@ private fun TabStrip(vm: LauncherViewModel) {
     Box(Modifier.height(34.dp)) {
         if (sel != null) Box(
             Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }.width(with(density) { w.toDp() }).fillMaxHeight()
-                .clip(RoundedCornerShape(10.dp)).background(Xc.Accent.copy(alpha = 0.18f)),
+                .clip(RoundedCornerShape(10.dp)).background(Surf.Card).border(1.dp, Xc.Accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp)),
         )
         Row(Modifier.fillMaxHeight()) {
             TABS.forEach { t ->
@@ -225,7 +225,7 @@ private fun AccountButton(vm: LauncherViewModel, showName: Boolean) {
 private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
         Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 22.sp))
+            BasicText(name.uppercase(), Modifier.semantics { heading() }, style = Type.Display.copy(fontSize = 22.sp))
             content()
         }
     }

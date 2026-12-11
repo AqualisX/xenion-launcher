@@ -258,6 +258,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // 2.5.0: everyone moves to the new flat Graphite look once; they can pick another set after
+        if (settings.int(Setting.ThemeLook) < 1) { settings.set(Setting.AppTheme, XTheme.DEFAULT.label); settings.set(Setting.ThemeLook, 1) }
         runCatching { tuneForPhone() } // fills memory and resolution on the very first run only
         viewModelScope.launch {
             withContext(Dispatchers.IO) { splitSharedMods() }

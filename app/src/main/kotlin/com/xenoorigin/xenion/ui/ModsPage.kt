@@ -96,13 +96,13 @@ fun ModsPage(vm: LauncherViewModel) {
 @Composable
 fun SegTabs(options: List<String>, selected: String, onSelect: (String) -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.06f)).border(1.dp, Surf.Border, RoundedCornerShape(50)).padding(3.dp),
+        Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.06f)).border(1.dp, Surf.Border, RoundedCornerShape(10.dp)).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEach { o ->
             val on = o == selected
             Box(
-                Modifier.height(38.dp).clip(RoundedCornerShape(50))
+                Modifier.height(38.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (on) ButtonVariant.EMERALD.base else Color.Transparent)
                     .pressable(role = Role.Tab) { onSelect(o) }
                     .semantics { stateDescription = if (on) "Selected" else "Not selected" }
@@ -423,7 +423,7 @@ private fun ModSheet(vm: LauncherViewModel, h: ModHit) {
 
 @Composable
 private fun Stat(text: String) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
         BasicText(text, style = Type.Small.copy(fontSize = 11.sp, color = Xc.Text.copy(alpha = 0.85f)))
     }
 }
@@ -432,12 +432,12 @@ private fun Stat(text: String) {
 @Composable
 private fun TypeTag(type: String) {
     if (type == "release" || type.isEmpty()) {
-        Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0x334ADE80)).padding(horizontal = 7.dp, vertical = 1.dp)) {
+        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x334ADE80)).padding(horizontal = 7.dp, vertical = 1.dp)) {
             BasicText("Release", style = Type.Small.copy(fontSize = 10.sp, color = Color(0xFF86EFAC)))
         }
         return
     }
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0x33F59E0B)).padding(horizontal = 7.dp, vertical = 1.dp)) {
+    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x33F59E0B)).padding(horizontal = 7.dp, vertical = 1.dp)) {
         BasicText(type.replaceFirstChar { it.uppercase() }, style = Type.Small.copy(fontSize = 10.sp, color = Color(0xFFFCD34D)))
     }
 }

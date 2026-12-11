@@ -53,6 +53,7 @@ public final class AqualisConfig {
         switch (key) {
             case "zoom": if (!on("zoom")) Zoom.held = false; break;
             case "freelook": if (!on("freelook")) Freelook.release(); break;
+            case "sky_colors": case "skybox": Sky.announce(key); break;
             default: break;
         }
         Tweaks.apply(key);

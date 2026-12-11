@@ -104,7 +104,7 @@ object ClientTools {
         )),
         Tool("skybox", "Skybox", "A painted sky over the world: northern lights, a starry nebula or a sunset sky. Only on your screen.", Group.SKY, listOf(
             Setting("skybox_style", "Sky", c("aurora", "Northern lights", "nebula", "Nebula", "dusk", "Sunset"), "aurora"),
-            Setting("skybox_when", "Show", c("night", "At night", "always", "All the time"), "night"),
+            Setting("skybox_show", "Show", c("always", "All the time", "night", "At night"), "always"),
             Setting("skybox_motion", "Turns slowly", ON_OFF, "on"),
         ), note = "Overworld only. Made on your phone the first time you pick one, so it can take a second to appear."),
         Tool("time_changer", "Time changer", "Pick the time of day you see. Only on your screen.", Group.SKY, listOf(

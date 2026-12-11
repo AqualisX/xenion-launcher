@@ -42,6 +42,33 @@ public final class Sky {
         }
     }
 
+    /** The fog colour (RGBA 0..1, changed in place) gets the same look, outdoors in the overworld only. */
+    public static void fog(Vector4f c, net.minecraft.client.Camera camera, net.minecraft.client.multiplayer.ClientLevel level) {
+        if (!AqualisConfig.on("sky_colors") || c == null || level == null) return;
+        if (camera.getFluidInCamera() != net.minecraft.world.level.material.FogType.ATMOSPHERIC) return;
+        if (level.dimensionType().skybox() != net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD) return;
+        int argb = 0xFF000000 | to255(c.x) << 16 | to255(c.y) << 8 | to255(c.z);
+        int out = palette(argb, AqualisConfig.str("sky_palette", "vivid"));
+        c.set((out >> 16 & 255) / 255f, (out >> 8 & 255) / 255f, (out & 255) / 255f, c.w);
+    }
+
+    private static int to255(float v) { return Math.max(0, Math.min(255, Math.round(v * 255f))); }
+
+    /** A short message on screen when a sky setting is switched, so you know the game got it. */
+    public static void announce(String key) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui == null || mc.level == null) return;
+        String msg = null;
+        if (key.equals("sky_colors")) msg = AqualisConfig.on(key) ? "Sky colours on" : "Sky colours off";
+        else if (key.equals("skybox")) {
+            if (!AqualisConfig.on(key)) msg = "Skybox off";
+            else if (mc.level.dimensionType().skybox() != net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD) msg = "Skybox on: shows in the Overworld";
+            else if ("night".equals(AqualisConfig.str("skybox_show", "always")) && night(mc.level.getDayTime()) < 0.5f) msg = "Skybox on: shows when night falls";
+            else msg = "Skybox on";
+        }
+        if (msg != null) mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal(msg), false);
+    }
+
     /** Changes one sky colour (ARGB) to the chosen look. Public for tests. */
     public static int palette(int argb, String look) {
         float[] hsv = hsv(argb);
@@ -128,7 +155,7 @@ public final class Sky {
     /** How much of the skybox shows now: 0..1. "night" fades it out by day and in rain. */
     static float strength(Minecraft mc) {
         float rain = mc.level.getRainLevel(1f);
-        if ("always".equals(AqualisConfig.str("skybox_when", "night"))) return 1f - rain * 0.7f;
+        if (!"night".equals(AqualisConfig.str("skybox_show", "always"))) return 1f - rain * 0.7f;
         return night(mc.level.getDayTime()) * (1f - rain);
     }
 

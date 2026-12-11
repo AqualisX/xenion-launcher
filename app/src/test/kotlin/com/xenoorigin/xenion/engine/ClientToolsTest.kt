@@ -42,8 +42,9 @@ class ClientToolsTest {
         assertEquals(listOf("sky_colors", "skybox", "time_changer", "clear_weather"), sky)
         assertTrue(ClientTools.valid("skybox_style", "nebula"))
         assertFalse(ClientTools.valid("skybox_style", "custom"))
-        assertTrue(ClientTools.save(tmp.root, "skybox_when", "always"))
-        assertEquals("always", ClientTools.read(tmp.root)["skybox_when"])
+        assertEquals("always", ClientTools.read(tmp.root)["skybox_show"]) // shows right away, day or night
+        assertTrue(ClientTools.save(tmp.root, "skybox_show", "night"))
+        assertEquals("night", ClientTools.read(tmp.root)["skybox_show"])
     }
 
     @Test fun motionBlurStartsOffAtMediumStrength() {

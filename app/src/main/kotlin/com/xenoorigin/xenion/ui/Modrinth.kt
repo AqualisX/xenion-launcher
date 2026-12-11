@@ -47,7 +47,7 @@ data class ModVersion(
 object Modrinth {
     const val API = "https://api.modrinth.com/v2"
     private const val CDN_HOST = "cdn.modrinth.com"
-    private const val USER_AGENT = "AqualisClient/2.3.2 (Android)"
+    private const val USER_AGENT = "AqualisClient/2.3.3 (Android)"
 
     /** ชุดเพิ่ม FPS: Fabric API + ม็อดที่ช่วยเรื่องเฟรมเรตและ RAM */
     val FPS_PACK = listOf("fabric-api", "sodium", "lithium", "ferrite-core", "immediatelyfast")

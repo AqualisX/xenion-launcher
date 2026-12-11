@@ -252,7 +252,7 @@ public final class Sky {
                 float e0 = LOW + (HIGH - LOW) * j / STACKS, e1 = LOW + (HIGH - LOW) * (j + 1) / STACKS;
                 for (int i = 0; i < SLICES; i++) {
                     float a0 = (float) (Math.PI * 2 * i / SLICES), a1 = (float) (Math.PI * 2 * (i + 1) / SLICES);
-                    vertex(b, a0, e0); vertex(b, a0, e1); vertex(b, a1, e1); vertex(b, a1, e0);
+                    vertex(b, a0, e0); vertex(b, a1, e0); vertex(b, a1, e1); vertex(b, a0, e1); // inward-facing: seen from inside
                 }
             }
             try (MeshData mesh = b.buildOrThrow()) {

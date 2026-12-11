@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.ui
 
+import androidx.compose.runtime.key
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
@@ -342,22 +343,27 @@ private fun InfoRows(totalRamMb: Long) {
 fun AccountsPage(vm: LauncherViewModel) {
     var addingOffline by remember { mutableStateOf(false) }
     val list = vm.accounts
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (list.accounts.isEmpty()) {
-                BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
-                BasicText("Add the Microsoft account that owns Minecraft: Java Edition, or an offline account.", style = Type.Small)
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.width(200.dp).fillMaxHeight().glassChip(12.dp)) {
+            SkinView(Modifier.fillMaxSize(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid)
+        }
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().glassChip(12.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BasicText("ACCOUNTS", style = SectionLabel)
+                if (list.accounts.isEmpty()) {
+                    BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
+                    BasicText("Add the Microsoft account that owns Minecraft: Java Edition, or an offline account.", style = Type.Small)
+                }
+                list.accounts.forEach { acc -> key(acc.uuid) { AccountItem(vm, acc, acc.uuid == list.activeAccount?.uuid) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BigButton("Add Microsoft account", primary = true) { vm.startMicrosoftLogin() }
+                    BigButton("Add offline account", primary = false) { addingOffline = true }
+                }
+                if (vm.loginStatus.isNotEmpty() && vm.deviceLogin == null) BasicText(vm.loginStatus, style = Type.Small)
             }
-            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(list.accounts, key = { it.uuid }) { acc -> AccountItem(vm, acc, acc.uuid == list.activeAccount?.uuid) }
+            Column(Modifier.fillMaxWidth().glassChip(12.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CapePicker(vm)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigButton("Add Microsoft account", primary = true) { vm.startMicrosoftLogin() }
-                BigButton("Add offline account", primary = false) { addingOffline = true }
-            }
-            if (vm.loginStatus.isNotEmpty() && vm.deviceLogin == null) BasicText(vm.loginStatus, style = Type.Small)
-            CapePicker(vm)
         }
     }
     if (addingOffline) OfflineDialog(vm) { addingOffline = false }
@@ -470,7 +476,7 @@ private fun AccountItem(vm: LauncherViewModel, acc: com.xenoorigin.xenion.accoun
 @Composable
 private fun BigButton(label: String, primary: Boolean, onClick: () -> Unit) =
     com.xenoorigin.xenion.ui.pixel.XenionButton(
-        label.uppercase(),
+        label,
         variant = if (primary) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
         size = com.xenoorigin.xenion.ui.pixel.ButtonSize.MD, onClick = onClick,
     )
@@ -480,7 +486,7 @@ private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     Dialog(close) {
-        BasicText("~/offline", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
+        BasicText("OFFLINE ACCOUNT", style = Type.Display.copy(fontSize = 18.sp, color = Xc.Accent))
         BasicText("Player name", style = Type.Body.copy(fontSize = 16.sp))
         androidx.compose.foundation.text.BasicTextField(
             name, { name = it.take(16); error = null },
@@ -503,7 +509,7 @@ private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
 private fun MicrosoftCodeDialog(vm: LauncherViewModel, d: com.xenoorigin.xenion.account.DeviceLogin) {
     val ctx = LocalContext.current
     Dialog({ vm.cancelLogin() }) {
-        BasicText("~/microsoft", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
+        BasicText("MICROSOFT SIGN-IN", style = Type.Display.copy(fontSize = 18.sp, color = Xc.Accent))
         BasicText("Sign in on the Microsoft page and enter this code:", style = Type.Body)
         BasicText(d.userCode, style = Type.Mono.copy(fontSize = 34.sp, letterSpacing = 4.sp))
         BasicText(vm.loginStatus, style = Type.Small)
@@ -547,7 +553,7 @@ fun LaunchOverlay(vm: LauncherViewModel, haze: HazeState) {
         val mem = vm.settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pressable { }, contentAlignment = Alignment.Center) {
             Column(Modifier.width(520.dp).glass(haze, 12.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicText("~/launch", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
+                BasicText("STARTING", style = Type.Display.copy(fontSize = 18.sp, color = Xc.Accent))
                 BasicText("Minecraft ${p.title}", style = Type.Body.copy(fontSize = 22.sp))
                 listOf(
                     "renderer" to vm.settings.choice(Setting.Renderer),

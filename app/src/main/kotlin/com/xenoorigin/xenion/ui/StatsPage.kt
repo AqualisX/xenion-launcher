@@ -53,7 +53,6 @@ fun StatsPage(vm: LauncherViewModel) {
     val week = stats.lastDays(today, 7).sumOf { it.second }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Your play time on this phone. It stays on this phone.", style = Type.Small)
         if (!counting) Row(
             Modifier.fillMaxWidth().glassChip(10.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),

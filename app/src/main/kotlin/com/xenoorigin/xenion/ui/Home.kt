@@ -109,7 +109,7 @@ import java.io.File
 
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 8f)
 private val OnArt = Color(0xFFDCE7FA)
-private val SectionLabel get() = Type.Small.copy(fontFamily = DisplayFont, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Normal)
+internal val SectionLabel get() = Type.Small.copy(fontFamily = DisplayFont, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Normal)
 
 /** "Good morning" until noon, "Good afternoon" until 5 pm, "Good evening" until 10 pm, then "Good night". */
 internal fun greeting(hour: Int): String = when (hour) {
@@ -140,8 +140,8 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxSize().padding(start = 20.dp, end = 18.dp, top = 14.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Entrance(0, still, Modifier.fillMaxWidth()) { Greeting(vm) { choosingArt = true } }
             Entrance(1, still, Modifier.fillMaxWidth().weight(1.1f)) {
@@ -200,7 +200,10 @@ private fun Greeting(vm: LauncherViewModel, onArt: () -> Unit) {
                 style = Type.Small, maxLines = 1,
             )
         }
-        IconChip(Glyph.IMAGE, "Change the player card picture", Modifier, onArt)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconChip(Glyph.IMAGE, "Change the player card picture", Modifier, onArt)
+            AccountButton(vm, showName = true)
+        }
     }
 }
 
@@ -375,7 +378,7 @@ private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed 
 private fun IconChip(glyph: Glyph, label: String, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
-        modifier.size(44.dp).clip(shape).background(Surf.Card).border(1.dp, Surf.Border, shape)
+        modifier.size(40.dp).clip(shape).background(Surf.Card).border(1.dp, Surf.Border, shape)
             .pressable(onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(glyph, Xc.Text, Modifier.size(16.dp)) }
@@ -400,7 +403,7 @@ private fun ClientModsCard(vm: LauncherViewModel, still: Boolean, modifier: Modi
         BasicText("CLIENT MODS", style = SectionLabel)
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val accent = Xc.Accent
-            Box(Modifier.size(84.dp).semantics(mergeDescendants = true) { contentDescription = "$on of ${tools.size} client mods on" }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(68.dp).semantics(mergeDescendants = true) { contentDescription = "$on of ${tools.size} client mods on" }, contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val sw = 7.dp.toPx()
                     val tl = Offset(sw / 2, sw / 2); val sz = Size(size.width - sw, size.height - sw)
@@ -413,21 +416,17 @@ private fun ClientModsCard(vm: LauncherViewModel, still: Boolean, modifier: Modi
                 }
             }
             val groups = com.xenoorigin.xenion.engine.ClientTools.Group.entries
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                groups.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { g ->
-                            val all = tools.filter { it.group == g }
-                            val n = all.count { values[it.key] == "1" }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                BasicText(g.title, style = Type.Small.copy(fontSize = 11.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                BasicText("$n of ${all.size}", style = Type.Mono.copy(fontSize = 10.sp, color = Xc.Muted), maxLines = 1)
-                                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.08f))) {
-                                    if (n > 0) Box(Modifier.fillMaxWidth(n.toFloat() / all.size.coerceAtLeast(1)).height(3.dp).clip(RoundedCornerShape(2.dp)).background(accent))
-                                }
-                            }
+            // one line per group: name, a small bar and how many are on
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                groups.forEach { g ->
+                    val all = tools.filter { it.group == g }
+                    val n = all.count { values[it.key] == "1" }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BasicText(g.title, Modifier.weight(1f), style = Type.Small.copy(fontSize = 11.sp, lineHeight = 13.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.width(26.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.08f))) {
+                            if (n > 0) Box(Modifier.fillMaxWidth(n.toFloat() / all.size.coerceAtLeast(1)).height(3.dp).clip(RoundedCornerShape(2.dp)).background(accent))
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        BasicText("$n/${all.size}", Modifier.widthIn(min = 30.dp), style = Type.Mono.copy(fontSize = 10.sp, lineHeight = 13.sp, color = Xc.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.End), maxLines = 1)
                     }
                 }
             }

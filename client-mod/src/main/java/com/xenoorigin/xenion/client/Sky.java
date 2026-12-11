@@ -32,8 +32,13 @@ public final class Sky {
 
     // ---------------------------------------------------------------- colours
 
+    // Self-check counters: how often the game reached each hook (shown when a setting is switched).
+    static volatile long seenSky, seenDisc, seenFog, drawnBox;
+    static volatile String boxProblem = "";
+
     /** Called after the game filled in this frame's sky values. */
     public static void adjust(SkyRenderState s) {
+        seenSky++;
         if (!AqualisConfig.on("sky_colors")) return;
         s.skyColor = palette(s.skyColor, AqualisConfig.str("sky_palette", "vivid"));
         s.sunriseAndSunsetColor = sunset(s.sunriseAndSunsetColor, AqualisConfig.str("sky_sunset", "strong"));
@@ -44,6 +49,7 @@ public final class Sky {
 
     /** The fog colour (RGBA 0..1, changed in place) gets the same look, outdoors in the overworld only. */
     public static void fog(Vector4f c, net.minecraft.client.Camera camera, net.minecraft.client.multiplayer.ClientLevel level) {
+        seenFog++;
         if (!AqualisConfig.on("sky_colors") || c == null || level == null) return;
         if (camera.getFluidInCamera() != net.minecraft.world.level.material.FogType.ATMOSPHERIC) return;
         if (level.dimensionType().skybox() != net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD) return;
@@ -67,7 +73,24 @@ public final class Sky {
             else msg = "Skybox on";
         }
         if (msg != null) mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal(msg), false);
+        if (!AqualisConfig.on(key)) return;
+        // two seconds later: report what the game actually did
+        long sky0 = seenSky, disc0 = seenDisc, fog0 = seenFog, box0 = drawnBox;
+        Thread t = new Thread(() -> {
+            try { Thread.sleep(2000); } catch (InterruptedException ignored) { return; }
+            mc.execute(() -> {
+                if (mc.gui == null || mc.level == null) return;
+                String r = "Check: sky " + yes(seenSky > sky0) + ", dome " + yes(seenDisc > disc0) + ", fog " + yes(seenFog > fog0);
+                if (key.equals("skybox")) r += ", picture " + (drawnBox > box0 ? "drawn" : boxProblem.isEmpty() ? "not drawn" : boxProblem);
+                mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal(r), false);
+                com.mojang.logging.LogUtils.getLogger().info("[Aqualis sky] {} (sky {} dome {} fog {} box {})", r, seenSky, seenDisc, seenFog, drawnBox);
+            });
+        }, "Aqualis sky check");
+        t.setDaemon(true);
+        t.start();
     }
+
+    private static String yes(boolean b) { return b ? "OK" : "NO"; }
 
     /** Changes one sky colour (ARGB) to the chosen look. Public for tests. */
     public static int palette(int argb, String look) {
@@ -80,7 +103,7 @@ public final class Sky {
             case "aqua":
                 hsv[0] = mixHue(hsv[0], 0.52f, 0.45f); hsv[1] = Math.min(1f, hsv[1] * 1.2f); break;
             default: // vivid
-                hsv[1] = Math.min(1f, hsv[1] * 1.35f); hsv[2] *= 0.95f; break;
+                hsv[1] = Math.min(1f, hsv[1] * 1.7f); hsv[2] *= 0.9f; break;
         }
         return (argb & 0xFF000000) | rgb(hsv);
     }
@@ -117,18 +140,28 @@ public final class Sky {
 
     /** Draws the skybox over the sky dome (overworld only). Render thread. */
     public static void drawSkybox() {
+        seenDisc++;
         if (!AqualisConfig.on("skybox")) { fade = 0; return; }
+        try {
+            drawSkyboxNow();
+        } catch (Throwable e) {
+            boxProblem = "error " + e.getClass().getSimpleName();
+            com.mojang.logging.LogUtils.getLogger().warn("[Aqualis sky] skybox failed", e);
+        }
+    }
+
+    private static void drawSkyboxNow() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         String style = AqualisConfig.str("skybox_style", "aurora");
-        if (!ready(style)) return;
+        if (!ready(style)) { if (boxProblem.isEmpty() || boxProblem.startsWith("making")) boxProblem = "making the picture"; return; }
 
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 0f : Math.min(0.1f, (now - lastFrame) / 1e9f);
         lastFrame = now;
         float want = strength(mc);
         fade += (want - fade) * Math.min(1f, dt * 2f); // eases in and out over about half a second
-        if (fade < 0.01f) return;
+        if (fade < 0.01f) { boxProblem = "faded out (" + Math.round(want * 100) + "%)"; return; }
 
         if (dome == null) buildDome();
         float turn = "on".equals(AqualisConfig.str("skybox_motion", "on"))
@@ -150,6 +183,8 @@ public final class Sky {
             pass.setIndexBuffer(indices, quads.type());
             pass.drawIndexed(0, 0, domeQuads * 6, 1);
         }
+        drawnBox++;
+        boxProblem = "";
     }
 
     /** How much of the skybox shows now: 0..1. "night" fades it out by day and in rain. */
@@ -195,7 +230,8 @@ public final class Sky {
                         for (int x = 0; x < SkyArt.W; x++) made.setPixel(x, y, px[y * SkyArt.W + x]);
                     pendingStyle = style;
                     pending = made;
-                } catch (Throwable ignored) {
+                } catch (Throwable e) {
+                    boxProblem = "picture failed " + e.getClass().getSimpleName();
                 } finally {
                     making = false;
                 }

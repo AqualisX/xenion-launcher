@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import com.xenoorigin.xenion.ui.HomeScreen
 import com.xenoorigin.xenion.ui.LauncherViewModel
@@ -93,6 +95,11 @@ class ScreenShots {
             rule.mainClock.advanceTimeBy(2_000)
             save(t.name.lowercase())
         }
+        rule.runOnUiThread { vm.tab = Tab.SETTINGS }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("Graphics").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        save("settings_graphics")
         // the update card, as it opens on launch and while it downloads
         rule.runOnUiThread {
             vm.update = com.xenoorigin.xenion.update.UpdateInfo(68, "Aqualis 2.4.0", "## What's new\n- Updates pop up with what's new and a download bar\n- Settings only lists what works\n- Renderer: Auto, MobileGlues or Zink (Vulkan)", "https://github.com/x.apk", 54_000_000)

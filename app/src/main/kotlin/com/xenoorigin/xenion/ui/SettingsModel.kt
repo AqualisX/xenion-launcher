@@ -42,6 +42,9 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         /** The update build the player put off with Later (0 = none) — not shown in Settings */
         val UpdateLater = Slider("update_later", Tab2.GAME, "Update later", "", 0, 1_000_000, 0, "", 1, live = false)
 
+        /** DeviceProfile.VERSION the phone was tuned for (0 = not yet) — not shown in Settings */
+        val PerfTuned = Slider("perf_tuned", Tab2.GAME, "Tuned for phone", "", 0, 99, 0, "", 1, live = false)
+
         val AcceptedTerms = Slider("terms_accepted", Tab2.GAME, "Accepted terms", "", 0, 99, 0, "", 1, live = false)
 
         val all: List<Setting> by lazy {
@@ -72,6 +75,8 @@ class Settings(private val kv: KeyValue) {
     fun bool(s: Setting.Toggle) = kv.get(s.key)?.toBooleanStrictOrNull() ?: s.default
     fun int(s: Setting.Slider) = kv.get(s.key)?.toIntOrNull()?.coerceIn(s.min, s.max) ?: s.default
     fun choice(s: Setting.Choice) = kv.get(s.key)?.takeIf { it in s.options } ?: s.defaultChoice
+    /** True when the player (or a first-start tune) has stored a value for this setting. */
+    fun has(s: Setting) = kv.get(s.key) != null
     fun set(s: Setting.Toggle, v: Boolean) = kv.put(s.key, v.toString())
     fun set(s: Setting.Slider, v: Int) = kv.put(s.key, v.coerceIn(s.min, s.max).toString())
     fun set(s: Setting.Choice, v: String) { if (v in s.options) kv.put(s.key, v) }

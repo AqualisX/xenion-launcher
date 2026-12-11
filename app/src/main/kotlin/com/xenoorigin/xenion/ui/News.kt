@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(69, "2.4.1", "Tuned for your phone", "Aqualis now looks at your phone and picks the game memory, picture size and view distance to fit it, and holds steady clocks so frames stop swinging as the phone heats up. Before, every phone got 1 GB and the same settings. Settings > Graphics shows what was picked, a Tune again button, and how long the last start took.", "Dec 2026"),
         NewsItem(68, "2.4.0", "Updates that really arrive", "When a new Aqualis is out, a card pops up when you open the app with what is new, its size and an Update now button with a download bar. Later hides it until the next build, and Settings shows a dot while an update waits. Downloads are checked against the official release before they install. Settings now only lists what works: Renderer offers Auto, MobileGlues and Zink (Vulkan), and switches back to Auto if your phone can not run Zink.", "Dec 2026"),
         NewsItem(67, "2.3.4", "Bolder sky colours", "Sky colours now paint the whole sky, right down to the pale haze above the horizon. Vivid is a rich blue, Deep a darker blue, Aqua a bright turquoise. Tested in real Minecraft.", "Dec 2026"),
         NewsItem(66, "2.3.3", "Skybox really shows now", "Found the real cause: the skybox was drawn every frame but facing away from you, so the game hid it. Fixed and tested in real Minecraft: northern lights, nebula and sunset now cover the sky.", "Dec 2026"),

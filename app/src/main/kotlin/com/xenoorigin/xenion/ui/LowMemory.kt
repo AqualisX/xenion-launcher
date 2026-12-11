@@ -25,9 +25,9 @@ object LowMemory {
     )
 
     /** options.txt lines with the light settings applied (missing ones are added). */
-    fun lighten(lines: List<String>): List<String> {
+    fun lighten(lines: List<String>, light: Map<String, String> = LIGHT): List<String> {
         val out = lines.toMutableList()
-        LIGHT.forEach { (key, light) ->
+        light.forEach { (key, light) ->
             val i = out.indexOfFirst { it.substringBefore(':') == key }
             if (i < 0) { out += "$key:$light"; return@forEach }
             val old = out[i].substringAfter(':', "")
@@ -39,10 +39,11 @@ object LowMemory {
     }
 
     /** Applies [lighten] to the game folder's options.txt. */
-    fun apply(gameDir: File) {
+    fun apply(gameDir: File, light: Map<String, String> = LIGHT) {
+        if (light.isEmpty()) return
         val f = File(gameDir, "options.txt")
         val lines = if (f.isFile) f.readLines() else emptyList()
-        val next = lighten(lines)
+        val next = lighten(lines, light)
         if (next == lines) return
         f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, "options.txt.part")

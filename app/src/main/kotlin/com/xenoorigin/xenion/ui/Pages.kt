@@ -74,6 +74,7 @@ fun SettingsPage(vm: LauncherViewModel) {
             if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider(); DiscordRow(); Divider(); LyricsAccessRow(); Divider(); MusicFolderRow(); Divider(); BatteryRow(); Divider()
                 GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once."); Divider()
                 GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news."); Divider() }
+            if (tab == Tab2.GRAPHICS) { PhoneRow(vm); Divider() }
             Setting.all.filter { it.tab == tab }.forEach { s ->
                 SettingRow(vm, s, totalRamMb)
                 Divider()
@@ -292,6 +293,32 @@ private fun GameLogRow(name: String, title: String, empty: String) {
             }
         }
         if (log != null) BasicText(LogTail.last(log, 14), style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted))
+    }
+}
+
+/** What the app knows about this phone, what it picked for it, and how long the last start took. */
+@Composable
+private fun PhoneRow(vm: LauncherViewModel) {
+    val hw = vm.hardware
+    val t = vm.tier
+    vm.settingsRev.let { }
+    val ctx = LocalContext.current
+    val last = remember(vm.launchStatus) { com.xenoorigin.xenion.engine.LaunchTimes.last(ctx.filesDir) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BasicText("Your phone", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText(DeviceProfile.summary(hw), style = Type.Small)
+            BasicText(
+                "Picked for it: ${DeviceProfile.memoryMb(hw.totalRamMb).coerceIn(Setting.javaMemoryRange(hw.totalRamMb))} MB for the game · " +
+                    "${DeviceProfile.resolutionPercent(t)}% resolution · steady clocks ${if (DeviceProfile.steadyClocks(t)) "on" else "off"} · " +
+                    (DeviceProfile.options(t)["renderDistance"]?.let { "view distance $it" } ?: "view distance as you set it"),
+                style = Type.Small,
+            )
+            if (last != null) BasicText("Last start (before the game window): $last", style = Type.Small)
+        }
+        com.xenoorigin.xenion.ui.pixel.XenionButton(
+            "Tune again", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
+        ) { vm.tuneForPhone(force = true) }
     }
 }
 

@@ -258,6 +258,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        runCatching { tuneForPhone() } // fills memory and resolution on the very first run only
         viewModelScope.launch {
             withContext(Dispatchers.IO) { splitSharedMods() }
             modsRev++
@@ -353,11 +354,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         launchStatus = "Getting ready…"
         val low = settings.bool(Setting.LowMemory)
         val mem = settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb)).let { if (low) LowMemory.memory(it) else it }
-        val engine = EngineSettings(mem, settings.int(Setting.ResolutionScale), settings.choice(Setting.Renderer))
+        val engine = EngineSettings(mem, settings.int(Setting.ResolutionScale), settings.choice(Setting.Renderer), steadyClocks = DeviceProfile.steadyClocks(tier))
         viewModelScope.launch {
             val err = withContext(Dispatchers.IO) {
                 val player = playerFor(acc) ?: return@withContext "Couldn't sign in to Microsoft again. Sign in once more in Accounts."
                 splitSharedMods()
+                if (settings.int(Setting.PerfTuned) < DeviceProfile.VERSION) {
+                    // first start on this phone: view distance and the like come down to what it can draw (numbers only go lower)
+                    runCatching { LowMemory.apply(gameDir, DeviceProfile.options(tier)) }
+                    settings.set(Setting.PerfTuned, DeviceProfile.VERSION)
+                }
                 if (low) runCatching { LowMemory.apply(gameDir) }
                 GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, onModsChecked = { r ->
                     if (r.turnedOff.isNotEmpty()) viewModelScope.launch {
@@ -474,6 +480,23 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var progress by mutableStateOf<InstallProgress?>(null)
         private set
     var notice by mutableStateOf<String?>(null)
+
+    // ---- ปรับค่าเกมให้เข้ากับเครื่อง ----
+    val hardware: Hardware by lazy { DeviceProfile.detect(getApplication()) }
+    val tier: Tier get() = DeviceProfile.tier(hardware)
+
+    /** Memory and picture size by phone. Only fills what the player never set, unless [force]. */
+    fun tuneForPhone(force: Boolean = false) {
+        val hw = hardware
+        val t = DeviceProfile.tier(hw)
+        val mem = DeviceProfile.memoryMb(hw.totalRamMb).coerceIn(Setting.javaMemoryRange(hw.totalRamMb))
+        if (force || !settings.has(Setting.JavaMemory)) settings.set(Setting.JavaMemory, mem)
+        if (force || !settings.has(Setting.ResolutionScale)) settings.set(Setting.ResolutionScale, DeviceProfile.resolutionPercent(t))
+        if (force) {
+            settings.set(Setting.PerfTuned, 0) // view distance etc. come down again on the next start
+            notice = "Tuned for this phone: ${DeviceProfile.summary(hw)}"
+        }
+    }
 
     // ---- อัปเดตในตัวแอป ----
     var update by mutableStateOf<com.xenoorigin.xenion.update.UpdateInfo?>(null)

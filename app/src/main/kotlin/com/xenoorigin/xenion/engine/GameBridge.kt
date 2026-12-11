@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 data class Player(val name: String, val uuid: String, val accessToken: String?, val microsoft: Boolean)
 
 /** Xenion settings handed to the engine. renderer: Xenion's choice label ("Auto" lets the engine pick). */
-data class EngineSettings(val memoryMb: Int, val resolutionPercent: Int, val renderer: String)
+data class EngineSettings(val memoryMb: Int, val resolutionPercent: Int, val renderer: String, val steadyClocks: Boolean? = null)
 
 /**
  * Hands a downloaded version to the game engine (Amethyst, LGPLv3) and opens its game screen.
@@ -90,8 +90,10 @@ object GameBridge {
      */
     fun launch(
         activity: Activity, versionId: String, javaMajor: Int, player: Player, settings: EngineSettings,
-        onModsChecked: (com.xenoorigin.xenion.ui.ModCompat.Reconcile) -> Unit = {}, status: (String) -> Unit,
+        onModsChecked: (com.xenoorigin.xenion.ui.ModCompat.Reconcile) -> Unit = {}, onStatus: (String) -> Unit,
     ): String? {
+        val times = LaunchTimes(activity.filesDir)
+        val status: (String) -> Unit = { times.step(it); onStatus(it) }
         return try {
             ensureConstants(activity)
             status("Preparing the engine…")
@@ -119,6 +121,7 @@ object GameBridge {
                     .putExtra(EngineActivity.INTENT_MINECRAFT_VERSION, versionId)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
+            times.finish()
             null
         } catch (t: Throwable) {
             android.util.Log.e("XenionEngine", "launch failed", t)
@@ -220,6 +223,10 @@ object GameBridge {
         LauncherPreferences.DEFAULT_PREF.edit()
             .putInt("allocation", s.memoryMb)
             .putInt("resolutionRatio", s.resolutionPercent.coerceIn(25, 100))
+            .apply { // steady clocks: the engine's own default is off on phones with 4 GB or less; the player's choice in the game panel stays
+                val pref = LauncherPreferences.DEFAULT_PREF
+                if (s.steadyClocks != null && !pref.contains("sustainedPerformance")) putBoolean("sustainedPerformance", s.steadyClocks)
+            }
             .commit()
     }
 

@@ -540,6 +540,8 @@ private fun DrawScope.drawTool(key: String, c: Color) {
         "outline" -> { shape(12f, 3f, 20f, 7.5f, 12f, 12f, 4f, 7.5f); line(4f, 7.5f, 4f, 16.5f, 12f, 21f, 20f, 16.5f, 20f, 7.5f); line(12f, 12f, 12f, 21f) }
         "low_fire" -> { shape(12f, 3f, 16f, 9f, 18f, 14f, 15.5f, 19.5f, 12f, 21f, 8.5f, 19.5f, 6f, 14f, 8.5f, 10f, 10.5f, 12.5f); }
         "no_hurt_cam" -> shape(12f, 20f, 4f, 12f, 3.5f, 8f, 6f, 5f, 9.5f, 5f, 12f, 8f, 14.5f, 5f, 18f, 5f, 20.5f, 8f, 20f, 12f)
+        "sky_colors" -> { arc(3f, 9f, 18f, 18f, 180f, 180f); arc(6.5f, 12.5f, 11f, 11f, 180f, 180f); line(2.5f, 18f, 21.5f, 18f); dot(17.5f, 4.5f, 1.1f); dot(6.5f, 5f, 0.9f) }
+        "skybox" -> { shape(4f, 8f, 12f, 4f, 20f, 8f, 20f, 16f, 12f, 20f, 4f, 16f); line(4f, 8f, 12f, 12f, 20f, 8f); line(12f, 12f, 12f, 20f) }
         "time_changer" -> arc(4f, 4f, 16f, 16f, 60f, 260f).also { line(16f, 4.8f, 13f, 9f, 13.5f, 14f, 19.2f, 16.5f) }
         "kill_effect" -> { line(5f, 19f, 15f, 9f); line(13f, 7f, 17f, 11f); line(4f, 20f, 6f, 18f); line(18.5f, 3f, 18.5f, 7f); line(16.5f, 5f, 20.5f, 5f); dot(20.5f, 9.5f, 1f) }
         "music" -> { ring(6.5f, 17.5f, 2.6f); ring(16.5f, 15.5f, 2.6f); line(9.1f, 17.5f, 9.1f, 5.5f, 19.1f, 3.5f, 19.1f, 15.5f); line(9.1f, 9f, 19.1f, 7f) }

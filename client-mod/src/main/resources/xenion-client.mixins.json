@@ -18,7 +18,8 @@
     "FramerateLimitTrackerMixin",
     "PauseScreenMixin",
     "CapeLayerMixin",
-    "AvatarRendererMixin", "PlayerModelMixin", "MultiPlayerGameModeMixin", "LivingEntityRenderStateMixin"
+    "AvatarRendererMixin", "PlayerModelMixin", "MultiPlayerGameModeMixin", "LivingEntityRenderStateMixin",
+    "SkyRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

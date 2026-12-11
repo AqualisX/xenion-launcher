@@ -37,6 +37,15 @@ class ClientToolsTest {
         (ClientTools.TOOLS.flatMap { it.settings } + ClientTools.HUD_SETTINGS).flatMap { it.choices }.forEach { assertFalse(it.value.contains(' ')) }
     }
 
+    @Test fun skyGroupHoldsEverySkyTool() {
+        val sky = ClientTools.TOOLS.filter { it.group == ClientTools.Group.SKY }.map { it.key }
+        assertEquals(listOf("sky_colors", "skybox", "time_changer", "clear_weather"), sky)
+        assertTrue(ClientTools.valid("skybox_style", "nebula"))
+        assertFalse(ClientTools.valid("skybox_style", "custom"))
+        assertTrue(ClientTools.save(tmp.root, "skybox_when", "always"))
+        assertEquals("always", ClientTools.read(tmp.root)["skybox_when"])
+    }
+
     @Test fun keepsChoicesAndChangesTokenEachLaunch() {
         val first = ClientTools.prepare(tmp.root)
         assertEquals(32, first.length)

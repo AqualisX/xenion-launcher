@@ -21,7 +21,7 @@ object ClientTools {
     const val PORT = 47654
     const val FILE = "config/aqualis-client.properties"
 
-    enum class Group(val title: String) { HUD("HUD"), VISUAL("Visual"), UTILITY("Utility"), PERFORMANCE("Performance") }
+    enum class Group(val title: String) { HUD("HUD"), VISUAL("Visual"), SKY("Sky"), UTILITY("Utility"), PERFORMANCE("Performance") }
 
     data class Choice(val value: String, val label: String)
     data class Setting(val key: String, val title: String, val choices: List<Choice>, val default: String)
@@ -82,9 +82,6 @@ object ClientTools {
         )),
         Tool("low_fire", "Low fire", "The on-fire flames cover less of your screen.", Group.VISUAL),
         Tool("no_hurt_cam", "No hurt shake", "The screen doesn't tilt when you take damage.", Group.VISUAL),
-        Tool("time_changer", "Time changer", "Pick the time of day you see. Only on your screen.", Group.VISUAL, listOf(
-            Setting("time_of_day", "Time", c("sunrise", "Sunrise", "day", "Day", "sunset", "Sunset", "night", "Night"), "day"),
-        )),
         Tool("cape", "Aqualis cape", "A cape that ripples as you run, jump and turn. Pick an Aqualis design or your own picture.", Group.VISUAL, listOf(
             Setting("cape_style", "Design", c("mark", "Aqualis", "custom", "Your picture"), "mark"),
             Setting("cape_physics", "Moves with you", ON_OFF, "on"),
@@ -96,7 +93,21 @@ object ClientTools {
             ), "soar"),
             Setting("kill_hud", "On screen", c("all", "Marker + kill pop", "marker", "Hit marker", "off", "Nothing"), "all"),
         ), note = "Every animation is free. Picking one plays a preview in front of you."),
-        Tool("clear_weather", "Clear weather", "No rain or storms on your screen.", Group.VISUAL),
+        // Sky
+        Tool("sky_colors", "Sky colours", "A richer sky: deeper blues, brighter sunrises and sunsets, and stars that stand out. Only on your screen.", Group.SKY, listOf(
+            Setting("sky_palette", "Look", c("vivid", "Vivid", "deep", "Deep blue", "aqua", "Aqua", "pastel", "Pastel"), "vivid"),
+            Setting("sky_sunset", "Sunrise & sunset", c("strong", "Strong", "normal", "Normal", "soft", "Soft"), "strong"),
+            Setting("sky_stars", "Stars", c("bright", "Bright", "normal", "Normal"), "bright"),
+        )),
+        Tool("skybox", "Skybox", "A painted sky over the world: northern lights, a starry nebula or a sunset sky. Only on your screen.", Group.SKY, listOf(
+            Setting("skybox_style", "Sky", c("aurora", "Northern lights", "nebula", "Nebula", "dusk", "Sunset"), "aurora"),
+            Setting("skybox_when", "Show", c("night", "At night", "always", "All the time"), "night"),
+            Setting("skybox_motion", "Turns slowly", ON_OFF, "on"),
+        ), note = "Overworld only. Made on your phone the first time you pick one, so it can take a second to appear."),
+        Tool("time_changer", "Time changer", "Pick the time of day you see. Only on your screen.", Group.SKY, listOf(
+            Setting("time_of_day", "Time", c("sunrise", "Sunrise", "day", "Day", "sunset", "Sunset", "night", "Night"), "day"),
+        )),
+        Tool("clear_weather", "Clear weather", "No rain or storms on your screen.", Group.SKY),
         // Utility
         Tool("zoom", "Zoom", "Adds a hold-to-zoom button on the screen.", Group.UTILITY, listOf(
             Setting("zoom_level", "Zoom", c("2", "2×", "3", "3×", "4", "4×", "6", "6×", "8", "8×", "10", "10×"), "4"),

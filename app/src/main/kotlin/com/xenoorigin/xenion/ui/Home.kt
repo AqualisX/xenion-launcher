@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -413,9 +414,9 @@ private fun ClientModsCard(vm: LauncherViewModel, still: Boolean, modifier: Modi
             }
             val groups = com.xenoorigin.xenion.engine.ClientTools.Group.entries
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                groups.chunked(2).forEach { pair ->
+                groups.chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { g ->
+                        row.forEach { g ->
                             val all = tools.filter { it.group == g }
                             val n = all.count { values[it.key] == "1" }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -426,6 +427,7 @@ private fun ClientModsCard(vm: LauncherViewModel, still: Boolean, modifier: Modi
                                 }
                             }
                         }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

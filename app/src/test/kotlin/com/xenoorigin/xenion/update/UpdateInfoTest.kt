@@ -5,40 +5,60 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class UpdateInfoTest {
-    private val release = """
-        {"tag_name":"build-9","name":"Xenion 0.7.1","body":"Smoother menus",
-         "assets":[{"name":"notes.txt","browser_download_url":"https://x/notes.txt","size":10},
-                   {"name":"xenion-0.7.1.apk","browser_download_url":"https://x/xenion-0.7.1.apk","size":9000000}]}
+    private val sha = "a".repeat(64)
+    private fun release(tag: String, apk: String = "aqualis.apk", url: String = "https://github.com/XenoORIGIN/xe-launcher/releases/download/$tag/$apk", extra: String = "") = """
+        {"tag_name":"$tag","name":"Aqualis $tag","body":"## What's new\n- Smoother menus",$extra
+         "assets":[{"name":"notes.txt","browser_download_url":"https://github.com/x/notes.txt","size":10},
+                   {"name":"$apk","browser_download_url":"$url","size":9000000,"digest":"sha256:$sha"}]}
     """.trimIndent()
 
-    @Test fun newerBuildIsOffered() {
-        val u = UpdateInfo.parse(release, currentVersionCode = 8)!!
-        assertEquals(9, u.versionCode)
-        assertEquals("Xenion 0.7.1", u.title)
-        assertEquals("https://x/xenion-0.7.1.apk", u.apkUrl)
+    @Test fun newerAqualisBuildIsOffered() {
+        val u = UpdateInfo.parse(release("aqualis-build-68"), currentVersionCode = 67)!!
+        assertEquals(68, u.versionCode)
+        assertEquals("Aqualis aqualis-build-68", u.title)
+        assertEquals("https://github.com/XenoORIGIN/xe-launcher/releases/download/aqualis-build-68/aqualis.apk", u.apkUrl)
         assertEquals(9_000_000L, u.sizeBytes)
-        assertEquals("Smoother menus", u.notes)
+        assertEquals(sha, u.sha256)
     }
 
     @Test fun sameOrOlderBuildIsNotOffered() {
-        assertNull(UpdateInfo.parse(release, currentVersionCode = 9))
-        assertNull(UpdateInfo.parse(release, currentVersionCode = 12))
+        assertNull(UpdateInfo.parse(release("aqualis-build-67"), 67))
+        assertNull(UpdateInfo.parse(release("aqualis-build-60"), 67))
+    }
+
+    @Test fun xenionHomeReleasesInTheSameRepoAreIgnored() {
+        assertNull(UpdateInfo.parse(release("v3.0.0", apk = "xe-launcher.apk"), 1))
+        assertNull(UpdateInfo.parse(release("build-99"), 1))
+    }
+
+    @Test fun newestOfTheListWinsAndOthersAreSkipped() {
+        val list = "[" + listOf(
+            release("v3.0.0", apk = "xe-launcher.apk"),
+            release("aqualis-build-69", extra = "\"prerelease\":true,"),
+            release("aqualis-build-70", extra = "\"draft\":true,"),
+            release("aqualis-build-68"),
+            release("aqualis-build-66"),
+        ).joinToString(",") + "]"
+        assertEquals(68, UpdateInfo.pickNewest(list, 67)!!.versionCode)
+        assertNull(UpdateInfo.pickNewest(list, 68))
     }
 
     @Test fun releaseWithoutApkIsIgnored() {
-        assertNull(UpdateInfo.parse("""{"tag_name":"build-20","name":"x","assets":[]}""", 1))
-    }
-
-    @Test fun tagWithoutBuildNumberIsIgnored() {
-        assertNull(UpdateInfo.parse("""{"tag_name":"latest","name":"x","assets":[{"name":"a.apk","browser_download_url":"u","size":1}]}""", 1))
+        assertNull(UpdateInfo.parse("""{"tag_name":"aqualis-build-90","name":"x","assets":[]}""", 1))
     }
 
     @Test fun garbageIsIgnoredNotACrash() {
         assertNull(UpdateInfo.parse("<html>rate limited</html>", 1))
+        assertNull(UpdateInfo.pickNewest("{\"message\":\"API rate limit exceeded\"}", 1))
     }
 
-    @Test fun onlyHttpsDownloadsAreAccepted() {
-        val http = release.replace("https://x/xenion-0.7.1.apk", "http://x/xenion-0.7.1.apk")
-        assertNull(UpdateInfo.parse(http, 8))
+    @Test fun onlyGithubHttpsDownloadsAreAccepted() {
+        assertNull(UpdateInfo.parse(release("aqualis-build-80", url = "http://github.com/a.apk"), 1))
+        assertNull(UpdateInfo.parse(release("aqualis-build-80", url = "https://evil.example/a.apk"), 1))
+    }
+
+    @Test fun badDigestIsDroppedNotTrusted() {
+        val u = UpdateInfo.parse(release("aqualis-build-80").replace("sha256:$sha", "md5:123"), 1)!!
+        assertNull(u.sha256)
     }
 }

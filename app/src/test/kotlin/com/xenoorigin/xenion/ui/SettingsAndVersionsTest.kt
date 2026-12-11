@@ -87,4 +87,18 @@ class SettingsAndVersionsTest {
         assertFalse(InstalledVersions.markInstalled(tmp.root, "../evil", 21))
         assertFalse(File(tmp.root, "evil").exists())
     }
+
+    @Test fun settingsPageOnlyListsSettingsThatWork() {
+        val shown = Setting.all.map { it.key }
+        listOf("fps", "btn_size", "btn_alpha", "look", "vibrate", "update_later", "terms_accepted").forEach { assertFalse(it, it in shown) }
+        assertTrue("auto_update" in shown && "renderer" in shown)
+    }
+
+    @Test fun rendererOffersOnlyWhatShipsInTheApp() {
+        assertEquals(listOf("Auto", "MobileGlues", "Zink (Vulkan)"), Setting.Renderer.options)
+        val old = MapStore().apply { m[Setting.Renderer.key] = "GL4ES" } // GL4ES is not in the APK: falls back to Auto
+        assertEquals("Auto", Settings(old).choice(Setting.Renderer))
+        assertEquals("opengles3_desktopgl_zink_kopper", com.xenoorigin.xenion.engine.GameBridge.rendererId("Zink (Vulkan)"))
+        assertEquals(null, com.xenoorigin.xenion.engine.GameBridge.rendererId("Auto"))
+    }
 }

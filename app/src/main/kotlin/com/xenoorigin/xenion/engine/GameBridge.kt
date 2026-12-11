@@ -112,7 +112,7 @@ object GameBridge {
             val runtime = installJava(javaMajor, status)
             writeAccount(activity, player)
             writeSettings(settings)
-            writeProfile(versionId, runtime, rendererId(settings.renderer))
+            writeProfile(versionId, runtime, safeRenderer(activity, settings.renderer))
             status("Starting Minecraft $versionId…")
             activity.startActivity(
                 Intent(activity, EngineActivity::class.java)
@@ -202,10 +202,18 @@ object GameBridge {
 
     /** Xenion's renderer labels to the engine's renderer ids; null = engine default. */
     fun rendererId(label: String): String? = when (label) {
-        "GL4ES" -> "opengles2"
         "MobileGlues" -> "opengles_mobileglues"
-        "Zink (Vulkan)" -> "vulkan_zink"
+        "Zink (Vulkan)" -> "opengles3_desktopgl_zink_kopper" // the Zink build Aqualis ships (libglxshim + libzink_dri)
         else -> null
+    }
+
+    /** The renderer id to use on this phone: falls back to the engine default when the phone can't run it. */
+    private fun safeRenderer(ctx: Context, label: String): String? {
+        val id = rendererId(label) ?: return null
+        val vulkan = !id.contains("zink") || ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
+        val ok = vulkan && runCatching { Tools.checkRendererCompatible(ctx, id) }.getOrDefault(false)
+        if (!ok) android.util.Log.w("GameBridge", "renderer $id not usable here, using the default")
+        return if (ok) id else null
     }
 
     private fun writeSettings(s: EngineSettings) {

@@ -21,17 +21,18 @@ object Updater {
 
     /** เรียกจากเธรดพื้นหลัง; คืน null = ไม่มีอัปเดต; โยน exception = เช็กไม่ได้ (เน็ต/ repo ยังเป็น private) */
     fun check(ctx: Context): UpdateInfo? {
-        val c = URL(UpdateInfo.LATEST_URL).openConnection() as HttpURLConnection
+        val c = URL(UpdateInfo.LIST_URL).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000; c.readTimeout = 15_000
             c.setRequestProperty("Accept", "application/vnd.github+json")
+            c.setRequestProperty("User-Agent", "AqualisClient")
             when (c.responseCode) {
                 200 -> {}
-                404 -> throw IllegalStateException("No public release found yet")
+                403, 429 -> throw IllegalStateException("GitHub is busy, try again in a few minutes")
                 else -> throw IllegalStateException("GitHub answered HTTP ${c.responseCode}")
             }
             val body = c.inputStream.bufferedReader().use { it.readText() }
-            return UpdateInfo.parse(body, currentVersionCode(ctx))
+            return UpdateInfo.pickNewest(body, currentVersionCode(ctx))
         } finally { c.disconnect() }
     }
 
@@ -42,14 +43,18 @@ object Updater {
         val c = URL(u.apkUrl).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000; c.readTimeout = 30_000; c.instanceFollowRedirects = true
+            c.setRequestProperty("User-Agent", "AqualisClient")
             if (c.responseCode != 200) throw IllegalStateException("Download failed: HTTP ${c.responseCode}")
             val total = c.contentLengthLong.takeIf { it > 0 } ?: u.sizeBytes
+            val md = java.security.MessageDigest.getInstance("SHA-256")
             c.inputStream.use { input -> tmp.outputStream().use { o ->
                 val buf = ByteArray(64 * 1024); var done = 0L
-                while (true) { val n = input.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n
+                while (true) { val n = input.read(buf); if (n < 0) break; o.write(buf, 0, n); md.update(buf, 0, n); done += n
                     if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f)) }
             } }
             if (u.sizeBytes > 0 && tmp.length() != u.sizeBytes) { tmp.delete(); throw IllegalStateException("Download was incomplete") }
+            val got = md.digest().joinToString("") { "%02x".format(it) }
+            if (u.sha256 != null && got != u.sha256) { tmp.delete(); throw IllegalStateException("Download didn't match the release, so it wasn't installed") }
             tmp.renameTo(out)
             return out
         } finally { c.disconnect() }

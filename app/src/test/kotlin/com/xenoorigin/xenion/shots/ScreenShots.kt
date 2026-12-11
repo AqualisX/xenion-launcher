@@ -93,5 +93,15 @@ class ScreenShots {
             rule.mainClock.advanceTimeBy(2_000)
             save(t.name.lowercase())
         }
+        // the update card, as it opens on launch and while it downloads
+        rule.runOnUiThread {
+            vm.update = com.xenoorigin.xenion.update.UpdateInfo(68, "Aqualis 2.4.0", "## What's new\n- Updates pop up with what's new and a download bar\n- Settings only lists what works\n- Renderer: Auto, MobileGlues or Zink (Vulkan)", "https://github.com/x.apk", 54_000_000)
+            vm.updatePrompt = true
+        }
+        rule.mainClock.advanceTimeBy(2_000)
+        save("update_card")
+        rule.runOnUiThread { vm.updateProgress = 0.42f }
+        rule.mainClock.advanceTimeBy(1_000)
+        save("update_downloading")
     }
 }

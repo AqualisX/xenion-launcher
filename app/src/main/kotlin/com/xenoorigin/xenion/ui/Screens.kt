@@ -126,6 +126,7 @@ fun XenionApp(vm: LauncherViewModel) {
         TopBar(vm, haze)
         LaunchOverlay(vm, haze)
         NoticeBar(vm, haze)
+        if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) UpdateCard(vm, haze)
         if (introDone && vm.settings.int(Setting.AcceptedTerms) < Legal.TERMS_VERSION)
             Onboarding(vm, haze, reduced) { vm.settings.set(Setting.AcceptedTerms, Legal.TERMS_VERSION) }
         if (!introDone) CinematicIntro(reduced) { introDone = true }
@@ -185,11 +186,15 @@ private fun TabStrip(vm: LauncherViewModel) {
                         .onGloballyPositioned { c -> widths[t.tab] = c.positionInParent().x to c.size.width.toFloat() }
                         .clip(RoundedCornerShape(10.dp))
                         .pressable(role = androidx.compose.ui.semantics.Role.Tab) { vm.tab = t.tab }
-                        .semantics { contentDescription = t.label + if (on) ", selected" else "" }
+                        .semantics { contentDescription = t.label + (if (t.tab == Tab.SETTINGS && vm.update != null) ", update ready" else "") + if (on) ", selected" else "" }
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     BasicText(t.label, style = Type.Body.copy(fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = color), maxLines = 1, softWrap = false)
+                    if (t.tab == Tab.SETTINGS && vm.update != null) Box(
+                        Modifier.align(Alignment.TopEnd).padding(top = 7.dp).offset(x = 8.dp).size(7.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape).background(Xc.Accent),
+                    )
                 }
             }
         }

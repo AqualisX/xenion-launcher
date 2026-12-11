@@ -477,14 +477,21 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- อัปเดตในตัวแอป ----
     var update by mutableStateOf<com.xenoorigin.xenion.update.UpdateInfo?>(null)
-        private set
+        internal set // internal: screenshot tests show the card
     var updateStatus by mutableStateOf("")
         private set
     var updateBusy by mutableStateOf(false)
         private set
 
+    /** 0..1 while the new build downloads; null otherwise */
+    var updateProgress by mutableStateOf<Float?>(null)
+        internal set
+    /** The big "new version" card is open */
+    var updatePrompt by mutableStateOf(false)
+
     fun checkForUpdate(silent: Boolean) {
         if (updateBusy) return
+        if (silent && !settings.bool(Setting.AutoUpdate)) return
         updateBusy = true
         if (!silent) updateStatus = "Checking…"
         viewModelScope.launch {
@@ -492,10 +499,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             updateBusy = false
             r.onSuccess { u ->
                 update = u
-                updateStatus = if (u != null) "${u.title} is available" else "You're on the latest version"
-                if (u != null && silent) notice = "${u.title} is available — open Settings to update."
+                updateStatus = if (u != null) "${u.title} is ready to install" else "You're on the latest version"
+                // on launch: open the card, unless this build was put off with Later
+                if (u != null && (!silent || settings.int(Setting.UpdateLater) != u.versionCode)) updatePrompt = true
             }.onFailure { e -> if (!silent) updateStatus = "Couldn't check: ${e.message}" }
         }
+    }
+
+    /** Later: don't open the card again for this build (Settings still shows it). */
+    fun updateLater() {
+        update?.let { settings.set(Setting.UpdateLater, it.versionCode) }
+        updatePrompt = false
     }
 
     fun installUpdate(): Boolean {
@@ -508,16 +522,21 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (updateBusy) return false
         updateBusy = true
+        updateProgress = 0f
+        updateStatus = "Downloading…"
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    val apk = com.xenoorigin.xenion.update.Updater.download(app, u) { f -> updateStatus = "Downloading ${(f * 100).toInt()}%" }
-                    updateStatus = "Opening installer…"
+                    val apk = com.xenoorigin.xenion.update.Updater.download(app, u) { f ->
+                        viewModelScope.launch { updateProgress = f; updateStatus = "Downloading ${(f * 100).toInt()}%" }
+                    }
+                    withContext(Dispatchers.Main) { updateProgress = 1f; updateStatus = "Opening the installer…" }
                     com.xenoorigin.xenion.update.Updater.install(app, apk)
                 }
             }
             updateBusy = false
-            r.onFailure { e -> updateStatus = "Update failed: ${e.message}" }
+            r.onSuccess { updateStatus = "Tap Install on the next screen to finish." }
+            r.onFailure { e -> updateProgress = null; updateStatus = "Update failed: ${e.message}" }
         }
         return true
     }

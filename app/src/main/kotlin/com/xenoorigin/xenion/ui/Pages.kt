@@ -127,17 +127,27 @@ internal fun AccentDots(picked: String, onPick: (String) -> Unit) {
 
 @Composable
 private fun UpdateRow(vm: LauncherViewModel) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) {
-            BasicText("Updates", style = Type.Body.copy(fontSize = 15.sp))
-            BasicText(vm.updateStatus.ifEmpty { "Aqualis updates itself from its official release page." }, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val u = vm.update
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                BasicText(if (u != null) "Update ready: ${u.title}" else "Updates", style = Type.Body.copy(fontSize = 15.sp))
+                BasicText(
+                    if (u != null) sizeLine(u.sizeBytes, u.versionCode)
+                    else vm.updateStatus.ifEmpty { "You're on ${com.xenoorigin.xenion.BuildConfig.VERSION_NAME}. Aqualis checks its official release page for new builds." },
+                    style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (u != null) com.xenoorigin.xenion.ui.pixel.XenionButton(
+                "What's new", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
+            ) { vm.updatePrompt = true }
+            com.xenoorigin.xenion.ui.pixel.XenionButton(
+                if (u != null) "Update" else "Check now",
+                variant = if (u != null) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
+                size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = !vm.updateBusy, isLoading = vm.updateBusy && u == null,
+            ) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }
         }
-        val u = vm.update
-        com.xenoorigin.xenion.ui.pixel.XenionButton(
-            if (u != null) "Update" else "Check now",
-            variant = if (u != null) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
-            size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = !vm.updateBusy,
-        ) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }
+        UpdateBar(vm)
     }
 }
 

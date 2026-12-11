@@ -28,7 +28,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val PlayRecap = Toggle("play_recap", Tab2.GAME, "Play recap", "Count your play time for the Stats page and Home. It stays on this phone and is never sent anywhere.", false)
         val AutoUpdate = Toggle("auto_update", Tab2.GAME, "Check for updates on launch", "Look for a new Aqualis build each time the app opens.", true)
         val KeepOpen = Toggle("keep_open", Tab2.GAME, "Keep launcher in memory", "Faster return after closing the game, uses more RAM.", false, live = false)
-        val Renderer = Choice("renderer", Tab2.GRAPHICS, "Renderer", "How Minecraft's OpenGL is translated for your phone.", listOf("Auto", "GL4ES", "MobileGlues", "Zink (Vulkan)"), "Auto", live = false)
+        val Renderer = Choice("renderer", Tab2.GRAPHICS, "Renderer", "How Minecraft's graphics run on your phone. Auto uses MobileGlues, the fastest for most phones. Zink (Vulkan) can help when the game shows black or broken pictures; if your phone can't run it, Auto is used.", listOf("Auto", "MobileGlues", "Zink (Vulkan)"), "Auto", live = false)
         val ResolutionScale = Slider("res_scale", Tab2.GRAPHICS, "Resolution", "Lower renders faster and runs cooler.", 25, 100, 75, "%", 5, live = false)
         val FpsLimit = Choice("fps", Tab2.GRAPHICS, "Frame rate limit", "Cap the frame rate to save battery and heat.", listOf("30", "60", "Unlimited"), "60", live = false)
         val ButtonSize = Slider("btn_size", Tab2.TOUCH, "Button size", "Size of the on-screen game buttons.", 50, 200, 100, "%", 5, live = false)
@@ -39,11 +39,16 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val JavaMemory = Slider("java_mb", Tab2.JAVA, "Memory for Minecraft", "RAM given to Java. Too much can get the app closed by Android.", 512, 4096, 1024, "MB", 64, live = false)
 
         /** เวอร์ชันข้อตกลงที่ผู้ใช้ยอมรับแล้ว (0 = ยังไม่เคย) — ไม่แสดงในหน้า Settings */
+        /** The update build the player put off with Later (0 = none) — not shown in Settings */
+        val UpdateLater = Slider("update_later", Tab2.GAME, "Update later", "", 0, 1_000_000, 0, "", 1, live = false)
+
         val AcceptedTerms = Slider("terms_accepted", Tab2.GAME, "Accepted terms", "", 0, 99, 0, "", 1, live = false)
 
         val all: List<Setting> by lazy {
-            listOf(AppTheme, AccentColor, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FpsLimit,
-                ButtonSize, ButtonOpacity, LookSensitivity, Vibrate, LowMemory, JavaMemory)
+            // Only settings that really change something. FpsLimit, ButtonSize, ButtonOpacity, LookSensitivity
+            // and Vibrate are not wired to the game yet, so they stay hidden (saved values are kept).
+            listOf(AppTheme, AccentColor, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale,
+                LowMemory, JavaMemory)
         }
 
         /**

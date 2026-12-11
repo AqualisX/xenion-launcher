@@ -69,7 +69,7 @@ fun UpdateCard(vm: LauncherViewModel, haze: HazeState) {
                     XenionMark(36.dp)
                     Column(Modifier.weight(1f)) {
                         BasicText("NEW UPDATE", style = Type.Small.copy(color = Xc.Accent, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp))
-                        BasicText(u.title.uppercase(), style = Type.Display.copy(fontSize = 18.sp))
+                        BasicText(u.title.uppercase(), style = Type.display(16))
                     }
                 }
                 BasicText(sizeLine(u.sizeBytes, u.versionCode), style = Type.Small)

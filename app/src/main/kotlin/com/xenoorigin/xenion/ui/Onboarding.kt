@@ -178,7 +178,7 @@ private fun StepDots(current: Int, count: Int) {
 
 @Composable
 private fun StepTitle(title: String, sub: String? = null) {
-    BasicText(title.uppercase(), Modifier.semantics { heading() }, style = Type.Display.copy(fontSize = 22.sp))
+    BasicText(title.uppercase(), Modifier.semantics { heading() }, style = Type.display(24))
     if (sub != null) BasicText(sub, Modifier.padding(top = 4.dp), style = Type.Body.copy(color = Xc.Muted, fontSize = 13.sp, lineHeight = 19.sp))
 }
 

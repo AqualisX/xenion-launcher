@@ -72,6 +72,8 @@ object Xc {
     var theme by mutableStateOf(XTheme.DEFAULT)
     /** null = use the theme's own colours */
     var accent by mutableStateOf<Accent?>(null)
+    /** pixels per sp right now (set by the app), for the pixel heading shadow */
+    var textPx = 2.75f
     val Ground get() = theme.bg
     val Rail get() = theme.rail
     val RailLine get() = theme.line
@@ -91,16 +93,26 @@ object Xc {
 
 val PixelFont = FontFamily(Font(R.font.inter_semibold, FontWeight.Bold))
 val MonoFont = FontFamily(Font(R.font.jetbrains_mono_medium, FontWeight.Medium))
-/** Pixel display font for big headings (Silkscreen, OFL; licence in assets/licenses) */
-val DisplayFont = FontFamily(Font(R.font.silkscreen_regular, FontWeight.Normal))
+/** Aqualis Pixel: our own pixel heading font (built by tools/make_pixel_font.py); 1 font pixel = 1/8 em */
+val DisplayFont = FontFamily(Font(R.font.aqualis_pixel, FontWeight.Normal))
 val BodyFont = FontFamily(
     Font(R.font.inter_medium, FontWeight.Medium),
     Font(R.font.inter_semibold, FontWeight.SemiBold),
 )
 
 object Type {
-    /** big pixel headings: page titles, greeting, the game name; write them in capitals */
-    val Display get() = TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Normal, fontSize = 24.sp, letterSpacing = 0.5.sp, color = Xc.Text)
+    /**
+     * Pixel headings (page titles, greeting, the game name): flat letters with a hard shadow
+     * one font pixel down and to the right, in a dark shade of the text colour.
+     */
+    fun display(size: Int, color: Color = Xc.Text): TextStyle {
+        val px = size * Xc.textPx / 8f
+        return TextStyle(
+            fontFamily = DisplayFont, fontWeight = FontWeight.Normal, fontSize = size.sp, lineHeight = (size * 1.25f).sp,
+            letterSpacing = 0.sp, color = color,
+            shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.lerp(color, Color.Black, 0.72f).copy(alpha = 0.9f), androidx.compose.ui.geometry.Offset(px, px), 0f),
+        )
+    }
     val Title get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, letterSpacing = (-0.4).sp, color = Xc.Text)
     val Label get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Xc.Text)
     val Body get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Xc.Text)

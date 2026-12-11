@@ -19,7 +19,7 @@
     "PauseScreenMixin",
     "CapeLayerMixin",
     "AvatarRendererMixin", "PlayerModelMixin", "MultiPlayerGameModeMixin", "LivingEntityRenderStateMixin",
-    "SkyRendererMixin"
+    "SkyRendererMixin", "GameRendererBlurMixin"
   ],
   "injectors": {
     "defaultRequire": 0

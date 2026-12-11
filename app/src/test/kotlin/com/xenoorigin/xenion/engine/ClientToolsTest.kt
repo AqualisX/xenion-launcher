@@ -46,6 +46,15 @@ class ClientToolsTest {
         assertEquals("always", ClientTools.read(tmp.root)["skybox_when"])
     }
 
+    @Test fun motionBlurStartsOffAtMediumStrength() {
+        val v = ClientTools.read(tmp.root)
+        assertFalse(ClientTools.isOn(v, "motion_blur"))
+        assertEquals("medium", v["motion_blur_strength"])
+        assertEquals(ClientTools.Group.VISUAL, ClientTools.tool("motion_blur")?.group)
+        assertTrue(ClientTools.valid("motion_blur_strength", "high"))
+        assertFalse(ClientTools.valid("motion_blur_strength", "max"))
+    }
+
     @Test fun keepsChoicesAndChangesTokenEachLaunch() {
         val first = ClientTools.prepare(tmp.root)
         assertEquals(32, first.length)

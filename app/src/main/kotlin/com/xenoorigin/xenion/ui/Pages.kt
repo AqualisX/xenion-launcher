@@ -486,7 +486,7 @@ private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     Dialog(close) {
-        BasicText("OFFLINE ACCOUNT", style = Type.display(16, Xc.Accent))
+        BasicText("Offline account", style = Type.display(20))
         BasicText("Player name", style = Type.Body.copy(fontSize = 16.sp))
         androidx.compose.foundation.text.BasicTextField(
             name, { name = it.take(16); error = null },
@@ -509,7 +509,7 @@ private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
 private fun MicrosoftCodeDialog(vm: LauncherViewModel, d: com.xenoorigin.xenion.account.DeviceLogin) {
     val ctx = LocalContext.current
     Dialog({ vm.cancelLogin() }) {
-        BasicText("MICROSOFT SIGN-IN", style = Type.display(16, Xc.Accent))
+        BasicText("Microsoft sign-in", style = Type.display(20))
         BasicText("Sign in on the Microsoft page and enter this code:", style = Type.Body)
         BasicText(d.userCode, style = Type.Mono.copy(fontSize = 34.sp, letterSpacing = 4.sp))
         BasicText(vm.loginStatus, style = Type.Small)
@@ -553,7 +553,7 @@ fun LaunchOverlay(vm: LauncherViewModel, haze: HazeState) {
         val mem = vm.settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pressable { }, contentAlignment = Alignment.Center) {
             Column(Modifier.width(520.dp).glass(haze, 12.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicText("STARTING", style = Type.display(16, Xc.Accent))
+                BasicText("Starting", style = Type.display(20))
                 BasicText("Minecraft ${p.title}", style = Type.Body.copy(fontSize = 22.sp))
                 listOf(
                     "renderer" to vm.settings.choice(Setting.Renderer),

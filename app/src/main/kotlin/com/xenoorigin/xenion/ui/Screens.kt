@@ -99,7 +99,6 @@ fun XenionApp(vm: LauncherViewModel) {
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     val scale = Setting.uiScale(vm.settings.choice(Setting.UiSize), cfg.screenHeightDp)
-    Xc.textPx = baseDensity.density * scale * baseDensity.fontScale
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale),
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
@@ -240,7 +239,7 @@ internal fun AccountButton(vm: LauncherViewModel, showName: Boolean) {
 private fun Page(title: String, subtitle: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 18.dp, top = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            BasicText(title.uppercase(), Modifier.semantics { heading() }, style = Type.display(24))
+            BasicText(title, Modifier.semantics { heading() }, style = Type.display(24))
             BasicText(subtitle, style = Type.Small.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         content()

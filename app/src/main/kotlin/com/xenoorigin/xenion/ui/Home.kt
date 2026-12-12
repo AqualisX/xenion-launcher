@@ -109,7 +109,7 @@ import java.io.File
 
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 8f)
 private val OnArt = Color(0xFFDCE7FA)
-internal val SectionLabel get() = Type.display(12, Xc.Muted).copy(lineHeight = 14.sp, letterSpacing = 0.5.sp)
+internal val SectionLabel get() = Type.Small.copy(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
 
 /** "Good morning" until noon, "Good afternoon" until 5 pm, "Good evening" until 10 pm, then "Good night". */
 internal fun greeting(hour: Int): String = when (hour) {
@@ -192,7 +192,7 @@ private fun Greeting(vm: LauncherViewModel, onArt: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             BasicText(
-                (greeting(now.hour) + (name?.let { ", $it" } ?: "")).uppercase(),
+                greeting(now.hour) + (name?.let { ", $it" } ?: ""),
                 style = Type.display(24), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             BasicText(
@@ -305,8 +305,8 @@ private fun HeroInfo(vm: LauncherViewModel, stats: PlayStats, modifier: Modifier
         }
         // the version, big; tap to see versions
         BasicText(
-            "MINECRAFT " + VersionLabel.gameVersion(p.versionId),
-            style = Type.display(24, Color.White),
+            "Minecraft " + VersionLabel.gameVersion(p.versionId),
+            style = Type.display(28, Color.White).copy(shadow = TextShadow),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
                 .semantics { contentDescription = "Minecraft ${VersionLabel.gameVersion(p.versionId)}. Tap for versions." },

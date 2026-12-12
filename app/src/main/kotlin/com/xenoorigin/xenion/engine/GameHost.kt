@@ -162,6 +162,19 @@ class GameHost(val activity: MainActivity) {
         return bottom.coerceAtMost(h / 3)
     }
 
+    /**
+     * Fades the engine's on-screen buttons out while a menu covers the game, and back in after.
+     * Only the layout's own alpha changes: each button keeps its look and Hide GUI keeps working.
+     * The menus cover the whole screen, so the faded buttons can't be pressed by mistake.
+     */
+    fun fadeControls(hidden: Boolean, ms: Long) {
+        listOf(EngineR.id.main_control_layout, EngineR.id.drawer_button).forEach { id ->
+            val v = activity.findViewById<android.view.View>(id) ?: return@forEach
+            v.animate().cancel()
+            v.animate().alpha(if (hidden) 0f else 1f).setDuration(ms).start()
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
     private fun save(edit: android.content.SharedPreferences.Editor.() -> Unit) {
         LauncherPreferences.DEFAULT_PREF?.edit()?.apply(edit)?.apply()

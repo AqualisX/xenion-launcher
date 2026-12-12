@@ -3,6 +3,17 @@ package com.xenoorigin.xenion.engine
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.graphics.Brush
 import com.xenoorigin.xenion.ui.glassTile
 import com.xenoorigin.xenion.ui.glassPanel
@@ -98,7 +109,7 @@ private const val ALL = "All"
  * the right pane, with Back to return to the list.
  */
 @Composable
-internal fun ClientMenu(state: PanelState) {
+internal fun BoxScope.ClientMenu(state: PanelState, cine: CinemaScope) {
     var group by remember { mutableStateOf(ALL) }
     var query by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<String?>(null) }
@@ -110,72 +121,92 @@ internal fun ClientMenu(state: PanelState) {
     val onCount = ClientTools.TOOLS.count { state.isOn(it.key) }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
 
-    Box(
-        Modifier.fillMaxSize().background(Color(0xFF020A1A).copy(alpha = 0.6f)).pressable { state.menuOpen = false },
-        contentAlignment = Alignment.Center,
+    val still = LocalCineStill.current
+    val groups = listOf(ALL) + ClientTools.Group.entries.map { it.title }
+    // rows come in one after another when the list changes, but not when you scroll to them later
+    val born = remember(group, q.isEmpty()) { android.os.SystemClock.uptimeMillis() }
+    Row(
+        Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 18.dp).widthIn(max = 820.dp).fillMaxSize()
+            .then(cine.enter).glassPanel(16.dp, 0.97f).then(cine.sweep)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
     ) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 10.dp).widthIn(max = 820.dp).fillMaxSize()
-                .glassPanel(14.dp, 0.97f)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
+        // categories and editors
+        Column(
+            Modifier.width(168.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(10.dp),
         ) {
-            // categories and editors
-            Column(
-                Modifier.width(150.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+                modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 12.dp).cineIn(0, from = CineFrom.LEFT),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)) {
-                    XenionMark(20.dp)
-                    Column {
-                        BasicText("Aqualis", style = Type.Label.copy(fontSize = 13.sp))
-                        BasicText("$onCount of ${ClientTools.TOOLS.size} on", style = Type.Small.copy(fontSize = 10.sp))
-                    }
+                XenionMark(22.dp)
+                Column {
+                    BasicText("Aqualis", style = Type.Label.copy(fontSize = 12.sp, color = Xc.Accent))
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = onCount,
+                        transitionSpec = {
+                            val up = targetState > initialState
+                            if (still) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            else (slideInVertically(tween(220)) { if (up) it else -it } + fadeIn(tween(220))) togetherWith
+                                (slideOutVertically(tween(180)) { if (up) -it else it } + fadeOut(tween(160)))
+                        },
+                        label = "on-count",
+                    ) { n -> BasicText("$n of ${ClientTools.TOOLS.size} on", style = Type.Body.copy(fontSize = 13.sp, color = Xc.Text)) }
                 }
-                (listOf(ALL) + ClientTools.Group.entries.map { it.title }).forEach { g ->
-                    val n = if (g == ALL) ClientTools.TOOLS.size else ClientTools.TOOLS.count { it.group.title == g }
-                    SideItem(g, n, g == group) { group = g; picked = null }
-                }
-                Spacer(Modifier.height(8.dp))
-                SideAction("Edit HUD", state.clientOn) { state.menuOpen = false; state.hudEdit = true }
-                SideAction("Move buttons", true) { state.menuOpen = false; state.buttonsEdit = true }
-                SideAction("Close", true) { state.menuOpen = false }
+                Spacer(Modifier.weight(1f))
+                RoundIcon(Glyph.CLOSE, "Close", 30) { state.menuOpen = false }
             }
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Surf.Border))
-            // the list, or the picked mod's settings
-            val t = picked?.let { ClientTools.tool(it) }
-            androidx.compose.animation.AnimatedContent(
-                targetState = t,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                transitionSpec = {
-                    val into = targetState != null
-                    (androidx.compose.animation.slideInHorizontally(tween(180)) { w -> if (into) w / 6 else -w / 6 } + androidx.compose.animation.fadeIn(tween(180))) togetherWith
-                        androidx.compose.animation.fadeOut(tween(120))
-                },
-                label = "client-menu",
-            ) { tool ->
-                if (tool != null) Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+            CineRail(
+                groups, groups.indexOf(group), { group = groups[it]; picked = null },
+                trailing = { i -> "${if (i == 0) ClientTools.TOOLS.size else ClientTools.TOOLS.count { it.group.title == groups[i] }}" },
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SideAction("Edit HUD", state.clientOn, Modifier.weight(1f).cineIn(groups.size + 1, from = CineFrom.LEFT)) { state.menuOpen = false; state.hudEdit = true }
+                SideAction("Buttons", true, Modifier.weight(1f).cineIn(groups.size + 2, from = CineFrom.LEFT).semantics { contentDescription = "Move buttons" }) {
+                    state.menuOpen = false; state.buttonsEdit = true
+                }
+            }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(Surf.Border))
+        // the list, or the picked mod's settings: settings come in from the right, the list from the left
+        val t = picked?.let { ClientTools.tool(it) }
+        androidx.compose.animation.AnimatedContent(
+            targetState = t,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            transitionSpec = {
+                val into = targetState != null
+                if (still) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                else (slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 320f, visibilityThreshold = IntOffset.VisibilityThreshold)) { w -> if (into) w / 5 else -w / 5 } +
+                    fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(320), initialScale = 0.97f)) togetherWith
+                    (slideOutHorizontally(tween(180)) { w -> if (into) -w / 10 else w / 10 } + fadeOut(tween(150)) + scaleOut(tween(180), targetScale = 0.98f))
+            },
+            label = "client-menu",
+        ) { tool ->
+            if (tool != null) Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(8.dp)).pressable { picked = null }.padding(end = 10.dp, top = 4.dp, bottom = 4.dp)
+                        .semantics { contentDescription = "Back to the mod list" },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(8.dp)).pressable { picked = null }.padding(end = 10.dp, top = 4.dp, bottom = 4.dp)
-                            .semantics { contentDescription = "Back to the mod list" },
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        BasicText("‹", style = Type.Title.copy(fontSize = 20.sp, color = Xc.Accent))
-                        BasicText("All mods", style = Type.Body.copy(fontSize = 13.sp, color = Xc.Accent))
-                    }
-                    ToolDetail(state, tool)
-                } else Column(Modifier.fillMaxSize().padding(top = 12.dp, start = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SearchBox(query, { query = it.take(40) }, Modifier.fillMaxWidth())
-                    if (!state.clientOn) BasicText(
-                        "Aqualis Client is off for this game. Turn it on in the launcher's Mods tab, then restart the game. You can still pick mods now.",
-                        style = Type.Small.copy(color = Warn, fontSize = 11.sp),
-                    )
-                    if (shown.isEmpty()) BasicText("Nothing matches \"${query.trim()}\".", style = Type.Body.copy(color = Xc.Muted), modifier = Modifier.padding(8.dp))
-                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = 10.dp)) {
-                        items(shown.size, key = { shown[it].key }) { i ->
-                            val tt = shown[i]
+                    BasicText("‹", style = Type.Title.copy(fontSize = 20.sp, color = Xc.Accent))
+                    BasicText("All mods", style = Type.Body.copy(fontSize = 13.sp, color = Xc.Accent))
+                }
+                ToolDetail(state, tool)
+            } else Column(Modifier.fillMaxSize().padding(top = 14.dp, start = 14.dp, end = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SearchBox(query, { query = it.take(40) }, Modifier.fillMaxWidth().cineIn(0, from = CineFrom.RIGHT))
+                if (!state.clientOn) BasicText(
+                    "Aqualis Client is off for this game. Turn it on in the launcher's Mods tab, then restart the game. You can still pick mods now.",
+                    style = Type.Small.copy(color = Warn, fontSize = 11.sp),
+                )
+                if (shown.isEmpty()) BasicText("Nothing matches \"${query.trim()}\".", style = Type.Body.copy(color = Xc.Muted), modifier = Modifier.padding(8.dp))
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = 10.dp)) {
+                    items(shown.size, key = { shown[it].key }) { i ->
+                        val tt = shown[i]
+                        val fresh = android.os.SystemClock.uptimeMillis() - born < 450
+                        Column(Modifier.cineIn(i + 1, key = born, from = CineFrom.RIGHT, play = fresh)) {
                             ToolRow(state, tt, false) { picked = tt.key }
                             if (i < shown.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 44.dp).height(1.dp).background(Surf.Border))
                         }
@@ -187,34 +218,31 @@ internal fun ClientMenu(state: PanelState) {
 }
 
 @Composable
-private fun SideItem(label: String, count: Int, on: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(8.dp))
-            .background(if (on) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent)
-            .semantics { stateDescription = if (on) "Selected" else "Not selected" }
-            .pressable(onClick = onClick).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(label, style = Type.Body.copy(fontSize = 12.sp, color = if (on) Xc.Text else Xc.Muted), modifier = Modifier.weight(1f), maxLines = 1)
-        BasicText("$count", style = Type.Mono.copy(fontSize = 10.sp, color = Xc.Muted))
-    }
-}
-
-@Composable
-private fun SideAction(label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun SideAction(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(8.dp))
+        modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(8.dp))
             .border(1.dp, Surf.Border, RoundedCornerShape(8.dp))
-            .pressable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp),
-        contentAlignment = Alignment.CenterStart,
+            .pressable(enabled = enabled, onClick = onClick).padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
     ) { BasicText(label, style = Type.Body.copy(fontSize = 12.sp, color = if (enabled) Xc.Text else Xc.Muted), maxLines = 1) }
-    Spacer(Modifier.size(4.dp))
 }
 
 /** One mod in the list: icon, name, one line of help, and its switch. */
 @Composable
 private fun ToolRow(state: PanelState, t: ClientTools.Tool, selected: Boolean, onPick: () -> Unit) {
     val on = state.isOn(t.key)
+    val still = LocalCineStill.current
+    val tileBg by androidx.compose.animation.animateColorAsState(
+        if (on) Xc.Accent.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.05f), tween(if (still) 0 else 260), label = "tile",
+    )
+    val iconC by androidx.compose.animation.animateColorAsState(if (on) Xc.Accent else Xc.Muted, tween(if (still) 0 else 260), label = "icon")
+    // the icon pops a little when the mod is turned on
+    val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+    var was by remember { mutableStateOf(on) }
+    LaunchedEffect(on) {
+        if (on && !was && !still) { pop.snapTo(0.72f); pop.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
+        was = on
+    }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
             .background(if (selected) Color.White.copy(alpha = 0.06f) else Color.Transparent)
@@ -223,9 +251,9 @@ private fun ToolRow(state: PanelState, t: ClientTools.Tool, selected: Boolean, o
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
-            Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Xc.Accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f)),
+            Modifier.size(28.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(RoundedCornerShape(8.dp)).background(tileBg),
             contentAlignment = Alignment.Center,
-        ) { ToolIcon(t.key, if (on) Xc.Accent else Xc.Muted, Modifier.size(18.dp)) }
+        ) { ToolIcon(t.key, iconC, Modifier.size(18.dp)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             BasicText(t.title, style = Type.Body.copy(fontSize = 13.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(t.help, style = Type.Small.copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)

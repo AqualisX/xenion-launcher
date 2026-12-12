@@ -6,6 +6,15 @@ import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -360,51 +369,29 @@ private val Sheet = androidx.compose.ui.graphics.Color(0xFF10264A)
 private val Tile = com.xenoorigin.xenion.ui.pixel.Surf.Card
 private val Warn = Color(0xFFFFB26B)
 private val Danger = Color(0xFFFF9A8F)
-private val TABS = listOf("Play", "Mods", "Graphics", "Controls", "Performance")
+internal val TABS = listOf("Play", "Mods", "Graphics", "Controls", "Performance")
 
 @Composable
 private fun Overlay(state: PanelState, host: GameHost) {
     val dur = if (state.reduceMotion) 0 else 220
+    // the engine's on-screen buttons (MENU, SHIFT, LEFT CLICK…) fade away while a menu covers the game
+    val covered = state.open || state.menuOpen || state.waypointsOpen || state.musicOpen || state.emotesOpen || state.settingsFor != null
+    LaunchedEffect(covered) { host.fadeControls(covered, if (state.reduceMotion) 0L else 240L) }
+    CompositionLocalProvider(LocalCineStill provides state.reduceMotion) {
     Box(Modifier.fillMaxSize()) {
-
-        AnimatedVisibility(state.open, enter = fadeIn(tween(dur)), exit = fadeOut(tween(dur))) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pressable { close(state, host) })
-        }
-        AnimatedVisibility(
-            state.open,
-            modifier = Modifier.align(Alignment.CenterEnd),
-            enter = slideInHorizontally(tween(dur)) { it / 3 } + fadeIn(tween(dur)),
-            exit = slideOutHorizontally(tween(dur * 3 / 4)) { it / 3 } + fadeOut(tween(dur * 3 / 4)),
-        ) {
-            val shape = RoundedCornerShape(12.dp)
-            Column(
-                Modifier.padding(12.dp).width(470.dp).fillMaxHeight().glassPanel(18.dp, 0.92f)
-                    // keep taps inside the sheet from reaching the scrim (no press animation on the sheet)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        BasicText("Aqualis", style = Type.Label.copy(fontSize = 13.sp, color = Xc.Accent))
-                        BasicText("Game menu", style = Type.Title.copy(fontSize = 20.sp))
-                    }
-                    com.xenoorigin.xenion.ui.pixel.XenionButton("Back to game", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) { close(state, host) }
-                }
-                Chips(TABS, state.tab, { state.tab = it })
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    when (state.tab) {
-                        "Play" -> PlayTab(state, host)
-                        "Mods" -> ModsTab(state)
-                        "Graphics" -> GraphicsTab(state, host)
-                        "Controls" -> ControlsTab(state, host)
-                        else -> PerformanceTab(host)
-                    }
+        CinemaStage(state.open, onDismiss = { close(state, host) }) { cine ->
+            GameMenu(state, cine, onClose = { close(state, host) }) { tab ->
+                when (tab) {
+                    "Play" -> PlayTab(state, host)
+                    "Mods" -> ModsTab(state)
+                    "Graphics" -> GraphicsTab(state, host)
+                    "Controls" -> ControlsTab(state, host)
+                    else -> PerformanceTab(host)
                 }
             }
         }
+        CinemaStage(state.menuOpen, onDismiss = { state.menuOpen = false }) { cine -> ClientMenu(state, cine) }
         val fade = fadeIn(tween(dur)) to fadeOut(tween(dur * 3 / 4))
-        AnimatedVisibility(state.menuOpen, enter = fade.first, exit = fade.second) { ClientMenu(state) }
         if (state.hudEdit) HudEditor(state)
         if (state.buttonsEdit) DockEditor(state)
         if (state.waypointsOpen) WaypointSheet(state)
@@ -416,7 +403,78 @@ private fun Overlay(state: PanelState, host: GameHost) {
             state.settingsFor?.let { ToolSettings(state, it) }
         }
     }
+    }
 }
+
+/** The Game menu: sections on the left, the picked section on the right, sliding in the way you moved. */
+@Composable
+internal fun BoxScope.GameMenu(state: PanelState, cine: CinemaScope, onClose: () -> Unit, section: @Composable (String) -> Unit) {
+    val still = LocalCineStill.current
+    Row(
+        Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 18.dp).widthIn(max = 820.dp).fillMaxSize()
+            .then(cine.enter).glassPanel(16.dp, 0.97f).then(cine.sweep)
+            // keep taps inside the panel from reaching the dark area behind it
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
+    ) {
+        Column(Modifier.width(168.dp).fillMaxHeight().padding(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+                modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 12.dp).cineIn(0, from = CineFrom.LEFT),
+            ) {
+                XenionMark(22.dp)
+                Column {
+                    BasicText("Aqualis", style = Type.Label.copy(fontSize = 12.sp, color = Xc.Accent))
+                    BasicText("Game menu", style = Type.Body.copy(fontSize = 14.sp, color = Xc.Text))
+                }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                CineRail(TABS, TABS.indexOf(state.tab), { state.tab = TABS[it] }, icon = { i, c -> TabIcon(TABS[i], c) })
+            }
+            com.xenoorigin.xenion.ui.pixel.XenionButton(
+                "Back to game", Modifier.fillMaxWidth().cineIn(TABS.size + 1, from = CineFrom.LEFT),
+                variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
+            ) { onClose() }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(com.xenoorigin.xenion.ui.pixel.Surf.Border))
+        androidx.compose.animation.AnimatedContent(
+            targetState = state.tab,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            transitionSpec = {
+                val dir = if (TABS.indexOf(targetState) >= TABS.indexOf(initialState)) 1 else -1
+                if (still) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                else (slideInVertically(spring(dampingRatio = 0.86f, stiffness = 300f, visibilityThreshold = IntOffset.VisibilityThreshold)) { dir * it / 9 } +
+                    fadeIn(tween(240, delayMillis = 50)) + scaleIn(tween(340), initialScale = 0.975f)) togetherWith
+                    (slideOutVertically(tween(170)) { -dir * it / 16 } + fadeOut(tween(140)))
+            },
+            label = "game-menu",
+        ) { tab ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                CineTitle(tab)
+                Box(Modifier.height(10.dp))
+                section(tab)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabIcon(tab: String, c: Color) {
+    val m = Modifier.size(17.dp)
+    when (tab) {
+        "Play" -> GlyphIcon(Glyph.PLAY, c, m)
+        "Mods" -> GlyphIcon(Glyph.MODS, c, m)
+        "Graphics" -> GlyphIcon(Glyph.IMAGE, c, m)
+        "Controls" -> ToolIcon("keystrokes", c, m)
+        else -> ToolIcon("fps", c, m)
+    }
+}
+
+/** One row of a section, coming in after the rows above it. */
+@Composable
+private fun Cue(i: Int, content: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().cineIn(i + 1)) { content() }
 
 private fun close(state: PanelState, host: GameHost) {
     state.open = false
@@ -439,12 +497,13 @@ private fun PlayTab(state: PanelState, host: GameHost) {
         Triple("Edit buttons", "EDIT", act(host::editControls)),
         Triple("Game log", "LOG", act(host::openLog)),
     )
+    var n = 0
     tiles.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-            row.forEach { (title, hint, onClick) -> ActionTile(title, hint, Modifier.weight(1f), onClick = onClick) }
+            row.forEach { (title, hint, onClick) -> ActionTile(title, hint, Modifier.weight(1f).cineIn(++n), onClick = onClick) }
         }
     }
-    ActionTile("Quit game", "EXIT", Modifier.fillMaxWidth(), danger = true, onClick = act(host::quit))
+    ActionTile("Quit game", "EXIT", Modifier.fillMaxWidth().cineIn(++n), danger = true, onClick = act(host::quit))
 }
 
 @Composable
@@ -461,7 +520,7 @@ private fun ActionTile(title: String, hint: String, modifier: Modifier, danger: 
 @Composable
 private fun ModsTab(state: PanelState) {
     val on = ClientTools.TOOLS.filter { state.isOn(it.key) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp).cineIn(1)) {
         XenionMark(36.dp)
         Column(Modifier.weight(1f)) {
             BasicText("Aqualis Client", style = Type.Body.copy(fontSize = 16.sp))
@@ -473,8 +532,8 @@ private fun ModsTab(state: PanelState) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ActionTile("Open Client menu", "MODS", Modifier.weight(1f)) { state.open = false; state.menuOpen = true }
-        ActionTile("Edit HUD", "HUD", Modifier.weight(1f)) { if (state.clientOn) { state.open = false; state.hudEdit = true } }
+        ActionTile("Open Client menu", "MODS", Modifier.weight(1f).cineIn(2)) { state.open = false; state.menuOpen = true }
+        ActionTile("Edit HUD", "HUD", Modifier.weight(1f).cineIn(3)) { if (state.clientOn) { state.open = false; state.hudEdit = true } }
     }
 }
 
@@ -581,15 +640,23 @@ private fun QuickWaypointButton(btn: androidx.compose.ui.unit.Dp, state: PanelSt
 @Composable
 private fun GraphicsTab(state: PanelState, host: GameHost) {
     var res by remember { mutableIntStateOf(host.resolution) }
-    SliderRow("Resolution", "Lower renders faster and runs cooler. Applies right away.", res, 25, 100, 5, "%") { res = it; host.setResolution(it) }
-    Divider()
-    SwitchRow("Device stats", "FPS (Fabric versions), RAM, battery temperature and charge at the top of the screen.", state.statsOn) {
-        state.statsOn = it; GamePanel.saveStats(it)
+    Cue(1) {
+        SliderRow("Resolution", "Lower renders faster and runs cooler. Applies right away.", res, 25, 100, 5, "%") { res = it; host.setResolution(it) }
     }
     Divider()
-    InfoRow("Renderer", "${host.renderer} · change it in the launcher's Settings before you play.")
+    Cue(2) {
+        SwitchRow("Device stats", "FPS (Fabric versions), RAM, battery temperature and charge at the top of the screen.", state.statsOn) {
+            state.statsOn = it; GamePanel.saveStats(it)
+        }
+    }
     Divider()
-    InfoRow("FPS", "Tap Debug / FPS on the Play tab to see the game's own counter.")
+    Cue(3) {
+        InfoRow("Renderer", "${host.renderer} · change it in the launcher's Settings before you play.")
+    }
+    Divider()
+    Cue(4) {
+        InfoRow("FPS", "Tap Debug / FPS on the Play tab to see the game's own counter.")
+    }
 }
 
 @Composable
@@ -600,20 +667,34 @@ private fun ControlsTab(state: PanelState, host: GameHost) {
     var gestures by remember { mutableStateOf(host.gestures) }
     var gyro by remember { mutableStateOf(host.gyro) }
     var gyroSpeed by remember { mutableIntStateOf(host.gyroSpeed) }
-    SliderRow("Look speed", "How fast the camera turns when you drag.", look, 25, 300, 5, "%") { look = it; host.setLookSpeed(it) }
-    Divider()
-    SliderRow("Button size", "Buttons are rebuilt at the new size when you close this menu.", size, 50, 200, 5, "%") {
-        size = it; host.setButtonSize(it); state.buttonsDirty = true
+    Cue(1) {
+        SliderRow("Look speed", "How fast the camera turns when you drag.", look, 25, 300, 5, "%") { look = it; host.setLookSpeed(it) }
     }
     Divider()
-    ButtonLook(host) { state.look = it }
+    Cue(2) {
+        SliderRow("Button size", "Buttons are rebuilt at the new size when you close this menu.", size, 50, 200, 5, "%") {
+            size = it; host.setButtonSize(it); state.buttonsDirty = true
+        }
+    }
     Divider()
-    SliderRow("Hold to break", "How long to hold before a tap becomes a hold.", press, 100, 1000, 50, "ms") { press = it; host.setLongPressMs(it) }
+    Cue(3) {
+        ButtonLook(host) { state.look = it }
+    }
     Divider()
-    SwitchRow("Touch gestures", "Tap to place, hold to break, anywhere on the screen.", gestures) { gestures = it; host.setGestures(it) }
+    Cue(4) {
+        SliderRow("Hold to break", "How long to hold before a tap becomes a hold.", press, 100, 1000, 50, "ms") { press = it; host.setLongPressMs(it) }
+    }
     Divider()
-    SwitchRow("Gyro aiming", "Tilt the phone to aim.", gyro) { gyro = it; host.setGyro(it) }
-    if (gyro) SliderRow("Gyro speed", "How far the camera moves per tilt.", gyroSpeed, 25, 300, 5, "%") { gyroSpeed = it; host.setGyroSpeed(it) }
+    Cue(5) {
+        SwitchRow("Touch gestures", "Tap to place, hold to break, anywhere on the screen.", gestures) { gestures = it; host.setGestures(it) }
+    }
+    Divider()
+    Cue(6) {
+        SwitchRow("Gyro aiming", "Tilt the phone to aim.", gyro) { gyro = it; host.setGyro(it) }
+    }
+    Cue(7) {
+        if (gyro) SliderRow("Gyro speed", "How far the camera moves per tilt.", gyroSpeed, 25, 300, 5, "%") { gyroSpeed = it; host.setGyroSpeed(it) }
+    }
 }
 
 private val LOOKS = listOf("Glass" to "glass", "Solid" to "solid", "Outline" to "outline", "Blocky" to "blocky", "Layout" to "layout")
@@ -669,30 +750,40 @@ private fun PerformanceTab(host: GameHost) {
     var res by remember { mutableIntStateOf(host.resolution) }
     var sustained by remember { mutableStateOf(host.sustained) }
     val current = Preset.matching(res, sustained)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-        Preset.entries.forEach { p ->
-            val on = p == current
-            Column(
-                Modifier.weight(1f).height(108.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (on) Xc.Text else Tile)
-                    .pressable { host.applyPreset(p); res = p.resolution; sustained = p.sustained }.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                BasicText(p.label, style = Type.Body.copy(fontSize = 15.sp, color = if (on) Xc.Ground else Xc.Text))
-                BasicText(p.help, style = Type.Small.copy(color = if (on) Xc.Ground.copy(alpha = 0.8f) else Xc.Muted))
+    Cue(1) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            Preset.entries.forEach { p ->
+                val on = p == current
+                Column(
+                    Modifier.weight(1f).height(108.dp).clip(RoundedCornerShape(10.dp))
+                        .background(if (on) Xc.Text else Tile)
+                        .pressable { host.applyPreset(p); res = p.resolution; sustained = p.sustained }.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    BasicText(p.label, style = Type.Body.copy(fontSize = 15.sp, color = if (on) Xc.Ground else Xc.Text))
+                    BasicText(p.help, style = Type.Small.copy(color = if (on) Xc.Ground.copy(alpha = 0.8f) else Xc.Muted))
+                }
             }
         }
     }
-    if (current == null) BasicText("Custom: resolution $res%, steady clocks ${if (sustained) "on" else "off"}.", style = Type.Small)
+    Cue(2) {
+        if (current == null) BasicText("Custom: resolution $res%, steady clocks ${if (sustained) "on" else "off"}.", style = Type.Small)
+    }
     Divider()
-    SwitchRow("Steady clocks", "Android's sustained performance mode: fewer FPS spikes, less heat.", sustained) { sustained = it; host.setSustained(it) }
+    Cue(3) {
+        SwitchRow("Steady clocks", "Android's sustained performance mode: fewer FPS spikes, less heat.", sustained) { sustained = it; host.setSustained(it) }
+    }
     Divider()
     var thermal by remember { mutableIntStateOf(host.thermalStatus()) }
     var stats by remember { mutableStateOf(host.statsLine()) }
     LaunchedEffect(Unit) { while (true) { delay(2000); thermal = host.thermalStatus(); stats = host.statsLine() } }
     val warn = Thermal.warn(thermal)
-    InfoRow("Phone heat", Thermal.label(thermal) + if (warn) " · switch to Battery to cool down" else "", if (warn) Warn else null)
-    InfoRow("Now", stats)
+    Cue(4) {
+        InfoRow("Phone heat", Thermal.label(thermal) + if (warn) " · switch to Battery to cool down" else "", if (warn) Warn else null)
+    }
+    Cue(5) {
+        InfoRow("Now", stats)
+    }
 }
 
 // ------------------------------------------------------------------ rows

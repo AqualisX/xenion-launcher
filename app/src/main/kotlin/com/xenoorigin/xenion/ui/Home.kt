@@ -86,8 +86,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,16 +109,7 @@ import java.io.File
 
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 8f)
 private val OnArt = Color(0xFFDCE7FA)
-/** A small cartoon sticker for card titles: accent fill, ink outline and a little hard shadow. */
-@Composable
-internal fun StickerLabel(text: String, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(7.dp)
-    Box(modifier.cartoon(shape, Xc.Accent, outline = 2.dp, shadow = 2.dp).padding(horizontal = 8.dp, vertical = 2.dp)) {
-        BasicText(text, style = SectionLabel.copy(color = Xc.Stroke, fontWeight = FontWeight.Bold))
-    }
-}
-
-internal val SectionLabel get() = Type.Small.copy(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
+private val SectionLabel get() = Type.Small.copy(fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
 
 /** "Good morning" until noon, "Good afternoon" until 5 pm, "Good evening" until 10 pm, then "Good night". */
 internal fun greeting(hour: Int): String = when (hour) {
@@ -131,11 +120,11 @@ internal fun greeting(hour: Int): String = when (hour) {
 }
 
 /**
- * Home (landscape), a lobby:
- * top = a greeting with your name and today's date, the picture button and your account;
- * left = On now: quick switches for the in-game Client mods, the ones that are on come first;
- * right = the stage: your 3D player on a podium under turning light rays, with the version and a big Play.
- * The 3D player hides while something covers the page (it is drawn above the app).
+ * Home (landscape), a dashboard:
+ * top = a greeting with your name and today's date;
+ * middle = your player card: your skin's face with a name tag, the version, today's time, streak and Play;
+ * bottom = Client mods (how many are on), what's new, and the mods that are on now.
+ * Cards rise in one after another; Reduce motion shows them at once.
  */
 @Composable
 fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean) {
@@ -144,17 +133,26 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
     val stats by produceState(PlayStats(), vm.tab, vm.launching) {
         value = withContext(Dispatchers.IO) { PlayStats.read(PlayStats.file(ctx.filesDir)) }
     }
-    val skinVisible = showSkin && !choosingArt && !vm.launching && !(vm.updatePrompt && vm.update != null)
+    val news by produceState(News.BUILT_IN) {
+        value = withContext(Dispatchers.IO) { News.load(ctx.cacheDir) }
+    }
+    val build = remember { runCatching { com.xenoorigin.xenion.update.Updater.currentVersionCode(ctx) }.getOrDefault(0) }
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().padding(start = 20.dp, end = 18.dp, top = 14.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Entrance(0, still, Modifier.fillMaxWidth()) { Greeting(vm) { choosingArt = true } }
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Entrance(2, still, Modifier.weight(0.42f).fillMaxHeight()) { OnNowCard(vm, Modifier.fillMaxSize()) }
-                Entrance(1, still, Modifier.weight(1f).fillMaxHeight()) { Stage(vm, stats, still, skinVisible) }
+            Entrance(1, still, Modifier.fillMaxWidth().weight(1.1f)) {
+                HeroCard(vm, stats, still)
+            }
+            Entrance(2, still, Modifier.fillMaxWidth().weight(1f)) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ClientModsCard(vm, still, Modifier.weight(1f).fillMaxHeight())
+                    NewsCard(news, build, Modifier.weight(1.15f).fillMaxHeight())
+                    OnNowCard(vm, Modifier.weight(1f).fillMaxHeight())
+                }
             }
         }
         AnimatedVisibility(choosingArt, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
@@ -195,135 +193,69 @@ private fun Greeting(vm: LauncherViewModel, onArt: () -> Unit) {
         Column(Modifier.weight(1f)) {
             BasicText(
                 greeting(now.hour) + (name?.let { ", $it" } ?: ""),
-                style = Type.display(24), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = Type.Title.copy(fontSize = 22.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             BasicText(
-                now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.ENGLISH)) + "  ·  Ready when you are",
+                now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.ENGLISH)) + "  ·  Everything at a glance",
                 style = Type.Small, maxLines = 1,
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconChip(Glyph.IMAGE, "Change the player card picture", Modifier, onArt)
-            AccountButton(vm, showName = true)
-        }
+        IconChip(Glyph.IMAGE, "Change the player card picture", Modifier, onArt)
     }
 }
 
 // ------------------------------------------------------------------------------------------------ player card
 
-/**
- * The stage: the player card picture behind, light rays turning slowly behind your 3D player who
- * stands on a cartoon podium, and on the right the version, today's play time and a big Play.
- */
 @Composable
-private fun Stage(vm: LauncherViewModel, stats: PlayStats, still: Boolean, skinVisible: Boolean) {
+private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
     val ctx = LocalContext.current
     val art by produceState<Pair<ImageBitmap, Boolean>?>(null, vm.bannerRev) {
         value = withContext(Dispatchers.IO) { BannerArt.load(ctx)?.let { (b, own) -> b.asImageBitmap() to own } }
     }
-    val acc = vm.accounts.activeAccount
-    val shape = RoundedCornerShape(20.dp)
-    BoxWithConstraints(Modifier.fillMaxSize().padding(end = 4.dp, bottom = 4.dp).hardShadow(shape, 4.dp, 4.dp).clip(shape).background(Surf.Panel)) {
-        val playerW = maxWidth * 0.46f
+    val shape = RoundedCornerShape(18.dp)
+    BoxWithConstraints(Modifier.fillMaxSize().clip(shape).background(Surf.Panel)) {
+        val cardW = maxWidth
         Crossfade(art, animationSpec = tween(if (still) 0 else 600), label = "art") { a ->
             if (a != null) Image(
                 a.first, contentDescription = null, contentScale = ContentScale.Crop,
                 filterQuality = if (a.second) FilterQuality.Medium else FilterQuality.Low,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.7f },
+                modifier = Modifier.fillMaxSize(),
             )
         }
-        // darker towards the right so the words and the button read well
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Surf.App.copy(alpha = 0.45f), 0.45f to Surf.App.copy(alpha = 0.6f), 1f to Surf.App.copy(alpha = 0.92f))))
+        // dark on the left so the words read well, a soft accent light behind the player
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Surf.App.copy(alpha = 0.92f), 0.55f to Surf.App.copy(alpha = 0.55f), 1f to Surf.App.copy(alpha = 0.25f))))
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xc.Accent.copy(alpha = 0.22f), Color.Transparent), center = Offset.Unspecified, radius = 700f)))
+        Box(Modifier.fillMaxSize().border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))), shape))
 
-        // the player's side: rays, spotlight, podium, the 3D player and a name tag
-        Box(Modifier.width(playerW).fillMaxHeight()) {
-            Sunburst(Modifier.fillMaxSize(), still)
-            Column(Modifier.fillMaxSize().padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                NameTag(acc?.name ?: "Player")
-                Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 30.dp)) {
-                    Podium(Modifier.fillMaxSize())
-                    // the 3D player is drawn above the whole app, so a plain figure stands in while something covers the page
-                    if (!skinVisible) PlayerSilhouette(Modifier.fillMaxHeight(0.86f).aspectRatio(0.5f).align(Alignment.TopCenter).padding(top = 8.dp))
-                    else com.xenoorigin.xenion.ui.skin.SkinView(
-                        Modifier.fillMaxSize(),
-                        skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
-                        still = still, tapRandom = true, cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid,
-                    )
-                }
+        val faceGlow = Xc.Accent
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            // the player's face, with a name tag over it
+            Column(
+                Modifier.padding(start = 18.dp, end = 18.dp).fillMaxHeight().padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            ) {
+                NameTag(vm.accounts.activeAccount?.name ?: "Player")
+                val faceShape = RoundedCornerShape(16.dp)
+                com.xenoorigin.xenion.ui.skin.SkinFaceImage(
+                    com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
+                    vm.accounts.activeAccount?.uuid, vm.gameDir,
+                    Modifier.weight(1f, fill = false).aspectRatio(1f).sizeIn(maxWidth = 120.dp, maxHeight = 120.dp)
+                        .drawBehind {
+                            // a soft accent light around the face
+                            for (i in 1..3) {
+                                val o = (i * 3).dp.toPx()
+                                drawRoundRect(faceGlow.copy(alpha = 0.16f - i * 0.04f), Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(16.dp.toPx() + o))
+                            }
+                        }
+                        .clip(faceShape).border(2.dp, Color.White.copy(alpha = 0.18f), faceShape)
+                        .semantics { contentDescription = "Your skin" }
+                        .pressable { vm.tab = Tab.SKINS },
+                    refresh = vm.installedRev,
+                )
             }
+            HeroInfo(vm, stats, Modifier.weight(1f).padding(vertical = 14.dp))
+            PlayBlock(vm, still, Modifier.padding(end = 18.dp).width((cardW * 0.26f).coerceIn(170.dp, 280.dp)))
         }
-        BasicText(
-            "Drag to spin  ·  tap for a move",
-            style = Type.Small.copy(fontSize = 10.sp, color = OnArt.copy(alpha = 0.7f)),
-            modifier = Modifier.align(Alignment.BottomStart).width(playerW).wrapContentWidth(Alignment.CenterHorizontally).padding(bottom = 9.dp),
-        )
-
-        // the right side: the version and Play
-        Column(
-            Modifier.align(Alignment.CenterEnd).width(maxWidth - playerW).fillMaxHeight().padding(start = 4.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            HeroInfo(vm, stats, Modifier.fillMaxWidth())
-            PlayBlock(vm, still, Modifier.fillMaxWidth())
-        }
-        Box(Modifier.fillMaxSize().border(2.5.dp, Xc.Stroke, shape))
-    }
-}
-
-/** Cartoon light rays behind the player, turning slowly (still with Reduce motion), and a soft spotlight. */
-@Composable
-private fun Sunburst(modifier: Modifier, still: Boolean) {
-    val turn = if (still) null else rememberInfiniteTransition(label = "rays").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(60_000, easing = androidx.compose.animation.core.LinearEasing)), label = "a",
-    )
-    val accent = Xc.Accent
-    Canvas(modifier) {
-        val c = Offset(size.width / 2f, size.height * 0.5f)
-        val r = size.maxDimension * 1.2f
-        val rays = 14
-        val step = 360f / rays
-        rotate(turn?.value ?: 0f, c) {
-            for (k in 0 until rays) {
-                val a0 = Math.toRadians((k * step).toDouble()); val a1 = Math.toRadians((k * step + step / 2f).toDouble())
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(c.x, c.y)
-                    lineTo(c.x + r * kotlin.math.cos(a0).toFloat(), c.y + r * kotlin.math.sin(a0).toFloat())
-                    lineTo(c.x + r * kotlin.math.cos(a1).toFloat(), c.y + r * kotlin.math.sin(a1).toFloat())
-                    close()
-                }
-                drawPath(path, accent.copy(alpha = 0.11f))
-            }
-        }
-        val rr = size.minDimension * 0.62f
-        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.38f), accent.copy(alpha = 0.08f), Color.Transparent), c, rr), rr, c)
-    }
-}
-
-/**
- * A round cartoon podium under the player's feet: a thick disc with an ink outline and a hard shadow.
- * The 3D view keeps the feet about 90% of the way down, so the top of the disc sits there.
- */
-@Composable
-private fun Podium(modifier: Modifier) {
-    val top = Surf.Card; val side = Xc.Accent; val ink = Xc.Stroke
-    Canvas(modifier) {
-        val w = (size.height * 0.62f).coerceAtMost(size.width * 0.9f)
-        val eh = w * 0.24f
-        val thick = 12.dp.toPx()
-        val cx = size.width / 2f
-        val cy = size.height * 0.9f
-        val left = cx - w / 2f
-        val line = 2.5.dp.toPx()
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(line)
-        drawOval(ink, Offset(left + 4.dp.toPx(), cy - eh / 2f + thick + 4.dp.toPx()), Size(w, eh))
-        drawOval(side, Offset(left, cy - eh / 2f + thick), Size(w, eh))
-        drawRect(side, Offset(left, cy), Size(w, thick))
-        drawOval(ink, Offset(left, cy - eh / 2f + thick), Size(w, eh), style = stroke)
-        drawLine(ink, Offset(left, cy), Offset(left, cy + thick), line)
-        drawLine(ink, Offset(left + w, cy), Offset(left + w, cy + thick), line)
-        drawOval(top, Offset(left, cy - eh / 2f), Size(w, eh))
-        drawOval(Color.White.copy(alpha = 0.10f), Offset(left + w * 0.18f, cy - eh * 0.32f), Size(w * 0.64f, eh * 0.5f))
-        drawOval(ink, Offset(left, cy - eh / 2f), Size(w, eh), style = stroke)
     }
 }
 
@@ -331,14 +263,15 @@ private fun Podium(modifier: Modifier) {
 @Composable
 private fun NameTag(name: String) {
     Row(
-        Modifier.cartoon(RoundedCornerShape(9.dp), Surf.Card, outline = 2.dp, shadow = 3.dp)
-            .padding(start = 9.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.55f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+            .padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        BasicText(name, style = Type.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
+        BasicText(name, style = Type.Body.copy(fontSize = 12.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
         BasicText(
-            "You", style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Xc.Stroke),
-            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Xc.Accent).padding(horizontal = 5.dp, vertical = 1.dp),
+            "You", style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Xc.Accent.copy(alpha = 0.45f)).padding(horizontal = 5.dp, vertical = 1.dp),
         )
     }
 }
@@ -370,12 +303,11 @@ private fun HeroInfo(vm: LauncherViewModel, stats: PlayStats, modifier: Modifier
         // the version, big; tap to see versions
         BasicText(
             "Minecraft " + VersionLabel.gameVersion(p.versionId),
-            style = Type.display(30, Color.White).copy(shadow = TextShadow),
+            style = Type.Title.copy(fontSize = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp, color = Color.White, shadow = TextShadow),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
                 .semantics { contentDescription = "Minecraft ${VersionLabel.gameVersion(p.versionId)}. Tap for versions." },
         )
-        if (VersionLabel.gameVersion(p.versionId) == MainVersion.GAME) BasicText(MainVersion.NAME, style = Type.Body.copy(fontSize = 14.sp, color = OnArt, fontWeight = FontWeight.SemiBold), maxLines = 1)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val streak = stats.streak(today)
             StatChip(Glyph.CLOCK, "Today " + PlayStats.formatDuration(stats.on(today)))
@@ -389,11 +321,12 @@ private fun HeroInfo(vm: LauncherViewModel, stats: PlayStats, modifier: Modifier
 @Composable
 private fun StatChip(glyph: Glyph, text: String) {
     Row(
-        Modifier.padding(end = 2.dp, bottom = 2.dp).cartoon(RoundedCornerShape(8.dp), Surf.Card, outline = 2.dp, shadow = 2.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         GlyphIcon(glyph, Xc.Accent, Modifier.size(11.dp))
-        BasicText(text, style = Type.Small.copy(fontSize = 11.sp, color = Xc.Text), maxLines = 1)
+        BasicText(text, style = Type.Small.copy(fontSize = 11.sp, color = OnArt), maxLines = 1)
     }
 }
 
@@ -442,7 +375,7 @@ private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed 
 private fun IconChip(glyph: Glyph, label: String, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
-        modifier.size(40.dp).cartoon(shape, Surf.Card, outline = 2.dp, shadow = 3.dp)
+        modifier.size(44.dp).clip(shape).background(Surf.Card).border(1.dp, Surf.Border, shape)
             .pressable(onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(glyph, Xc.Text, Modifier.size(16.dp)) }
@@ -452,35 +385,100 @@ private fun IconChip(glyph: Glyph, label: String, modifier: Modifier, onClick: (
 
 private fun Modifier.dashCard(): Modifier = this.glassPanel(16.dp, 0.8f).padding(12.dp)
 
-/** Quick switches for the in-game Client mods: the ones that are on come first, tap to turn any on or off. */
+/** How many of the in-game Client mods are on, as a ring, and per group. */
+@Composable
+private fun ClientModsCard(vm: LauncherViewModel, still: Boolean, modifier: Modifier) {
+    val values by produceState(emptyMap<String, String>(), vm.tab, vm.launching, vm.clientRev) {
+        value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.gameDir) }.getOrDefault(emptyMap()) }
+    }
+    val tools = com.xenoorigin.xenion.engine.ClientTools.TOOLS
+    val on = tools.count { values[it.key] == "1" }
+    val frac by androidx.compose.animation.core.animateFloatAsState(
+        if (tools.isEmpty()) 0f else on.toFloat() / tools.size, if (still) snap() else tween(900, easing = FastOutSlowInEasing), label = "ring",
+    )
+    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText("CLIENT MODS", style = SectionLabel)
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val accent = Xc.Accent
+            Box(Modifier.size(84.dp).semantics(mergeDescendants = true) { contentDescription = "$on of ${tools.size} client mods on" }, contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val sw = 7.dp.toPx()
+                    val tl = Offset(sw / 2, sw / 2); val sz = Size(size.width - sw, size.height - sw)
+                    drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                    drawArc(accent, -90f, 360f * frac, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    BasicText("$on", style = Type.Title.copy(fontSize = 24.sp))
+                    BasicText("of ${tools.size} on", style = Type.Small.copy(fontSize = 10.sp))
+                }
+            }
+            val groups = com.xenoorigin.xenion.engine.ClientTools.Group.entries
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                groups.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { g ->
+                            val all = tools.filter { it.group == g }
+                            val n = all.count { values[it.key] == "1" }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                BasicText(g.title, style = Type.Small.copy(fontSize = 11.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                BasicText("$n of ${all.size}", style = Type.Mono.copy(fontSize = 10.sp, color = Xc.Muted), maxLines = 1)
+                                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.08f))) {
+                                    if (n > 0) Box(Modifier.fillMaxWidth(n.toFloat() / all.size.coerceAtLeast(1)).height(3.dp).clip(RoundedCornerShape(2.dp)).background(accent))
+                                }
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewsCard(news: List<NewsItem>, build: Int, modifier: Modifier) {
+    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        BasicText("WHAT'S NEW", style = SectionLabel)
+        LazyColumn(Modifier.fillMaxSize()) {
+            itemsIndexed(news, key = { _, n -> n.build }) { i, n ->
+                Column(Modifier.animateItem().fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val isNew = News.tag(n, build) == NewsTag.NEW
+                        if (isNew) BasicText(
+                            "NEW", style = Type.Small.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Xc.Accent.copy(alpha = 0.5f)).padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                        BasicText("v${n.version}${if (n.date.isNotEmpty()) "  ·  ${n.date}" else ""}", style = Type.Mono.copy(fontSize = 10.sp, color = Xc.Muted), maxLines = 1)
+                    }
+                    BasicText(n.title, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (n.summary.isNotEmpty()) BasicText(n.summary, style = Type.Small.copy(fontSize = 11.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (i < news.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Surf.Border))
+            }
+        }
+    }
+}
+
+/** The Client mods that are on right now; switch one off here before you play. */
 @Composable
 private fun OnNowCard(vm: LauncherViewModel, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val values by produceState(emptyMap<String, String>(), vm.tab, vm.launching, vm.clientRev) {
         value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.gameDir) }.getOrDefault(emptyMap()) }
     }
-    val tools = com.xenoorigin.xenion.engine.ClientTools.TOOLS
-    val onCount = tools.count { values[it.key] == "1" }
-    // the order is fixed once per visit, so a row does not jump away under your finger
-    var order by remember { mutableStateOf<List<String>?>(null) }
-    if (order == null && values.isNotEmpty()) order = tools.sortedByDescending { values[it.key] == "1" }.map { it.key }
-    val rows = order?.mapNotNull { k -> tools.firstOrNull { it.key == k } } ?: tools
-    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            StickerLabel("ON NOW")
-            Spacer(Modifier.weight(1f))
-            BasicText("$onCount on", style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted))
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(rows, key = { it.key }) { t ->
-                val isOn = values[t.key] == "1"
-                Row(Modifier.animateItem().fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.xenoorigin.xenion.engine.ToolIcon(t.key, if (isOn) Xc.Accent else Xc.Muted, Modifier.size(16.dp))
-                    BasicText(t.title, style = Type.Body.copy(fontSize = 12.sp, color = if (isOn) Xc.Text else Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    val on = com.xenoorigin.xenion.engine.ClientTools.TOOLS.filter { values[it.key] == "1" }
+    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        BasicText("ON NOW", style = SectionLabel)
+        if (on.isEmpty()) BasicText("Nothing on. Open the Client menu in game to turn mods on.", style = Type.Small.copy(fontSize = 11.sp), modifier = Modifier.padding(top = 6.dp))
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(on, key = { it.key }) { t ->
+                Row(Modifier.animateItem().fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.xenoorigin.xenion.engine.ToolIcon(t.key, Xc.Accent, Modifier.size(16.dp))
+                    BasicText(t.title, style = Type.Body.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Box(Modifier.graphicsLayer { scaleX = 0.72f; scaleY = 0.72f }) {
-                        XSwitch(isOn) {
+                        XSwitch(true) {
                             scope.launch {
-                                withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, t.key, !isOn) }
+                                withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, t.key, false) }
                                 vm.clientRev++
                             }
                         }
@@ -488,7 +486,6 @@ private fun OnNowCard(vm: LauncherViewModel, modifier: Modifier) {
                 }
             }
         }
-        XenionButton("All client mods", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM) { vm.tab = Tab.MODS }
     }
 }
 

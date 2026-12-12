@@ -53,6 +53,7 @@ fun StatsPage(vm: LauncherViewModel) {
     val week = stats.lastDays(today, 7).sumOf { it.second }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BasicText("Your play time on this phone. It stays on this phone.", style = Type.Small)
         if (!counting) Row(
             Modifier.fillMaxWidth().glassChip(10.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -101,7 +102,7 @@ private fun Tile(label: String, value: String, modifier: Modifier) {
 @Composable
 internal fun Card(title: String, modifier: Modifier, content: @Composable () -> Unit) {
     Column(modifier.glassChip(10.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        StickerLabel(title)
+        BasicText(title, style = Type.Small.copy(fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold))
         content()
     }
 }

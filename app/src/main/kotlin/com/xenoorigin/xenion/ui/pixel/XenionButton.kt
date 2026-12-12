@@ -93,8 +93,7 @@ fun XenionButton(
     val reduced = PixelFx.reducedMotion
     val live = enabled && !isLoading
     val down = pressed && live
-    // cartoon press: the button sinks down into its own hard shadow
-    val sink by animateFloatAsState(if (down) 1f else 0f, spring(0.7f, Spring.StiffnessHigh), label = "sink")
+    val scale by animateFloatAsState(if (down) 0.96f else 1f, spring(0.6f, Spring.StiffnessMedium), label = "scale")
     val density = LocalDensity.current.density
     val particles = LocalParticles.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -106,20 +105,15 @@ fun XenionButton(
         else glint.snapTo(0f)
     }
 
-    // modern flat button: rounded rectangle, solid colour, a lighter 1.5dp border, bold white text
-    val radius = if (size == ButtonSize.HERO) 12.dp else if (size == ButtonSize.SM) 8.dp else 10.dp
+    val radius = 999.dp // ทรงแคปซูลเสมอ (Liquid Glass)
     val shape = RoundedCornerShape(radius)
     val glass = variant.isGlass
-    val fill = when {
-        glass -> if (down) lerp(Surf.Card, Color.White, 0.06f) else Surf.Card
-        !enabled -> desat(variant.base)
-        down -> variant.hover
-        else -> variant.base
-    }
+    val top = if (enabled) variant.top else desat(variant.top)
+    val base = if (enabled) (if (down) variant.hover else variant.base) else desat(variant.base)
 
     Box(
         modifier
-            .graphicsLayer { alpha = if (enabled) 1f else 0.5f; translationY = sink * 3.dp.toPx() }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f; scaleX = scale; scaleY = scale }
             .defaultMinSize(minWidth = size.minWidth.dp)
             .onGloballyPositioned { bounds = it.boundsInRoot() }
             .drawBehind {
@@ -128,26 +122,22 @@ fun XenionButton(
                     drawRoundRect(variant.rim, Offset(-o, -o), Size(this.size.width + 2 * o, this.size.height + 2 * o), CornerRadius(radius.toPx() + o), style = Stroke(2.dp.toPx()))
                 }
             }
-            .drawBehind {
-                val d = (1f - sink) * 4.dp.toPx()
-                if (d > 0f) drawRoundRect(com.xenoorigin.xenion.ui.Xc.Stroke, Offset(0f, d), this.size, CornerRadius(radius.toPx()))
-            }
+            .then(if (glass || !enabled) Modifier else Modifier.shadow((if (down) 3 else 8).dp, shape, ambientColor = variant.base.copy(alpha = 0.5f), spotColor = variant.top))
             .clip(shape)
-            .background(fill)
+            .background(if (glass) Brush.verticalGradient(listOf(top, base)) else Brush.linearGradient(listOf(top, base), Offset.Zero, Offset(0f, Float.POSITIVE_INFINITY)))
             .drawWithContent {
+                // แสงขาวบางๆ ครึ่งบน ให้ดูเป็นผิวกระจก
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = if (glass) 0.06f else 0.22f), 0.55f to Color.Transparent), size = Size(this.size.width, this.size.height))
                 val g = glint.value
                 if (g in 0.7f..0.95f && live) {
                     val x = (g - 0.7f) / 0.25f * (this.size.width * 1.6f) - this.size.width * 0.3f
-                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.18f), Color.Transparent), x - 60.dp.toPx(), x + 60.dp.toPx()))
+                    // a wide soft shine with a thin bright line in the middle
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent), x - 60.dp.toPx(), x + 60.dp.toPx()))
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent), x - 8.dp.toPx(), x + 8.dp.toPx()))
                 }
                 drawContent()
             }
-            .drawWithContent {
-                drawContent()
-                // a little cartoon shine along the top
-                if (!glass) drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(6.dp.toPx(), 4.dp.toPx()), Size(this.size.width * 0.35f, 3.dp.toPx()), CornerRadius(2.dp.toPx()))
-            }
-            .border(2.5.dp, com.xenoorigin.xenion.ui.Xc.Stroke, shape)
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (glass) 0.30f else 0.40f), Color.White.copy(alpha = 0.06f))), shape)
             .clickable(source, indication = null, enabled = live, role = Role.Button) {
                 if (enableSfx) PixelSfx.click()
                 if (enableParticles) particles.burst(bounds, variant.rim, density)
@@ -184,10 +174,10 @@ private fun LoadingDots(font: Int, color: Color) {
     BasicText("Launching" + ".".repeat(n) + " ".repeat(3 - n), style = buttonText((font * 0.85f).toInt(), color))
 }
 
-/** A small label (not a button), e.g. FABRIC: tinted box, text in the label colour */
+/** ป้ายเล็ก (ไม่กดได้) เช่น FABRIC: เม็ดยาสีโปร่ง ตัวหนังสือสีของป้าย */
 @Composable
 fun PixelBadge(label: String, variant: ButtonVariant, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(50)
     Box(
         modifier.clip(shape).background(variant.top.copy(alpha = 0.16f)).border(1.dp, variant.top.copy(alpha = 0.4f), shape)
             .padding(horizontal = 10.dp, vertical = 4.dp),

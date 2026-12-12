@@ -290,7 +290,8 @@ private fun GetPacks(vm: LauncherViewModel, kind: PackKind) {
         if (kind == PackKind.SHADER) item(key = "iris") { IrisCard(vm) }
         item(key = "search") {
             Row(
-                Modifier.fillMaxWidth().padding(end = 3.dp, bottom = 3.dp).height(48.dp).cartoon(RoundedCornerShape(14.dp), Surf.Card, outline = 2.dp, shadow = 3.dp).padding(horizontal = 14.dp),
+                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.25f))
+                    .border(1.dp, Surf.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlyphIcon(Glyph.SEARCH, Xc.Muted, Modifier.size(18.dp))

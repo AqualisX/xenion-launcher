@@ -22,7 +22,7 @@ class SettingsAndVersionsTest {
         val s = Settings(MapStore())
         assertEquals(100, s.int(Setting.ButtonSize))
         assertFalse(s.bool(Setting.AsciiBackground))
-        assertEquals("Graphite", s.choice(Setting.AppTheme))
+        assertEquals("Ocean", s.choice(Setting.AppTheme))
     }
 
     @Test fun numbersAreClampedToTheirRange() {

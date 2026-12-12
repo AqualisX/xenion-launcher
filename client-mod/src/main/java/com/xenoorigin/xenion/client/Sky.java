@@ -74,7 +74,7 @@ public final class Sky {
     /** A short message on screen when a sky setting is switched, so you know the game got it. */
     public static void announce(String key) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gui == null || mc.level == null) return;
+        if (mc.gui == null || mc.level == null || Demo.active()) return;
         String msg = null;
         if (key.equals("sky_colors")) msg = AqualisConfig.on(key) ? "Sky colours on" : "Sky colours off";
         else if (key.equals("skybox")) {

@@ -213,7 +213,7 @@ public final class Hud {
         List<String> ls = new ArrayList<>();
         float tick = mc.level.tickRateManager().tickrate();
         for (MobEffectInstance e : mc.player.getActiveEffects()) {
-            if (!e.isVisible()) continue;
+            if (!e.showIcon()) continue; // as the game itself does: effects given without particles still count
             String name = e.getEffect().value().getDisplayName().getString();
             int lvl = e.getAmplifier() + 1;
             if (lvl > 1) name += " " + roman(lvl);

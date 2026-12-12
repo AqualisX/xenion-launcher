@@ -43,6 +43,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -105,8 +108,8 @@ private const val ALL = "All"
 
 /**
  * Aqualis Client settings in two panes: categories (and the editors) on the left, and on the right
- * the list of mods with their names, what they do and a switch. Tapping a mod opens its settings in
- * the right pane, with Back to return to the list.
+ * a grid of mod cards, each with a still from its clip, its coloured icon and a switch. Tapping a card
+ * opens the mod in the right pane with its clip playing and its settings, with Back to return.
  */
 @Composable
 internal fun BoxScope.ClientMenu(state: PanelState, cine: CinemaScope) {
@@ -119,11 +122,11 @@ internal fun BoxScope.ClientMenu(state: PanelState, cine: CinemaScope) {
             (q.isEmpty() || t.title.lowercase().contains(q) || t.help.lowercase().contains(q) || t.group.title.lowercase().contains(q))
     }
     val onCount = ClientTools.TOOLS.count { state.isOn(it.key) }
-    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
 
     val still = LocalCineStill.current
     val groups = listOf(ALL) + ClientTools.Group.entries.map { it.title }
-    // rows come in one after another when the list changes, but not when you scroll to them later
+    // cards come in one after another when the list changes, but not when you scroll to them later
     val born = remember(group, q.isEmpty()) { android.os.SystemClock.uptimeMillis() }
     Row(
         Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 18.dp).widthIn(max = 820.dp).fillMaxSize()
@@ -202,13 +205,16 @@ internal fun BoxScope.ClientMenu(state: PanelState, cine: CinemaScope) {
                     style = Type.Small.copy(color = Warn, fontSize = 11.sp),
                 )
                 if (shown.isEmpty()) BasicText("Nothing matches \"${query.trim()}\".", style = Type.Body.copy(color = Xc.Muted), modifier = Modifier.padding(8.dp))
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = 10.dp)) {
-                    items(shown.size, key = { shown[it].key }) { i ->
-                        val tt = shown[i]
-                        val fresh = android.os.SystemClock.uptimeMillis() - born < 450
-                        Column(Modifier.cineIn(i + 1, key = born, from = CineFrom.RIGHT, play = fresh)) {
-                            ToolRow(state, tt, false) { picked = tt.key }
-                            if (i < shown.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 44.dp).height(1.dp).background(Surf.Border))
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(126.dp), state = grid, modifier = Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 12.dp),
+                ) {
+                    items(shown, key = { it.key }) { tt ->
+                        val i = shown.indexOf(tt)
+                        val fresh = android.os.SystemClock.uptimeMillis() - born < 500
+                        Box(Modifier.cineIn(i + 1, key = born, from = CineFrom.BELOW, play = fresh)) {
+                            ToolCard(state, tt) { picked = tt.key }
                         }
                     }
                 }
@@ -227,47 +233,73 @@ private fun SideAction(label: String, enabled: Boolean, modifier: Modifier = Mod
     ) { BasicText(label, style = Type.Body.copy(fontSize = 12.sp, color = if (enabled) Xc.Text else Xc.Muted), maxLines = 1) }
 }
 
-/** One mod in the list: icon, name, one line of help, and its switch. */
+/**
+ * One mod in the grid: a still from its clip (dimmed while the mod is off), its coloured icon,
+ * name and switch. Tapping the card opens the mod with its clip playing.
+ */
 @Composable
-private fun ToolRow(state: PanelState, t: ClientTools.Tool, selected: Boolean, onPick: () -> Unit) {
+private fun ToolCard(state: PanelState, t: ClientTools.Tool, onPick: () -> Unit) {
     val on = state.isOn(t.key)
     val still = LocalCineStill.current
-    val tileBg by androidx.compose.animation.animateColorAsState(
-        if (on) Xc.Accent.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.05f), tween(if (still) 0 else 260), label = "tile",
-    )
-    val iconC by androidx.compose.animation.animateColorAsState(if (on) Xc.Accent else Xc.Muted, tween(if (still) 0 else 260), label = "icon")
+    val thumb = rememberModThumb(t.key)
+    val (top, bottom) = tileColors(t.key)
+    val dim by androidx.compose.animation.core.animateFloatAsState(if (on) 0f else 0.45f, tween(if (still) 0 else 280), label = "dim")
+    val edge by androidx.compose.animation.animateColorAsState(if (on) Xc.Accent.copy(alpha = 0.7f) else Surf.Border, tween(if (still) 0 else 280), label = "edge")
     // the icon pops a little when the mod is turned on
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     var was by remember { mutableStateOf(on) }
     LaunchedEffect(on) {
-        if (on && !was && !still) { pop.snapTo(0.72f); pop.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
+        if (on && !was && !still) { pop.snapTo(0.7f); pop.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
         was = on
     }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardBg).border(1.dp, edge, RoundedCornerShape(12.dp))
             .semantics { stateDescription = if (on) "On" else "Off" }
-            .pressable(onClick = onPick).padding(horizontal = 6.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .pressable(onClick = onPick),
     ) {
-        Box(
-            Modifier.size(28.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(RoundedCornerShape(8.dp)).background(tileBg),
-            contentAlignment = Alignment.Center,
-        ) { ToolIcon(t.key, iconC, Modifier.size(18.dp)) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            BasicText(t.title, style = Type.Body.copy(fontSize = 13.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(t.help, style = Type.Small.copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Brush.linearGradient(listOf(top.copy(alpha = 0.45f), bottom.copy(alpha = 0.65f))))) {
+            if (thumb != null) androidx.compose.foundation.Image(thumb, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else ToolIcon(t.key, Color.White.copy(alpha = 0.5f), Modifier.align(Alignment.Center).size(34.dp))
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))
+            ModTile(t.key, on, 30.dp, Modifier.align(Alignment.BottomStart).padding(8.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value })
+            if (thumb != null) Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center,
+            ) { PlayGlyph(Modifier.size(8.dp)) }
         }
-        BasicText("›", style = Type.Body.copy(fontSize = 16.sp, color = Xc.Muted))
-        Box(Modifier.graphicsLayer { scaleX = 0.82f; scaleY = 0.82f }) { XSwitch(on) { state.setValue(t.key, if (it) "1" else "0") } }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // the name can take two lines; the category is already on the left
+            BasicText(
+                t.title, style = Type.Body.copy(fontSize = 12.5.sp, lineHeight = 15.sp, color = Xc.Text),
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).height(30.dp).wrapContentHeight(Alignment.CenterVertically),
+            )
+            // a smaller switch that also takes less room (scaling alone keeps the full-size space)
+            Box(Modifier.size(40.dp, 30.dp).wrapContentSize(unbounded = true).graphicsLayer { scaleX = 0.72f; scaleY = 0.72f }) {
+                XSwitch(on) { state.setValue(t.key, if (it) "1" else "0") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayGlyph(modifier: Modifier) {
+    Canvas(modifier) {
+        drawPath(androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.15f, 0f); lineTo(size.width, size.height / 2); lineTo(size.width * 0.15f, size.height); close()
+        }, Color.White)
     }
 }
 
 /** A mod's name, what it does, its choices and, for HUD tools, the shared HUD look. */
 @Composable
 private fun ToolDetail(state: PanelState, t: ClientTools.Tool, onDone: (() -> Unit)? = null) {
+    ClipPlayer(t.key)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ToolIcon(t.key, Xc.Text, Modifier.size(26.dp))
+        ModTile(t.key, state.isOn(t.key), 40.dp)
         Column(Modifier.weight(1f)) {
             BasicText(t.title, style = Type.Title.copy(fontSize = 17.sp))
             BasicText(t.group.title, style = Type.Small.copy(fontSize = 11.sp))
@@ -590,6 +622,7 @@ private fun DrawScope.drawTool(key: String, c: Color) {
         "own_name" -> { shape(3f, 7f, 15f, 7f, 21f, 12f, 15f, 17f, 3f, 17f); dot(7f, 12f) }
         "boost" -> shape(13.5f, 2.5f, 5f, 13.5f, 11f, 13.5f, 10f, 21.5f, 19f, 10f, 13f, 10f)
         "dynamic_fps" -> { rect(3f, 7f, 16f, 10f); line(21f, 10.5f, 21f, 13.5f); line(6.5f, 10f, 6.5f, 14f); line(10f, 10f, 10f, 14f) }
+        "shulker_preview" -> { shape(4f, 9f, 20f, 9f, 20f, 20f, 4f, 20f); shape(3f, 5f, 21f, 5f, 21f, 9f, 3f, 9f); line(10f, 13f, 14f, 13f) }
         "particle_limit" -> { dot(6f, 7f, 1.6f); dot(15f, 5f, 1.2f); dot(18f, 12f, 1.6f); dot(9f, 14f, 1.2f); dot(14f, 18.5f, 1.6f); dot(5f, 19f, 1.1f) }
         else -> ring(12f, 12f, 8f)
     }

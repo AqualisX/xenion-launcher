@@ -136,6 +136,8 @@ object ClientTools {
         Tool("chat_time", "Chat time", "Puts the time in front of each chat message.", Group.UTILITY),
         Tool("hide_scoreboard", "Hide scoreboard", "Hides the scoreboard on the right side.", Group.UTILITY),
         Tool("own_name", "Own nametag", "Shows your name above your head in third person.", Group.UTILITY),
+        Tool("shulker_preview", "Shulker Box Preview", "Point at a shulker box in your inventory or a chest to see what's inside: a 9 × 3 grid in the box's colour.", Group.UTILITY,
+            note = "Works on boxes in menus, not on boxes placed in the world.", defaultOn = true),
         // Performance
         Tool("boost", "FPS boost", "Fast graphics, no clouds, fewer particles, shorter view distance. Your settings come back when you turn it off.", Group.PERFORMANCE),
         Tool("dynamic_fps", "Dynamic FPS", "Fewer frames in menus and while paused, to save battery and heat.", Group.PERFORMANCE),

@@ -14,6 +14,9 @@ public abstract class MinecraftMixin {
     @Inject(method = "startAttack", at = @At("HEAD"))
     private void aqualis$attack(CallbackInfoReturnable<Boolean> cir) { Cps.left(); }
 
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void aqualis$demo(CallbackInfo ci) { com.xenoorigin.xenion.client.Demo.tick(); }
+
     @Inject(method = "startUseItem", at = @At("HEAD"))
     private void aqualis$use(CallbackInfo ci) { Cps.right(); }
 }

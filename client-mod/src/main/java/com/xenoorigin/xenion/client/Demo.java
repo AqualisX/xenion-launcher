@@ -1,0 +1,111 @@
+package com.xenoorigin.xenion.client;
+
+import com.xenoorigin.xenion.client.mixin.MouseHandlerAccessor;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.EntityHitResult;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Development only: plays a script that drives the game, to record the short clips shown for each
+ * mod in the launcher. Does nothing unless the game is started with -Daqualis.demo=&lt;script file&gt;,
+ * which the launcher never does.
+ */
+public final class Demo {
+    private static final String SCRIPT = System.getProperty("aqualis.demo");
+    private static List<String> lines;
+    private static int pc, waitTicks;
+    private static float turnYaw, turnPitch, fYaw, fPitch;
+    private static int turnLeft, fLeft;
+
+    private Demo() {}
+
+    /** True while a demo script runs: quiets the on-screen notes some settings show when switched. */
+    public static boolean active() { return SCRIPT != null; }
+
+    public static void tick() {
+        if (SCRIPT == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        mc.getToastManager().clear(); // no advancement or recipe pop-ups in the clips
+        if (lines == null) {
+            try { lines = new ArrayList<>(Files.readAllLines(Path.of(SCRIPT))); } catch (Exception e) { lines = List.of(); }
+            waitTicks = 60;
+        }
+        if (turnLeft > 0) {
+            turnLeft--;
+            mc.player.setYRot(mc.player.getYRot() + turnYaw);
+            mc.player.setXRot(mc.player.getXRot() + turnPitch);
+        }
+        if (fLeft > 0) { fLeft--; Freelook.yaw += fYaw; Freelook.pitch += fPitch; }
+        if (waitTicks > 0) { waitTicks--; return; }
+        while (pc < lines.size() && waitTicks == 0) run(mc, lines.get(pc++).trim());
+    }
+
+    private static void run(Minecraft mc, String line) {
+        if (line.isEmpty() || line.startsWith("#")) return;
+        String[] w = line.split(" ");
+        String rest = line.contains(" ") ? line.substring(line.indexOf(' ') + 1) : "";
+        try {
+            switch (w[0]) {
+                case "wait": waitTicks = Integer.parseInt(w[1]); break;
+                case "cmd": mc.player.connection.sendCommand(rest); break;
+                case "say": mc.player.connection.sendChat(rest); break;
+                case "set": AqualisConfig.set(w[1], w[2]);
+                    // the moment a mod is switched, so the launcher can show Off / On over its clip
+                    if (w[2].equals("1")) System.out.println("[AQDEMO] on " + w[1] + " " + System.currentTimeMillis());
+                    break;
+                case "link": CommandLink.handle(AqualisConfig.token + " " + rest); break;
+                case "rec": case "stop": System.out.println("[AQDEMO] " + line); System.out.flush(); break;
+                case "look": mc.player.setYRot(Float.parseFloat(w[1])); mc.player.setXRot(Float.parseFloat(w[2]));
+                    mc.player.yRotO = mc.player.getYRot(); mc.player.xRotO = mc.player.getXRot(); break;
+                case "turn": turnLeft = Integer.parseInt(w[3]); turnYaw = Float.parseFloat(w[1]) / turnLeft; turnPitch = Float.parseFloat(w[2]) / turnLeft; break;
+                case "fturn": fLeft = Integer.parseInt(w[3]); fYaw = Float.parseFloat(w[1]) / fLeft; fPitch = Float.parseFloat(w[2]) / fLeft; break;
+                case "key": key(mc, w[1]).setDown(w[2].equals("down")); break;
+                case "attack":
+                    if (mc.hitResult instanceof EntityHitResult e) mc.gameMode.attack(mc.player, e.getEntity());
+                    mc.player.swing(InteractionHand.MAIN_HAND); break;
+                case "slot": mc.player.getInventory().setSelectedSlot(Integer.parseInt(w[1])); break;
+                case "camera": mc.options.setCameraType(w[1].equals("first") ? CameraType.FIRST_PERSON : w[1].equals("front") ? CameraType.THIRD_PERSON_FRONT : CameraType.THIRD_PERSON_BACK); break;
+                case "hidegui": mc.options.hideGui = w[1].equals("1"); break;
+                case "inv": mc.setScreen(new InventoryScreen(mc.player)); break;
+                case "close": mc.setScreen(null); break;
+                case "pause": mc.pauseGame(false); break;
+                case "cursor": {
+                    double s = mc.getWindow().getGuiScale();
+                    MouseHandlerAccessor m = (MouseHandlerAccessor) mc.mouseHandler;
+                    m.aqualis$setX(Double.parseDouble(w[1]) * s); m.aqualis$setY(Double.parseDouble(w[2]) * s); break;
+                }
+                case "click": Cps.left(); mc.player.swing(InteractionHand.MAIN_HAND); break;
+                case "rclick": Cps.right(); break;
+                case "clearchat": mc.gui.getChat().clearMessages(false); break;
+                case "quit": mc.stop(); break;
+                default: System.out.println("[AQDEMO] unknown: " + line);
+            }
+        } catch (RuntimeException e) {
+            System.out.println("[AQDEMO] failed: " + line + " " + e);
+        }
+    }
+
+    private static KeyMapping key(Minecraft mc, String name) {
+        return switch (name) {
+            case "forward" -> mc.options.keyUp;
+            case "back" -> mc.options.keyDown;
+            case "left" -> mc.options.keyLeft;
+            case "right" -> mc.options.keyRight;
+            case "jump" -> mc.options.keyJump;
+            case "sprint" -> mc.options.keySprint;
+            case "sneak" -> mc.options.keyShift;
+            case "attack" -> mc.options.keyAttack;
+            case "use" -> mc.options.keyUse;
+            default -> throw new IllegalArgumentException(name);
+        };
+    }
+}

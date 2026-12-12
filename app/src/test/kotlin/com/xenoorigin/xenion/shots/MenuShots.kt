@@ -12,6 +12,7 @@ import com.xenoorigin.xenion.engine.CinemaStage
 import com.xenoorigin.xenion.engine.ClientMenu
 import com.xenoorigin.xenion.engine.GameMenu
 import com.xenoorigin.xenion.engine.PanelState
+import com.xenoorigin.xenion.engine.ToolSettings
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +51,8 @@ class MenuShots {
                     GameMenu(state, cine, onClose = { state.open = false }) { tab -> BasicText("$tab section") }
                 }
                 CinemaStage(state.menuOpen, onDismiss = { state.menuOpen = false }) { cine -> ClientMenu(state, cine) }
+                // the clip player needs a real GPU, so the picture shows its still and play button (the reduce-motion look)
+                state.settingsFor?.let { androidx.compose.runtime.CompositionLocalProvider(com.xenoorigin.xenion.engine.LocalCineStill provides true) { ToolSettings(state, it) } }
             }
         }
         rule.mainClock.advanceTimeBy(500)
@@ -59,7 +62,9 @@ class MenuShots {
         rule.runOnUiThread { state.tab = "Controls" }
         rule.mainClock.advanceTimeBy(2000); save("game_menu_controls")
         rule.runOnUiThread { state.open = false; state.menuOpen = true }
-        rule.mainClock.advanceTimeBy(260); save("mods_opening")
-        rule.mainClock.advanceTimeBy(2500); save("mods")
+        rule.mainClock.advanceTimeBy(260); save("client_mods_opening")
+        rule.mainClock.advanceTimeBy(2500); save("client_mods")
+        rule.runOnUiThread { state.menuOpen = false; state.settingsFor = "shulker_preview" }
+        rule.mainClock.advanceTimeBy(1500); save("mod_detail")
     }
 }

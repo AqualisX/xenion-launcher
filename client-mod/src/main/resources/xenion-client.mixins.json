@@ -18,8 +18,17 @@
     "FramerateLimitTrackerMixin",
     "PauseScreenMixin",
     "CapeLayerMixin",
-    "AvatarRendererMixin", "PlayerModelMixin", "MultiPlayerGameModeMixin", "LivingEntityRenderStateMixin",
-    "SkyRendererMixin", "GameRendererBlurMixin", "FogRendererMixin"
+    "AvatarRendererMixin",
+    "PlayerModelMixin",
+    "MultiPlayerGameModeMixin",
+    "LivingEntityRenderStateMixin",
+    "SkyRendererMixin",
+    "GameRendererBlurMixin",
+    "FogRendererMixin",
+    "AbstractContainerScreenMixin",
+    "GuiGraphicsAccessor",
+    "MouseHandlerAccessor",
+    "PackRepositoryMixin"
   ],
   "injectors": {
     "defaultRequire": 0

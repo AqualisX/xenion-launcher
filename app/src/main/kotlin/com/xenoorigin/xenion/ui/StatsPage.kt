@@ -53,7 +53,7 @@ fun StatsPage(vm: LauncherViewModel) {
     val week = stats.lastDays(today, 7).sumOf { it.second }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Your play time on this phone. It stays on this phone.", style = Type.Small)
+        BasicText("Kept on this phone only.", style = Type.Small)
         if (!counting) Row(
             Modifier.fillMaxWidth().glassChip(10.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -71,10 +71,10 @@ fun StatsPage(vm: LauncherViewModel) {
             Tile("Day streak", stats.streak(today).let { if (it == 1) "1 day" else "$it days" }, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth().height(200.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Card("LAST 14 DAYS", Modifier.weight(1.25f)) { DayBars(stats.lastDays(today, 14), today) }
-            Card("ACTIVITY", Modifier.weight(1f)) { Heatmap(stats, today) }
+            Card("Last 14 days", Modifier.weight(1.25f)) { DayBars(stats.lastDays(today, 14), today) }
+            Card("Activity", Modifier.weight(1f)) { Heatmap(stats, today) }
         }
-        Card("MOST PLAYED", Modifier.fillMaxWidth()) {
+        Card("Most played", Modifier.fillMaxWidth()) {
             val rows = stats.recent().sortedByDescending { it.second.seconds }.take(5)
             if (rows.isEmpty()) BasicText("Play once and your versions show up here.", style = Type.Small)
             val top = rows.maxOfOrNull { it.second.seconds }?.coerceAtLeast(1) ?: 1
@@ -102,7 +102,7 @@ private fun Tile(label: String, value: String, modifier: Modifier) {
 @Composable
 internal fun Card(title: String, modifier: Modifier, content: @Composable () -> Unit) {
     Column(modifier.glassChip(10.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BasicText(title, style = Type.Small.copy(fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold))
+        BasicText(title, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
         content()
     }
 }

@@ -109,7 +109,7 @@ import java.io.File
 
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 8f)
 private val OnArt = Color(0xFFDCE7FA)
-private val SectionLabel get() = Type.Small.copy(fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
+private val SectionLabel get() = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Xc.Text)
 
 /** "Good morning" until noon, "Good afternoon" until 5 pm, "Good evening" until 10 pm, then "Good night". */
 internal fun greeting(hour: Int): String = when (hour) {
@@ -123,7 +123,7 @@ internal fun greeting(hour: Int): String = when (hour) {
  * Home (landscape), a dashboard:
  * top = a greeting with your name and today's date;
  * middle = your player card: your skin's face with a name tag, the version, today's time, streak and Play;
- * bottom = Client mods (how many are on), what's new, and the mods that are on now.
+ * bottom = Client mods (how many are on, and switches for the ones that are on) and the newest note.
  * Cards rise in one after another; Reduce motion shows them at once.
  */
 @Composable
@@ -136,7 +136,6 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
     val news by produceState(News.BUILT_IN) {
         value = withContext(Dispatchers.IO) { News.load(ctx.cacheDir) }
     }
-    val build = remember { runCatching { com.xenoorigin.xenion.update.Updater.currentVersionCode(ctx) }.getOrDefault(0) }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -149,9 +148,8 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
             }
             Entrance(2, still, Modifier.fillMaxWidth().weight(1f)) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ClientModsCard(vm, still, Modifier.weight(1f).fillMaxHeight())
-                    NewsCard(news, build, Modifier.weight(1.15f).fillMaxHeight())
-                    OnNowCard(vm, Modifier.weight(1f).fillMaxHeight())
+                    ClientModsCard(vm, Modifier.weight(1f).fillMaxHeight())
+                    NewsCard(news, Modifier.weight(1f).fillMaxHeight())
                 }
             }
         }
@@ -196,7 +194,7 @@ private fun Greeting(vm: LauncherViewModel, onArt: () -> Unit) {
                 style = Type.Title.copy(fontSize = 22.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             BasicText(
-                now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.ENGLISH)) + "  ·  Everything at a glance",
+                now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.ENGLISH)),
                 style = Type.Small, maxLines = 1,
             )
         }
@@ -222,12 +220,10 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        // dark on the left so the words read well, a soft accent light behind the player
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Surf.App.copy(alpha = 0.92f), 0.55f to Surf.App.copy(alpha = 0.55f), 1f to Surf.App.copy(alpha = 0.25f))))
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xc.Accent.copy(alpha = 0.22f), Color.Transparent), center = Offset.Unspecified, radius = 700f)))
-        Box(Modifier.fillMaxSize().border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))), shape))
+        // darker on the left so the words read well over the picture
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Surf.App.copy(alpha = 0.9f), 0.6f to Surf.App.copy(alpha = 0.6f), 1f to Surf.App.copy(alpha = 0.35f))))
+        Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.08f), shape))
 
-        val faceGlow = Xc.Accent
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             // the player's face, with a name tag over it
             Column(
@@ -240,14 +236,7 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
                     com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
                     vm.accounts.activeAccount?.uuid, vm.gameDir,
                     Modifier.weight(1f, fill = false).aspectRatio(1f).sizeIn(maxWidth = 120.dp, maxHeight = 120.dp)
-                        .drawBehind {
-                            // a soft accent light around the face
-                            for (i in 1..3) {
-                                val o = (i * 3).dp.toPx()
-                                drawRoundRect(faceGlow.copy(alpha = 0.16f - i * 0.04f), Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(16.dp.toPx() + o))
-                            }
-                        }
-                        .clip(faceShape).border(2.dp, Color.White.copy(alpha = 0.18f), faceShape)
+                        .clip(faceShape)
                         .semantics { contentDescription = "Your skin" }
                         .pressable { vm.tab = Tab.SKINS },
                     refresh = vm.installedRev,
@@ -308,26 +297,17 @@ private fun HeroInfo(vm: LauncherViewModel, stats: PlayStats, modifier: Modifier
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
                 .semantics { contentDescription = "Minecraft ${VersionLabel.gameVersion(p.versionId)}. Tap for versions." },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val streak = stats.streak(today)
-            StatChip(Glyph.CLOCK, "Today " + PlayStats.formatDuration(stats.on(today)))
-            if (stats.totalSeconds >= 60) StatChip(Glyph.STATS, PlayStats.formatDuration(stats.totalSeconds) + " total")
-            if (streak > 0) StatChip(Glyph.CHECK, if (streak == 1) "Played today" else "$streak days in a row")
-            else if (stats.lastPlayedMs > 0) StatChip(Glyph.CLOCK, "Last " + PlayStats.formatAgo(stats.lastPlayedMs, System.currentTimeMillis()).lowercase())
-        }
+        BasicText(playLine(stats, today), style = Type.Small.copy(fontSize = 13.sp, color = OnArt), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-@Composable
-private fun StatChip(glyph: Glyph, text: String) {
-    Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        GlyphIcon(glyph, Xc.Accent, Modifier.size(11.dp))
-        BasicText(text, style = Type.Small.copy(fontSize = 11.sp, color = OnArt), maxLines = 1)
-    }
+/** One short line about your play time: today, all time and the streak, only what has something to say. */
+internal fun playLine(stats: PlayStats, today: java.time.LocalDate): String {
+    if (stats.totalSeconds < 60) return "You haven't played yet"
+    val parts = mutableListOf("${PlayStats.formatDuration(stats.on(today))} today", "${PlayStats.formatDuration(stats.totalSeconds)} in all")
+    val streak = stats.streak(today)
+    if (streak > 1) parts += "$streak days in a row"
+    return parts.joinToString("  ·  ")
 }
 
 @Composable
@@ -338,15 +318,13 @@ private fun PlayBlock(vm: LauncherViewModel, still: Boolean, modifier: Modifier)
         if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.fillMaxWidth())
         XenionButton(
             when { enabled -> "Play"; p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install" },
-            Modifier.fillMaxWidth().playGlow(enabled && !vm.launching, still),
+            Modifier.fillMaxWidth(),
             variant = ButtonVariant.EMERALD,
             size = ButtonSize.HERO,
             icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
             enabled = p.state != InstallState.INSTALLING,
             isLoading = vm.launching && vm.launchStatus != null,
-            enableHeroGlint = true,
         ) { vm.play() }
-        BasicText(VersionLabel.title(p.versionId), style = Type.Small.copy(fontSize = 11.sp, color = OnArt.copy(alpha = 0.8f)), maxLines = 1)
     }
 }
 
@@ -385,96 +363,33 @@ private fun IconChip(glyph: Glyph, label: String, modifier: Modifier, onClick: (
 
 private fun Modifier.dashCard(): Modifier = this.glassPanel(16.dp, 0.8f).padding(12.dp)
 
-/** How many of the in-game Client mods are on, as a ring, and per group. */
+/**
+ * Client mods: how many are on, and the ones that are on with a switch to turn them off before
+ * you play. Manage opens the Mods page for the rest.
+ */
 @Composable
-private fun ClientModsCard(vm: LauncherViewModel, still: Boolean, modifier: Modifier) {
-    val values by produceState(emptyMap<String, String>(), vm.tab, vm.launching, vm.clientRev) {
-        value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.gameDir) }.getOrDefault(emptyMap()) }
-    }
-    val tools = com.xenoorigin.xenion.engine.ClientTools.TOOLS
-    val on = tools.count { values[it.key] == "1" }
-    val frac by androidx.compose.animation.core.animateFloatAsState(
-        if (tools.isEmpty()) 0f else on.toFloat() / tools.size, if (still) snap() else tween(900, easing = FastOutSlowInEasing), label = "ring",
-    )
-    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BasicText("CLIENT MODS", style = SectionLabel)
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val accent = Xc.Accent
-            Box(Modifier.size(84.dp).semantics(mergeDescendants = true) { contentDescription = "$on of ${tools.size} client mods on" }, contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val sw = 7.dp.toPx()
-                    val tl = Offset(sw / 2, sw / 2); val sz = Size(size.width - sw, size.height - sw)
-                    drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
-                    drawArc(accent, -90f, 360f * frac, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    BasicText("$on", style = Type.Title.copy(fontSize = 24.sp))
-                    BasicText("of ${tools.size} on", style = Type.Small.copy(fontSize = 10.sp))
-                }
-            }
-            val groups = com.xenoorigin.xenion.engine.ClientTools.Group.entries
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                groups.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { g ->
-                            val all = tools.filter { it.group == g }
-                            val n = all.count { values[it.key] == "1" }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                BasicText(g.title, style = Type.Small.copy(fontSize = 11.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                BasicText("$n of ${all.size}", style = Type.Mono.copy(fontSize = 10.sp, color = Xc.Muted), maxLines = 1)
-                                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.08f))) {
-                                    if (n > 0) Box(Modifier.fillMaxWidth(n.toFloat() / all.size.coerceAtLeast(1)).height(3.dp).clip(RoundedCornerShape(2.dp)).background(accent))
-                                }
-                            }
-                        }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NewsCard(news: List<NewsItem>, build: Int, modifier: Modifier) {
-    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        BasicText("WHAT'S NEW", style = SectionLabel)
-        LazyColumn(Modifier.fillMaxSize()) {
-            itemsIndexed(news, key = { _, n -> n.build }) { i, n ->
-                Column(Modifier.animateItem().fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val isNew = News.tag(n, build) == NewsTag.NEW
-                        if (isNew) BasicText(
-                            "NEW", style = Type.Small.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
-                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Xc.Accent.copy(alpha = 0.5f)).padding(horizontal = 5.dp, vertical = 1.dp),
-                        )
-                        BasicText("v${n.version}${if (n.date.isNotEmpty()) "  ·  ${n.date}" else ""}", style = Type.Mono.copy(fontSize = 10.sp, color = Xc.Muted), maxLines = 1)
-                    }
-                    BasicText(n.title, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (n.summary.isNotEmpty()) BasicText(n.summary, style = Type.Small.copy(fontSize = 11.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                if (i < news.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Surf.Border))
-            }
-        }
-    }
-}
-
-/** The Client mods that are on right now; switch one off here before you play. */
-@Composable
-private fun OnNowCard(vm: LauncherViewModel, modifier: Modifier) {
+private fun ClientModsCard(vm: LauncherViewModel, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val values by produceState(emptyMap<String, String>(), vm.tab, vm.launching, vm.clientRev) {
         value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.gameDir) }.getOrDefault(emptyMap()) }
     }
-    val on = com.xenoorigin.xenion.engine.ClientTools.TOOLS.filter { values[it.key] == "1" }
-    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        BasicText("ON NOW", style = SectionLabel)
-        if (on.isEmpty()) BasicText("Nothing on. Open the Client menu in game to turn mods on.", style = Type.Small.copy(fontSize = 11.sp), modifier = Modifier.padding(top = 6.dp))
+    val tools = com.xenoorigin.xenion.engine.ClientTools.TOOLS
+    val on = tools.filter { values[it.key] == "1" }
+    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("Client mods", style = SectionLabel)
+            BasicText("  ${on.size} of ${tools.size} on", style = Type.Small.copy(fontSize = 12.sp), modifier = Modifier.weight(1f))
+            BasicText(
+                "Manage", style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Xc.Accent),
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).pressable { vm.tab = Tab.MODS }.padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+        }
+        if (on.isEmpty()) BasicText("None are on. Turn some on in Mods or from the Client menu in game.", style = Type.Small.copy(fontSize = 12.sp), modifier = Modifier.padding(top = 6.dp))
         LazyColumn(Modifier.fillMaxSize()) {
             items(on, key = { it.key }) { t ->
-                Row(Modifier.animateItem().fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.xenoorigin.xenion.engine.ToolIcon(t.key, Xc.Accent, Modifier.size(16.dp))
-                    BasicText(t.title, style = Type.Body.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Row(Modifier.animateItem().fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.xenoorigin.xenion.engine.ToolIcon(t.key, Xc.Muted, Modifier.size(16.dp))
+                    BasicText(t.title, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Box(Modifier.graphicsLayer { scaleX = 0.72f; scaleY = 0.72f }) {
                         XSwitch(true) {
                             scope.launch {
@@ -485,6 +400,22 @@ private fun OnNowCard(vm: LauncherViewModel, modifier: Modifier) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** The newest note from the news list: what changed in plain words. */
+@Composable
+private fun NewsCard(news: List<NewsItem>, modifier: Modifier) {
+    val n = news.firstOrNull()
+    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("What's new", style = SectionLabel, modifier = Modifier.weight(1f))
+            if (n != null) BasicText("${n.version}${if (n.date.isNotEmpty()) "  ·  ${n.date}" else ""}", style = Type.Small.copy(fontSize = 12.sp), maxLines = 1)
+        }
+        if (n != null) {
+            BasicText(n.title, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (n.summary.isNotEmpty()) BasicText(n.summary, style = Type.Small.copy(fontSize = 12.sp, lineHeight = 17.sp), maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -536,7 +467,7 @@ private fun ArtSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) 
                 .clickable(remember { MutableInteractionSource() }, indication = null) { }.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            BasicText("PLAYER CARD PICTURE", style = SectionLabel.copy(color = Surf.Text))
+            BasicText("Player card picture", style = SectionLabel)
             BasicText("Pick a picture for your player card on Home. It stays on this phone.", style = Type.Small)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 item("xenion") {

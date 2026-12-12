@@ -38,18 +38,13 @@ fun Modifier.glass(state: HazeState, radius: Dp = 12.dp, strong: Boolean = true)
     val shape = RoundedCornerShape(radius + 8.dp)
     return this
         .clip(shape)
-        .hazeChild(
-            state, shape,
-            HazeStyle(
-                backgroundColor = Surf.App,
-                tint = HazeTint(Surf.Panel.copy(alpha = if (strong) 0.55f else 0.38f)),
-                blurRadius = Xc.blurDp.dp,
-                noiseFactor = 0f,
-            ),
-        )
-        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.075f), Color.White.copy(alpha = 0.02f))))
-        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))), shape)
+        .background(Panel)
+        .border(1.dp, Edge, shape)
 }
+
+/** a flat panel colour, a little lighter than the background, and a quiet edge */
+private val Panel = Color(0xFF0E1626)
+private val Edge = Color.White.copy(alpha = 0.08f)
 
 /** การ์ดข้างในกระจก: ขาวโปร่งบางๆ; selected = สว่างขึ้นและขอบเป็นสีเน้น */
 fun Modifier.glassChip(radius: Dp = 10.dp, selected: Boolean = false): Modifier {
@@ -84,10 +79,8 @@ fun Modifier.glassPanel(radius: Dp = 20.dp, opacity: Float = 0.86f): Modifier {
     val accent = Xc.Accent
     return this
         .clip(shape)
-        .background(Brush.verticalGradient(listOf(Color(0xFF10264A).copy(alpha = opacity), Color(0xFF081630).copy(alpha = opacity))))
-        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent), center = Offset(0f, 0f), radius = 900f))
-        .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.09f), 0.35f to Color.Transparent))
-        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), accent.copy(alpha = 0.10f), Color.White.copy(alpha = 0.05f))), shape)
+        .background(Panel.copy(alpha = maxOf(opacity, 0.94f)))
+        .border(1.dp, Edge, shape)
 }
 
 /** A glass tile inside a panel; selected = lit with the accent colour. */
@@ -96,12 +89,6 @@ fun Modifier.glassTile(radius: Dp = 14.dp, selected: Boolean = false): Modifier 
     val accent = Xc.Accent
     return this
         .clip(shape)
-        .background(
-            if (selected) Brush.verticalGradient(listOf(accent.copy(alpha = 0.26f), accent.copy(alpha = 0.12f)))
-            else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.04f))),
-        )
-        .border(1.dp, Brush.verticalGradient(
-            if (selected) listOf(accent.copy(alpha = 0.85f), accent.copy(alpha = 0.35f))
-            else listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.06f)),
-        ), shape)
+        .background(if (selected) accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f))
+        .border(1.dp, if (selected) accent.copy(alpha = 0.7f) else Edge, shape)
 }

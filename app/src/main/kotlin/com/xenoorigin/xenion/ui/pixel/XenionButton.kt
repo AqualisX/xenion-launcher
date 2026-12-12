@@ -98,14 +98,8 @@ fun XenionButton(
     val particles = LocalParticles.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
 
-    // แสงนุ่มที่ไหลผ่านปุ่มหลักเป็นระยะ (ปุ่ม PLAY)
-    val glint = remember { Animatable(0f) }
-    LaunchedEffect(enableHeroGlint, reduced, live) {
-        if (enableHeroGlint && !reduced && live) glint.animateTo(1f, infiniteRepeatable(tween(3400, easing = LinearEasing)))
-        else glint.snapTo(0f)
-    }
 
-    val radius = 999.dp // ทรงแคปซูลเสมอ (Liquid Glass)
+    val radius = 12.dp // plain rounded corners, not a pill
     val shape = RoundedCornerShape(radius)
     val glass = variant.isGlass
     val top = if (enabled) variant.top else desat(variant.top)
@@ -122,22 +116,10 @@ fun XenionButton(
                     drawRoundRect(variant.rim, Offset(-o, -o), Size(this.size.width + 2 * o, this.size.height + 2 * o), CornerRadius(radius.toPx() + o), style = Stroke(2.dp.toPx()))
                 }
             }
-            .then(if (glass || !enabled) Modifier else Modifier.shadow((if (down) 3 else 8).dp, shape, ambientColor = variant.base.copy(alpha = 0.5f), spotColor = variant.top))
             .clip(shape)
-            .background(if (glass) Brush.verticalGradient(listOf(top, base)) else Brush.linearGradient(listOf(top, base), Offset.Zero, Offset(0f, Float.POSITIVE_INFINITY)))
-            .drawWithContent {
-                // แสงขาวบางๆ ครึ่งบน ให้ดูเป็นผิวกระจก
-                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = if (glass) 0.06f else 0.22f), 0.55f to Color.Transparent), size = Size(this.size.width, this.size.height))
-                val g = glint.value
-                if (g in 0.7f..0.95f && live) {
-                    val x = (g - 0.7f) / 0.25f * (this.size.width * 1.6f) - this.size.width * 0.3f
-                    // a wide soft shine with a thin bright line in the middle
-                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent), x - 60.dp.toPx(), x + 60.dp.toPx()))
-                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent), x - 8.dp.toPx(), x + 8.dp.toPx()))
-                }
-                drawContent()
-            }
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (glass) 0.30f else 0.40f), Color.White.copy(alpha = 0.06f))), shape)
+            // one flat colour: no gradient, no coloured shadow, no moving shine
+            .background(if (glass) Color.White.copy(alpha = if (down) 0.10f else 0.06f) else base)
+            .then(if (glass) Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), shape) else Modifier)
             .clickable(source, indication = null, enabled = live, role = Role.Button) {
                 if (enableSfx) PixelSfx.click()
                 if (enableParticles) particles.burst(bounds, variant.rim, density)

@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(77, "2.10.0", "Calmer and clearer", "The coloured glow behind the app is gone, panels and buttons are one flat colour, and buttons have plain corners. Home has less on it: your play time is one line, Client mods shows how many are on with a switch for each one that is on, and What's new shows the newest note. Titles are normal words instead of spaced-out capitals.", "Dec 2026"),
         NewsItem(76, "2.9.1", "The blue look is back", "Aqualis is back to the look you liked: blue glass, the tabs along the top, and the Home dashboard with your player card, Client mods, what's new and the mods that are on. Ocean is the theme again; your accent colour stays.", "Dec 2026"),
         NewsItem(75, "2.9.0", "A new Home", "Home is now a lobby. Your 3D player stands on a podium under turning light rays: drag to spin them, tap for a move. The version and a big Play button sit beside them. On the left, On now has quick switches for every Client mod, with the ones that are on at the top, and a button to all Client mods.", "Dec 2026"),
         NewsItem(74, "2.8.0", "Cartoon look", "Aqualis now has a bold cartoon look on a dark background: thick dark outlines and hard shadows on panels, cards and buttons, and buttons sink into their shadow when you press them. The picked page in the side menu is a coloured sticker, and card titles are small stickers too. Headings keep the same clean font.", "Dec 2026"),

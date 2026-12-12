@@ -100,9 +100,8 @@ fun XenionApp(vm: LauncherViewModel) {
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
     ) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        // ชั้นหลัง: แสงสีนุ่มๆ ที่ลอยช้าๆ ให้กระจกด้านหน้ามีอะไรให้เบลอ (+ โลก ASCII ถ้าเปิดไว้)
+        // a plain dark background (+ the ASCII world if it is on); no coloured glow
         Box(Modifier.fillMaxSize().haze(haze)) {
-            GlowField(Xc.theme.glow, still = reduced, modifier = Modifier.fillMaxSize())
             if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
         }
         AnimatedContent(
@@ -213,7 +212,7 @@ private fun AccountButton(vm: LauncherViewModel, showName: Boolean) {
     ) {
         Box(
             Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Brush.linearGradient(listOf(com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD.top, com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD.base))),
+                .background(Xc.Accent),
             contentAlignment = Alignment.Center,
         ) { BasicText(name.take(1).uppercase(), style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)) }
         if (showName) BasicText(name, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))

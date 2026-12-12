@@ -45,7 +45,11 @@ import kotlin.math.roundToInt
 /** สวิตช์แบบเม็ดยา: เปิด = ไล่สีฟ้า ปุ่มกลมเลื่อนแบบสปริง */
 @Composable
 fun XSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
-    val x by animateDpAsState(if (checked) 25.dp else 3.dp, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f), label = "thumb")
+    // the knob springs across with a little overshoot and stretches while it travels, like a drop of liquid
+    val p by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.58f, stiffness = 420f), label = "thumb")
+    val stretch = (1f - kotlin.math.abs(2f * p.coerceIn(0f, 1f) - 1f)) * 8f
+    val knobW = (22f + stretch).dp
+    val x = (14f + 22f * p).dp - knobW / 2
     val v = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD
     val on by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, tween(200), label = "on")
     Box(
@@ -60,7 +64,7 @@ fun XSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
                 .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(v.base.copy(alpha = on), v.top.copy(alpha = on))))
                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp)),
         ) {
-            Box(Modifier.offset(x = x, y = 3.dp).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White))
+            Box(Modifier.offset(x = x, y = 3.dp).size(knobW, 22.dp).clip(RoundedCornerShape(11.dp)).background(Color.White))
         }
     }
 }

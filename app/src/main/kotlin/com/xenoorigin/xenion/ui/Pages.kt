@@ -75,8 +75,8 @@ fun SettingsPage(vm: LauncherViewModel) {
                 GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once."); Divider()
                 GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news."); Divider() }
             if (tab == Tab2.GRAPHICS) { PhoneRow(vm); Divider() }
-            Setting.all.filter { it.tab == tab }.forEach { s ->
-                SettingRow(vm, s, totalRamMb)
+            Setting.all.filter { it.tab == tab }.forEachIndexed { i, s ->
+                Box(Modifier.staggerIn(i, key = tab)) { SettingRow(vm, s, totalRamMb) }
                 Divider()
             }
             if (tab == Tab2.TOUCH) ControlsImportRow()

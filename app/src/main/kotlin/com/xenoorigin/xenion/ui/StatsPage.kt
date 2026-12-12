@@ -64,17 +64,18 @@ fun StatsPage(vm: LauncherViewModel) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("Today", PlayStats.formatDuration(stats.on(today)), Modifier.weight(1f))
-            Tile("This week", PlayStats.formatDuration(week), Modifier.weight(1f))
-            Tile("Total", PlayStats.formatDuration(stats.totalSeconds), Modifier.weight(1f))
-            Tile("Sessions", stats.sessions.toString(), Modifier.weight(1f))
-            Tile("Day streak", stats.streak(today).let { if (it == 1) "1 day" else "$it days" }, Modifier.weight(1f))
+            // the numbers count up when the page opens
+            Tile("Today", PlayStats.formatDuration(animatedCount(stats.on(today).toLong())), Modifier.weight(1f).staggerIn(0))
+            Tile("This week", PlayStats.formatDuration(animatedCount(week.toLong())), Modifier.weight(1f).staggerIn(1))
+            Tile("Total", PlayStats.formatDuration(animatedCount(stats.totalSeconds.toLong())), Modifier.weight(1f).staggerIn(2))
+            Tile("Sessions", animatedCount(stats.sessions.toLong()).toString(), Modifier.weight(1f).staggerIn(3))
+            Tile("Day streak", animatedCount(stats.streak(today).toLong()).let { if (it == 1L) "1 day" else "$it days" }, Modifier.weight(1f).staggerIn(4))
         }
         Row(Modifier.fillMaxWidth().height(200.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Card("Last 14 days", Modifier.weight(1.25f)) { DayBars(stats.lastDays(today, 14), today) }
-            Card("Activity", Modifier.weight(1f)) { Heatmap(stats, today) }
+            Card("Last 14 days", Modifier.weight(1.25f).staggerIn(5)) { DayBars(stats.lastDays(today, 14), today) }
+            Card("Activity", Modifier.weight(1f).staggerIn(6)) { Heatmap(stats, today) }
         }
-        Card("Most played", Modifier.fillMaxWidth()) {
+        Card("Most played", Modifier.fillMaxWidth().staggerIn(7)) {
             val rows = stats.recent().sortedByDescending { it.second.seconds }.take(5)
             if (rows.isEmpty()) BasicText("Play once and your versions show up here.", style = Type.Small)
             val top = rows.maxOfOrNull { it.second.seconds }?.coerceAtLeast(1) ?: 1

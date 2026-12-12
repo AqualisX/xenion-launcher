@@ -38,7 +38,16 @@ fun Modifier.glass(state: HazeState, radius: Dp = 12.dp, strong: Boolean = true)
     val shape = RoundedCornerShape(radius + 8.dp)
     return this
         .clip(shape)
-        .background(Panel)
+        .hazeChild(
+            state, shape,
+            HazeStyle(
+                backgroundColor = Surf.App,
+                tint = HazeTint(Panel.copy(alpha = if (strong) 0.62f else 0.48f)),
+                blurRadius = Xc.blurDp.dp,
+                noiseFactor = 0f,
+            ),
+        )
+        .glassLight()
         .border(1.dp, Edge, shape)
 }
 
@@ -79,7 +88,8 @@ fun Modifier.glassPanel(radius: Dp = 20.dp, opacity: Float = 0.86f): Modifier {
     val accent = Xc.Accent
     return this
         .clip(shape)
-        .background(Panel.copy(alpha = maxOf(opacity, 0.94f)))
+        .background(Panel.copy(alpha = opacity * 0.82f))
+        .glassLight()
         .border(1.dp, Edge, shape)
 }
 

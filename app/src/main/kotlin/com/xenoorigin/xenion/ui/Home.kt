@@ -222,7 +222,7 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
         }
         // darker on the left so the words read well over the picture
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Surf.App.copy(alpha = 0.9f), 0.6f to Surf.App.copy(alpha = 0.6f), 1f to Surf.App.copy(alpha = 0.35f))))
-        Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.08f), shape))
+        Box(Modifier.fillMaxSize().glassLight().border(1.dp, Color.White.copy(alpha = 0.08f), shape))
 
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             // the player's face, with a name tag over it
@@ -378,7 +378,7 @@ private fun ClientModsCard(vm: LauncherViewModel, modifier: Modifier) {
     Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BasicText("Client mods", style = SectionLabel)
-            BasicText("  ${on.size} of ${tools.size} on", style = Type.Small.copy(fontSize = 12.sp), modifier = Modifier.weight(1f))
+            BasicText("  ${animatedCount(on.size.toLong())} of ${tools.size} on", style = Type.Small.copy(fontSize = 12.sp), modifier = Modifier.weight(1f))
             BasicText(
                 "Manage", style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Xc.Accent),
                 modifier = Modifier.clip(RoundedCornerShape(6.dp)).pressable { vm.tab = Tab.MODS }.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -386,8 +386,8 @@ private fun ClientModsCard(vm: LauncherViewModel, modifier: Modifier) {
         }
         if (on.isEmpty()) BasicText("None are on. Turn some on in Mods or from the Client menu in game.", style = Type.Small.copy(fontSize = 12.sp), modifier = Modifier.padding(top = 6.dp))
         LazyColumn(Modifier.fillMaxSize()) {
-            items(on, key = { it.key }) { t ->
-                Row(Modifier.animateItem().fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            itemsIndexed(on, key = { _, t -> t.key }) { i, t ->
+                Row(Modifier.animateItem().staggerIn(i).fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     com.xenoorigin.xenion.engine.ToolIcon(t.key, Xc.Muted, Modifier.size(16.dp))
                     BasicText(t.title, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Box(Modifier.graphicsLayer { scaleX = 0.72f; scaleY = 0.72f }) {

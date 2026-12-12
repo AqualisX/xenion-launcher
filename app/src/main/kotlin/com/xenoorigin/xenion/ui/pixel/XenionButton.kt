@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -99,6 +100,18 @@ fun XenionButton(
     var bounds by remember { mutableStateOf(Rect.Zero) }
 
 
+    // a ring of light that spreads from where your finger touched
+    var pressAt by remember { mutableStateOf(Offset.Unspecified) }
+    val ripple = remember { androidx.compose.animation.core.Animatable(1f) }
+    androidx.compose.runtime.LaunchedEffect(source, reduced) {
+        source.interactions.collect { i ->
+            if (i is androidx.compose.foundation.interaction.PressInteraction.Press && !reduced) {
+                pressAt = i.pressPosition
+                launch { ripple.snapTo(0f); ripple.animateTo(1f, androidx.compose.animation.core.tween(560, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+            }
+        }
+    }
+
     val radius = 12.dp // plain rounded corners, not a pill
     val shape = RoundedCornerShape(radius)
     val glass = variant.isGlass
@@ -119,6 +132,13 @@ fun XenionButton(
             .clip(shape)
             // one flat colour: no gradient, no coloured shadow, no moving shine
             .background(if (glass) Color.White.copy(alpha = if (down) 0.10f else 0.06f) else base)
+            .drawWithContent {
+                drawContent()
+                val r = ripple.value
+                if (r < 1f && pressAt != Offset.Unspecified) {
+                    drawCircle(Color.White.copy(alpha = 0.24f * (1f - r)), radius = this.size.maxDimension * (0.12f + 0.95f * r), center = pressAt)
+                }
+            }
             .then(if (glass) Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), shape) else Modifier)
             .clickable(source, indication = null, enabled = live, role = Role.Button) {
                 if (enableSfx) PixelSfx.click()

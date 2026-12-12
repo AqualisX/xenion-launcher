@@ -90,6 +90,7 @@ fun XenionApp(vm: LauncherViewModel) {
     com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)
     val particles = remember { com.xenoorigin.xenion.ui.pixel.ParticleField() }
     val haze = remember { HazeState() }
+    val glassClock = rememberGlassClock(still = reduced)
     var introDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // ขนาด UI ตามจอ: ปรับ density ของทั้งแอป (จอเตี้ยย่อลง แท็บเล็ตขยายขึ้น)
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
@@ -98,18 +99,28 @@ fun XenionApp(vm: LauncherViewModel) {
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale),
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
+        LocalGlassTime provides glassClock,
     ) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        // a plain dark background (+ the ASCII world if it is on); no coloured glow
+        // behind the glass: the player card picture, blurred, dark and drifting slowly (+ the ASCII world if it is on)
         Box(Modifier.fillMaxSize().haze(haze)) {
+            MovingBackdrop(vm.bannerRev, still = reduced, modifier = Modifier.fillMaxSize())
             if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
         }
         AnimatedContent(
             modifier = Modifier.fillMaxSize().padding(top = BarH + 14.dp),
             targetState = vm.tab,
             transitionSpec = {
-                (fadeIn(tween(260)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 14 })
-                    .togetherWith(fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it / 20 })
+                // slide the way the tabs go (right = further along), with a soft spring and a small zoom
+                if (reduced) fadeIn(tween(180)).togetherWith(fadeOut(tween(120)))
+                else {
+                    val dir = if (TABS.indexOfFirst { it.tab == targetState } >= TABS.indexOfFirst { it.tab == initialState }) 1 else -1
+                    val glide = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.86f, stiffness = 340f)
+                    (fadeIn(tween(220, delayMillis = 40)) + slideInHorizontally(glide) { dir * it / 9 } +
+                        scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 340f), initialScale = 0.975f))
+                        .togetherWith(fadeOut(tween(150)) + androidx.compose.animation.slideOutHorizontally(glide) { -dir * it / 14 } +
+                            androidx.compose.animation.scaleOut(tween(180), targetScale = 0.985f))
+                }
             },
             label = "tab",
         ) { tab ->

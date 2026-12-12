@@ -101,7 +101,7 @@ private fun Tile(label: String, value: String, modifier: Modifier) {
 @Composable
 internal fun Card(title: String, modifier: Modifier, content: @Composable () -> Unit) {
     Column(modifier.glassChip(10.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BasicText(title, style = Type.Small.copy(fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold))
+        StickerLabel(title)
         content()
     }
 }

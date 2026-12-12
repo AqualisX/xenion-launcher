@@ -349,7 +349,7 @@ fun AccountsPage(vm: LauncherViewModel) {
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.fillMaxWidth().glassChip(12.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicText("ACCOUNTS", style = SectionLabel)
+                StickerLabel("ACCOUNTS")
                 if (list.accounts.isEmpty()) {
                     BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
                     BasicText("Add the Microsoft account that owns Minecraft: Java Edition, or an offline account.", style = Type.Small)

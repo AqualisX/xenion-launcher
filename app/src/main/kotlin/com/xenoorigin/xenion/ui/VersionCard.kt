@@ -89,7 +89,7 @@ fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier 
     val ready = p.state == InstallState.INSTALLED
     val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
     Column(
-        modifier.clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+        modifier.padding(end = 4.dp, bottom = 4.dp).cartoon(shape, com.xenoorigin.xenion.ui.pixel.Surf.Panel)
             .then(if (compact) Modifier.pressable { vm.tab = Tab.PROFILES } else Modifier)
             .semantics { contentDescription = "Minecraft ${MainVersion.GAME}, ${MainVersion.NAME}, Fabric, tested" },
     ) {

@@ -93,7 +93,8 @@ fun XenionButton(
     val reduced = PixelFx.reducedMotion
     val live = enabled && !isLoading
     val down = pressed && live
-    val scale by animateFloatAsState(if (down) 0.96f else 1f, spring(0.6f, Spring.StiffnessMedium), label = "scale")
+    // cartoon press: the button sinks down into its own hard shadow
+    val sink by animateFloatAsState(if (down) 1f else 0f, spring(0.7f, Spring.StiffnessHigh), label = "sink")
     val density = LocalDensity.current.density
     val particles = LocalParticles.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -115,11 +116,10 @@ fun XenionButton(
         down -> variant.hover
         else -> variant.base
     }
-    val edge = if (glass) Surf.Border else if (enabled) lerp(variant.top, Color.White, 0.15f) else desat(variant.top)
 
     Box(
         modifier
-            .graphicsLayer { alpha = if (enabled) 1f else 0.5f; scaleX = scale; scaleY = scale }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f; translationY = sink * 3.dp.toPx() }
             .defaultMinSize(minWidth = size.minWidth.dp)
             .onGloballyPositioned { bounds = it.boundsInRoot() }
             .drawBehind {
@@ -127,6 +127,10 @@ fun XenionButton(
                     val o = 3.dp.toPx()
                     drawRoundRect(variant.rim, Offset(-o, -o), Size(this.size.width + 2 * o, this.size.height + 2 * o), CornerRadius(radius.toPx() + o), style = Stroke(2.dp.toPx()))
                 }
+            }
+            .drawBehind {
+                val d = (1f - sink) * 4.dp.toPx()
+                if (d > 0f) drawRoundRect(com.xenoorigin.xenion.ui.Xc.Stroke, Offset(0f, d), this.size, CornerRadius(radius.toPx()))
             }
             .clip(shape)
             .background(fill)
@@ -138,7 +142,12 @@ fun XenionButton(
                 }
                 drawContent()
             }
-            .border(1.5.dp, edge, shape)
+            .drawWithContent {
+                drawContent()
+                // a little cartoon shine along the top
+                if (!glass) drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(6.dp.toPx(), 4.dp.toPx()), Size(this.size.width * 0.35f, 3.dp.toPx()), CornerRadius(2.dp.toPx()))
+            }
+            .border(2.5.dp, com.xenoorigin.xenion.ui.Xc.Stroke, shape)
             .clickable(source, indication = null, enabled = live, role = Role.Button) {
                 if (enableSfx) PixelSfx.click()
                 if (enableParticles) particles.burst(bounds, variant.rim, density)

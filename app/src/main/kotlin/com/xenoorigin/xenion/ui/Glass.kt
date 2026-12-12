@@ -20,30 +20,41 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import dev.chrisbanes.haze.HazeState
 import com.xenoorigin.xenion.ui.pixel.Surf
 
-/**
- * A big panel (pages, the top bar, dialogs): flat and solid, with a thin border.
- * [state] is kept so callers don't change; nothing is blurred any more, which is also lighter on the GPU.
- */
-@Suppress("UNUSED_PARAMETER")
-fun Modifier.glass(state: HazeState, radius: Dp = 12.dp, strong: Boolean = true): Modifier {
-    val shape = RoundedCornerShape(radius + 4.dp)
-    return this
-        .clip(shape)
-        .background(Surf.Panel)
-        .border(1.dp, Surf.Border, shape)
+/** A hard cartoon shadow: the shape again in ink, pushed [dx],[dy] down-right, no blur. */
+fun Modifier.hardShadow(shape: Shape, dx: Dp, dy: Dp, color: Color = Xc.Stroke): Modifier = drawBehind {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    translate(dx.toPx(), dy.toPx()) { drawOutline(outline, color) }
 }
 
-/** A card inside a panel: one step lighter; selected = tinted with the accent and an accent border. */
+/** The cartoon look: hard shadow, solid fill, thick ink outline. */
+fun Modifier.cartoon(shape: Shape, fill: Color, outline: Dp = 2.5.dp, shadow: Dp = 4.dp): Modifier = this
+    .then(if (shadow > 0.dp) Modifier.hardShadow(shape, shadow, shadow) else Modifier)
+    .clip(shape)
+    .background(fill)
+    .border(outline, Xc.Stroke, shape)
+
+/** A big panel (top bar, dialogs, notices). [state] is kept so callers don't change. */
+@Suppress("UNUSED_PARAMETER")
+fun Modifier.glass(state: HazeState, radius: Dp = 12.dp, strong: Boolean = true): Modifier =
+    cartoon(RoundedCornerShape(radius + 4.dp), Surf.Panel)
+
+/** A card: one step lighter; selected = accent tint and accent outline. */
 fun Modifier.glassChip(radius: Dp = 10.dp, selected: Boolean = false): Modifier {
     val shape = RoundedCornerShape(radius + 2.dp)
     return this
+        .hardShadow(shape, 3.dp, 3.dp)
         .clip(shape)
         .background(Surf.Card)
-        .then(if (selected) Modifier.background(Xc.Accent.copy(alpha = 0.10f)) else Modifier)
-        .border(1.dp, if (selected) Xc.Accent.copy(alpha = 0.55f) else Surf.Border, shape)
+        .then(if (selected) Modifier.background(Xc.Accent.copy(alpha = 0.14f)) else Modifier)
+        .border(2.dp, if (selected) Xc.Accent else Xc.Stroke, shape)
 }
 
 /** ปุ่มกดแล้วยุบนิดๆ แบบสปริง (ลื่นและนุ่ม) */
@@ -60,23 +71,18 @@ fun Modifier.pressable(enabled: Boolean = true, role: Role = Role.Button, onClic
         .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = onClick)
 }
 
-/** A solid panel (Home cards, sheets, dialogs). [opacity] is kept for callers; panels are solid now. */
+/** A Home card / sheet: cartoon panel. [opacity] is kept for callers. */
 @Suppress("UNUSED_PARAMETER")
-fun Modifier.glassPanel(radius: Dp = 20.dp, opacity: Float = 0.86f): Modifier {
-    val shape = RoundedCornerShape(radius)
-    return this
-        .clip(shape)
-        .background(Surf.Panel)
-        .border(1.dp, Surf.Border, shape)
-}
+fun Modifier.glassPanel(radius: Dp = 20.dp, opacity: Float = 0.86f): Modifier =
+    cartoon(RoundedCornerShape(radius), Surf.Panel)
 
-/** A tile inside a panel; selected = lit with the accent colour. */
+/** A tile; selected = accent fill tint and accent outline. */
 fun Modifier.glassTile(radius: Dp = 14.dp, selected: Boolean = false): Modifier {
     val shape = RoundedCornerShape(radius)
-    val accent = Xc.Accent
     return this
+        .hardShadow(shape, 3.dp, 3.dp)
         .clip(shape)
         .background(Surf.Card)
-        .then(if (selected) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
-        .border(1.dp, if (selected) accent.copy(alpha = 0.8f) else Surf.Border, shape)
+        .then(if (selected) Modifier.background(Xc.Accent.copy(alpha = 0.18f)) else Modifier)
+        .border(2.dp, if (selected) Xc.Accent else Xc.Stroke, shape)
 }

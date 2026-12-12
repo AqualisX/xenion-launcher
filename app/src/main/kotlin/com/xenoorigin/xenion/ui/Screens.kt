@@ -149,20 +149,18 @@ private val MAIN_TABS = listOf(
 private val SETTINGS_TAB = TabItem(Tab.SETTINGS, "Settings", Glyph.SETTINGS)
 
 /**
- * The menu down the left side: the logo, the pages as icons (the picked one sits on a card with an
- * accent bar that slides between them), Settings at the bottom and a Play button under it.
+ * The menu down the left side: the logo, the pages as icons (the picked one is a cartoon sticker in
+ * the accent colour), Settings at the bottom and a Play button under it.
  * Items shrink a little on short screens so everything always fits.
  */
 @Composable
 private fun SideRail(vm: LauncherViewModel, modifier: Modifier) {
     BoxWithConstraints(modifier.background(Surf.Panel).drawBehind {
-        drawRect(Surf.Border, androidx.compose.ui.geometry.Offset(size.width - 1.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height))
+        drawRect(Xc.Stroke, androidx.compose.ui.geometry.Offset(size.width - 2.5.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(2.5.dp.toPx(), size.height))
     }) {
         // logo 40 + 7 items + 8 gaps (the spacer counts too) + padding; items 34..50dp tall
         val item = ((maxHeight - 40.dp - 20.dp - 6.dp * 8) / 7).coerceIn(34.dp, 50.dp)
         val centres = remember { mutableStateMapOf<Tab, Float>() }
-        val y by androidx.compose.animation.core.animateFloatAsState(centres[vm.tab] ?: -1000f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 420f), label = "rail")
-        val density = androidx.compose.ui.platform.LocalDensity.current
         Column(
             Modifier.fillMaxSize().padding(vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -173,24 +171,18 @@ private fun SideRail(vm: LauncherViewModel, modifier: Modifier) {
             RailItem(vm, SETTINGS_TAB, item, centres, dot = vm.update != null)
             RailPlay(vm, item)
         }
-        // the accent bar on the left edge, sliding to the picked page
-        if (centres[vm.tab] != null) Box(
-            Modifier.offset { androidx.compose.ui.unit.IntOffset(0, (y - with(density) { 11.dp.toPx() }).toInt()) }
-                .width(3.dp).height(22.dp).clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)).background(Xc.Accent),
-        )
     }
 }
 
 @Composable
 private fun RailItem(vm: LauncherViewModel, t: TabItem, size: androidx.compose.ui.unit.Dp, centres: MutableMap<Tab, Float>, dot: Boolean = false) {
     val on = vm.tab == t.tab
-    val tint by androidx.compose.animation.animateColorAsState(if (on) Xc.Accent else Xc.Muted, tween(180), label = "tint")
-    val bg by androidx.compose.animation.animateColorAsState(if (on) Surf.Card else Color.Transparent, tween(180), label = "bg")
+    val tint by androidx.compose.animation.animateColorAsState(if (on) Xc.Stroke else Xc.Muted, tween(180), label = "tint")
+    val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier.size(size)
             .onGloballyPositioned { c -> centres[t.tab] = c.positionInRoot().y + c.size.height / 2f }
-            .clip(RoundedCornerShape(12.dp)).background(bg)
-            .then(if (on) Modifier.border(1.dp, Surf.Border, RoundedCornerShape(12.dp)) else Modifier)
+            .then(if (on) Modifier.cartoon(shape, Xc.Accent, outline = 2.dp, shadow = 3.dp) else Modifier.clip(shape))
             .pressable(role = androidx.compose.ui.semantics.Role.Tab) { vm.tab = t.tab }
             .semantics { contentDescription = t.label + (if (dot) ", update ready" else "") + if (on) ", selected" else "" },
         contentAlignment = Alignment.Center,
@@ -206,8 +198,7 @@ private fun RailPlay(vm: LauncherViewModel, size: androidx.compose.ui.unit.Dp) {
     val v = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD
     val ready = HomeRules.playEnabled(vm.selected.state)
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(if (ready) v.base else Surf.Card)
-            .border(1.5.dp, if (ready) androidx.compose.ui.graphics.lerp(v.top, Color.White, 0.15f) else Surf.Border, RoundedCornerShape(12.dp))
+        Modifier.size(size).cartoon(RoundedCornerShape(12.dp), if (ready) v.base else Surf.Card, outline = 2.dp, shadow = 3.dp)
             .pressable(enabled = !vm.launching) { if (ready) vm.play() else vm.tab = Tab.HOME }
             .semantics { contentDescription = if (ready) "Play" else "Go Home to install" },
         contentAlignment = Alignment.Center,
@@ -220,14 +211,14 @@ internal fun AccountButton(vm: LauncherViewModel, showName: Boolean) {
     val acc = vm.accounts.activeAccount
     val name = acc?.name ?: "Add account"
     Row(
-        Modifier.height(40.dp).clip(RoundedCornerShape(12.dp)).background(Surf.Card).border(1.dp, Surf.Border, RoundedCornerShape(12.dp))
+        Modifier.height(40.dp).cartoon(RoundedCornerShape(12.dp), Surf.Card, outline = 2.dp, shadow = 3.dp)
             .pressable { vm.tab = Tab.SKINS }
             .semantics { contentDescription = "Account: $name" }.padding(start = 6.dp, end = if (showName) 14.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         val v = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD
         Box(
-            Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(v.base),
+            Modifier.size(26.dp).cartoon(RoundedCornerShape(7.dp), v.base, outline = 2.dp, shadow = 0.dp),
             contentAlignment = Alignment.Center,
         ) { BasicText(name.take(1).uppercase(), style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)) }
         if (showName) BasicText(name, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 130.dp))

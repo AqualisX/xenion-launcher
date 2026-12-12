@@ -96,7 +96,7 @@ fun ModsPage(vm: LauncherViewModel) {
 @Composable
 fun SegTabs(options: List<String>, selected: String, onSelect: (String) -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.06f)).border(1.dp, Surf.Border, RoundedCornerShape(10.dp)).padding(3.dp),
+        Modifier.cartoon(RoundedCornerShape(10.dp), Surf.Card, outline = 2.dp, shadow = 3.dp).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEach { o ->
@@ -276,8 +276,7 @@ private fun GetMods(vm: LauncherViewModel) {
         }
         item(key = "search") {
             Row(
-                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.25f))
-                    .border(1.dp, Surf.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp),
+                Modifier.fillMaxWidth().padding(end = 3.dp, bottom = 3.dp).height(48.dp).cartoon(RoundedCornerShape(14.dp), Surf.Card, outline = 2.dp, shadow = 3.dp).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlyphIcon(Glyph.SEARCH, Xc.Muted, Modifier.size(18.dp))
@@ -347,7 +346,6 @@ private fun ModSheet(vm: LauncherViewModel, h: ModHit) {
     ) {
         Row(
             Modifier.fillMaxSize().padding(6.dp).glassPanel(20.dp, 0.97f)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
                 .clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .padding(18.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),

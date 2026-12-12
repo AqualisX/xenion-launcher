@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(74, "2.8.0", "Cartoon look", "Aqualis now has a bold cartoon look on a dark background: thick dark outlines and hard shadows on panels, cards and buttons, and buttons sink into their shadow when you press them. The picked page in the side menu is a coloured sticker, and card titles are small stickers too. Headings keep the same clean font.", "Dec 2026"),
         NewsItem(73, "2.7.1", "Clean headings", "Headings are back to clean, easy-to-read text. The dark-grey look and the side menu stay.", "Dec 2026"),
         NewsItem(71, "2.6.0", "A new layout", "The pages now sit in a menu down the left side, so the screen has more room for what you are doing. Settings is at the bottom of the menu with a Play button under it, so you can start the game from any page. Each page has a heading and a short line about it, your account is at the top of Home, and Accounts and the Client mods card are tidier.", "Dec 2026"),
         NewsItem(70, "2.5.0", "A new look", "Aqualis has a new modern look: flat dark-grey panels, lighter cards, thin borders and solid buttons with a crisp edge. Graphite is the new default; Ocean, Lagoon and Midnight are still in Settings > Appearance, and the accent colour still changes buttons and highlights. Panels no longer blur what is behind them, which is lighter on the phone.", "Dec 2026"),

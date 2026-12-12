@@ -26,10 +26,10 @@ enum class XTheme(
     /** cards inside a panel: one step lighter than [panel] */
     val card: Color,
 ) {
-    GRAPHITE("Graphite", R.drawable.scene_muted, Color(0xFF0D0D0F), Color(0xFF141417), Color(0xFF2E8BFF), Color(0xFF9A9AA3),
-        Color(0xFF141417), Color(0xFF27272C), Color(0xFFF4F4F5), Color(0xFF9A9AA3), Color(0x262E8BFF), Color(0xFF6CB6FF),
-        Color(0xFFF4F4F5), Color(0xFF9A9AA3), Color(0xFF0D0D0F), Color(0xFF27272C), Color(0xFFF4F4F5),
-        listOf(Color(0xFF1E5BFF), Color(0xFF22B0FF), Color(0xFF0A2A8A)), Color(0xFF1C1C20)),
+    GRAPHITE("Graphite", R.drawable.scene_muted, Color(0xFF17171C), Color(0xFF1F1F26), Color(0xFF2E8BFF), Color(0xFFA6A6AF),
+        Color(0xFF1F1F26), Color(0xFF34343D), Color(0xFFF4F4F5), Color(0xFFA6A6AF), Color(0x262E8BFF), Color(0xFF6CB6FF),
+        Color(0xFFF4F4F5), Color(0xFFA6A6AF), Color(0xFF0D0D0F), Color(0xFF27272C), Color(0xFFF4F4F5),
+        listOf(Color(0xFF1E5BFF), Color(0xFF22B0FF), Color(0xFF0A2A8A)), Color(0xFF292931)),
     OCEAN("Ocean", R.drawable.scene_muted, Color(0xFF050A17), Color(0x0FFFFFFF), Color(0xFF2E8BFF), Color(0xFF93A6C6),
         Color(0xFF0C1528), Color(0x24FFFFFF), Color(0xFFEAF2FF), Color(0xFF93A6C6), Color(0x1F5AA0FF), Color(0xFF7FD4FF),
         Color(0xFFEAF2FF), Color(0xFF93A6C6), Color(0xFF050A17), Color(0x24FFFFFF), Color(0xFFEAF2FF),
@@ -86,6 +86,8 @@ object Xc {
     val GreenLip get() = theme.lip
     val Shade = Color(0xFF2B2B33)
     val AsciiInk = Color(0x8C9DB0CC)
+    /** cartoon outline and hard-shadow colour */
+    val Stroke = Color(0xFF050507)
     val Accent get() = accent?.link ?: theme.link // สีเน้น: หัวข้อและข้อความสำคัญ
 }
 

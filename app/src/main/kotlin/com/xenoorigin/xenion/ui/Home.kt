@@ -109,6 +109,15 @@ import java.io.File
 
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 8f)
 private val OnArt = Color(0xFFDCE7FA)
+/** A small cartoon sticker for card titles: accent fill, ink outline and a little hard shadow. */
+@Composable
+internal fun StickerLabel(text: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(7.dp)
+    Box(modifier.cartoon(shape, Xc.Accent, outline = 2.dp, shadow = 2.dp).padding(horizontal = 8.dp, vertical = 2.dp)) {
+        BasicText(text, style = SectionLabel.copy(color = Xc.Stroke, fontWeight = FontWeight.Bold))
+    }
+}
+
 internal val SectionLabel get() = Type.Small.copy(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
 
 /** "Good morning" until noon, "Good afternoon" until 5 pm, "Good evening" until 10 pm, then "Good night". */
@@ -216,7 +225,7 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
         value = withContext(Dispatchers.IO) { BannerArt.load(ctx)?.let { (b, own) -> b.asImageBitmap() to own } }
     }
     val shape = RoundedCornerShape(18.dp)
-    BoxWithConstraints(Modifier.fillMaxSize().clip(shape).background(Surf.Panel)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(end = 4.dp, bottom = 4.dp).hardShadow(shape, 4.dp, 4.dp).clip(shape).background(Surf.Panel)) {
         val cardW = maxWidth
         Crossfade(art, animationSpec = tween(if (still) 0 else 600), label = "art") { a ->
             if (a != null) Image(
@@ -228,7 +237,7 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
         // dark on the left so the words read well, a soft accent light behind the player
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Surf.App.copy(alpha = 0.92f), 0.55f to Surf.App.copy(alpha = 0.55f), 1f to Surf.App.copy(alpha = 0.25f))))
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xc.Accent.copy(alpha = 0.22f), Color.Transparent), center = Offset.Unspecified, radius = 700f)))
-        Box(Modifier.fillMaxSize().border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))), shape))
+        Box(Modifier.fillMaxSize().border(2.5.dp, Xc.Stroke, shape))
 
         val faceGlow = Xc.Accent
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -378,7 +387,7 @@ private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed 
 private fun IconChip(glyph: Glyph, label: String, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
-        modifier.size(40.dp).clip(shape).background(Surf.Card).border(1.dp, Surf.Border, shape)
+        modifier.size(40.dp).cartoon(shape, Surf.Card, outline = 2.dp, shadow = 3.dp)
             .pressable(onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(glyph, Xc.Text, Modifier.size(16.dp)) }
@@ -400,7 +409,7 @@ private fun ClientModsCard(vm: LauncherViewModel, still: Boolean, modifier: Modi
         if (tools.isEmpty()) 0f else on.toFloat() / tools.size, if (still) snap() else tween(900, easing = FastOutSlowInEasing), label = "ring",
     )
     Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BasicText("CLIENT MODS", style = SectionLabel)
+        StickerLabel("CLIENT MODS")
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val accent = Xc.Accent
             Box(Modifier.size(68.dp).semantics(mergeDescendants = true) { contentDescription = "$on of ${tools.size} client mods on" }, contentAlignment = Alignment.Center) {
@@ -437,7 +446,7 @@ private fun ClientModsCard(vm: LauncherViewModel, still: Boolean, modifier: Modi
 @Composable
 private fun NewsCard(news: List<NewsItem>, build: Int, modifier: Modifier) {
     Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        BasicText("WHAT'S NEW", style = SectionLabel)
+        StickerLabel("WHAT'S NEW")
         LazyColumn(Modifier.fillMaxSize()) {
             itemsIndexed(news, key = { _, n -> n.build }) { i, n ->
                 Column(Modifier.animateItem().fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -467,7 +476,7 @@ private fun OnNowCard(vm: LauncherViewModel, modifier: Modifier) {
     }
     val on = com.xenoorigin.xenion.engine.ClientTools.TOOLS.filter { values[it.key] == "1" }
     Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        BasicText("ON NOW", style = SectionLabel)
+        StickerLabel("ON NOW")
         if (on.isEmpty()) BasicText("Nothing on. Open the Client menu in game to turn mods on.", style = Type.Small.copy(fontSize = 11.sp), modifier = Modifier.padding(top = 6.dp))
         LazyColumn(Modifier.fillMaxSize()) {
             items(on, key = { it.key }) { t ->

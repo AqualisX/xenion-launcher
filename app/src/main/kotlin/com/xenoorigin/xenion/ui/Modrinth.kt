@@ -259,6 +259,9 @@ class ModIndex(private val modsDir: File) {
     }
 }
 
+/** Modrinth has no Fabric build of this mod for the game version (yet). */
+class NoBuildException(message: String) : IllegalStateException(message)
+
 /** ผลการติดตั้ง: added = ลงใหม่/อัปเดต, upToDate = มีอยู่แล้ว */
 data class ModInstallResult(val added: List<String>, val upToDate: List<String>)
 
@@ -273,6 +276,11 @@ object ModInstaller {
         onStep: (String) -> Unit = {},
         /** เวอร์ชันที่ผู้ใช้เลือกเอง (ของ project นั้น); null = เลือกตัวเสถียรใหม่สุดให้ */
         pinned: ModVersion? = null,
+        /**
+         * Fabric mod ids already in [modsDir] (on or off), whatever their file name. A downloaded file with one of
+         * these ids is thrown away instead of added, so Fabric never sees the same mod twice. null = don't check.
+         */
+        presentIds: Set<String>? = null,
     ): ModInstallResult {
         // 1) หาเวอร์ชันของทุกตัว รวมถึงตัวที่ต้องใช้ (required) แบบไล่ต่อกันไป
         val plan = LinkedHashMap<String, ModVersion>()
@@ -283,7 +291,7 @@ object ModInstaller {
             if (!seen.add(p)) continue
             onStep("Finding $p…")
             val v = (if (pinned != null && p == pinned.projectId) pinned else Modrinth.pick(Modrinth.parseVersions(fetch(Modrinth.versionsUrl(p, gameVersion)))))
-                ?: throw IllegalStateException("$p has no Fabric version for $gameVersion yet")
+                ?: throw NoBuildException("$p has no Fabric version for $gameVersion yet")
             if (!Modrinth.isSafe(v.file)) throw IllegalStateException("$p has a file Aqualis won't download")
             seen.add(v.projectId)
             if (plan.containsKey(v.projectId)) continue
@@ -301,6 +309,9 @@ object ModInstaller {
             if (same != null) { index.put(pid, name); upToDate += name.removeSuffix(".jar"); continue }
             onStep("Downloading $name…")
             val tmp = download(v.file, modsDir)
+            if (presentIds != null && ModCompat.readMeta(tmp)?.id?.let { it in presentIds } == true) {
+                tmp.delete(); upToDate += name.removeSuffix(".jar"); continue
+            }
             val dest = File(modsDir, name)
             if (!tmp.renameTo(dest)) { tmp.delete(); throw IllegalStateException("Couldn't save $name") }
             // ไฟล์เก่าของม็อดเดียวกันต้องออก ไม่งั้น Fabric จะเจอม็อดซ้ำแล้วเกมไม่เปิด

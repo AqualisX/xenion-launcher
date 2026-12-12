@@ -104,8 +104,15 @@ object GameBridge {
             if (com.xenoorigin.xenion.ui.VersionLabel.isFabric(versionId)) {
                 // ม็อดของเวอร์ชันนี้เข้าไปอยู่ใน mods/ แล้วปิดตัวที่ทำมาสำหรับเกม/Java รุ่นอื่น (ไม่งั้น Fabric จะไม่เปิดเกม)
                 val gv = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(versionId)
-                com.xenoorigin.xenion.ui.ModSets.activate(dir, com.xenoorigin.xenion.ui.ModSets.activeKey(dir, gv))
+                val setKey = com.xenoorigin.xenion.ui.ModSets.activeKey(dir, gv)
+                com.xenoorigin.xenion.ui.ModSets.activate(dir, setKey)
                 ClientMod.sync(activity, dir)
+                // starter mods (Lithium, FerriteCore, …) go into the game version's own set only, never into a modpack's
+                val mods = File(dir, "mods")
+                if (setKey == gv && com.xenoorigin.xenion.ui.StarterMods.pending(mods).isNotEmpty()) {
+                    status("Getting starter mods…")
+                    runCatching { com.xenoorigin.xenion.ui.StarterMods.ensure(mods, gv, onStep = onStatus) }
+                }
                 runCatching { ClientTools.prepare(dir) }
                 status("Checking mods…")
                 runCatching { com.xenoorigin.xenion.ui.ModCompat.reconcile(File(dir, "mods"), gv, javaMajor) }.onSuccess(onModsChecked)

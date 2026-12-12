@@ -21,7 +21,7 @@ object ClientTools {
     const val PORT = 47654
     const val FILE = "config/aqualis-client.properties"
 
-    enum class Group(val title: String) { HUD("HUD"), VISUAL("Visual"), SKY("Sky"), UTILITY("Utility"), PERFORMANCE("Performance") }
+    enum class Group(val title: String) { HUD("HUD"), PVP("PvP"), VISUAL("Visual"), SKY("Sky"), UTILITY("Utility"), PERFORMANCE("Performance") }
 
     data class Choice(val value: String, val label: String)
     data class Setting(val key: String, val title: String, val choices: List<Choice>, val default: String)
@@ -35,8 +35,10 @@ object ClientTools {
         val note: String? = null,
         /** On until the player turns it off. */
         val defaultOn: Boolean = false,
+        /** Draws a block on the HUD that can be moved in the HUD editor (always true for the HUD group). */
+        val movable: Boolean = false,
     ) {
-        val onHud get() = group == Group.HUD
+        val onHud get() = group == Group.HUD || movable
     }
 
     private fun c(vararg pairs: String) = pairs.toList().chunked(2).map { Choice(it[0], it[1]) }
@@ -69,6 +71,30 @@ object ClientTools {
         Tool("items", "Arrows & blocks", "How many arrows and blocks you're carrying.", Group.HUD),
         Tool("lyrics", "Lyrics", "The words of the song playing on your phone (Spotify, YouTube Music and others), in time with the music.", Group.HUD,
             note = "Needs music access: Aqualis > Settings > Game > Lyrics. The song's name, artist, album and length go to LRCLIB (lrclib.net) to find the words."),
+        Tool("pack_display", "Pack display", "The resource packs you have on, top first.", Group.HUD),
+        // PvP
+        Tool("combo", "Combo counter", "How many hits in a row you land before you get hit. The number pops on every hit and turns gold at 5 and red at 10.", Group.PVP, movable = true,
+            note = "A hit counts when the game shows the target taking damage, so spam clicks don't add to it."),
+        Tool("auto_gg", "Auto GG", "Says gg in chat every time you get a kill.", Group.PVP, listOf(
+            Setting("gg_text", "Message", c("gg", "gg", "GG", "GG", "gg_wp", "gg wp", "good_game", "good game"), "gg"),
+            Setting("gg_who", "After killing", c("players", "Players only", "all", "Players and mobs"), "players"),
+        ), note = "It sends a real chat message. On some servers many messages in a row count as spam, so keep it on players only there."),
+        Tool("reach", "Reach display", "How far away your last hit landed, in blocks, measured like the server does: from your eyes to the edge of the target.", Group.PVP, movable = true),
+        Tool("hitbox", "Hitbox display", "Thin boxes around players and mobs show exactly where you can hit them. The one you're fighting turns red.", Group.PVP, listOf(
+            Setting("hitbox_who", "Show on", c("living", "Players and mobs", "players", "Players only", "all", "Everything"), "living"),
+            Setting("hitbox_color", "Colour", c("white", "White", "aqua", "Aqua", "green", "Green", "red", "Red", "yellow", "Yellow", "pink", "Pink"), "white"),
+            Setting("hitbox_look", "Where they look", ON_OFF, "off"),
+        ), note = "Walls hide the boxes, the same as the game's own F3 + B."),
+        Tool("wtap", "W-Tap indicator", "Shows whether you reset your sprint between hits (let go of forward, then press it again) and how often you do it in this fight.", Group.PVP, movable = true),
+        Tool("target_hud", "Target HUD", "The player or mob you're fighting: face, name, health bar, armor and how far away it is.", Group.PVP, movable = true),
+        Tool("trajectory", "Projectile trajectory", "While you draw a bow, hold a charged crossbow or a trident, or hold a snowball, egg, ender pearl, potion or wind charge, a line shows where it will fly and a box shows where it lands.", Group.PVP, listOf(
+            Setting("traj_color", "Colour", c("white", "White", "aqua", "Aqua", "green", "Green", "red", "Red", "yellow", "Yellow", "pink", "Pink"), "aqua"),
+        ), note = "Many PvP servers don't allow trajectory lines and may ban you for them. Check the rules before you use it there."),
+        Tool("low_hp", "Low HP warning", "When your health is low, the edges of the screen glow red and beat like a heart.", Group.PVP, listOf(
+            Setting("low_hp_at", "Warn at", c("3", "3 hearts", "4", "4 hearts", "5", "5 hearts", "6", "6 hearts"), "4"),
+            Setting("low_hp_text", "LOW HP text", ON_OFF, "on"),
+            Setting("low_hp_sound", "Heartbeat sound", ON_OFF, "on"),
+        )),
         // Visual
         Tool("fullbright", "Fullbright", "See in the dark without torches or night vision.", Group.VISUAL,
             note = "Some servers don't allow it."),
@@ -96,6 +122,25 @@ object ClientTools {
             ), "soar"),
             Setting("kill_hud", "On screen", c("all", "Marker + kill pop", "marker", "Hit marker", "off", "Nothing"), "all"),
         ), note = "Every animation is free. Picking one plays a preview in front of you."),
+        Tool("hit_color", "Hit colour", "Players and mobs flash your colour instead of red when they get hurt. Only on your screen.", Group.VISUAL, listOf(
+            Setting("hit_color_value", "Colour", c("aqua", "Aqua", "blue", "Blue", "green", "Green", "purple", "Purple", "pink", "Pink", "yellow", "Yellow", "white", "White", "black", "Black"), "aqua"),
+        )),
+        Tool("item_physics", "Item physics", "Dropped items lie flat on the ground at a random turn instead of floating and spinning, and tumble while they fall.", Group.VISUAL),
+        Tool("sword_trail", "Sword trail", "A coloured slash follows your swing in first person.", Group.VISUAL, listOf(
+            Setting("trail_color", "Colour", c("aqua", "Aqua", "white", "White", "red", "Red", "gold", "Gold", "purple", "Purple", "rainbow", "Rainbow"), "aqua"),
+            Setting("trail_items", "When holding", c("weapons", "Swords, axes, tridents, maces", "all", "Anything"), "weapons"),
+        )),
+        Tool("hand_sway", "Hand sway", "Your hand and the item in it trail a little behind when you turn or look up and down, then settle.", Group.VISUAL, listOf(
+            Setting("sway_amount", "Amount", c("subtle", "Subtle", "normal", "Normal", "strong", "Strong"), "normal"),
+        )),
+        Tool("aura", "Aqualis Aura", "Soft coloured light circles around you. Following your combo, it starts aqua and warms up to gold and red as your combo grows; a kill sends out a burst.", Group.VISUAL, listOf(
+            Setting("aura_color", "Colour", c("combo", "Follows your combo", "aqua", "Aqua", "purple", "Purple", "gold", "Gold", "pink", "Pink", "white", "White"), "combo"),
+            Setting("aura_style", "Shape", c("ring", "Ring at your feet", "spiral", "Spiral", "sparkle", "Sparkles"), "ring"),
+        ), note = "Only on your screen: other players don't see it."),
+        Tool("music_hud", "Music reactive HUD", "Your HUD pulses to the beat of whatever is playing on your phone (Spotify, YouTube Music and others), with bars that move with the music.", Group.VISUAL, listOf(
+            Setting("music_style", "Show", c("both", "Pulse + bars", "pulse", "Pulse only", "bars", "Bars only"), "both"),
+            Setting("music_pulse", "Pulse", c("soft", "Soft", "strong", "Strong"), "soft"),
+        ), note = "Needs permission to listen to the sound your phone plays. Only how loud it is reaches the game; nothing is recorded or saved.", movable = true),
         // Sky
         Tool("sky_colors", "Sky colours", "A richer sky: deeper blues, brighter sunrises and sunsets, and stars that stand out. Only on your screen.", Group.SKY, listOf(
             Setting("sky_palette", "Look", c("vivid", "Vivid", "deep", "Deep blue", "aqua", "Aqua", "pastel", "Pastel"), "vivid"),
@@ -110,7 +155,9 @@ object ClientTools {
         Tool("time_changer", "Time changer", "Pick the time of day you see. Only on your screen.", Group.SKY, listOf(
             Setting("time_of_day", "Time", c("sunrise", "Sunrise", "day", "Day", "sunset", "Sunset", "night", "Night"), "day"),
         )),
-        Tool("clear_weather", "Clear weather", "No rain or storms on your screen.", Group.SKY),
+        Tool("clear_weather", "Weather changer", "Pick the weather you see: clear, rain or a thunderstorm. Only on your screen.", Group.SKY, listOf(
+            Setting("weather_mode", "Weather", c("clear", "Clear", "rain", "Rain", "thunder", "Thunderstorm"), "clear"),
+        )),
         // Utility
         Tool("zoom", "Zoom", "Adds a hold-to-zoom button on the screen.", Group.UTILITY, listOf(
             Setting("zoom_level", "Zoom", c("2", "2×", "3", "3×", "4", "4×", "6", "6×", "8", "8×", "10", "10×"), "4"),
@@ -138,6 +185,9 @@ object ClientTools {
         Tool("own_name", "Own nametag", "Shows your name above your head in third person.", Group.UTILITY),
         Tool("shulker_preview", "Shulker Box Preview", "Point at a shulker box in your inventory or a chest to see what's inside: a 9 × 3 grid in the box's colour.", Group.UTILITY,
             note = "Works on boxes in menus, not on boxes placed in the world.", defaultOn = true),
+        Tool("fight_replay", "Fight replay clip", "When you get a kill, the last few seconds of the fight are saved as a short video in your Gallery (Movies > Aqualis).", Group.UTILITY, listOf(
+            Setting("replay_length", "Length", c("5", "5 seconds", "8", "8 seconds", "12", "12 seconds"), "8"),
+        ), note = "Only records while you fight, at a small size, so it uses little power. The video stays on your phone."),
         // Performance
         Tool("boost", "FPS boost", "Fast graphics, no clouds, fewer particles, shorter view distance. Your settings come back when you turn it off.", Group.PERFORMANCE),
         Tool("dynamic_fps", "Dynamic FPS", "Fewer frames in menus and while paused, to save battery and heat.", Group.PERFORMANCE),

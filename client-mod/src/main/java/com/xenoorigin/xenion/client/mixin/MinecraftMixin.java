@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
     @Inject(method = "startAttack", at = @At("HEAD"))
-    private void aqualis$attack(CallbackInfoReturnable<Boolean> cir) { Cps.left(); }
+    private void aqualis$attack(CallbackInfoReturnable<Boolean> cir) { Cps.left(); com.xenoorigin.xenion.client.SwordTrail.swing(); }
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void aqualis$demo(CallbackInfo ci) { com.xenoorigin.xenion.client.Demo.tick(); }

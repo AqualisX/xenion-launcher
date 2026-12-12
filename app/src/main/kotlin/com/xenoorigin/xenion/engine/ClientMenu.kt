@@ -623,6 +623,22 @@ private fun DrawScope.drawTool(key: String, c: Color) {
         "boost" -> shape(13.5f, 2.5f, 5f, 13.5f, 11f, 13.5f, 10f, 21.5f, 19f, 10f, 13f, 10f)
         "dynamic_fps" -> { rect(3f, 7f, 16f, 10f); line(21f, 10.5f, 21f, 13.5f); line(6.5f, 10f, 6.5f, 14f); line(10f, 10f, 10f, 14f) }
         "shulker_preview" -> { shape(4f, 9f, 20f, 9f, 20f, 20f, 4f, 20f); shape(3f, 5f, 21f, 5f, 21f, 9f, 3f, 9f); line(10f, 13f, 14f, 13f) }
+        "combo" -> { line(4f, 19f, 9f, 9f, 13f, 15f, 20f, 4f); line(15f, 4f, 20f, 4f, 20f, 9f) }
+        "auto_gg" -> { shape(4f, 5f, 20f, 5f, 20f, 16f, 11f, 16f, 7f, 20f, 7f, 16f, 4f, 16f); line(8.5f, 11f, 11f, 13.5f, 16f, 8f) }
+        "reach" -> { line(3f, 12f, 21f, 12f); line(6f, 9f, 3f, 12f, 6f, 15f); line(18f, 9f, 21f, 12f, 18f, 15f); line(12f, 9.5f, 12f, 14.5f) }
+        "hitbox" -> { rect(6f, 3f, 12f, 18f); dot(12f, 7f, 1.6f); line(9f, 11f, 15f, 11f) }
+        "wtap" -> { line(3f, 6f, 6f, 18f, 9f, 9f, 12f, 18f, 15f, 6f); line(15.5f, 13f, 18f, 16f, 21f, 9f) }
+        "target_hud" -> { ring(12f, 12f, 8f); ring(12f, 12f, 3.5f); line(12f, 2f, 12f, 6f); line(12f, 18f, 12f, 22f); line(2f, 12f, 6f, 12f); line(18f, 12f, 22f, 12f) }
+        "trajectory" -> { arc(3f, 5f, 18f, 26f, 200f, 120f); dot(4f, 19f, 1.4f); rect(16.5f, 15.5f, 4.5f, 4.5f) }
+        "low_hp" -> { shape(12f, 20f, 4f, 12f, 4f, 7.5f, 7.5f, 4.5f, 12f, 8f, 16.5f, 4.5f, 20f, 7.5f, 20f, 12f); line(8f, 12f, 10.5f, 12f, 12f, 9f, 13.5f, 14f, 15f, 12f, 16.5f, 12f) }
+        "pack_display" -> { rect(4f, 6f, 13f, 13f); line(7f, 3.5f, 19.5f, 3.5f, 19.5f, 16f) }
+        "hit_color" -> { ring(12f, 12f, 3.5f); line(12f, 3f, 12f, 6f); line(12f, 18f, 12f, 21f); line(3f, 12f, 6f, 12f); line(18f, 12f, 21f, 12f); line(5.5f, 5.5f, 7.5f, 7.5f); line(16.5f, 16.5f, 18.5f, 18.5f) }
+        "item_physics" -> { line(3f, 20f, 21f, 20f); shape(5f, 17.5f, 15f, 15f, 19f, 17.5f, 9f, 20f); line(12f, 4f, 12f, 11f); line(9.5f, 8.5f, 12f, 11f, 14.5f, 8.5f) }
+        "sword_trail" -> { line(5f, 19f, 15f, 9f); line(13f, 7f, 17f, 11f); arc(4f, 2f, 18f, 18f, 200f, 110f) }
+        "hand_sway" -> { shape(9f, 21f, 9f, 11f, 11f, 9.5f, 13f, 11f, 13f, 8f, 15f, 7f, 17f, 8.5f, 17f, 21f); arc(2f, 2f, 9f, 9f, 180f, 90f); arc(15f, 2f, 9f, 9f, 270f, 90f) }
+        "aura" -> { ring(12f, 9f, 3.2f); line(8f, 21f, 8.5f, 15f, 15.5f, 15f, 16f, 21f); arc(3f, 15f, 18f, 7f, 0f, 360f) }
+        "music_hud" -> { line(5f, 19f, 5f, 13f); line(9f, 19f, 9f, 7f); line(13f, 19f, 13f, 10f); line(17f, 19f, 17f, 4f); line(3f, 21f, 21f, 21f) }
+        "fight_replay" -> { rect(3f, 6f, 13f, 12f); shape(16f, 10f, 21f, 7f, 21f, 17f, 16f, 14f); line(7.5f, 9.5f, 7.5f, 14.5f, 11.5f, 12f, 7.5f, 9.5f) }
         "particle_limit" -> { dot(6f, 7f, 1.6f); dot(15f, 5f, 1.2f); dot(18f, 12f, 1.6f); dot(9f, 14f, 1.2f); dot(14f, 18.5f, 1.6f); dot(5f, 19f, 1.1f) }
         else -> ring(12f, 12f, 8f)
     }

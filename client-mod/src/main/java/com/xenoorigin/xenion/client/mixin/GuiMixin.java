@@ -23,6 +23,12 @@ public abstract class GuiMixin {
         com.xenoorigin.xenion.client.Emotes.tick();
         com.xenoorigin.xenion.client.SteadyFps.tick();
         com.xenoorigin.xenion.client.KillFx.tick();
+        com.xenoorigin.xenion.client.Combat.tick();
+        com.xenoorigin.xenion.client.Music.frame();
+        com.xenoorigin.xenion.client.Aura.tick();
+        com.xenoorigin.xenion.client.Replay.tick();
+        com.xenoorigin.xenion.client.LowHp.render(graphics);
+        com.xenoorigin.xenion.client.SwordTrail.render(graphics);
         com.xenoorigin.xenion.client.Waypoints.render(graphics);
         Hud.render(graphics);
         com.xenoorigin.xenion.client.KillFx.renderHud(graphics);

@@ -83,8 +83,16 @@ public final class Demo {
                     MouseHandlerAccessor m = (MouseHandlerAccessor) mc.mouseHandler;
                     m.aqualis$setX(Double.parseDouble(w[1]) * s); m.aqualis$setY(Double.parseDouble(w[2]) * s); break;
                 }
-                case "click": Cps.left(); mc.player.swing(InteractionHand.MAIN_HAND); break;
+                case "click": Cps.left(); SwordTrail.swing(); mc.player.swing(InteractionHand.MAIN_HAND); break;
                 case "rclick": Cps.right(); break;
+                case "usestart": mc.options.keyUse.setDown(true); mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND); break;
+                case "packs": {
+                    java.util.List<String> ids = new java.util.ArrayList<>(java.util.List.of("vanilla", "xenion-client"));
+                    for (int i = 1; i < w.length; i++) ids.add(w[i]);
+                    mc.getResourcePackRepository().setSelected(ids);
+                    mc.reloadResourcePacks();
+                    break;
+                }
                 case "clearchat": mc.gui.getChat().clearMessages(false); break;
                 case "quit": mc.stop(); break;
                 default: System.out.println("[AQDEMO] unknown: " + line);

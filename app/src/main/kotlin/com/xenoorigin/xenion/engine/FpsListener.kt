@@ -24,6 +24,8 @@ object FpsListener {
     @Volatile var onUi: ((String) -> Unit)? = null
     /** Gets the mod's "near …" lists (players around you, for the Aqualis player list), on the listener thread. */
     @Volatile var onNear: ((String) -> Unit)? = null
+    /** Gets the name of a fight clip the mod just saved ("replay <name>"), on the listener thread. */
+    @Volatile var onReplay: ((String) -> Unit)? = null
 
     /** The mod's waypoint list, while the waypoint sheet asks for it; null when nothing came in the last 2.5 seconds. */
     fun waypoints(): WaypointLink.Report? =
@@ -45,8 +47,10 @@ object FpsListener {
                         val p = DatagramPacket(buf, buf.size)
                         s.receive(p)
                         val text = String(p.data, 0, p.length, Charsets.US_ASCII)
-                        val hud = if (text.startsWith("wps ") || text.startsWith("ui ") || text.startsWith("near ")) null else ClientTools.parseBoxes(text)
-                        if (text.startsWith("ui ")) {
+                        val hud = if (text.startsWith("wps ") || text.startsWith("ui ") || text.startsWith("near ") || text.startsWith("replay ")) null else ClientTools.parseBoxes(text)
+                        if (text.startsWith("replay ")) {
+                            onReplay?.invoke(text.removePrefix("replay ").trim())
+                        } else if (text.startsWith("ui ")) {
                             onUi?.invoke(text)
                         } else if (text.startsWith("near ")) {
                             onNear?.invoke(text)

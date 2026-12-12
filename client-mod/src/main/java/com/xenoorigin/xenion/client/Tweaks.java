@@ -60,7 +60,7 @@ public final class Tweaks {
     public static void ensureApplied() {
         if (applied || Minecraft.getInstance().options == null) return;
         applied = true;
-        sprint(); boost(); fullbright(); tilt(); fpsCap(); particles();
+        sprint(); boost(); fullbright(); tilt(); fpsCap(); particles(); HitColor.apply();
     }
 
     /** A value changed while playing. */
@@ -73,6 +73,7 @@ public final class Tweaks {
             case "no_hurt_cam": tilt(); break;
             case "fps_cap": case "fps_cap_value": fpsCap(); break;
             case "particle_limit": case "particle_level": particles(); break;
+            case "hit_color": case "hit_color_value": HitColor.apply(); break;
             default: break;
         }
     }

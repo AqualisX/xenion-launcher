@@ -241,6 +241,25 @@ object GamePanel {
         if (state.clientOn) LyricsFeed(activity.applicationContext, enabled = { state.isOn("lyrics") }, local = { state.music?.nowPlaying() }) { msg ->
             if (state.token.isNotEmpty()) ClientTools.send("${state.token} $msg")
         }.start()
+        // Music Reactive HUD: beat levels from the sound the phone plays (see MusicBeat)
+        if (state.clientOn) {
+            val beat = MusicBeat(activity.applicationContext, enabled = { state.isOn("music_hud") }) { msg ->
+                val t = state.token
+                if (t.isNotEmpty()) ClientTools.send("$t $msg")
+            }
+            beat.start()
+            activity.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) beat.stop()
+            })
+        }
+        state.askMic = {
+            if (!MusicBeat.granted(activity)) activity.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4711)
+        }
+        // Fight Replay Clip: the game saved a fight; make it a video in the Gallery (see ReplayEncoder)
+        FpsListener.onReplay = { name ->
+            val dir = state.gameDir
+            if (ReplayEncoder.validName(name) && dir != null) ReplayEncoder.encodeWaiting(activity.applicationContext, dir)
+        }
         state.playEmote = { id ->
             val t = state.token
             list.execute {
@@ -320,7 +339,11 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
         if (key == "badge_share" || key == "cape_style" || key == "cape") syncList()
         // picking a kill effect plays it once in front of you
         if (key == "kill_effect_style" && clientOn && t.isNotEmpty()) io.execute { ClientTools.send("$t killfx $value") }
+        // the music HUD listens to the phone's sound: Android asks for the permission once
+        if (key == "music_hud" && value == "1") askMic()
     }
+    /** Asks Android for the sound-listening permission (see MusicBeat). */
+    var askMic: () -> Unit = {}
 
     /** A HUD tool's place from the HUD editor: sent live while dragging, saved when [save]. */
     fun setPlace(key: String, place: String, save: Boolean) {

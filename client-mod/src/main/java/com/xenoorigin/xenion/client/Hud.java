@@ -27,7 +27,8 @@ public final class Hud {
     public static volatile boolean editing;
 
     static final String[] ORDER = {"fps", "ping", "cps", "coords", "direction", "biome", "speed", "clock", "day",
-            "session", "potions", "items", "armor", "keystrokes", "lyrics"};
+            "session", "potions", "items", "armor", "keystrokes", "lyrics",
+            "combo", "reach", "wtap", "target_hud", "pack_display", "music_hud"};
 
     private static final int ON_BG = 0xD9FFFFFF, ON_TEXT = 0xFF0B1220;
     private static long lastReport = 0, sessionStart = 0;
@@ -36,7 +37,7 @@ public final class Hud {
     private Hud() {}
 
     /** One drawn tool: its size in GUI pixels at scale 1 and how to draw it at 0,0. */
-    private interface Block { int w(); int h(); void draw(GuiGraphics g); }
+    interface Block { int w(); int h(); void draw(GuiGraphics g); }
 
     public static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
@@ -54,7 +55,7 @@ public final class Hud {
             Block b = build(key, mc);
             if (b == null) continue;
             float[] place = place(key);
-            float s = place == null ? 1f : place[2];
+            float s = (place == null ? 1f : place[2]) * Music.pulse(key);
             float w = b.w() * s, h = b.h() * s;
             float x, y;
             if (place == null) { x = 4; y = autoY; autoY += h + 3; }
@@ -132,11 +133,17 @@ public final class Hud {
             case "armor": return armor(mc);
             case "keystrokes": return keystrokes(mc);
             case "lyrics": return lyrics(mc);
+            case "combo": return PvpHud.combo(mc);
+            case "reach": return PvpHud.reach(mc);
+            case "wtap": return PvpHud.wtap(mc);
+            case "target_hud": return PvpHud.target(mc);
+            case "pack_display": return PvpHud.packs(mc);
+            case "music_hud": return Music.bars(mc);
             default: return null;
         }
     }
 
-    private static Block text(Font font, String s) { return lines(font, List.of(s)); }
+    static Block text(Font font, String s) { return lines(font, List.of(s)); }
 
     /** Song on the first line (dim, small), the current lyrics line under it. */
     private static Block lyrics(Minecraft mc) {
@@ -165,7 +172,7 @@ public final class Hud {
         };
     }
 
-    private static Block lines(Font font, List<String> ls) {
+    static Block lines(Font font, List<String> ls) {
         int w = 0;
         for (String s : ls) w = Math.max(w, font.width(s));
         final int width = w + 4, height = ls.size() * (font.lineHeight + 2) + 1;

@@ -66,6 +66,7 @@ public final class CommandLink {
                 job = () -> { if (isLine) Lyrics.line(text); else Lyrics.song(text); };
                 break;
             }
+            case "beat": { String[] lv = w.clone(); job = () -> Music.levels(lv, 2); break; }
             case "wp": { String[] rest = java.util.Arrays.copyOfRange(w, 2, w.length); job = () -> Waypoints.command(rest); break; }
             default: return;
         }

@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Music Reactive HUD: Android's Visualizer needs these to hear how loud the phone's music is (nothing is recorded) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- XenionApplication (the engine's PojavApplication) sets up the game engine's folders and crash reports in every process.
          allowNativeHeapPointerTagging=false: the Java VM drops the top byte of native pointers,
          which Android's tagged pointers treat as fatal (signal 6, "Pointer tag ... was truncated"). -->

@@ -28,7 +28,7 @@
     "AbstractContainerScreenMixin",
     "GuiGraphicsAccessor",
     "MouseHandlerAccessor",
-    "PackRepositoryMixin"
+    "PackRepositoryMixin", "DebugRendererMixin", "OverlayTextureAccessor", "ItemEntityRenderStateMixin", "ItemEntityRendererMixin", "ItemInHandRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

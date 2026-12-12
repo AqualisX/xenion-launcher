@@ -39,7 +39,7 @@ class ClientToolsTest {
 
     @Test fun skyGroupHoldsEverySkyTool() {
         val sky = ClientTools.TOOLS.filter { it.group == ClientTools.Group.SKY }.map { it.key }
-        assertEquals(listOf("sky_colors", "skybox", "time_changer", "clear_weather"), sky)
+        assertEquals(listOf("sky_colors", "skybox", "time_changer", "clear_weather"), sky) // clear_weather is the weather changer
         assertTrue(ClientTools.valid("skybox_style", "nebula"))
         assertFalse(ClientTools.valid("skybox_style", "custom"))
         assertEquals("always", ClientTools.read(tmp.root)["skybox_show"]) // shows right away, day or night

@@ -120,6 +120,13 @@ object GamePanel {
             state.clientOn = File(dir, "mods/${ClientMod.FILE}").isFile
             state.token = ClientTools.token(dir)
             state.values.putAll(ClientTools.read(dir))
+            // the player's own skin, off the main thread (a Microsoft skin may need fetching once)
+            Thread {
+                val skin = runCatching {
+                    com.xenoorigin.xenion.ui.skin.PlayerSkin.load(activity, dir, prefs.getString("skin_hash", null), prefs.getString("player_uuid", null))
+                }.getOrNull()
+                if (skin != null) activity.runOnUiThread { state.skin = skin }
+            }.apply { isDaemon = true }.start()
         }
         val view = ComposeView(activity).apply {
             tag = TAG_KEY
@@ -319,8 +326,10 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var syncList: () -> Unit = {}
     /** Plays one of your emotes (and shares it when you share in Aqualis mark); set by GamePanel. */
     var playEmote: (String) -> Unit = {}
-    /** The emote wheel is open. */
+    /** The emote bar is open. */
     var emotesOpen by mutableStateOf(false)
+    /** The skin the player wears in the game, for the 3D players in the emote bar (null until loaded). */
+    var skin by mutableStateOf<com.xenoorigin.xenion.ui.skin.PlayerSkin.Skin?>(null)
     /** Aqualis' own music player, when the player picked a music folder in the launcher. */
     var music: GameMusic? = null
     var musicOpen by mutableStateOf(false)
@@ -420,7 +429,7 @@ private fun Overlay(state: PanelState, host: GameHost) {
         if (state.waypointsOpen) WaypointSheet(state)
         AnimatedVisibility(state.musicOpen, enter = fade.first, exit = fade.second) { state.music?.let { MusicSheet(it) { state.musicOpen = false } } }
         AnimatedVisibility(state.emotesOpen, enter = fade.first, exit = fade.second) {
-            EmoteBar(close = { state.emotesOpen = false }, play = { state.playEmote(it) }, still = state.reduceMotion)
+            EmoteBar(close = { state.emotesOpen = false }, play = { state.playEmote(it) }, still = state.reduceMotion, skin = state.skin?.bitmap, slim = state.skin?.slim ?: false)
         }
         AnimatedVisibility(state.settingsFor != null, enter = fade.first, exit = fade.second) {
             state.settingsFor?.let { ToolSettings(state, it) }

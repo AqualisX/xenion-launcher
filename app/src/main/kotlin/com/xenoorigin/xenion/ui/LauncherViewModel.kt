@@ -386,7 +386,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** บัญชีออฟไลน์ใช้ได้ทันที; บัญชี Microsoft ต้องขอ token ใหม่ก่อนเล่นทุกครั้ง */
     private fun playerFor(acc: com.xenoorigin.xenion.account.Account): Player? {
-        if (acc.type == com.xenoorigin.xenion.account.AccountType.OFFLINE) return Player(acc.name, acc.uuid, null, false)
+        if (acc.type == com.xenoorigin.xenion.account.AccountType.OFFLINE) return Player(acc.name, acc.uuid, null, false, com.xenoorigin.xenion.account.Account.skinHash(acc.skinUrl))
         val refresh = acc.sealedRefresh?.let { com.xenoorigin.xenion.account.TokenVault.open(it) } ?: return null
         if (msClientId.isBlank()) return null
         val r = XenionCore.msRefresh(msClientId, refresh)
@@ -399,7 +399,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val sealed = com.xenoorigin.xenion.account.TokenVault.seal(newRefresh)
             viewModelScope.launch { saveAccounts(accounts.add(acc.copy(sealedRefresh = sealed))) }
         }
-        return Player(f[1], f[0], f[2], true)
+        return Player(f[1], f[0], f[2], true, com.xenoorigin.xenion.account.Account.skinHash(acc.skinUrl))
     }
 
     // ---- บัญชีผู้เล่น ----

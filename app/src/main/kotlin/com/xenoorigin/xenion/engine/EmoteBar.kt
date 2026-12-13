@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -67,7 +68,7 @@ val EMOTE_LIST = listOf(
     "sit" to "Sit", "point" to "Point", "shrug" to "Shrug", "facepalm" to "Facepalm",
 )
 
-private val SLOT = 56.dp
+private val SLOT = 58.dp
 private val GAP = 4.dp
 private val PAD = 6.dp
 
@@ -77,14 +78,15 @@ private val PAD = 6.dp
  * lifts and its figure moves; its name shows above the bar the way an item name does.
  */
 @Composable
-fun EmoteBar(close: () -> Unit, play: (String) -> Unit, still: Boolean = false) {
+fun EmoteBar(close: () -> Unit, play: (String) -> Unit, still: Boolean = false, skin: android.graphics.Bitmap? = null, slim: Boolean = false) {
+    val look = remember(skin) { skin?.let(::drawableSkin) ?: plainSkin() }
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     var hot by remember { mutableIntStateOf(-1) }
     val open = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) { if (!still) open.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 520f)) }
     val loop = rememberInfiniteTransition(label = "emote-loop")
-    val phase by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart), label = "phase")
+    val phase by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "phase")
     fun pick(i: Int) { if (i != hot) { hot = i; if (i >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
 
     Box(
@@ -108,8 +110,9 @@ fun EmoteBar(close: () -> Unit, play: (String) -> Unit, still: Boolean = false) 
             }
             Row(
                 Modifier.testTag("emote_bar")
-                    .background(Color(0xE60E141C), RoundedCornerShape(10.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                    .shadow(18.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF18202B), Color(0xFF0C1118))), RoundedCornerShape(12.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
                     // a tap on the bar between slots keeps it open; only outside closes it
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .pointerInput(Unit) {
@@ -130,16 +133,18 @@ fun EmoteBar(close: () -> Unit, play: (String) -> Unit, still: Boolean = false) 
                     val lift by animateFloatAsState(if (lit) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 700f), label = "lift")
                     Box(
                         Modifier.size(SLOT)
-                            .graphicsLayer { translationY = -6.dp.toPx() * lift }
-                            .background(if (lit) Xc.Accent.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(6.dp))
-                            .border(if (lit) 2.dp else 1.dp, if (lit) Xc.Accent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(6.dp))
+                            .graphicsLayer { translationY = -7.dp.toPx() * lift }
+                            // a slot sits on the bar with a small shadow; the picked one lifts and its shadow grows
+                            .shadow(3.dp + 11.dp * lift, RoundedCornerShape(7.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                            .background(Brush.verticalGradient(if (lit) listOf(lerp(Color(0xFF1E2835), Xc.Accent, 0.35f), Color(0xFF16202B))
+                                else listOf(Color(0xFF222B37), Color(0xFF161D27))), RoundedCornerShape(7.dp))
+                            .border(if (lit) 2.dp else 1.dp, if (lit) Xc.Accent else Color.White.copy(alpha = 0.07f), RoundedCornerShape(7.dp))
                             .semantics { role = Role.Button; contentDescription = "Emote ${i + 1}: $label" }
                             .pressable { play(id); close() },
                     ) {
+                        EmoteFigure(id, look, slim, Modifier.align(Alignment.Center).size(SLOT), if (lit && !still) phase else 0.25f)
                         BasicText("${i + 1}", Modifier.padding(start = 5.dp, top = 3.dp),
-                            style = Type.Body.copy(fontFamily = MonoFont, fontSize = 9.sp, color = Color.White.copy(alpha = if (lit) 0.9f else 0.45f)))
-                        EmoteGlyph(id, Modifier.align(Alignment.Center).padding(top = 4.dp).size(48.dp),
-                            if (lit) Xc.Accent else Color(0xFFDDE2E8), if (lit && !still) phase else 0.25f)
+                            style = Type.Body.copy(fontFamily = MonoFont, fontSize = 9.sp, color = Color.White.copy(alpha = if (lit) 0.95f else 0.5f)))
                     }
                 }
             }

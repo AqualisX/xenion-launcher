@@ -21,7 +21,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /** Who plays: what the engine needs to know about the signed-in player. */
-data class Player(val name: String, val uuid: String, val accessToken: String?, val microsoft: Boolean)
+data class Player(val name: String, val uuid: String, val accessToken: String?, val microsoft: Boolean, val skinHash: String? = null)
 
 /** Xenion settings handed to the engine. renderer: Xenion's choice label ("Auto" lets the engine pick). */
 data class EngineSettings(val memoryMb: Int, val resolutionPercent: Int, val renderer: String, val steadyClocks: Boolean? = null, val fullScreen: Boolean = true)
@@ -113,6 +113,8 @@ object GameBridge {
             status("Checking Java $javaMajor…")
             val runtime = installJava(javaMajor, status)
             writeAccount(activity, player)
+            // the in-game emote bar draws the player in their own skin
+            activity.getSharedPreferences("xenion", 0).edit().putString("skin_hash", player.skinHash).putString("player_uuid", player.uuid).apply()
             writeSettings(settings)
             writeProfile(versionId, runtime, safeRenderer(activity, settings.renderer))
             status("Starting Minecraft $versionId…")

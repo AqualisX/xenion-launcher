@@ -239,7 +239,7 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
                         .clip(faceShape)
                         .semantics { contentDescription = "Your skin" }
                         .pressable { vm.tab = Tab.SKINS },
-                    refresh = vm.installedRev,
+                    refresh = vm.installedRev to vm.skinRev,
                 )
             }
             HeroInfo(vm, stats, Modifier.weight(1f).padding(vertical = 14.dp))

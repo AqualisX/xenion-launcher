@@ -40,6 +40,7 @@ object PlayerSkin {
      */
     fun load(context: Context, gameDir: File, skinHash: String?, uuid: String?): Skin? {
         if (skinHash != null) SkinRepository.load(context, skinHash)?.let { return Skin(it, false) }
+        if (skinHash == null) OfflineSkin.load(context, uuid)?.let { return Skin(it.bitmap, it.slim) }
         uuid?.let(::parseUuid)?.let { id ->
             val (model, name) = defaultFor(id)
             fromGame(gameDir, entry(model, name))?.let { return Skin(it, model == "slim") }

@@ -113,6 +113,7 @@ object GameBridge {
             status("Checking Java $javaMajor…")
             val runtime = installJava(javaMajor, status)
             writeAccount(activity, player)
+            runCatching { com.xenoorigin.xenion.ui.skin.OfflineSkin.prepareGame(activity, dir, player.uuid, !player.microsoft) }
             // the in-game emote bar draws the player in their own skin
             activity.getSharedPreferences("xenion", 0).edit().putString("skin_hash", player.skinHash).putString("player_uuid", player.uuid).apply()
             writeSettings(settings)

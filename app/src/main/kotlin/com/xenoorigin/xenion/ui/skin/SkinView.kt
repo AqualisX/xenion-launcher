@@ -46,6 +46,8 @@ fun SkinView(
     /** with [uuid]: an offline player's default skin is read from the game files here */
     gameDir: java.io.File? = null,
     uuid: String? = null,
+    /** change this to load the skin again (e.g. after you picked a new one) */
+    refresh: Any? = null,
 ) {
     val context = LocalContext.current
     val renderer = remember { SkinRenderer() }
@@ -55,7 +57,7 @@ fun SkinView(
 
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
     androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves }
-    LaunchedEffect(skinHash, uuid) {
+    LaunchedEffect(skinHash, uuid, refresh) {
         val skin = withContext(Dispatchers.IO) {
             if (gameDir != null) PlayerSkin.load(context, gameDir, skinHash, uuid)
             else (skinHash?.let { SkinRepository.load(context, it) } ?: SkinRepository.steve(context))?.let { PlayerSkin.Skin(it, false) }

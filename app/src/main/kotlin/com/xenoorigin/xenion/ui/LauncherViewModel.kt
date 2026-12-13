@@ -62,6 +62,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var bannerRev by mutableStateOf(0)
     /** Goes up when the cape choice changes, so the 3D players load it again. */
     var capeRev by mutableStateOf(0)
+    /** bumps when the skin of an offline account changes, so every picture of the player reloads */
+    var skinRev by mutableStateOf(0)
 
     fun loadVersions() {
         if (versionsLoading) return
@@ -418,7 +420,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         notice = "Offline account $name added."
         return null
     }
-    fun removeAccount(uuid: String) = saveAccounts(accounts.remove(uuid))
+    fun removeAccount(uuid: String) {
+        runCatching { com.xenoorigin.xenion.ui.skin.OfflineSkin.remove(getApplication(), uuid) }
+        saveAccounts(accounts.remove(uuid))
+    }
     fun selectAccount(uuid: String) = saveAccounts(accounts.select(uuid))
 
     var deviceLogin by mutableStateOf<com.xenoorigin.xenion.account.DeviceLogin?>(null)

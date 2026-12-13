@@ -341,9 +341,10 @@ private fun InfoRows(totalRamMb: Long) {
 @Composable
 fun AccountsPage(vm: LauncherViewModel) {
     var addingOffline by remember { mutableStateOf(false) }
+    var skinFor by remember { mutableStateOf<com.xenoorigin.xenion.account.Account?>(null) }
     val list = vm.accounts
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid)
+        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid, refresh = vm.skinRev)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.accounts.isEmpty()) {
                 BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
@@ -355,12 +356,14 @@ fun AccountsPage(vm: LauncherViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BigButton("Add Microsoft account", primary = true) { vm.startMicrosoftLogin() }
                 BigButton("Add offline account", primary = false) { addingOffline = true }
+                if (list.activeAccount?.type == com.xenoorigin.xenion.account.AccountType.OFFLINE) BigButton("Your skin", primary = false) { skinFor = list.activeAccount }
             }
             if (vm.loginStatus.isNotEmpty() && vm.deviceLogin == null) BasicText(vm.loginStatus, style = Type.Small)
             CapePicker(vm)
         }
     }
     if (addingOffline) OfflineDialog(vm) { addingOffline = false }
+    skinFor?.let { OwnSkinDialog(vm, it) { skinFor = null } }
     vm.deviceLogin?.let { MicrosoftCodeDialog(vm, it) }
 }
 
@@ -474,6 +477,78 @@ private fun BigButton(label: String, primary: Boolean, onClick: () -> Unit) =
         variant = if (primary) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
         size = com.xenoorigin.xenion.ui.pixel.ButtonSize.MD, onClick = onClick,
     )
+
+/** Pick the skin an offline account wears: a PNG from this phone, or a Minecraft player's skin by name. */
+@Composable
+private fun OwnSkinDialog(vm: LauncherViewModel, acc: com.xenoorigin.xenion.account.Account, close: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var rev by remember { mutableStateOf(0) }
+    val has = remember(rev) { com.xenoorigin.xenion.ui.skin.OfflineSkin.has(ctx, acc.uuid) }
+    val slim = remember(rev) { com.xenoorigin.xenion.ui.skin.OfflineSkin.slim(ctx, acc.uuid) }
+    val io = kotlinx.coroutines.Dispatchers.IO
+    fun done(error: String?) { msg = error ?: "Saved. You see it on this phone only."; busy = false; rev++; if (error == null) vm.skinRev++ }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { busy = true; scope.launch {
+            val err = kotlinx.coroutines.withContext(io) {
+                runCatching {
+                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(1_000_001) } ?: return@runCatching "Couldn't open that file."
+                    com.xenoorigin.xenion.ui.skin.OfflineSkin.save(ctx, acc.uuid, bytes)
+                }.getOrElse { "Couldn't read that file." }
+            }
+            done(err)
+        } }
+    }
+    Dialog(close) {
+        BasicText("~/skin", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
+        BasicText("Skin for ${acc.name}", style = Type.Body.copy(fontSize = 16.sp))
+        BasicText("Offline accounts have no skin of their own. Pick one and you see it in the launcher and in the game. Other players don't see it.", style = Type.Small)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigButton("Choose PNG file", primary = true) { if (!busy) pick.launch(arrayOf("image/png")) }
+            if (has) BigButton("Remove", primary = false) {
+                com.xenoorigin.xenion.ui.skin.OfflineSkin.remove(ctx, acc.uuid); rev++; vm.skinRev++; msg = "Skin removed."
+            }
+        }
+        BasicText("Or take the skin of a Minecraft player", style = Type.Small)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.text.BasicTextField(
+                name, { name = it.take(16) },
+                singleLine = true,
+                textStyle = Type.Mono.copy(fontSize = 18.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
+                modifier = Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(8.dp))
+                    .background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).border(1.dp, com.xenoorigin.xenion.ui.pixel.Surf.Border, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 14.dp)
+                    .semantics { contentDescription = "Minecraft player name" },
+            )
+            BigButton(if (busy) "Wait…" else "Get skin", primary = false) {
+                if (busy) return@BigButton
+                val n = name.trim()
+                if (!com.xenoorigin.xenion.ui.skin.OfflineSkin.validName(n)) { msg = "Use 3–16 letters, numbers or _"; return@BigButton }
+                busy = true; msg = null
+                scope.launch {
+                    val err = kotlinx.coroutines.withContext(io) {
+                        val (f, why) = com.xenoorigin.xenion.ui.skin.OfflineSkin.fetch(n)
+                        if (f == null) why else com.xenoorigin.xenion.ui.skin.OfflineSkin.save(ctx, acc.uuid, f.bytes, f.slim)
+                    }
+                    done(err)
+                }
+            }
+        }
+        if (has) {
+            BasicText("Arms", style = Type.Small)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigButton(if (!slim) "Classic ✓" else "Classic", primary = !slim) { com.xenoorigin.xenion.ui.skin.OfflineSkin.setSlim(ctx, acc.uuid, false); rev++; vm.skinRev++ }
+                BigButton(if (slim) "Slim ✓" else "Slim", primary = slim) { com.xenoorigin.xenion.ui.skin.OfflineSkin.setSlim(ctx, acc.uuid, true); rev++; vm.skinRev++ }
+            }
+            BasicText("Classic = 4 px arms, Slim = 3 px arms. We guessed from the picture; switch if the arms look wrong.", style = Type.Small.copy(color = Xc.Muted))
+        }
+        msg?.let { BasicText(it, style = Type.Small.copy(color = if (it.startsWith("Saved") || it.endsWith("removed.")) Xc.Text else Color(0xFFFF9C9C))) }
+        Row(Modifier.align(Alignment.End)) { BigButton("Done", primary = false, onClick = close) }
+    }
+}
 
 @Composable
 private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {

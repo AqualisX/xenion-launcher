@@ -27,6 +27,34 @@ public final class Demo {
 
     private Demo() {}
 
+    // ---- FPS bench (development only): every frame's time between bench start and stop ----
+    private static String benchName;
+    private static long benchLast;
+    private static long[] benchFrames = new long[1 << 16];
+    private static int benchCount;
+
+    private static void benchStart(String name) { benchName = name; benchCount = 0; benchLast = 0; }
+
+    /** Called at the start of every frame (GameRenderer.render). */
+    public static void frame() {
+        if (benchName == null) return;
+        long now = System.nanoTime();
+        if (benchLast != 0 && benchCount < benchFrames.length) benchFrames[benchCount++] = now - benchLast;
+        benchLast = now;
+    }
+
+    private static void benchStop() {
+        if (benchName == null) return;
+        String dir = System.getProperty("aqualis.bench", ".");
+        StringBuilder sb = new StringBuilder();
+        double total = 0;
+        for (int i = 0; i < benchCount; i++) { sb.append(benchFrames[i] / 1000).append('\n'); total += benchFrames[i]; }
+        try { Files.writeString(Path.of(dir, benchName + ".frames"), sb.toString()); } catch (Exception ignored) { }
+        System.out.println("[AQBENCH] " + benchName + " frames=" + benchCount + " avgfps=" + String.format("%.1f", benchCount / (total / 1e9)));
+        System.out.flush();
+        benchName = null;
+    }
+
     /** True while a demo script runs: quiets the on-screen notes some settings show when switched. */
     public static boolean active() { return SCRIPT != null; }
 
@@ -94,6 +122,7 @@ public final class Demo {
                     break;
                 }
                 case "clearchat": mc.gui.getChat().clearMessages(false); break;
+                case "bench": if (w[1].equals("start")) benchStart(w[2]); else benchStop(); break;
                 case "quit": mc.stop(); break;
                 default: System.out.println("[AQDEMO] unknown: " + line);
             }

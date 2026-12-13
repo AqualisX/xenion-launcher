@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
@@ -44,6 +45,30 @@ class ScreenShots {
             File(out).mkdirs()
             File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+
+    /** An offline account on the Accounts page, and its skin window (must fit this short landscape screen). */
+    @Test fun ownSkin() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        vm.addOffline("Xeno_F1")
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        rule.runOnUiThread { vm.tab = Tab.SKINS }
+        rule.mainClock.advanceTimeBy(2_000)
+        save("accounts_offline")
+        rule.onNodeWithContentDescription("Skin for Xeno_F1").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+        // the dialog is its own window: take its picture on its own
+        val img = Bitmap.createBitmap(rule.activity.window.decorView.width, rule.activity.window.decorView.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread {
+            val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            d.window!!.decorView.draw(android.graphics.Canvas(img))
+        }
+        File(out!!).mkdirs()
+        File(out, "skin_dialog.png").outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun app() {

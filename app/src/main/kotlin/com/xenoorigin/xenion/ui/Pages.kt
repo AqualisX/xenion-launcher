@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.key
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -345,18 +347,17 @@ fun AccountsPage(vm: LauncherViewModel) {
     val list = vm.accounts
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid, refresh = vm.skinRev)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.accounts.isEmpty()) {
                 BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
                 BasicText("Add the Microsoft account that owns Minecraft: Java Edition, or an offline account.", style = Type.Small)
             }
-            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(list.accounts, key = { it.uuid }) { acc -> AccountItem(vm, acc, acc.uuid == list.activeAccount?.uuid) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                list.accounts.forEach { acc -> key(acc.uuid) { AccountItem(vm, acc, acc.uuid == list.activeAccount?.uuid) { skinFor = acc } } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BigButton("Add Microsoft account", primary = true) { vm.startMicrosoftLogin() }
                 BigButton("Add offline account", primary = false) { addingOffline = true }
-                if (list.activeAccount?.type == com.xenoorigin.xenion.account.AccountType.OFFLINE) BigButton("Your skin", primary = false) { skinFor = list.activeAccount }
             }
             if (vm.loginStatus.isNotEmpty() && vm.deviceLogin == null) BasicText(vm.loginStatus, style = Type.Small)
             CapePicker(vm)
@@ -450,7 +451,7 @@ private fun CapeTile(label: String, selected: Boolean, onClick: () -> Unit, art:
 }
 
 @Composable
-private fun AccountItem(vm: LauncherViewModel, acc: com.xenoorigin.xenion.account.Account, active: Boolean) {
+private fun AccountItem(vm: LauncherViewModel, acc: com.xenoorigin.xenion.account.Account, active: Boolean, onSkin: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().glassChip(10.dp, active)
             .pressable { vm.selectAccount(acc.uuid) }.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -463,6 +464,10 @@ private fun AccountItem(vm: LauncherViewModel, acc: com.xenoorigin.xenion.accoun
                 style = Type.Small,
             )
         }
+        if (acc.type == com.xenoorigin.xenion.account.AccountType.OFFLINE) com.xenoorigin.xenion.ui.pixel.XenionButton(
+            "SKIN", Modifier.padding(end = 6.dp).semantics { contentDescription = "Skin for ${acc.name}" },
+            variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
+        ) { onSkin() }
         com.xenoorigin.xenion.ui.pixel.XenionButton(
             "X", Modifier.padding(end = 6.dp).semantics { contentDescription = "Remove ${acc.name}" },
             variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.REDSTONE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
@@ -505,7 +510,7 @@ private fun OwnSkinDialog(vm: LauncherViewModel, acc: com.xenoorigin.xenion.acco
     Dialog(close) {
         BasicText("~/skin", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
         BasicText("Skin for ${acc.name}", style = Type.Body.copy(fontSize = 16.sp))
-        BasicText("Offline accounts have no skin of their own. Pick one and you see it in the launcher and in the game. Other players don't see it.", style = Type.Small)
+        BasicText("Pick a skin and you see it in the launcher and in the game. Other players don't see it.", style = Type.Small)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigButton("Choose PNG file", primary = true) { if (!busy) pick.launch(arrayOf("image/png")) }
             if (has) BigButton("Remove", primary = false) {
@@ -600,9 +605,10 @@ private fun MicrosoftCodeDialog(vm: LauncherViewModel, d: com.xenoorigin.xenion.
 @Composable
 private fun Dialog(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp
         Column(
-            Modifier.width(540.dp).clip(RoundedCornerShape(12.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).padding(2.dp)
-                .glassPanel(20.dp, 0.97f).padding(22.dp),
+            Modifier.width(540.dp).heightIn(max = maxH).clip(RoundedCornerShape(12.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).padding(2.dp)
+                .glassPanel(20.dp, 0.97f).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )

@@ -16,6 +16,14 @@ class OfflineSkinTest {
         assertFalse(OfflineSkin.validName("../x"))
     }
 
+    @Test fun mojangTextureLinks() {
+        val h = "a".repeat(64)
+        assertEquals("https://textures.minecraft.net/texture/$h", OfflineSkin.textureUrl("http://textures.minecraft.net/texture/$h"))
+        assertEquals("https://textures.minecraft.net/texture/$h", OfflineSkin.textureUrl("https://textures.minecraft.net/texture/$h"))
+        assertEquals(null, OfflineSkin.textureUrl("http://evil.example/texture/$h"))
+        assertEquals(null, OfflineSkin.textureUrl("https://textures.minecraft.net.evil.example/texture/$h"))
+    }
+
     @Test fun slimIsSeenFromTheRightArmColumn() {
         val classic = IntArray(64 * 64) { solid }
         assertFalse(OfflineSkin.isSlim(classic))

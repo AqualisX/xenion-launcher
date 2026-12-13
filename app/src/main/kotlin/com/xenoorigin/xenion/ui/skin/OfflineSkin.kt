@@ -66,6 +66,9 @@ object OfflineSkin {
 
     fun validName(n: String) = NAME.matches(n)
 
+    /** Mojang lists skins as http://textures.minecraft.net/...: use https, and only for that host. */
+    fun textureUrl(url: String): String? = url.replaceFirst("http://", "https://").takeIf { TEXTURE.matches(it) }
+
     // ---- files ----
 
     private fun dir(context: Context) = File(context.filesDir, "skins/offline")
@@ -138,8 +141,7 @@ object OfflineSkin {
             for (i in 0 until props.length()) if (props.getJSONObject(i).optString("name") == "textures") value = props.getJSONObject(i).optString("value")
             val skin = JSONObject(String(Base64.getDecoder().decode(value ?: return null to "That player has no skin.")))
                 .getJSONObject("textures").optJSONObject("SKIN") ?: return null to "That player has no skin."
-            val url = skin.getString("url")
-            if (!TEXTURE.matches(url)) return null to "Mojang sent something unexpected."
+            val url = textureUrl(skin.getString("url")) ?: return null to "Mojang sent something unexpected."
             val slim = skin.optJSONObject("metadata")?.optString("model") == "slim"
             val png = getBytes(url) ?: return null to "Couldn't download the skin."
             Fetched(png, slim) to null

@@ -115,14 +115,20 @@ public final class Emotes {
         float breathe = (float) Math.sin(t * 2.6f);
         switch (id) {
             case "wave": {
-                // a small dip first, then up, and the hand waves faster then slows down at the end
-                float lift = t < 0.12f ? -0.25f * (t / 0.12f) : 0f;
-                float w = (float) Math.sin((t - 0.15f) * 10.5f) * decay(t, len, 0.5f);
-                to(ra, -2.65f - lift, -0.15f, 0.30f + 0.42f * w * clamp01((t - 0.15f) * 4f), k);
-                to(la, 0.08f, 0f, -0.08f - 0.03f * breathe, k);
-                body.zRot += -0.06f * k; body.yRot += -0.12f * k;
-                head.zRot += (0.10f + 0.06f * w) * k; head.yRot += -0.25f * k;
-                head.xRot = lerp(head.xRot, -0.12f, k);
+                // A friendly hello: the arm goes up OUT TO THE SIDE (never straight up in front,
+                // which reads as a salute) and swings side to side like a windscreen wiper,
+                // two rounds of waves with a little rest between them.
+                float up = spring(t, 0.3f);
+                float burst = t < 1.15f ? 1f : t < 1.35f ? 0.35f : 1f;
+                float w = (float) Math.sin((t - 0.2f) * 11f) * clamp01((t - 0.2f) * 5f) * burst;
+                to(ra, -0.12f - 0.08f * w, 0.1f, 1.6f + 0.95f * up + 0.32f * w, k);
+                to(la, 0.06f, 0f, -0.1f - 0.03f * breathe, k);
+                body.zRot += (-0.07f - 0.02f * w) * k;
+                body.yRot += -0.1f * k;
+                to(rl, 0f, 0f, 0.04f, k);
+                to(ll, 0f, 0f, -0.08f, k);
+                head.zRot += (0.12f + 0.05f * w) * k; head.yRot += -0.2f * k;
+                head.xRot = lerp(head.xRot, -0.08f, k);
                 break;
             }
             case "cheer": {
@@ -131,8 +137,11 @@ public final class Emotes {
                 float air = t >= 0.22f && t < 0.72f ? (float) Math.sin((t - 0.22f) / 0.5f * Math.PI) : 0f;
                 float pump = t > 0.72f ? (float) Math.abs(Math.sin((t - 0.72f) * 7f)) : 0f;
                 m.root().y += (1.6f * crouch - 4.5f * air) * k;
-                to(ra, -2.95f + 0.35f * pump, 0f, 0.22f + 0.1f * air, k);
-                to(la, -2.85f + 0.15f * air - 0.6f * crouch, 0f, -0.28f - 0.12f * air, k);
+                float pumpL = t > 0.72f ? (float) Math.abs(Math.sin((t - 0.72f) * 7f + 1.57f)) : 0f;
+                // both arms up through the sides into a wide V, fists pumping in turn
+                float lift = spring(t, 0.3f);
+                to(ra, -0.15f, 0f, 1.2f + 1.35f * lift - 0.2f * pump + 0.1f * air, k);
+                to(la, -0.15f, 0f, -1.2f - 1.35f * lift + 0.2f * pumpL - 0.1f * air - 0.5f * crouch, k);
                 to(rl, 0.25f * air, 0f, 0.06f + 0.1f * air, k);
                 to(ll, -0.3f * air, 0f, -0.06f - 0.1f * air, k);
                 head.xRot = lerp(head.xRot, -0.35f - 0.15f * air + 0.1f * crouch, k);
@@ -143,9 +152,11 @@ public final class Emotes {
                 float c = (float) ((t * 2.4f) % 1f);
                 float shut = c < 0.22f ? ease(c / 0.22f) : 1f - ease((c - 0.22f) / 0.78f);
                 float hit = c < 0.3f ? 1f - c / 0.3f : 0f;
-                to(ra, -1.2f - 0.08f * hit, -0.5f + 0.38f * shut, 0f, k);
-                to(la, -1.2f - 0.08f * hit, 0.5f - 0.38f * shut, 0f, k);
-                m.root().y += 0.5f * hit * k;
+                to(ra, -1.25f - 0.1f * hit, -0.55f + 0.47f * shut, 0f, k);
+                to(la, -1.25f - 0.1f * hit, 0.55f - 0.47f * shut, 0f, k);
+                m.root().y += 0.6f * hit * k;
+                to(rl, -0.08f * hit, 0f, 0.03f, k);
+                to(ll, -0.08f * hit, 0f, -0.03f, k);
                 head.xRot = lerp(head.xRot, 0.05f + 0.08f * hit, k);
                 head.zRot += 0.05f * breathe * k;
                 break;
@@ -155,7 +166,7 @@ public final class Emotes {
                 float a = 0.75f * (t < 0.35f ? 0f : t < 1.0f ? ease((t - 0.35f) / 0.65f) : t < 1.7f ? 1f : 1f - spring(t - 1.7f, 0.45f));
                 bendAtHips(m, a * k);
                 to(ra, -1.05f + a, -0.75f, 0.1f, k);
-                to(la, 0.45f + a * 0.5f, 0f, -0.12f, k);
+                to(la, 0.6f + a * 0.6f, 0.35f, -0.05f, k);
                 to(rl, 0f, 0f, 0.02f, k);
                 to(ll, 0f, 0f, -0.02f, k);
                 head.xRot = lerp(head.xRot, a * 0.4f, k) + a * k;
@@ -176,12 +187,19 @@ public final class Emotes {
                 break;
             }
             case "point": {
-                // pull back a little, snap the arm out where you're looking, other hand on the hip
+                // "Look over there!": lean in, the arm snaps out a little to the side at about
+                // shoulder height (never above, so it can't look like a salute), taps the air
+                // twice, other hand on the hip.
                 float back = t < 0.14f ? (float) Math.sin(t / 0.14f * Math.PI) : 0f;
-                to(ra, -1.55f + head.xRot + 0.35f * back, head.yRot - 0.1f, 0f, k);
-                to(la, 0.15f, 0f, -0.55f, k);
-                body.yRot += (head.yRot * 0.25f) * k;
-                body.xRot += 0.05f * k;
+                float tap = t > 0.35f && t < 1.15f ? (float) Math.abs(Math.sin((t - 0.35f) * Math.PI * 2.5f)) : 0f;
+                float aim = Math.max(-0.2f, Math.min(0.3f, head.xRot));
+                float yaw = Math.max(-0.7f, Math.min(0.5f, head.yRot));
+                to(ra, -1.5f + aim + 0.35f * back + 0.12f * tap, yaw - 0.28f, 0.06f, k);
+                to(la, 0.15f, 0f, -0.6f, k);
+                body.yRot += (yaw * 0.3f - 0.06f) * k;
+                body.xRot += (0.06f + 0.03f * tap) * k;
+                to(rl, 0f, 0f, 0.03f, k);
+                to(ll, -0.12f, 0f, -0.04f, k);
                 head.zRot += 0.04f * breathe * k;
                 break;
             }
@@ -202,9 +220,10 @@ public final class Emotes {
                 float reach = ease(t / 0.35f);
                 float hit = t > 0.3f && t < 0.6f ? (float) Math.sin((t - 0.3f) / 0.3f * Math.PI) : 0f;
                 float shake = t > 0.6f ? (float) Math.sin((t - 0.6f) * 6f) * decay(t - 0.6f, len - 0.6f, 0.2f) : 0f;
-                to(ra, -2.25f + 0.15f * hit, 0.6f, 0f, k * reach);
-                to(la, 0.1f, 0f, -0.06f, k);
-                head.xRot = lerp(head.xRot, 0.4f + 0.12f * hit, k * reach);
+                to(ra, -1.95f + 0.12f * hit, 0f, -0.62f, k * reach); // hand in to the forehead
+                to(la, 0.12f, 0f, -0.05f, k);
+                la.y += 0.6f * reach * k;
+                head.xRot = lerp(head.xRot, 0.5f + 0.12f * hit, k * reach);
                 head.yRot += 0.16f * shake * k;
                 body.xRot += 0.08f * reach * k;
                 m.root().y += 0.4f * reach * k;
@@ -223,8 +242,9 @@ public final class Emotes {
                 m.root().x += 0.9f * side * k;
                 body.yRot += 0.28f * side * k;
                 body.zRot += -0.06f * side * k;
-                to(ra, lerp(-1.1f - 0.7f * Math.max(0f, side), -2.7f, u), 0f, lerp(0.35f, 0.35f + 0.3f * side, u), k);
-                to(la, lerp(-1.1f - 0.7f * Math.max(0f, -side), -2.7f, u), 0f, lerp(-0.35f, -0.35f + 0.3f * side, u), k);
+                // arms-up phase: up through the sides into a V that sways with the beat
+                to(ra, lerp(-1.1f - 0.7f * Math.max(0f, side), -0.15f, u), 0f, lerp(0.35f, 2.45f + 0.3f * side, u), k);
+                to(la, lerp(-1.1f - 0.7f * Math.max(0f, -side), -0.15f, u), 0f, lerp(-0.35f, -2.45f + 0.3f * side, u), k);
                 to(rl, -0.45f * Math.max(0f, side) * bounce, 0f, 0.06f, k);
                 to(ll, -0.45f * Math.max(0f, -side) * bounce, 0f, -0.06f, k);
                 head.xRot = lerp(head.xRot, 0.12f * bounce - 0.05f, k);
@@ -233,6 +253,30 @@ public final class Emotes {
             }
             default: break;
         }
+        if (!id.equals("facepalm")) noSalute(ra, la);
+    }
+
+    /**
+     * Safety net for every emote: one arm held straight up in front of the body, with the other
+     * arm down, can read as a hateful salute. If a pose ever ends up like that, swing the raised
+     * arm out to the side so it reads as a wave instead.
+     */
+    static void noSalute(ModelPart right, ModelPart left) {
+        boolean rUp = raisedInFront(right), lUp = raisedInFront(left);
+        boolean rHigh = right.xRot < -1.9f, lHigh = left.xRot < -1.9f;
+        if (rUp && !lHigh) outToSide(right, 1f);
+        if (lUp && !rHigh) outToSide(left, -1f);
+    }
+
+    /** Above the shoulder and pointing forward rather than out to the side. */
+    static boolean raisedInFront(ModelPart arm) {
+        return arm.xRot < -1.75f && Math.abs(arm.zRot) < 1.0f;
+    }
+
+    private static void outToSide(ModelPart arm, float side) {
+        float lift = Math.min(1f, (-arm.xRot - 1.57f) / 1.57f); // how high it was
+        arm.xRot = -0.15f;
+        arm.zRot = side * (1.65f + 0.9f * lift);
     }
 
     /** Bends the upper body forward by [a] radians around the hips, carrying head and arms along. */

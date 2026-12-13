@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 data class Player(val name: String, val uuid: String, val accessToken: String?, val microsoft: Boolean)
 
 /** Xenion settings handed to the engine. renderer: Xenion's choice label ("Auto" lets the engine pick). */
-data class EngineSettings(val memoryMb: Int, val resolutionPercent: Int, val renderer: String, val steadyClocks: Boolean? = null)
+data class EngineSettings(val memoryMb: Int, val resolutionPercent: Int, val renderer: String, val steadyClocks: Boolean? = null, val fullScreen: Boolean = true)
 
 /**
  * Hands a downloaded version to the game engine (Amethyst, LGPLv3) and opens its game screen.
@@ -223,11 +223,13 @@ object GameBridge {
         LauncherPreferences.DEFAULT_PREF.edit()
             .putInt("allocation", s.memoryMb)
             .putInt("resolutionRatio", s.resolutionPercent.coerceIn(25, 100))
+            .putBoolean("ignoreNotch", s.fullScreen) // off left a black bar on the camera side and pushed the game over
             .apply { // steady clocks: the engine's own default is off on phones with 4 GB or less; the player's choice in the game panel stays
                 val pref = LauncherPreferences.DEFAULT_PREF
                 if (s.steadyClocks != null && !pref.contains("sustainedPerformance")) putBoolean("sustainedPerformance", s.steadyClocks)
             }
             .commit()
+        LauncherPreferences.PREF_IGNORE_NOTCH = s.fullScreen
     }
 
     private fun writeProfile(versionId: String, runtime: String, renderer: String?) {

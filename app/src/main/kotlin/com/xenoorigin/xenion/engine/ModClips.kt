@@ -121,7 +121,7 @@ private val TILE: Map<String, Pair<Long, Long>> = run {
         "no_hurt_cam" to pink, "cape" to blue, "kill_effect" to red,
         "sky_colors" to violet, "skybox" to indigo, "time_changer" to orange, "clear_weather" to cyan,
         "zoom" to teal, "freelook" to violet, "waypoints" to red, "badge" to blue, "emotes" to amber, "pause_menu" to slate,
-        "toggle_sprint" to green, "chat_time" to blue, "hide_scoreboard" to slate, "own_name" to teal, "shulker_preview" to grape,
+        "toggle_sprint" to green, "chat_time" to blue, "hide_scoreboard" to slate, "own_name" to teal, "shulker_preview" to grape, "bigger_gui" to green,
         "boost" to amber, "dynamic_fps" to green, "steady_fps" to teal, "fps_cap" to blue, "particle_limit" to pink,
         "combo" to orange, "auto_gg" to green, "reach" to cyan, "hitbox" to slate, "wtap" to teal, "target_hud" to red,
         "trajectory" to indigo, "low_hp" to red, "pack_display" to violet, "hit_color" to pink, "item_physics" to amber,

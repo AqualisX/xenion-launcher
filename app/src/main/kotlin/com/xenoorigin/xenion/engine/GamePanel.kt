@@ -420,7 +420,7 @@ private fun Overlay(state: PanelState, host: GameHost) {
         if (state.waypointsOpen) WaypointSheet(state)
         AnimatedVisibility(state.musicOpen, enter = fade.first, exit = fade.second) { state.music?.let { MusicSheet(it) { state.musicOpen = false } } }
         AnimatedVisibility(state.emotesOpen, enter = fade.first, exit = fade.second) {
-            EmoteWheel(close = { state.emotesOpen = false }, play = { state.playEmote(it) })
+            EmoteWheel(close = { state.emotesOpen = false }, play = { state.playEmote(it) }, still = state.reduceMotion)
         }
         AnimatedVisibility(state.settingsFor != null, enter = fade.first, exit = fade.second) {
             state.settingsFor?.let { ToolSettings(state, it) }

@@ -17,6 +17,9 @@ public abstract class MinecraftMixin {
     @Inject(method = "tick", at = @At("HEAD"))
     private void aqualis$demo(CallbackInfo ci) { com.xenoorigin.xenion.client.Demo.tick(); }
 
+    @Inject(method = "setScreen", at = @At("HEAD"))
+    private void aqualis$screen(net.minecraft.client.gui.screens.Screen screen, CallbackInfo ci) { com.xenoorigin.xenion.client.BigGui.beforeScreen(screen); }
+
     @Inject(method = "startUseItem", at = @At("HEAD"))
     private void aqualis$use(CallbackInfo ci) { Cps.right(); }
 }

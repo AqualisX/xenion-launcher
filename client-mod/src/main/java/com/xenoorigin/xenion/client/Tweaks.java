@@ -74,6 +74,7 @@ public final class Tweaks {
             case "fps_cap": case "fps_cap_value": fpsCap(); break;
             case "particle_limit": case "particle_level": particles(); break;
             case "hit_color": case "hit_color_value": HitColor.apply(); break;
+            case "bigger_gui": case "gui_boost": BigGui.refresh(); break;
             default: break;
         }
     }

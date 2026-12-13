@@ -182,6 +182,9 @@ object ClientTools {
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),
         Tool("chat_time", "Chat time", "Puts the time in front of each chat message.", Group.UTILITY),
         Tool("hide_scoreboard", "Hide scoreboard", "Hides the scoreboard on the right side.", Group.UTILITY),
+        Tool("bigger_gui", "Bigger GUI", "Lets the hotbar, hearts and chat grow past Minecraft's usual size limit while you play, so they are easier to read on a phone. Menus keep their normal size, so nothing in them is cut off.", Group.UTILITY, listOf(
+            Setting("gui_boost", "Extra size", c("1", "+1 step", "2", "+2 steps"), "1"),
+        ), note = "How much bigger it can go depends on your screen and the Resolution setting."),
         Tool("own_name", "Own nametag", "Shows your name above your head in third person.", Group.UTILITY),
         Tool("shulker_preview", "Shulker Box Preview", "Point at a shulker box in your inventory or a chest to see what's inside: a 9 × 3 grid in the box's colour.", Group.UTILITY,
             note = "Works on boxes in menus, not on boxes placed in the world.", defaultOn = true),

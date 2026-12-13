@@ -622,6 +622,7 @@ private fun DrawScope.drawTool(key: String, c: Color) {
         "own_name" -> { shape(3f, 7f, 15f, 7f, 21f, 12f, 15f, 17f, 3f, 17f); dot(7f, 12f) }
         "boost" -> shape(13.5f, 2.5f, 5f, 13.5f, 11f, 13.5f, 10f, 21.5f, 19f, 10f, 13f, 10f)
         "dynamic_fps" -> { rect(3f, 7f, 16f, 10f); line(21f, 10.5f, 21f, 13.5f); line(6.5f, 10f, 6.5f, 14f); line(10f, 10f, 10f, 14f) }
+        "bigger_gui" -> { rect(3f, 13f, 8f, 8f); line(3f, 9f, 3f, 3f, 9f, 3f); line(15f, 21f, 21f, 21f, 21f, 15f); line(13f, 11f, 20f, 4f); line(15f, 4f, 20f, 4f, 20f, 9f) }
         "shulker_preview" -> { shape(4f, 9f, 20f, 9f, 20f, 20f, 4f, 20f); shape(3f, 5f, 21f, 5f, 21f, 9f, 3f, 9f); line(10f, 13f, 14f, 13f) }
         "combo" -> { line(4f, 19f, 9f, 9f, 13f, 15f, 20f, 4f); line(15f, 4f, 20f, 4f, 20f, 9f) }
         "auto_gg" -> { shape(4f, 5f, 20f, 5f, 20f, 16f, 11f, 16f, 7f, 20f, 7f, 16f, 4f, 16f); line(8.5f, 11f, 11f, 13.5f, 16f, 8f) }

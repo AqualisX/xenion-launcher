@@ -354,7 +354,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         launchStatus = "Getting ready…"
         val low = settings.bool(Setting.LowMemory)
         val mem = settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb)).let { if (low) LowMemory.memory(it) else it }
-        val engine = EngineSettings(mem, settings.int(Setting.ResolutionScale), settings.choice(Setting.Renderer), steadyClocks = DeviceProfile.steadyClocks(tier))
+        val engine = EngineSettings(mem, settings.int(Setting.ResolutionScale), settings.choice(Setting.Renderer), steadyClocks = DeviceProfile.steadyClocks(tier), fullScreen = settings.bool(Setting.FullScreen))
         viewModelScope.launch {
             val err = withContext(Dispatchers.IO) {
                 val player = playerFor(acc) ?: return@withContext "Couldn't sign in to Microsoft again. Sign in once more in Accounts."

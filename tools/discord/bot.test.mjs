@@ -50,8 +50,8 @@ test("commands are valid for Discord", () => {
   }
 });
 
-test("mods list matches the app (59) and fits embeds", async () => {
-  assert.equal(MODS.length, 59);
+test("mods list matches the app (60) and fits embeds", async () => {
+  assert.equal(MODS.length, 60);
   const r = await handleInteraction(cmd("mods"), deps());
   const e = r.data.embeds[0];
   assert.equal(e.fields.length, 6);

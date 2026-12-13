@@ -30,6 +30,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val KeepOpen = Toggle("keep_open", Tab2.GAME, "Keep launcher in memory", "Faster return after closing the game, uses more RAM.", false, live = false)
         val Renderer = Choice("renderer", Tab2.GRAPHICS, "Renderer", "How Minecraft's graphics run on your phone. Auto uses MobileGlues, the fastest for most phones. Zink (Vulkan) can help when the game shows black or broken pictures; if your phone can't run it, Auto is used.", listOf("Auto", "MobileGlues", "Zink (Vulkan)"), "Auto", live = false)
         val ResolutionScale = Slider("res_scale", Tab2.GRAPHICS, "Resolution", "Lower renders faster and runs cooler.", 25, 100, 75, "%", 5, live = false)
+        val FullScreen = Toggle("full_screen", Tab2.GRAPHICS, "Use the whole screen", "Draw the game next to the camera hole too, so there is no black bar on one side. Turn off if part of the game hides behind the camera.", true, live = false)
         val FpsLimit = Choice("fps", Tab2.GRAPHICS, "Frame rate limit", "Cap the frame rate to save battery and heat.", listOf("30", "60", "Unlimited"), "60", live = false)
         val ButtonSize = Slider("btn_size", Tab2.TOUCH, "Button size", "Size of the on-screen game buttons.", 50, 200, 100, "%", 5, live = false)
         val ButtonOpacity = Slider("btn_alpha", Tab2.TOUCH, "Button opacity", "How see-through the game buttons are.", 10, 100, 60, "%", 5, live = false)
@@ -50,7 +51,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val all: List<Setting> by lazy {
             // Only settings that really change something. FpsLimit, ButtonSize, ButtonOpacity, LookSensitivity
             // and Vibrate are not wired to the game yet, so they stay hidden (saved values are kept).
-            listOf(AppTheme, AccentColor, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale,
+            listOf(AppTheme, AccentColor, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
                 LowMemory, JavaMemory)
         }
 

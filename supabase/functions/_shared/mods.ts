@@ -51,6 +51,7 @@ export const MODS: Mod[] = [{"key":"fps","title":"FPS","help":"Frames per second
 {"key":"toggle_sprint","title":"Toggle sprint","help":"Tap sprint once to keep running.","group":"UTILITY"},
 {"key":"chat_time","title":"Chat time","help":"Puts the time in front of each chat message.","group":"UTILITY"},
 {"key":"hide_scoreboard","title":"Hide scoreboard","help":"Hides the scoreboard on the right side.","group":"UTILITY"},
+{"key":"bigger_gui","title":"Bigger GUI","help":"Lets the hotbar, hearts and chat grow past Minecraft's usual size limit while you play, so they are easier to read on a phone. Menus keep their normal size, so nothing in them is cut off.","group":"UTILITY"},
 {"key":"own_name","title":"Own nametag","help":"Shows your name above your head in third person.","group":"UTILITY"},
 {"key":"shulker_preview","title":"Shulker Box Preview","help":"Point at a shulker box in your inventory or a chest to see what's inside: a 9 × 3 grid in the box's colour.","group":"UTILITY"},
 {"key":"fight_replay","title":"Fight replay clip","help":"When you get a kill, the last few seconds of the fight are saved as a short video in your Gallery (Movies > Aqualis).","group":"UTILITY"},

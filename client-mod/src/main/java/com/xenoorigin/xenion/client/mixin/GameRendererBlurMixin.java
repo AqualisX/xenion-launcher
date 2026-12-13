@@ -19,6 +19,8 @@ public abstract class GameRendererBlurMixin {
     @Inject(method = "renderLevel", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/GameRenderer;renderItemInHand(FZLorg/joml/Matrix4f;)V"))
     private void aqualis$motionBlur(DeltaTracker deltaTracker, CallbackInfo ci) {
+        net.minecraft.util.profiling.Profiler.get().push("aqualis_motion_blur");
         MotionBlur.apply(mainCamera);
+        net.minecraft.util.profiling.Profiler.get().pop();
     }
 }

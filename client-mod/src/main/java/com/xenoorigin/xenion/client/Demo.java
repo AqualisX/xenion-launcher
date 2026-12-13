@@ -122,6 +122,7 @@ public final class Demo {
                     break;
                 }
                 case "clearchat": mc.gui.getChat().clearMessages(false); break;
+                case "profile": mc.debugClientMetricsStart(m -> { System.out.println("[AQPROF] " + m.getString()); System.out.flush(); }); break;
                 case "bench": if (w[1].equals("start")) benchStart(w[2]); else benchStop(); break;
                 case "quit": mc.stop(); break;
                 default: System.out.println("[AQDEMO] unknown: " + line);

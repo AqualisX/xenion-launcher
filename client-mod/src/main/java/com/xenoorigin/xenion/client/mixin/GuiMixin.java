@@ -18,20 +18,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GuiMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void xenion$renderHud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
-        FpsMeter.tick();
-        com.xenoorigin.xenion.client.Badges.tick();
-        com.xenoorigin.xenion.client.Emotes.tick();
-        com.xenoorigin.xenion.client.SteadyFps.tick();
-        com.xenoorigin.xenion.client.KillFx.tick();
-        com.xenoorigin.xenion.client.Combat.tick();
-        com.xenoorigin.xenion.client.Music.frame();
-        com.xenoorigin.xenion.client.Aura.tick();
-        com.xenoorigin.xenion.client.Replay.tick();
-        com.xenoorigin.xenion.client.LowHp.render(graphics);
-        com.xenoorigin.xenion.client.SwordTrail.render(graphics);
-        com.xenoorigin.xenion.client.Waypoints.render(graphics);
-        Hud.render(graphics);
-        com.xenoorigin.xenion.client.KillFx.renderHud(graphics);
+        // each part under its own name in Minecraft's profiler (F3+L), so a recording shows what Aqualis costs;
+        // the profiler does nothing unless a recording runs
+        net.minecraft.util.profiling.ProfilerFiller p = net.minecraft.util.profiling.Profiler.get();
+        p.push("aqualis");
+        p.push("fps_meter"); FpsMeter.tick();
+        p.popPush("badges"); com.xenoorigin.xenion.client.Badges.tick();
+        p.popPush("emotes"); com.xenoorigin.xenion.client.Emotes.tick();
+        p.popPush("steady_fps"); com.xenoorigin.xenion.client.SteadyFps.tick();
+        p.popPush("kill_fx"); com.xenoorigin.xenion.client.KillFx.tick();
+        p.popPush("combat"); com.xenoorigin.xenion.client.Combat.tick();
+        p.popPush("music"); com.xenoorigin.xenion.client.Music.frame();
+        p.popPush("aura"); com.xenoorigin.xenion.client.Aura.tick();
+        p.popPush("replay"); com.xenoorigin.xenion.client.Replay.tick();
+        p.popPush("low_hp"); com.xenoorigin.xenion.client.LowHp.render(graphics);
+        p.popPush("sword_trail"); com.xenoorigin.xenion.client.SwordTrail.render(graphics);
+        p.popPush("waypoints"); com.xenoorigin.xenion.client.Waypoints.render(graphics);
+        p.popPush("hud"); Hud.render(graphics);
+        p.popPush("kill_hud"); com.xenoorigin.xenion.client.KillFx.renderHud(graphics);
+        p.pop();
+        p.pop();
     }
 
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)

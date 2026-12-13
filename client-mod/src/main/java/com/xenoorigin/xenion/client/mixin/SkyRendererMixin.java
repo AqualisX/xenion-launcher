@@ -20,6 +20,8 @@ public abstract class SkyRendererMixin {
 
     @Inject(method = "renderSkyDisc", at = @At("TAIL"))
     private void aqualis$skybox(int color, CallbackInfo ci) {
+        net.minecraft.util.profiling.Profiler.get().push("aqualis_skybox");
         Sky.drawSkybox();
+        net.minecraft.util.profiling.Profiler.get().pop();
     }
 }

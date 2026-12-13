@@ -1,0 +1,24 @@
+name: Discord commands
+
+# Sends the Aqualis bot's slash commands to Discord. Run it by hand after the commands change.
+# Needs repository secrets DISCORD_APP_ID and DISCORD_BOT_TOKEN.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Test the bot
+        run: node --experimental-strip-types --no-warnings --test tools/discord/bot.test.mjs
+      - name: Register commands
+        env:
+          DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: node --experimental-strip-types --no-warnings tools/discord/register.mjs

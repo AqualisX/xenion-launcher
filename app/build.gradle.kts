@@ -12,8 +12,8 @@ android {
         applicationId = "com.xenoorigin.xenion"
         minSdk = 31
         targetSdk = 34
-        versionCode = 83
-        versionName = "2.15.0"
+        versionCode = 84
+        versionName = "2.15.1"
         ndk { abiFilters += "arm64-v8a" }
         // Client ID ของแอปบน Azure (ไม่ใช่ความลับ) — ใส่ผ่าน env XENION_MS_CLIENT_ID หรือ gradle property xenion.msClientId
         val msClientId = System.getenv("XENION_MS_CLIENT_ID") ?: (project.findProperty("xenion.msClientId") as String?) ?: ""

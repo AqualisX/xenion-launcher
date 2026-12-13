@@ -10,11 +10,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.xenoorigin.xenion.engine.CinemaStage
 import com.xenoorigin.xenion.engine.ClientMenu
-import com.xenoorigin.xenion.engine.EmoteWheel
+import com.xenoorigin.xenion.engine.EmoteBar
 import com.xenoorigin.xenion.engine.GameMenu
 import com.xenoorigin.xenion.engine.PanelState
 import com.xenoorigin.xenion.engine.ToolSettings
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -71,22 +72,23 @@ class MenuShots {
         rule.mainClock.advanceTimeBy(1500); save("mod_detail")
     }
 
-    @Test fun emoteWheel() {
+    @Test fun emoteBar() {
         assumeTrue(out != null)
         var played = ""
         rule.mainClock.autoAdvance = false
         rule.setContent {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF7EC8F2), Color(0xFF5E9E4A), Color(0xFF3F6B2E))))) {
-                EmoteWheel(close = {}, play = { played = it })
+                EmoteBar(close = {}, play = { played = it })
             }
         }
-        rule.mainClock.advanceTimeBy(90); save("emote_wheel_opening")
-        rule.mainClock.advanceTimeBy(1500); save("emote_wheel")
-        // slide from the middle toward the top-right (Dance) and hold
-        rule.onRoot().performTouchInput {
-            down(center); moveBy(androidx.compose.ui.geometry.Offset(40f, -60f)); moveBy(androidx.compose.ui.geometry.Offset(80f, -120f))
+        rule.mainClock.advanceTimeBy(90); save("emote_bar_opening")
+        rule.mainClock.advanceTimeBy(1500); save("emote_bar")
+        // put a finger on slot 1 (Wave), slide along to slot 2 (Dance) and hold
+        rule.onNodeWithTag("emote_bar").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * 0.05f, centerY)); moveTo(androidx.compose.ui.geometry.Offset(width * 0.11f, centerY))
+            moveTo(androidx.compose.ui.geometry.Offset(width * 0.17f, centerY))
         }
-        rule.mainClock.advanceTimeBy(600); save("emote_wheel_slide")
+        rule.mainClock.advanceTimeBy(600); save("emote_bar_slide")
         rule.onRoot().performTouchInput { up() }
         rule.mainClock.advanceTimeBy(100)
         org.junit.Assert.assertEquals("dance", played)

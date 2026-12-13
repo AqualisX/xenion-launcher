@@ -106,7 +106,7 @@ object ClientTools {
             Setting("outline_color", "Colour", c("aqua", "Aqua", "white", "White", "blue", "Blue", "green", "Green", "red", "Red", "yellow", "Yellow"), "aqua"),
             Setting("outline_width", "Thickness", c("thin", "Thin", "normal", "Normal", "thick", "Thick"), "normal"),
         )),
-        Tool("motion_blur", "Motion blur", "The picture smears softly while you turn the camera, like a real camera. Standing still stays sharp, and your hand stays sharp.", Group.VISUAL, listOf(
+        Tool("motion_blur", "Motion blur", "The picture smears softly while you turn the camera, like a real camera. Standing still stays sharp, and your hand stays sharp. It turns itself off while the game runs under 30 FPS, so slow phones keep their frames.", Group.VISUAL, listOf(
             Setting("motion_blur_strength", "Strength", c("low", "Low", "medium", "Medium", "high", "High"), "medium"),
         ), note = "Costs a few FPS while you turn. Turn it off if the game feels slow."),
         Tool("low_fire", "Low fire", "The on-fire flames cover less of your screen.", Group.VISUAL),

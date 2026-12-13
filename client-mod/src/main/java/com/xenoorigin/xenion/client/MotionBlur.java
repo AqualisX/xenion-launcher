@@ -48,6 +48,15 @@ public final class MotionBlur {
     private static float lastYaw, lastPitch;
     private static boolean hasLast;
     private static boolean broken;
+    private static boolean slow; // FPS too low: skip the blur until it recovers
+    private static long slowSince;
+    /** Once off for low FPS it stays off this long, so it doesn't switch on and off every second. */
+    static final long HOLD_MS = 10_000;
+
+    /** Below this many FPS the blur turns itself off; it comes back at [ON_FPS] (a gap so it doesn't flicker). */
+    static final int OFF_FPS = 30, ON_FPS = 36;
+    /** Most samples per pixel. Each one reads the whole screen again, so this is what the blur costs. */
+    static final int MAX_SAMPLES = 10;
 
     /** Called each frame just before the hand is drawn. Render thread. */
     public static void apply(Camera camera) {
@@ -57,6 +66,11 @@ public final class MotionBlur {
         boolean first = !hasLast;
         lastYaw = yaw; lastPitch = pitch; hasLast = true;
         if (broken || first || !AqualisConfig.on("motion_blur") || mc.screen != null && mc.isPaused()) return;
+        long now = System.currentTimeMillis();
+        boolean was = slow;
+        slow = tooSlow(slow, mc.getFps(), now - slowSince);
+        if (slow && !was) slowSince = now;
+        if (slow) return; // on a weak phone the frames matter more than the smear
 
         RenderTarget target = mc.getMainRenderTarget();
         float fovY = Waypoints.lastFov > 1f ? Waypoints.lastFov : mc.options.fov().get(); // includes zoom
@@ -95,6 +109,17 @@ public final class MotionBlur {
         return new float[] { -x, y };
     }
 
+    /** Whether the blur should be off at this FPS, given whether it was off already and for how long. */
+    static boolean tooSlow(boolean wasOff, int fps, long offForMs) {
+        if (wasOff) return offForMs < HOLD_MS || fps < ON_FPS;
+        return fps < OFF_FPS;
+    }
+
+    /** Samples for a smear this many pixels long: about one per 5 px, 4 to [MAX_SAMPLES]. */
+    static int samples(float lenPx) {
+        return Math.max(4, Math.min(MAX_SAMPLES, Math.round(lenPx / 5f)));
+    }
+
     static float wrap(float deg) {
         deg %= 360f;
         if (deg > 180f) deg -= 360f;
@@ -118,7 +143,7 @@ public final class MotionBlur {
         encoder.copyTextureToTexture(color, copy, 0, 0, 0, 0, 0, w, h);
 
         float len = (float) Math.hypot(d[0] * w, d[1] * h);           // in pixels
-        int samples = Math.max(4, Math.min(16, Math.round(len / 3f)));
+        int samples = samples(len);
         GpuBufferSlice uniforms = RenderSystem.getDynamicUniforms()
                 .writeTransform(new Matrix4f(), new Vector4f(d[0], d[1], 0f, samples), new Vector3f(), new Matrix4f());
         try (RenderPass pass = encoder.createRenderPass(() -> "Aqualis motion blur", target.getColorTextureView(), OptionalInt.empty())) {

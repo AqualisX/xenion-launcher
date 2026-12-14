@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
@@ -133,7 +134,12 @@ private fun UpdateRow(vm: LauncherViewModel) {
     val u = vm.update
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f)) {
+            // tapping here 7 times turns "Test versions" on or off (versions still being tested, like 26.3)
+            var taps by remember { mutableStateOf(0) }
+            Column(Modifier.weight(1f).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
+                taps++
+                if (taps >= 7) { taps = 0; vm.switchTestVersions(!vm.testVersions); vm.notice = if (vm.testVersions) "Test versions on: 26.3 is in Versions." else "Test versions off." }
+            }) {
                 BasicText(if (u != null) "Update ready: ${u.title}" else "Updates", style = Type.Body.copy(fontSize = 15.sp))
                 BasicText(
                     if (u != null) sizeLine(u.sizeBytes, u.versionCode)
@@ -287,7 +293,7 @@ private fun MyDataRow(vm: LauncherViewModel) {
                 confirm = false; busy = true
                 scope.launch {
                     val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, "badge_share", "off") }
+                        runCatching { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "badge_share", "off") }
                         com.xenoorigin.xenion.engine.AqualisList.deleteMyData(ctx.filesDir)
                     }
                     busy = false
@@ -390,7 +396,7 @@ fun AccountsPage(vm: LauncherViewModel) {
     var skinFor by remember { mutableStateOf<com.xenoorigin.xenion.account.Account?>(null) }
     val list = vm.accounts
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid, refresh = vm.skinRev)
+        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.dataDir, uuid = list.activeAccount?.uuid, refresh = vm.skinRev)
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.accounts.isEmpty()) {
                 BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
@@ -416,8 +422,8 @@ fun AccountsPage(vm: LauncherViewModel) {
 @Composable
 internal fun rememberCape(vm: LauncherViewModel): android.graphics.Bitmap? {
     val ctx = LocalContext.current
-    val cape by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, vm.capeRev, vm.gameDir) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.texture(ctx, vm.gameDir) }
+    val cape by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, vm.capeRev, vm.dataDir) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.texture(ctx, vm.dataDir) }
     }
     return cape
 }
@@ -429,25 +435,25 @@ private fun CapePicker(vm: LauncherViewModel) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var rev by remember { mutableStateOf(0) }
     val values by androidx.compose.runtime.produceState(emptyMap<String, String>(), rev) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.read(vm.gameDir) }
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir) }
     }
     val own by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, rev) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.preview(vm.gameDir)?.asImageBitmap() }
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.preview(vm.dataDir)?.asImageBitmap() }
     }
     val on = values["cape"] == "1"
     val style = CapeArt.style(values["cape_style"])
     fun choose(id: String?) {
         scope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, "cape", id != null)
-                if (id != null) com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, "cape_style", id)
+                com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "cape", id != null)
+                if (id != null) com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "cape_style", id)
             }
             rev++; vm.capeRev++
         }
     }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
-            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.save(ctx, uri, vm.gameDir) }
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.save(ctx, uri, vm.dataDir) }
             if (ok) choose("custom") else vm.notice = "Couldn't use that picture as a cape."
         }
     }

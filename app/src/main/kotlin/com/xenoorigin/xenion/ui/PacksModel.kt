@@ -14,7 +14,7 @@ import java.io.File
 /** State for the Texture packs / Shaders / Modpacks pages (lives in [LauncherViewModel]). */
 class PacksModel(
     private val scope: CoroutineScope,
-    private val gameDir: File,
+    private val dataDir: () -> File,
     private val cacheDir: File,
     private val gameVersion: () -> String?,
     private val onModsChanged: () -> Unit,
@@ -38,7 +38,7 @@ class PacksModel(
         private set
     private var searchJob: Job? = null
 
-    fun folder(kind: PackKind) = File(gameDir, kind.folder)
+    fun folder(kind: PackKind) = File(dataDir(), kind.folder)
 
     fun search(kind: PackKind, debounce: Boolean = false) {
         val gv = gameVersion() ?: return
@@ -57,7 +57,7 @@ class PacksModel(
 
     fun isInstalled(kind: PackKind, projectId: String): Boolean {
         rev.let { }
-        return if (kind == PackKind.MODPACK) Packs.modpacks(gameDir).any { it.projectId == projectId }
+        return if (kind == PackKind.MODPACK) Packs.modpacks(dataDir()).any { it.projectId == projectId }
         else folder(kind).let { dir -> Packs.index(dir).any { it.value.first == projectId && File(dir, it.key).exists() } }
     }
 
@@ -66,7 +66,7 @@ class PacksModel(
     fun irisInstalled(): Boolean {
         rev.let { }
         val gv = gameVersion() ?: return false
-        val dir = Mods.dir(gameDir, gv)
+        val dir = Mods.dir(dataDir(), gv)
         if (ModIndex(dir).isInstalled(IRIS)) return true
         return dir.listFiles()?.any { it.name.startsWith("iris", ignoreCase = true) && it.name.endsWith(".jar") } == true
     }
@@ -78,7 +78,7 @@ class PacksModel(
         scope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    val dir = Mods.dir(gameDir, gv)
+                    val dir = Mods.dir(dataDir(), gv)
                     ModInstaller.install(listOf(IRIS), gv, dir, onStep = { s -> scope.launch { status = s } })
                         .also { ModIndex(dir).putMeta(IRIS, "Iris Shaders", null) }
                 }
@@ -111,12 +111,12 @@ class PacksModel(
                             // an older file of the same pack goes away
                             Packs.index(dir).filter { it.value.first == hit.id && it.key != dest.name }.keys.forEach { old ->
                                 File(dir, old).delete()
-                                if (kind == PackKind.RESOURCE) Packs.setResourcePack(gameDir, old, false)
+                                if (kind == PackKind.RESOURCE) Packs.setResourcePack(dataDir(), old, false)
                             }
                             Packs.putIndex(dir, dest.name, hit.id, hit.title, hit.iconUrl)
                             when (kind) {
-                                PackKind.RESOURCE -> Packs.setResourcePack(gameDir, dest.name, true)
-                                PackKind.SHADER -> Packs.setShader(gameDir, dest.name)
+                                PackKind.RESOURCE -> Packs.setResourcePack(dataDir(), dest.name, true)
+                                PackKind.SHADER -> Packs.setShader(dataDir(), dest.name)
                                 else -> {}
                             }
                             when (kind) {
@@ -134,7 +134,7 @@ class PacksModel(
     }
 
     private fun irisInstalledNow(gv: String): Boolean {
-        val dir = Mods.dir(gameDir, gv)
+        val dir = Mods.dir(dataDir(), gv)
         return ModIndex(dir).isInstalled(IRIS) || dir.listFiles()?.any { it.name.startsWith("iris", true) && it.name.endsWith(".jar") } == true
     }
 
@@ -144,8 +144,8 @@ class PacksModel(
         scope.launch { status = "Downloading ${hit.title}…" }
         val tmp = Modrinth.download(v.file, cache, ".mrpack")
         try {
-            val dir = ModSets.dirFor(gameDir, key)
-            Packs.installMrpack(tmp, gameDir, dir, gv, download = { urls, sha, dest ->
+            val dir = ModSets.dirFor(dataDir(), key)
+            Packs.installMrpack(tmp, dataDir(), dir, gv, download = { urls, sha, dest ->
                 var last: Exception? = null
                 for (u in urls) {
                     try { Modrinth.downloadTo(u, sha, dest); return@installMrpack } catch (e: Exception) { last = e }
@@ -153,36 +153,36 @@ class PacksModel(
                 throw last ?: IllegalStateException("Couldn't download ${dest.name}")
             }, onStep = { s -> scope.launch { status = s } })
         } finally { tmp.delete() }
-        Packs.putModpack(gameDir, Packs.Modpack(key, hit.title, hit.iconUrl, hit.id))
-        ModSets.setActive(gameDir, gv, key)
+        Packs.putModpack(dataDir(), Packs.Modpack(key, hit.title, hit.iconUrl, hit.id))
+        ModSets.setActive(dataDir(), gv, key)
         return "${hit.title} is installed and picked. Your own mods are kept: pick \"My mods\" to go back."
     }
 
     // ---------------------------------------------------------------- what's in the game folder
 
-    fun list(kind: PackKind): List<PackItem> = Packs.list(gameDir, kind)
+    fun list(kind: PackKind): List<PackItem> = Packs.list(dataDir(), kind)
 
-    fun toggleResource(item: PackItem, on: Boolean) = io { Packs.setResourcePack(gameDir, item.file, on) }
+    fun toggleResource(item: PackItem, on: Boolean) = io { Packs.setResourcePack(dataDir(), item.file, on) }
 
-    fun pickShader(file: String?) = io { Packs.setShader(gameDir, file) }
+    fun pickShader(file: String?) = io { Packs.setShader(dataDir(), file) }
 
     fun remove(item: PackItem) = io {
         File(folder(item.kind), item.file).deleteRecursively()
         when (item.kind) {
-            PackKind.RESOURCE -> Packs.setResourcePack(gameDir, item.file, false)
-            PackKind.SHADER -> if (Packs.activeShader(gameDir) == item.file) Packs.setShader(gameDir, null)
+            PackKind.RESOURCE -> Packs.setResourcePack(dataDir(), item.file, false)
+            PackKind.SHADER -> if (Packs.activeShader(dataDir()) == item.file) Packs.setShader(dataDir(), null)
             else -> {}
         }
         status = "Removed ${item.title}."
     }
 
-    fun modpacks(): List<Packs.Modpack> { rev.let { }; return Packs.modpacks(gameDir) }
+    fun modpacks(): List<Packs.Modpack> { rev.let { }; return Packs.modpacks(dataDir()) }
 
-    fun activeSet(): String? { rev.let { }; return gameVersion()?.let { ModSets.activeKey(gameDir, it) } }
+    fun activeSet(): String? { rev.let { }; return gameVersion()?.let { ModSets.activeKey(dataDir(), it) } }
 
     fun useSet(key: String) {
         val gv = gameVersion() ?: return
-        io(after = onModsChanged) { ModSets.setActive(gameDir, gv, key) }
+        io(after = onModsChanged) { ModSets.setActive(dataDir(), gv, key) }
     }
 
     fun removeModpack(p: Packs.Modpack) {
@@ -190,7 +190,7 @@ class PacksModel(
         if (busy != null) return
         busy = p.key
         scope.launch {
-            withContext(Dispatchers.IO) { runCatching { Packs.removeModpack(gameDir, gv, p.key) } }
+            withContext(Dispatchers.IO) { runCatching { Packs.removeModpack(dataDir(), gv, p.key) } }
             busy = null; rev++; onModsChanged()
             status = "Removed ${p.title}."
         }

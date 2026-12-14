@@ -77,7 +77,7 @@ fun ModsPage(vm: LauncherViewModel) {
                 Chips(listOf("Mods") + PackKind.entries.map { it.label }, category, { category = it })
                 Box(Modifier.weight(1f))
                 FabricPill()
-                BasicText("  ${MainVersion.GAME}", style = Type.Small.copy(color = Xc.Text))
+                BasicText("  ${vm.version.id}", style = Type.Small.copy(color = Xc.Text))
             }
             if (vm.mainFabric() == null) NeedFabric(vm)
             else if (kind != null) PacksPage(vm, kind)
@@ -131,12 +131,12 @@ private fun NeedFabric(vm: LauncherViewModel) {
     Column(Modifier.fillMaxWidth().glassChip(12.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FabricIcon(22.dp, Xc.Text)
-            BasicText("Install Fabric ${MainVersion.GAME} first", style = Type.Label.copy(fontSize = 16.sp))
+            BasicText("Install Fabric ${vm.version.id} first", style = Type.Label.copy(fontSize = 16.sp))
         }
         BasicText("Mods run on Fabric. One tap installs the game, Java and Fabric together.", style = Type.Small)
-        val installing = vm.installingId == LauncherViewModel.MAIN_KEY
+        val installing = vm.installingId == LauncherViewModel.mainKey(vm.version)
         if (installing) com.xenoorigin.xenion.ui.pixel.ExpBar(vm.progress?.fraction)
-        XenionButton(if (installing) vm.progress?.label ?: "Installing…" else "Install Fabric ${MainVersion.GAME}", size = ButtonSize.SM, enabled = vm.installingId == null, enableParticles = false) { vm.installMain() }
+        XenionButton(if (installing) vm.progress?.label ?: "Installing…" else "Install Fabric ${vm.version.id}", size = ButtonSize.SM, enabled = vm.installingId == null, enableParticles = false) { vm.installMain() }
     }
 }
 
@@ -256,7 +256,7 @@ private fun InstalledMods(vm: LauncherViewModel, onBrowse: () -> Unit) {
 /** ค้นหาม็อดบน Modrinth (เฉพาะที่ใช้กับ Fabric 1.21.11 ได้) */
 @Composable
 private fun GetMods(vm: LauncherViewModel) {
-    val gv = MainVersion.GAME
+    val gv = vm.version.id
     LaunchedEffect(Unit) { if (vm.modHits.isEmpty()) vm.searchMods() }
     val busy = vm.modBusy != null
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -378,7 +378,7 @@ private fun ModSheet(vm: LauncherViewModel, h: ModHit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         BasicText("Pick a version", style = Type.Label.copy(fontSize = 16.sp))
-                        BasicText("Made for Fabric ${MainVersion.GAME}. Required mods install with it.", style = Type.Small, maxLines = 2)
+                        BasicText("Made for Fabric ${vm.version.id}. Required mods install with it.", style = Type.Small, maxLines = 2)
                     }
                     IconButton(Glyph.CLOSE, "Close") { vm.closeMod() }
                 }
@@ -386,7 +386,7 @@ private fun ModSheet(vm: LauncherViewModel, h: ModHit) {
                 when {
                     vm.sheetError != null -> BasicText(vm.sheetError!!, style = Type.Small.copy(color = Color(0xFFFF9C9C)))
                     list == null -> BasicText("Loading versions…", style = Type.Small)
-                    list.isEmpty() -> BasicText("No Fabric ${MainVersion.GAME} version yet. Check back later.", style = Type.Small)
+                    list.isEmpty() -> BasicText("No Fabric ${vm.version.id} version yet. Check back later.", style = Type.Small)
                 }
                 if (vm.modBusy == h.id && vm.modStatus.isNotEmpty()) BasicText(vm.modStatus, style = Type.Small.copy(color = Xc.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

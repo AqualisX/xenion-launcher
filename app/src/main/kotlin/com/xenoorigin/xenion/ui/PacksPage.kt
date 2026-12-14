@@ -283,7 +283,7 @@ private fun InstalledModpacks(vm: LauncherViewModel, onBrowse: () -> Unit) {
 @Composable
 private fun GetPacks(vm: LauncherViewModel, kind: PackKind) {
     val m = vm.packs
-    val gv = MainVersion.GAME
+    val gv = vm.version.id
     LaunchedEffect(kind) { if (m.hitsKind != kind || m.hits.isEmpty()) m.search(kind) }
     val hits = if (m.hitsKind == kind) m.hits else emptyList()
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

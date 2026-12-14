@@ -234,7 +234,7 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
                 val faceShape = RoundedCornerShape(16.dp)
                 com.xenoorigin.xenion.ui.skin.SkinFaceImage(
                     com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
-                    vm.accounts.activeAccount?.uuid, vm.gameDir,
+                    vm.accounts.activeAccount?.uuid, vm.dataDir,
                     Modifier.weight(1f, fill = false).aspectRatio(1f).sizeIn(maxWidth = 120.dp, maxHeight = 120.dp)
                         .clip(faceShape)
                         .semantics { contentDescription = "Your skin" }
@@ -270,7 +270,7 @@ private fun HeroInfo(vm: LauncherViewModel, stats: PlayStats, modifier: Modifier
     val p = vm.selected
     val fabric = p.loader == "Fabric"
     val modsOn by produceState(0, vm.modsRev, vm.tab) {
-        value = if (!fabric) 0 else withContext(Dispatchers.IO) { Mods.list(Mods.dir(vm.gameDir, VersionLabel.gameVersion(p.versionId))).count { it.enabled } }
+        value = if (!fabric) 0 else withContext(Dispatchers.IO) { Mods.list(Mods.dir(vm.dataDir, VersionLabel.gameVersion(p.versionId))).count { it.enabled } }
     }
     val pack by produceState<String?>(null, vm.modsRev, vm.tab) {
         value = if (!fabric) null else withContext(Dispatchers.IO) { vm.activeModpackTitle() }
@@ -371,7 +371,7 @@ private fun Modifier.dashCard(): Modifier = this.glassPanel(16.dp, 0.8f).padding
 private fun ClientModsCard(vm: LauncherViewModel, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val values by produceState(emptyMap<String, String>(), vm.tab, vm.launching, vm.clientRev) {
-        value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.gameDir) }.getOrDefault(emptyMap()) }
+        value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir) }.getOrDefault(emptyMap()) }
     }
     val tools = com.xenoorigin.xenion.engine.ClientTools.TOOLS
     val on = tools.filter { values[it.key] == "1" }
@@ -393,7 +393,7 @@ private fun ClientModsCard(vm: LauncherViewModel, modifier: Modifier) {
                     Box(Modifier.graphicsLayer { scaleX = 0.72f; scaleY = 0.72f }) {
                         XSwitch(true) {
                             scope.launch {
-                                withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, t.key, false) }
+                                withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, t.key, false) }
                                 vm.clientRev++
                             }
                         }
@@ -438,7 +438,7 @@ private fun ArtSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) 
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val own by produceState(false, vm.bannerRev) { value = withContext(Dispatchers.IO) { BannerArt.file(ctx.filesDir).isFile } }
-    val shots by produceState(emptyList<File>()) { value = withContext(Dispatchers.IO) { BannerArt.screenshots(vm.gameDir) } }
+    val shots by produceState(emptyList<File>()) { value = withContext(Dispatchers.IO) { BannerArt.screenshots(vm.dataDir) } }
     val defaultThumb by produceState<ImageBitmap?>(null) {
         value = withContext(Dispatchers.IO) {
             runCatching { android.graphics.BitmapFactory.decodeResource(ctx.resources, com.xenoorigin.xenion.R.drawable.banner_default)?.asImageBitmap() }.getOrNull()

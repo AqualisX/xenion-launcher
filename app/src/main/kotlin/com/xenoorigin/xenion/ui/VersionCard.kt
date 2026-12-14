@@ -42,10 +42,11 @@ import com.xenoorigin.xenion.ui.pixel.XenionButton
 
 /** เวอร์ชันที่ Aqualis รองรับตอนนี้ (ทดสอบบนมือถือแล้ว) */
 object MainVersion {
-    const val GAME = LauncherViewModel.M1_VERSION
-    const val NAME = "Mounts of Mayhem"
-    const val RELEASED = "Dec 9, 2025"
-    val ART = R.drawable.version_mounts_of_mayhem
+    /** The picture on a version's card. */
+    fun art(v: GameVersion) = when (v.id) {
+        "26.3" -> R.drawable.version_wilderness_bound
+        else -> R.drawable.version_mounts_of_mayhem
+    }
 }
 
 private val TestedGreen = Color(0xFF4ADE80)
@@ -91,21 +92,21 @@ fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier 
     Column(
         modifier.clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
             .then(if (compact) Modifier.pressable { vm.tab = Tab.PROFILES } else Modifier)
-            .semantics { contentDescription = "Minecraft ${MainVersion.GAME}, ${MainVersion.NAME}, Fabric, tested" },
+            .semantics { contentDescription = "Minecraft ${vm.version.id}, ${vm.version.name}, Fabric, tested" },
     ) {
         Box(Modifier.fillMaxWidth().height(if (compact) 96.dp else 190.dp)) {
-            Image(painterResource(MainVersion.ART), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(painterResource(MainVersion.art(vm.version)), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE6050A17))))
             Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TestedPill(); FabricPill()
             }
             Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 10.dp)) {
                 BasicText(
-                    MainVersion.NAME, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    vm.version.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = Type.Title.copy(fontSize = if (compact) 17.sp else 24.sp, color = Color.White),
                 )
                 BasicText(
-                    "Minecraft ${MainVersion.GAME}" + if (compact) "" else "  ·  Released ${MainVersion.RELEASED}",
+                    "Minecraft ${vm.version.id}" + if (compact) "" else "  ·  Released ${vm.version.released}",
                     style = Type.Small.copy(color = Color.White.copy(alpha = 0.78f)),
                 )
             }
@@ -150,7 +151,7 @@ private fun AboutVersions() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BasicText("One version, done well", style = Type.Label.copy(fontSize = 16.sp))
         BasicText(
-            "Aqualis is tuned for Minecraft ${MainVersion.GAME} with Fabric, so mods and the in-game tools work out of the box. " +
+            "Aqualis is tuned for Minecraft ${GameVersions.DEFAULT.id} with Fabric, so mods and the in-game tools work out of the box. " +
                 "More versions will come after we test them on phones.",
             style = Type.Body.copy(color = Xc.Muted, lineHeight = 19.sp),
         )

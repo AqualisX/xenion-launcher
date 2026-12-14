@@ -48,6 +48,27 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var settingsRev by mutableStateOf(0)
         private set
 
+    // ---- which Minecraft: 1.21.11, or 26.3 while "Test versions" is on (see GameVersions) ----
+    var testVersions by mutableStateOf(prefs.getString("test_versions", null) == "true")
+        private set
+    var version by mutableStateOf(GameVersions.pick(prefs.getString("selected_version", null), testVersions))
+        private set
+    /** The chosen version's game folder: worlds, options, mods, Aqualis settings. 1.21.11 keeps .minecraft. */
+    val dataDir: File get() = GameVersions.dataDir(gameDir.parentFile ?: gameDir, version)
+
+    fun switchTestVersions(on: Boolean) {
+        testVersions = on
+        prefs.edit().putString("test_versions", on.toString()).apply()
+        if (!on && version.test) selectGame(GameVersions.DEFAULT)
+    }
+
+    fun selectGame(v: GameVersion) {
+        version = v
+        val f = mainFabric(v)
+        selectVersion(f ?: v.id)
+        profiles = scanProfiles()
+    }
+
     // ---- รายชื่อเวอร์ชันจาก Mojang ----
     var versions by mutableStateOf<VersionList?>(null)
         private set
@@ -78,11 +99,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun isInstalled(id: String): Boolean {
         installedRev.let { } // อ่านค่าเพื่อให้หน้าจออัปเดตเมื่อสถานะเปลี่ยน
         return InstalledVersions.isInstalled(gameDir, id, javaOk) ||
-            (id == M1_VERSION && ProfileScanner.vanillaState(gameDir, M1_VERSION, 21, javaOk) == InstallState.INSTALLED)
+            (GameVersions.byId(id)?.id == id && ProfileScanner.vanillaState(gameDir, id, GameVersions.byId(id)!!.java, javaOk) == InstallState.INSTALLED)
     }
 
     fun selectVersion(id: String) { selectedVersion = id; prefs.edit().putString("selected_version", id).apply() }
-    var selectedVersion by mutableStateOf(prefs.getString("selected_version", null) ?: M1_VERSION)
+    var selectedVersion by mutableStateOf(prefs.getString("selected_version", null) ?: GameVersions.DEFAULT.id)
         private set
 
     fun installVersion(id: String) {
@@ -155,12 +176,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- เวอร์ชันหลัก: Fabric 1.21.11 (ตอนนี้ Aqualis รองรับเวอร์ชันเดียว) ----
     /** id ของ Fabric 1.21.11 ที่ติดตั้งแล้ว; null = ยังไม่ได้ติดตั้ง */
-    fun mainFabric(): String? = fabricFor(M1_VERSION)
+    fun mainFabric(v: GameVersion = version): String? = fabricFor(v.id)
 
     /** ติดตั้งในครั้งเดียว: เกม 1.21.11 (+ Java) ถ้ายังไม่มี แล้วต่อด้วย Fabric และเลือกให้เลย */
-    fun installMain() {
+    fun installMain(v: GameVersion = version) {
         if (installingId != null) return
-        installingId = MAIN_KEY
+        installingId = mainKey(v)
         statusFile.delete()
         progress = InstallProgress("Starting…", null)
         val poll = viewModelScope.launch {
@@ -173,20 +194,20 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 fun free() = StatFs(files.path).availableBytes / 1_000_000
-                if (!isInstalled(M1_VERSION)) {
-                    val g = XenionCore.downloadGame(M1_VERSION, gameDir.absolutePath, free(), statusFile.absolutePath)
+                if (!isInstalled(v.id)) {
+                    val g = XenionCore.downloadGame(v.id, gameDir.absolutePath, free(), statusFile.absolutePath)
                     if (!g.startsWith("OK:")) return@withContext g
-                    val major = g.substringAfterLast(':').toIntOrNull() ?: 21
+                    val major = g.substringAfterLast(':').toIntOrNull() ?: v.java
                     installJavaFor(major)?.let { return@withContext it }
-                    InstalledVersions.markInstalled(gameDir, M1_VERSION, major)
+                    InstalledVersions.markInstalled(gameDir, v.id, major)
                 }
-                InstalledVersions.fabricFor(gameDir, M1_VERSION, javaOk)?.let { return@withContext "OK:$it" }
+                InstalledVersions.fabricFor(gameDir, v.id, javaOk)?.let { return@withContext "OK:$it" }
                 statusFile.delete()
-                val r = XenionCore.installFabric(M1_VERSION, gameDir.absolutePath, free(), statusFile.absolutePath)
+                val r = XenionCore.installFabric(v.id, gameDir.absolutePath, free(), statusFile.absolutePath)
                 if (!r.startsWith("OK:")) return@withContext r
                 val fid = r.removePrefix("OK:")
                 if (!InstalledVersions.ensureClientJar(gameDir, fid)) return@withContext "ERR:Couldn't copy the game for Fabric. Check free space and try again."
-                InstalledVersions.markInstalled(gameDir, fid, InstalledVersions.javaFor(gameDir, M1_VERSION) ?: 21)
+                InstalledVersions.markInstalled(gameDir, fid, InstalledVersions.javaFor(gameDir, v.id) ?: v.java)
                 r
             }
             poll.cancel()
@@ -196,14 +217,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             profiles = scanProfiles()
             if (result.startsWith("OK:")) {
                 selectVersion(result.removePrefix("OK:"))
-                notice = "Fabric $M1_VERSION is ready. Tap Play."
+                notice = "Fabric ${v.id} is ready. Tap Play."
             } else notice = result.removePrefix("ERR:")
         }
     }
 
     // ---- โหลดม็อดจาก Modrinth ----
     /** เกมเวอร์ชันที่จะหาม็อดให้: Fabric ที่เลือกอยู่ ไม่งั้น Fabric ตัวใหม่สุดที่ลงไว้; null = ยังไม่มี Fabric */
-    fun modGameVersion(): String? = if (mainFabric() != null) M1_VERSION else null
+    fun modGameVersion(): String? = if (mainFabric() != null) version.id else null
 
     var modQuery by mutableStateOf("")
     var modHits by mutableStateOf<List<ModHit>>(emptyList())
@@ -236,19 +257,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Texture packs, shaders and modpacks */
-    val packs = PacksModel(viewModelScope, gameDir, app.cacheDir, { modGameVersion() }, { modsRev++ })
+    val packs = PacksModel(viewModelScope, { dataDir }, app.cacheDir, { modGameVersion() }, { modsRev++ })
 
     /** Title of the modpack the game plays with now; null = the player's own mods. */
     fun activeModpackTitle(): String? {
         modsRev.let { }
         val gv = modGameVersion() ?: return null
-        val key = ModSets.activeKey(gameDir, gv)
+        val key = ModSets.activeKey(dataDir, gv)
         if (key == gv) return null
-        return Packs.modpacks(gameDir).firstOrNull { it.key == key }?.title ?: "a modpack"
+        return Packs.modpacks(dataDir).firstOrNull { it.key == key }?.title ?: "a modpack"
     }
 
     /** โฟลเดอร์ม็อดของเวอร์ชันที่หน้า Mods กำลังจัดการ; null = ยังไม่มี Fabric */
-    fun modsDir(): File? = modGameVersion()?.let { Mods.dir(gameDir, it) }
+    fun modsDir(): File? = modGameVersion()?.let { Mods.dir(dataDir, it) }
 
     fun isModInstalled(projectId: String): Boolean { modsRev.let { }; return modsDir()?.let { ModIndex(it).isInstalled(projectId) } ?: false }
 
@@ -256,7 +277,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private fun splitSharedMods() {
         val fabric = InstalledVersions.list(gameDir, javaOk).filter { VersionLabel.isFabric(it) }.map { VersionLabel.gameVersion(it) }
         val preferred = if (VersionLabel.isFabric(selectedVersion)) VersionLabel.gameVersion(selectedVersion) else null
-        runCatching { ModSets.migrate(gameDir, fabric, preferred) }
+        runCatching { ModSets.migrate(dataDir, fabric, preferred) }
     }
 
     init {
@@ -278,7 +299,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private var sheetJob: kotlinx.coroutines.Job? = null
 
     fun openMod(hit: ModHit) {
-        val gv = modGameVersion() ?: M1_VERSION
+        val gv = modGameVersion() ?: version.id
         modSheet = hit; sheetVersions = null; sheetError = null
         sheetJob?.cancel()
         sheetJob = viewModelScope.launch {
@@ -309,7 +330,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    val dir = Mods.dir(gameDir, gv)
+                    val dir = Mods.dir(dataDir, gv)
                     ModInstaller.install(projects, gv, dir, onStep = { step -> viewModelScope.launch { modStatus = step } }, pinned = pinned)
                         .also { meta?.let { m -> ModIndex(dir).putMeta(m.id, m.title, m.iconUrl) } }
                 }
@@ -363,10 +384,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 splitSharedMods()
                 if (settings.int(Setting.PerfTuned) < DeviceProfile.VERSION) {
                     // first start on this phone: view distance and the like come down to what it can draw (numbers only go lower)
-                    runCatching { LowMemory.apply(gameDir, DeviceProfile.options(tier)) }
+                    runCatching { LowMemory.apply(dataDir, DeviceProfile.options(tier)) }
                     settings.set(Setting.PerfTuned, DeviceProfile.VERSION)
                 }
-                if (low) runCatching { LowMemory.apply(gameDir) }
+                if (low) runCatching { LowMemory.apply(dataDir) }
                 GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, onModsChecked = { r ->
                     if (r.turnedOff.isNotEmpty()) viewModelScope.launch {
                         notice = "Turned off ${r.turnedOff.size} mod${if (r.turnedOff.size > 1) "s" else ""} made for another game version: ${r.turnedOff.joinToString(", ")}"
@@ -569,25 +590,28 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** เวอร์ชันที่จะเล่น: Fabric 1.21.11 เสมอ (ยังไม่ติดตั้ง = ปุ่ม Play กลายเป็นปุ่มติดตั้ง) */
+    /** The version to play: Fabric for the chosen game version (not installed yet = Play becomes Install). */
     val selected: Profile get() {
-        val f = mainFabric()
-        val id = f ?: M1_VERSION
+        val v = version
+        val f = mainFabric(v)
+        val id = f ?: v.id
         val state = when {
-            installingId == MAIN_KEY -> InstallState.INSTALLING
+            installingId == mainKey(v) -> InstallState.INSTALLING
             f != null -> InstallState.INSTALLED
             else -> InstallState.NOT_INSTALLED
         }
-        return Profile(id, "$M1_VERSION Fabric", "Fabric", id, InstalledVersions.javaFor(gameDir, id) ?: 21, state)
+        return Profile(id, "${v.id} Fabric", "Fabric", id, InstalledVersions.javaFor(gameDir, id) ?: v.java, state)
     }
     val installing: Boolean get() = profiles.any { it.state == InstallState.INSTALLING }
 
-    private fun scanProfiles() = listOf(
-        Profile("vanilla-1.21.11", "1.21.11", "Vanilla", M1_VERSION, 21, ProfileScanner.vanillaState(gameDir, M1_VERSION, 21, javaOk)),
-        InstalledVersions.fabricFor(gameDir, M1_VERSION, javaOk).let { f ->
-            Profile("fabric-1.21.11", "1.21.11 Fabric", "Fabric", f ?: M1_VERSION, 21, if (f != null) InstallState.INSTALLED else InstallState.NOT_INSTALLED)
-        },
-    )
+    private fun scanProfiles() = version.let { v ->
+        listOf(
+            Profile("vanilla-${v.id}", v.id, "Vanilla", v.id, v.java, ProfileScanner.vanillaState(gameDir, v.id, v.java, javaOk)),
+            InstalledVersions.fabricFor(gameDir, v.id, javaOk).let { f ->
+                Profile("fabric-${v.id}", "${v.id} Fabric", "Fabric", f ?: v.id, v.java, if (f != null) InstallState.INSTALLED else InstallState.NOT_INSTALLED)
+            },
+        )
+    }
 
     private fun setState(id: String, s: InstallState) {
         profiles = profiles.map { if (it.id == id) it.copy(state = s) else it }
@@ -633,7 +657,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         /** เวอร์ชันที่ผู้ใช้ยืนยันว่าเล่นได้บนเครื่อง (ผ่าน launcher อื่น): Java 21, LWJGL 3.3.3 */
-        const val M1_VERSION = "1.21.11"
-        const val MAIN_KEY = "main:1.21.11"
+        /** The default version (1.21.11); see GameVersions for the others. */
+        val M1_VERSION = GameVersions.DEFAULT.id
+        fun mainKey(v: GameVersion) = "main:${v.id}"
     }
 }

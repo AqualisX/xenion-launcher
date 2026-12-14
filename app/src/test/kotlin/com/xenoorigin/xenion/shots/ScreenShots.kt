@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
@@ -69,6 +71,25 @@ class ScreenShots {
         }
         File(out!!).mkdirs()
         File(out, "skin_dialog.png").outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Versions page with Test versions on: 1.21.11 and 26.3 (Wilderness Bound, marked Test). */
+    @Test fun testVersions() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        vm.switchTestVersions(true)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        rule.runOnUiThread { vm.tab = Tab.PROFILES }
+        rule.mainClock.advanceTimeBy(2_000)
+        save("versions_test_on")
+        rule.onNodeWithContentDescription("Minecraft 26.3, Wilderness Bound, Fabric, test version").assertExists()
+        // scroll the version list down to the 26.3 card
+        rule.onNodeWithContentDescription("Minecraft 1.21.11, Mounts of Mayhem, Fabric, tested").performTouchInput { swipeUp(startY = bottom - 10f, endY = top + 10f) }
+        rule.mainClock.advanceTimeBy(2_000)
+        save("versions_test_on_26_3")
     }
 
     @Test fun app() {

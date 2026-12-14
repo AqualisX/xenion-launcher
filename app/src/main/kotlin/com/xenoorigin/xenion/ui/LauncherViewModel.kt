@@ -591,8 +591,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The version to play: Fabric for the chosen game version (not installed yet = Play becomes Install). */
-    val selected: Profile get() {
-        val v = version
+    val selected: Profile get() = profileFor(version)
+
+    /** Play/Install state of [v]'s Fabric install. */
+    fun profileFor(v: GameVersion): Profile {
+        installedRev.let { } // re-read when installs change
         val f = mainFabric(v)
         val id = f ?: v.id
         val state = when {

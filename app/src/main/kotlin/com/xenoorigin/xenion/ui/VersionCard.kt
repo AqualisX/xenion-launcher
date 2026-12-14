@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,34 +80,39 @@ fun FabricPill(modifier: Modifier = Modifier) =
 fun TestedPill(modifier: Modifier = Modifier) =
     Pill("Tested", TestedGreen, modifier) { GlyphIcon(Glyph.CHECK, TestedGreen, Modifier.size(12.dp)) }
 
+/** A version still being tested (only shown with Test versions on). */
+@Composable
+fun TestPill(modifier: Modifier = Modifier) =
+    Pill("Test", Color(0xFFFFB26B), modifier) { GlyphIcon(Glyph.INFO, Color(0xFFFFB26B), Modifier.size(12.dp)) }
+
 /**
  * การ์ดเวอร์ชันหลัก: ภาพอัปเดต + ชื่อ + ป้าย Tested/Fabric; แบบเต็มมีปุ่มติดตั้งและแถบความคืบหน้า
  * compact = การ์ดเล็กบนหน้า Home (แตะเพื่อไปหน้า Versions)
  */
 @Composable
-fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier = Modifier) {
-    val p = vm.selected
+fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier = Modifier, v: GameVersion = vm.version) {
+    val p = vm.profileFor(v)
     val installing = p.state == InstallState.INSTALLING
     val ready = p.state == InstallState.INSTALLED
     val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
     Column(
         modifier.clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
             .then(if (compact) Modifier.pressable { vm.tab = Tab.PROFILES } else Modifier)
-            .semantics { contentDescription = "Minecraft ${vm.version.id}, ${vm.version.name}, Fabric, tested" },
+            .semantics { contentDescription = "Minecraft ${v.id}, ${v.name}, Fabric, " + if (v.test) "test version" else "tested" },
     ) {
         Box(Modifier.fillMaxWidth().height(if (compact) 96.dp else 190.dp)) {
-            Image(painterResource(MainVersion.art(vm.version)), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(painterResource(MainVersion.art(v)), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE6050A17))))
             Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TestedPill(); FabricPill()
+                if (v.test) TestPill() else TestedPill(); FabricPill()
             }
             Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 10.dp)) {
                 BasicText(
-                    vm.version.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    v.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = Type.Title.copy(fontSize = if (compact) 17.sp else 24.sp, color = Color.White),
                 )
                 BasicText(
-                    "Minecraft ${vm.version.id}" + if (compact) "" else "  ·  Released ${vm.version.released}",
+                    "Minecraft ${v.id}" + if (compact) "" else "  ·  Released ${v.released}",
                     style = Type.Small.copy(color = Color.White.copy(alpha = 0.78f)),
                 )
             }
@@ -121,8 +127,8 @@ fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier 
                 if (ready) GlyphIcon(Glyph.CHECK, TestedGreen, Modifier.size(14.dp))
                 BasicText(status, Modifier.weight(1f), style = Type.Body.copy(color = if (ready) Xc.Text else Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!compact) when {
-                    ready -> XenionButton("Play", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false) { vm.tab = Tab.HOME; vm.play() }
-                    !installing -> XenionButton("Install", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false, enabled = vm.installingId == null) { vm.installMain() }
+                    ready -> XenionButton("Play", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false) { vm.selectGame(v); vm.tab = Tab.HOME; vm.play() }
+                    !installing -> XenionButton("Install", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false, enabled = vm.installingId == null) { vm.selectGame(v); vm.installMain(v) }
                 }
             }
             if (installing) ExpBar(vm.progress?.fraction)
@@ -138,7 +144,11 @@ fun VersionsPage(vm: LauncherViewModel) {
         val cardW = maxWidth * 0.6f
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.then(if (wide) Modifier.width(cardW) else Modifier.fillMaxWidth()).verticalScroll(rememberScrollState())) {
-                MainVersionCard(vm, compact = false, Modifier.fillMaxWidth())
+                vm.testVersions.let { } // re-draw when Test versions is switched
+                GameVersions.offered(vm.testVersions).forEachIndexed { i, gv ->
+                    if (i > 0) Spacer(Modifier.height(14.dp))
+                    MainVersionCard(vm, compact = false, Modifier.fillMaxWidth(), v = gv)
+                }
                 if (!wide) Box(Modifier.padding(top = 14.dp)) { AboutVersions() }
             }
             if (wide) Box(Modifier.weight(1f)) { AboutVersions() }

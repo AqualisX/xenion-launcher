@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(93, "2.16.3", "Safer Java installs", "The Java that Minecraft runs on is now checked against the exact file Aqualis expects before it is installed. Behind the scenes, Aqualis is getting ready for newer Minecraft versions.", "Dec 2026"),
         NewsItem(92, "2.16.2", "Main menu fix", "With Fabric API installed (it comes with the FPS pack), the Aqualis main menu showed the game's own background and \"Java Edition\" under the Aqualis name. The beach background now shows and the Aqualis name sits cleanly under the logo.", "Dec 2026"),
         NewsItem(91, "2.16.1", "Privacy and safety", "Game logs hide server addresses, IPs, chat, folders and player names before you see, copy or share them. The game's sign-in file is removed once the game is closed. Settings has a new Delete my data button for the Aqualis player list. Updates only install when their checksum matches the release.", "Dec 2026"),
         NewsItem(90, "2.16.0", "New main menu and a boot screen", "The game's main menu has the Aqualis look: white glass buttons (frosted or clear), a beach background with shaders and the Aqualis name and version under the logo. Turn it off or pick the button look in the Client menu (Aqualis menu). The black screen after Play now shows a clean boot screen until Minecraft starts loading. Also fixes a crash on Android 12 when picking a skin file or importing buttons.", "Dec 2026"),

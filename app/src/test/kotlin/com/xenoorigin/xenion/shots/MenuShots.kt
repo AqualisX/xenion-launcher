@@ -17,6 +17,7 @@ import com.xenoorigin.xenion.engine.ToolSettings
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performClick
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,6 +69,11 @@ class MenuShots {
         rule.runOnUiThread { state.open = false; state.menuOpen = true }
         rule.mainClock.advanceTimeBy(260); save("client_mods_opening")
         rule.mainClock.advanceTimeBy(2500); save("client_mods")
+        // two favourites, then the favourites filter (heart in the top right corner of the panel)
+        rule.runOnUiThread { state.favorites = setOf("fps", "zoom") }
+        rule.mainClock.advanceTimeBy(600); save("client_mods_hearts")
+        rule.onNodeWithTag("fav_filter").performClick()
+        rule.mainClock.advanceTimeBy(1500); save("client_mods_favs")
         rule.runOnUiThread { state.menuOpen = false; state.settingsFor = "shulker_preview" }
         rule.mainClock.advanceTimeBy(1500); save("mod_detail")
     }

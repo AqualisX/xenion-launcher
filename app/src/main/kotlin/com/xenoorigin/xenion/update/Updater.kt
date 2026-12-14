@@ -54,11 +54,14 @@ object Updater {
             } }
             if (u.sizeBytes > 0 && tmp.length() != u.sizeBytes) { tmp.delete(); throw IllegalStateException("Download was incomplete") }
             val got = md.digest().joinToString("") { "%02x".format(it) }
-            if (u.sha256 != null && got != u.sha256) { tmp.delete(); throw IllegalStateException("Download didn't match the release, so it wasn't installed") }
+            if (!verified(u.sha256, got)) { tmp.delete(); throw IllegalStateException(if (u.sha256 == null) "This update has no checksum to check it against, so it wasn't installed" else "Download didn't match the release, so it wasn't installed") }
             tmp.renameTo(out)
             return out
         } finally { c.disconnect() }
     }
+
+    /** An update installs only when the release gave a SHA-256 and the download matches it. */
+    fun verified(expected: String?, got: String): Boolean = expected != null && expected.equals(got, ignoreCase = true)
 
     fun canInstall(ctx: Context) = Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls()
 

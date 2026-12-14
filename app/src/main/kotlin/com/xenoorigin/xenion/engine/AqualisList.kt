@@ -69,6 +69,24 @@ object AqualisList {
         }
     }
 
+    enum class Deleted { DONE, NOTHING, OFFLINE, REFUSED }
+
+    /**
+     * "Delete my Aqualis data": removes this install's entry from the player list, then forgets the
+     * install's key and name on the phone. [forgetFn] is the server call (name, secret) -> removed? / null offline.
+     */
+    fun deleteMyData(filesDir: File, forgetFn: (String, String) -> Boolean? = ::forget): Deleted {
+        val name = registeredName(filesDir)
+        val keyFile = File(filesDir, "aqualis-list.key")
+        if (name == null) { keyFile.delete(); return Deleted.NOTHING }
+        val secret = secret(filesDir)
+        return when (forgetFn(name, secret)) {
+            null -> Deleted.OFFLINE
+            false -> Deleted.REFUSED
+            true -> { marker(filesDir).delete(); keyFile.delete(); Deleted.DONE }
+        }
+    }
+
     // ---- requests ----
 
     fun claimBody(name: String, uuid: String, secret: String, cape: String?) =

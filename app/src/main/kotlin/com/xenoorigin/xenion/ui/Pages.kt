@@ -73,9 +73,9 @@ fun SettingsPage(vm: LauncherViewModel) {
         Chips(TAB_NAMES.values.toList(), TAB_NAMES.getValue(tab), { n -> tab = TAB_NAMES.entries.first { it.value == n }.key },
             Modifier.horizontalScroll(rememberScrollState()))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider(); DiscordRow(); Divider(); LyricsAccessRow(); Divider(); MusicFolderRow(); Divider(); BatteryRow(); Divider()
-                GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once."); Divider()
-                GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news."); Divider() }
+            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider(); DiscordRow(); Divider(); MyDataRow(vm); Divider(); LyricsAccessRow(); Divider(); MusicFolderRow(); Divider(); BatteryRow(); Divider()
+                GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once.", vm.accounts.accounts.map { it.name }); Divider()
+                GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news.", vm.accounts.accounts.map { it.name }); Divider() }
             if (tab == Tab2.GRAPHICS) { PhoneRow(vm); Divider() }
             Setting.all.filter { it.tab == tab }.forEachIndexed { i, s ->
                 Box(Modifier.staggerIn(i, key = tab)) { SettingRow(vm, s, totalRamMb) }
@@ -262,15 +262,58 @@ private fun DiscordRow() {
     }
 }
 
+/**
+ * "Delete my Aqualis data": removes the player's name from the Aqualis player list (if they ever shared it),
+ * forgets this phone's key and turns sharing off. Two taps, so it isn't done by mistake.
+ */
+@Composable
+private fun MyDataRow(vm: LauncherViewModel) {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                BasicText("My Aqualis data", style = Type.Body.copy(fontSize = 15.sp))
+                BasicText("If you shared your name with other Aqualis players, this removes it from the Aqualis player list and turns sharing off. Your game and settings stay.", style = Type.Small)
+            }
+            com.xenoorigin.xenion.ui.pixel.XenionButton(
+                if (confirm) "Tap again to delete" else "Delete my data",
+                variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = !busy,
+            ) {
+                if (!confirm) { confirm = true; status = ""; return@XenionButton }
+                confirm = false; busy = true
+                scope.launch {
+                    val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { com.xenoorigin.xenion.engine.ClientTools.save(vm.gameDir, "badge_share", "off") }
+                        com.xenoorigin.xenion.engine.AqualisList.deleteMyData(ctx.filesDir)
+                    }
+                    busy = false
+                    status = when (r) {
+                        com.xenoorigin.xenion.engine.AqualisList.Deleted.DONE -> "Deleted. Your name is no longer on the Aqualis player list."
+                        com.xenoorigin.xenion.engine.AqualisList.Deleted.NOTHING -> "Nothing to delete: you never shared your name. Sharing is off."
+                        com.xenoorigin.xenion.engine.AqualisList.Deleted.OFFLINE -> "Couldn't reach the Aqualis player list. Check your internet and try again."
+                        com.xenoorigin.xenion.engine.AqualisList.Deleted.REFUSED -> "The Aqualis player list didn't find your entry; it may be gone already. Sharing is off."
+                    }
+                }
+            }
+        }
+        if (status.isNotEmpty()) BasicText(status, style = Type.Small.copy(color = Xc.Accent))
+    }
+}
+
 /** log ของการเล่นครั้งล่าสุด: ดูท้ายไฟล์ คัดลอก หรือแชร์เป็นข้อความ (ไม่ต้องเข้าโฟลเดอร์ Android/data) */
 @Composable
-private fun GameLogRow(name: String, title: String, empty: String) {
+private fun GameLogRow(name: String, title: String, empty: String, playerNames: List<String> = emptyList()) {
     val ctx = LocalContext.current
     val file = remember { java.io.File(ctx.getExternalFilesDir(null), name) }
     var text by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
-        text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }
+        // server addresses, IPs, chat, folders, tokens and names are taken out before anything is shown or shared
+        text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { LogRedact.clean(file.readText(), playerNames) }.getOrNull() }
     }
     val log = text
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -294,6 +337,7 @@ private fun GameLogRow(name: String, title: String, empty: String) {
                     }
             }
         }
+        if (log != null) BasicText("Server addresses, IPs, chat, file paths and player names are hidden here and when you copy or share.", style = Type.Small)
         if (log != null) BasicText(LogTail.last(log, 14), style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted))
     }
 }

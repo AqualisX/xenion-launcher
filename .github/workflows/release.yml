@@ -25,8 +25,9 @@ jobs:
           # The default list asks for the old 'tools' package, which newer SDK tools no longer have
           packages: platform-tools
       - run: sdkmanager "ndk;27.3.13750724" "platforms;android-37.0" "build-tools;36.0.0" "cmake;3.22.1"
-      - uses: dtolnay/rust-toolchain@stable
-        with: { targets: aarch64-linux-android }
+      # rustup comes with GitHub's Ubuntu runners; no third-party action in a job that holds the signing key
+      - name: Rust for Android
+        run: rustup toolchain install stable --profile minimal && rustup target add aarch64-linux-android --toolchain stable
       - name: Restore signing key
         id: key
         env: { KS: "${{ secrets.XENION_KEYSTORE_B64 }}" }

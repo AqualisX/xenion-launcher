@@ -24,4 +24,15 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) vm.checkForUpdate(silent = true)
         setContent { XenionApp(vm) }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // the game's token file is only needed while a game starts: remove it once no game is running
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        val gameRunning = am.runningAppProcesses.orEmpty().any { it.processName.endsWith(":game") }
+        if (!gameRunning) {
+            val dir = com.xenoorigin.xenion.account.AccountFiles.dir(filesDir.parentFile ?: return)
+            Thread { com.xenoorigin.xenion.account.AccountFiles.scrub(dir) }.apply { isDaemon = true }.start()
+        }
+    }
 }

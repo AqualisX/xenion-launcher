@@ -21,9 +21,11 @@ public abstract class PackRepositoryMixin {
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void aqualis$ownPack(RepositorySource[] given, CallbackInfo ci) {
-        if (!OwnPack.wanted(given)) return;
+        boolean own = OwnPack.wanted(given), menu = com.xenoorigin.xenion.client.MenuPack.wanted(given);
+        if (!own && !menu) return;
         Set<RepositorySource> s = new LinkedHashSet<>(sources);
-        s.add(OwnPack.SOURCE);
+        if (own) s.add(OwnPack.SOURCE);
+        if (menu) s.add(com.xenoorigin.xenion.client.MenuPack.SOURCE);
         sources = Set.copyOf(s);
     }
 }

@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
  */
 public final class AqualisPause {
     public static final Identifier LOGO = Identifier.fromNamespaceAndPath("xenion-client", "textures/gui/logo.png");
-    private static final int LOGO_W = 256, LOGO_H = 154;
+    static final int LOGO_W = 256, LOGO_H = 154;
     private static final int ACCENT = 0xFF36C6FF;
     private static String version;
 

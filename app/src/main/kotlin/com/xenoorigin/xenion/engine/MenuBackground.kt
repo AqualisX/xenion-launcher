@@ -21,7 +21,7 @@ object MenuBackground {
 
     /** A 1×1 see-through PNG, used in place of the "Java Edition" picture. */
     private val CLEAR_PNG = java.util.Base64.getDecoder().decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNgYGBgAAAABQABeqhXUAAAAABJRU5ErkJggg==")
 
     fun dir(gameDir: File) = File(gameDir, "config/aqualis/menu-pack")
 

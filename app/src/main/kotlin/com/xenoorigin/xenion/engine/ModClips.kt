@@ -126,6 +126,7 @@ private val TILE: Map<String, Pair<Long, Long>> = run {
         "combo" to orange, "auto_gg" to green, "reach" to cyan, "hitbox" to slate, "wtap" to teal, "target_hud" to red,
         "trajectory" to indigo, "low_hp" to red, "pack_display" to violet, "hit_color" to pink, "item_physics" to amber,
         "sword_trail" to cyan, "hand_sway" to blue, "aura" to violet, "music_hud" to grape, "fight_replay" to indigo,
+        "title_screen" to cyan,
     )
 }
 

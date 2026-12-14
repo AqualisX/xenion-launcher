@@ -106,7 +106,15 @@ object GameBridge {
                 val gv = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(versionId)
                 com.xenoorigin.xenion.ui.ModSets.activate(dir, com.xenoorigin.xenion.ui.ModSets.activeKey(dir, gv))
                 ClientMod.sync(activity, dir)
-                runCatching { ClientTools.prepare(dir) }
+                runCatching { ClientTools.prepare(dir, appVersion = com.xenoorigin.xenion.BuildConfig.VERSION_NAME) }
+                // the Aqualis title screen's background, downloaded once (the game shows its own if this fails)
+                if (ClientTools.isOn(ClientTools.read(dir), "title_screen") && !MenuBackground.installed(dir)) {
+                    status("Getting the menu background…")
+                    MenuBackground.install(dir, { url ->
+                        File(activity.cacheDir, "menu-pack.zip").also { com.xenoorigin.xenion.ui.Modrinth.downloadTo(url, MenuBackground.SHA512, it) }
+                    })
+                    File(activity.cacheDir, "menu-pack.zip").delete()
+                }
                 status("Checking mods…")
                 runCatching { com.xenoorigin.xenion.ui.ModCompat.reconcile(File(dir, "mods"), gv, javaMajor) }.onSuccess(onModsChecked)
             }

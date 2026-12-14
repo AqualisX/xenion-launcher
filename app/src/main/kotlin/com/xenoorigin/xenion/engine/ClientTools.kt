@@ -177,6 +177,9 @@ object ClientTools {
         ), note = "Sharing sends your player name, UUID and Aqualis cape design (never your own picture) to the Aqualis player list, and checks the names of players near you. Off: nothing is sent.", defaultOn = true),
         Tool("emotes", "Emotes", "A button on the screen opens the emote wheel: wave, dance, cheer, clap, bow, sit, point, shrug, facepalm. Moving ends an emote.", Group.UTILITY,
             note = "Other Aqualis players on the same server see your emotes when you share in Aqualis mark.", defaultOn = true),
+        Tool("title_screen", "Aqualis menu", "The game's main menu in Aqualis style: white glass buttons, a beach background with shaders and the Aqualis name and version under the logo. Changes show the next time the game starts.", Group.UTILITY, listOf(
+            Setting("title_style", "Buttons", c("frosted", "Frosted glass", "clear", "Clear glass"), "frosted"),
+        ), note = "Background: beach landscape panorama by GAMING_SHORTS(RAMA), CC BY 4.0, downloaded once from Modrinth.", defaultOn = true),
         Tool("pause_menu", "Aqualis pause menu", "Pause shows the Aqualis panel: Client settings, Waypoints, Discord and the game's own buttons.", Group.UTILITY,
             note = "Off: the game's own pause menu.", defaultOn = true),
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),
@@ -237,11 +240,15 @@ object ClientTools {
     fun token(gameDir: File): String = load(file(gameDir)).getProperty("token", "").trim()
 
     /** Before a launch: keep the player's choices, give this game a fresh token. Returns the token. */
-    fun prepare(gameDir: File, random: SecureRandom = SecureRandom()): String {
+    fun prepare(gameDir: File, random: SecureRandom = SecureRandom(), appVersion: String = ""): String {
         val token = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
         write(gameDir, read(gameDir), token)
+        // the version the Aqualis title screen shows under the logo
+        if (APP_VERSION.matches(appVersion)) runCatching { File(gameDir, "config/aqualis-version.txt").writeText(appVersion) }
         return token
     }
+
+    private val APP_VERSION = Regex("""^[0-9]{1,3}(\.[0-9]{1,3}){1,3}$""")
 
     /** Is this a value the mod will accept for this key? */
     fun valid(key: String, value: String): Boolean = when {

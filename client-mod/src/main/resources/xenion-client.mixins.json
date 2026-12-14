@@ -4,6 +4,10 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "GuiMixin",
+    "AbstractButtonMixin",
+    "LogoRendererMixin",
+    "SplashRendererMixin",
+    "TitleScreenMixin",
     "GameRendererMixin",
     "MinecraftMixin",
     "WindowMixin",

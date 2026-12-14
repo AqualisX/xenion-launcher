@@ -33,7 +33,9 @@ class MenuBackgroundTest {
         val bg = File(MenuBackground.dir(game), "assets/minecraft/textures/gui/title/background")
         assertEquals((0..5).map { "panorama_$it.png" }.toSet(), bg.list()!!.toSet())
         assertTrue(File(MenuBackground.dir(game), "pack.mcmeta").isFile)
-        assertTrue(File(MenuBackground.dir(game), "assets/minecraft/textures/gui/title/edition.png").isFile)
+        val edition = javax.imageio.ImageIO.read(File(MenuBackground.dir(game), "assets/minecraft/textures/gui/title/edition.png"))
+        // fully see-through: the Aqualis name is drawn where "Java Edition" was
+        assertEquals(0, edition.getRGB(0, 0) ushr 24)
         assertFalse(File(MenuBackground.dir(game), "pack.png").exists())
         assertTrue(MenuBackground.installed(game))
     }

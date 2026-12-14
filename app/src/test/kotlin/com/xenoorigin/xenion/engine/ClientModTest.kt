@@ -27,4 +27,19 @@ class ClientModTest {
         assertFalse(File(mods, ClientMod.FILE).exists())
         assertArrayEquals(byteArrayOf(2), File(mods, "${ClientMod.FILE}.disabled").readBytes())
     }
+
+    @Test fun onlyVersionsWithABuildGetTheMod() {
+        org.junit.Assert.assertEquals(ClientMod.FILE, ClientMod.assetFor("1.21.11"))
+        org.junit.Assert.assertNull(ClientMod.assetFor("26.3"))
+    }
+
+    @Test fun aVersionWithoutABuildHasNoAqualisClientInItsMods() {
+        val mods = File(tmp.root, "mods").apply { mkdirs() }
+        File(mods, ClientMod.FILE).writeBytes(byteArrayOf(1))
+        File(mods, "${ClientMod.FILE}.disabled").writeBytes(byteArrayOf(1))
+        File(mods, "other.jar").writeBytes(byteArrayOf(1))
+        assertFalse(ClientMod.syncBytes(null, mods))
+        assertFalse(File(mods, ClientMod.FILE).exists()); assertFalse(File(mods, "${ClientMod.FILE}.disabled").exists())
+        assertTrue(File(mods, "other.jar").exists())
+    }
 }

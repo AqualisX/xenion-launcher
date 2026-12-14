@@ -98,14 +98,18 @@ object GameBridge {
             ensureConstants(activity)
             status("Preparing the engine…")
             unpackComponents(activity)
-            val dir = File(Tools.DIR_GAME_NEW)
-            if (com.xenoorigin.xenion.ui.InstalledVersions.parentOf(File(dir, "versions/$versionId/$versionId.json").readText()) != null &&
-                !com.xenoorigin.xenion.ui.InstalledVersions.ensureClientJar(dir, versionId)) error("The game files for $versionId are missing. Reinstall it in Versions.")
+            val store = File(Tools.DIR_GAME_NEW) // versions, libraries, assets (shared)
+            if (com.xenoorigin.xenion.ui.InstalledVersions.parentOf(File(store, "versions/$versionId/$versionId.json").readText()) != null &&
+                !com.xenoorigin.xenion.ui.InstalledVersions.ensureClientJar(store, versionId)) error("The game files for $versionId are missing. Reinstall it in Versions.")
+            // this version's own game folder: worlds, options, mods, Aqualis settings (1.21.11 keeps .minecraft)
+            val game = com.xenoorigin.xenion.ui.GameVersions.byId(versionId) ?: com.xenoorigin.xenion.ui.GameVersions.DEFAULT
+            val dir = com.xenoorigin.xenion.ui.GameVersions.dataDir(File(Tools.DIR_GAME_HOME), game).apply { mkdirs() }
+            activity.getSharedPreferences("xenion", 0).edit().putString(DATA_DIR_PREF, dir.absolutePath).apply()
             if (com.xenoorigin.xenion.ui.VersionLabel.isFabric(versionId)) {
                 // ม็อดของเวอร์ชันนี้เข้าไปอยู่ใน mods/ แล้วปิดตัวที่ทำมาสำหรับเกม/Java รุ่นอื่น (ไม่งั้น Fabric จะไม่เปิดเกม)
                 val gv = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(versionId)
                 com.xenoorigin.xenion.ui.ModSets.activate(dir, com.xenoorigin.xenion.ui.ModSets.activeKey(dir, gv))
-                ClientMod.sync(activity, dir)
+                ClientMod.sync(activity, dir, gv)
                 runCatching { ClientTools.prepare(dir, appVersion = com.xenoorigin.xenion.BuildConfig.VERSION_NAME) }
                 // the Aqualis title screen's background, downloaded once (the game shows its own if this fails)
                 if (File(dir, "mods/${ClientMod.FILE}").isFile && ClientTools.isOn(ClientTools.read(dir), "title_screen") && !MenuBackground.installed(dir)) {
@@ -125,7 +129,7 @@ object GameBridge {
             // the in-game emote bar draws the player in their own skin
             activity.getSharedPreferences("xenion", 0).edit().putString("skin_hash", player.skinHash).putString("player_uuid", player.uuid).apply()
             writeSettings(settings)
-            writeProfile(versionId, runtime, safeRenderer(activity, settings.renderer))
+            writeProfile(versionId, runtime, safeRenderer(activity, settings.renderer), game)
             status("Starting Minecraft $versionId…")
             activity.startActivity(
                 Intent(activity, EngineActivity::class.java)
@@ -245,7 +249,10 @@ object GameBridge {
         LauncherPreferences.PREF_IGNORE_NOTCH = s.fullScreen
     }
 
-    private fun writeProfile(versionId: String, runtime: String, renderer: String?) {
+    /** Where the running game keeps its data (for the in-game panel): set at every launch. */
+    const val DATA_DIR_PREF = "game_data_dir"
+
+    private fun writeProfile(versionId: String, runtime: String, renderer: String?, game: com.xenoorigin.xenion.ui.GameVersion) {
         LauncherProfiles.load()
         val profiles = LauncherProfiles.mainProfileJson.profiles
         val p = profiles[PROFILE_KEY] ?: MinecraftProfile().also { profiles[PROFILE_KEY] = it }
@@ -253,6 +260,8 @@ object GameBridge {
         p.lastVersionId = versionId
         p.javaDir = Tools.LAUNCHERPROFILES_RTPREFIX + runtime
         p.pojavRendererName = renderer
+        // the engine opens the game in this folder (relative to its game home); 1.21.11 keeps the default .minecraft
+        p.gameDir = game.folder.takeIf { it != ".minecraft" }
         LauncherProfiles.write()
         LauncherPreferences.DEFAULT_PREF.edit().putString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, PROFILE_KEY).commit()
     }

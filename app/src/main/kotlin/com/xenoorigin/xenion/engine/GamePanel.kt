@@ -118,8 +118,10 @@ object GamePanel {
         state.look = DockLook(host.buttonStyle, host.buttonColor, host.buttonOpacity, host.buttonRound)
         // Aqualis Client (the Fabric mod) and the tools the player picked for it
         runCatching {
-            val dir = File(net.kdt.pojavlaunch.Tools.DIR_GAME_NEW)
+            val dir = prefs.getString(GameBridge.DATA_DIR_PREF, null)?.let(::File)?.takeIf { it.isDirectory }
+                ?: File(net.kdt.pojavlaunch.Tools.DIR_GAME_NEW)
             state.gameDir = dir
+            state.gameVersion = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION) ?: "")
             state.clientOn = File(dir, "mods/${ClientMod.FILE}").isFile
             state.token = ClientTools.token(dir)
             state.values.putAll(ClientTools.read(dir))
@@ -304,6 +306,8 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var gameDir: File? = null
     /** Aqualis Client is in mods/ and on. */
     var clientOn = false
+    /** The game version running (1.21.11, 26.3…), from the engine's intent. */
+    var gameVersion = ""
     var token = ""
     /** Aqualis Client values: tools "1"/"0", settings, HUD places (see [ClientTools]). */
     val values = mutableStateMapOf<String, String>()

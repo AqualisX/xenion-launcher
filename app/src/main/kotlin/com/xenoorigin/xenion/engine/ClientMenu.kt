@@ -190,7 +190,9 @@ internal fun BoxScope.ClientMenu(state: PanelState, cine: CinemaScope) {
                     ) { Heart(favOnly, Modifier.size(18.dp)) }
                 }
                 if (!state.clientOn) BasicText(
-                    "Aqualis Client is off for this game. Turn it on in the launcher's Mods tab, then restart the game. You can still pick mods now.",
+                    if (state.gameVersion.isNotEmpty() && ClientMod.assetFor(state.gameVersion) == null)
+                        "Aqualis Client isn't ready for Minecraft ${state.gameVersion} yet, so this game runs without it."
+                    else "Aqualis Client is off for this game. Turn it on in the launcher's Mods tab, then restart the game. You can still pick mods now.",
                     style = Type.Small.copy(color = Warn, fontSize = 11.sp),
                 )
                 if (shown.isEmpty()) BasicText(

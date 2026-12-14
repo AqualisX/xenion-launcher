@@ -12,13 +12,27 @@ import java.security.MessageDigest
 object ClientMod {
     const val FILE = "xenion-client.jar"
 
-    fun sync(ctx: Context, gameDir: File): Boolean = runCatching {
-        val bytes = ctx.assets.open(FILE).use { it.readBytes() }
-        syncBytes(bytes, File(gameDir, "mods"))
+    /** The app asset with Aqualis Client for this game version, or null while it isn't ready for that version. */
+    fun assetFor(gameVersion: String): String? = when (gameVersion) {
+        "1.21.11" -> FILE
+        else -> null
+    }
+
+    /** Puts the right Aqualis Client into [dataDir]/mods for [gameVersion]; false when there is none for that version. */
+    fun sync(ctx: Context, dataDir: File, gameVersion: String): Boolean = runCatching {
+        val bytes = assetFor(gameVersion)?.let { a -> ctx.assets.open(a).use { it.readBytes() } }
+        syncBytes(bytes, File(dataDir, "mods"))
     }.getOrDefault(false)
 
-    /** Testable core: writes [bytes] as mods/xenion-client.jar (or .jar.disabled if the player turned it off). */
-    fun syncBytes(bytes: ByteArray, modsDir: File): Boolean {
+    /**
+     * Testable core: writes [bytes] as mods/xenion-client.jar (or .jar.disabled if the player turned it off).
+     * Null bytes = no build for this version: any copy is removed, so the game starts without it.
+     */
+    fun syncBytes(bytes: ByteArray?, modsDir: File): Boolean {
+        if (bytes == null) {
+            File(modsDir, FILE).delete(); File(modsDir, "$FILE.disabled").delete()
+            return false
+        }
         modsDir.mkdirs()
         val off = File(modsDir, "$FILE.disabled")
         val target = if (off.isFile) off else File(modsDir, FILE)

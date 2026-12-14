@@ -1,6 +1,6 @@
 # Minecraft 26.3 support (OpenGL + Vulkan + Auto), with the full Aqualis Client
 
-Status: draft after builder check; two questions for the owner open (marked OPEN). Date: 2026-12-14.
+Status: approved by the owner. Date: 2026-12-14.
 
 ## Why
 Players want Aqualis to run the newest Minecraft (26.3) on any Android phone, including Mali GPUs such as
@@ -71,7 +71,7 @@ M2 Engine: 26.3 reaches the main menu on the owner's phone with OpenGL/MobileGlu
 M3 Mod: port in groups (HUD, PvP, visual, sky, utility, performance, pause/title); each group checked headless.
 M4 Vulkan: Mojang's Vulkan backend on the phone through an Android surface.
 M5 Auto + compat check + log upload (to the owner, not a server).
-M6 Gate: all mods on 26.3, full tests, owner approves, then 26.3 appears in Versions.
+M6 Gate: OpenGL + all mods on 26.3 on the A16, full tests, owner approves, then 26.3 appears in Versions (Vulkan experimental).
 
 ## Left to the builder
 Exact class mapping for each API break; how the engine supplies an Android window surface to SDL/Vulkan; how Auto ranks
@@ -94,8 +94,7 @@ GPUs (start with vendor/driver strings, then learn from logs); screen layouts fo
 - Existing players: 26.3 appears in Versions as a choice; 1.21.11 stays the default; nobody is moved. The compat check
   warns (does not block) on phones without Vulkan or with little RAM.
 
-## OPEN (owner)
-1. Release gate for graphics: must Vulkan and Auto work before 26.3 is offered, or may 26.3 ship with OpenGL only and
-   Vulkan marked experimental? Proposal: ship when OpenGL + all mods pass on the A16; Vulkan is a switch labelled experimental;
-   Auto = OpenGL unless a GPU is known to prefer Vulkan.
-2. Folder layout confirmation (see calls): separate folders per version.
+## Owner decisions (2026-12-14)
+1. Release gate: 26.3 ships when OpenGL + all mods pass on the owner's A16. Mojang's Vulkan backend is a switch labelled
+   experimental; Auto = OpenGL unless a GPU is known to prefer Vulkan. M4/M5 are not on the release's critical path.
+2. Separate game folder per version, as proposed. World import = copy with a warning.

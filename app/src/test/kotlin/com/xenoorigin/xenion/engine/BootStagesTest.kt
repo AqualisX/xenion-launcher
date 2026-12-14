@@ -29,4 +29,16 @@ class BootStagesTest {
     @Test fun labelsForEveryStageBeforeDone() {
         assertEquals(listOf("Starting Java", "Loading mods", "Starting Minecraft", "Opening the game"), BootStages.LABELS)
     }
+
+    @Test fun markerSplitAcrossTwoChunksIsStillSeen() {
+        val r = BootStages.Reader()
+        assertNull(r.feed("[18:26:13] [Render thread/INFO] (Minecraft) Reloading Resource"))
+        assertEquals(BootStages.DONE, r.feed("Manager: vanilla\n[18:26:14] next line"))
+    }
+
+    @Test fun readerGivesTheHighestStageInAChunk() {
+        val r = BootStages.Reader()
+        assertEquals(3, r.feed("Setting user: A\nBackend library: LWJGL\n"))
+        assertNull(r.feed("nothing new here"))
+    }
 }

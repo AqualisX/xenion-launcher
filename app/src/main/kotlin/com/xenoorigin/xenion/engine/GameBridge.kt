@@ -108,7 +108,7 @@ object GameBridge {
                 ClientMod.sync(activity, dir)
                 runCatching { ClientTools.prepare(dir, appVersion = com.xenoorigin.xenion.BuildConfig.VERSION_NAME) }
                 // the Aqualis title screen's background, downloaded once (the game shows its own if this fails)
-                if (ClientTools.isOn(ClientTools.read(dir), "title_screen") && !MenuBackground.installed(dir)) {
+                if (File(dir, "mods/${ClientMod.FILE}").isFile && ClientTools.isOn(ClientTools.read(dir), "title_screen") && !MenuBackground.installed(dir)) {
                     status("Getting the menu background…")
                     MenuBackground.install(dir, { url ->
                         File(activity.cacheDir, "menu-pack.zip").also { com.xenoorigin.xenion.ui.Modrinth.downloadTo(url, MenuBackground.SHA512, it) }

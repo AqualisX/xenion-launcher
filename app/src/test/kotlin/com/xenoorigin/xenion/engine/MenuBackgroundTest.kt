@@ -72,4 +72,14 @@ class MenuBackgroundTest {
         val game = tmp.newFolder("game")
         assertFalse(MenuBackground.install(game, { throw java.io.IOException("offline") }, "0".repeat(128)))
     }
+
+    @Test fun aFailedDownloadIsNotTriedAgainTheSameDay() {
+        val game = tmp.newFolder("game"); var asks = 0
+        val fail: (String) -> File = { asks++; throw java.io.IOException("offline") }
+        assertFalse(MenuBackground.install(game, fail, "0".repeat(128), now = 1_000_000L))
+        assertFalse(MenuBackground.install(game, fail, "0".repeat(128), now = 1_000_000L + 60 * 60 * 1000L))
+        assertEquals(1, asks)
+        assertFalse(MenuBackground.install(game, fail, "0".repeat(128), now = 1_000_000L + 25 * 60 * 60 * 1000L))
+        assertEquals(2, asks)
+    }
 }

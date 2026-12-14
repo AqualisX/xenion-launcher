@@ -69,7 +69,14 @@ public final class TitleTheme {
     /** A button's label in the clean font, centred, dark on frosted glass and white on clear glass. */
     public static void label(GuiGraphics g, AbstractWidget b) {
         Font font = Minecraft.getInstance().font;
-        Component t = text(b.getMessage().getString());
+        // long translations end in "…" instead of running past the glass
+        String msg = b.getMessage().getString();
+        int max = b.getWidth() - 8;
+        Component t = text(msg);
+        if (font.width(t) > max) {
+            while (msg.length() > 1 && font.width(text(msg + "…")) > max) msg = msg.substring(0, msg.length() - 1);
+            t = text(msg.stripTrailing() + "…");
+        }
         int color;
         if (frosted()) color = b.isActive() ? 0xFF101C2E : 0x99101C2E;
         else color = b.isActive() ? 0xFFFFFFFF : 0x99FFFFFF;

@@ -445,7 +445,7 @@ private fun Overlay(state: PanelState, host: GameHost) {
             state.settingsFor?.let { ToolSettings(state, it) }
         }
         // over everything while Minecraft starts; gone once the Mojang loading screen is up
-        BootCurtain(state.bootStage, state.reduceMotion)
+        BootCurtain(state.bootStage, state.reduceMotion, onHide = { state.bootStage = BootStages.DONE })
     }
     }
 }
@@ -455,9 +455,10 @@ private const val BOOT_TIMEOUT_MS = 120_000L
 
 /** Follows the game's log to move the boot screen along, and lets it go when the game is loading or after a while. */
 private fun watchBoot(activity: EngineActivity, state: PanelState) {
+    val reader = BootStages.Reader()
     val listener = object : net.kdt.pojavlaunch.Logger.eventLogListener {
         override fun onEventLogged(text: String) {
-            val s = text.lineSequence().mapNotNull(BootStages::stageOf).maxOrNull() ?: return
+            val s = reader.feed(text) ?: return
             if (s >= BootStages.DONE) net.kdt.pojavlaunch.Logger.removeLogListener(this)
             activity.runOnUiThread { if (s > state.bootStage) state.bootStage = s }
         }

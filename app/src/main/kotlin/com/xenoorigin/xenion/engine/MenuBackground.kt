@@ -34,13 +34,26 @@ object MenuBackground {
      * Makes sure the pack folder is there. [fetch] downloads a URL to a file. Returns false (and leaves the
      * game folder as it was) when the download fails or doesn't match; the game then shows its own background.
      */
-    fun install(gameDir: File, fetch: (String) -> File, sha512: String = SHA512): Boolean {
+    fun install(gameDir: File, fetch: (String) -> File, sha512: String = SHA512, now: Long = System.currentTimeMillis()): Boolean {
         if (installed(gameDir)) return true
+        // a failed download isn't tried again on every Play, only once a day
+        val failed = File(dir(gameDir).parentFile, "menu-pack.failed")
+        val last = runCatching { failed.readText().trim().toLong() }.getOrNull()
+        if (last != null && now - last in 0 until RETRY_MS) return false
+        val ok = tryInstall(gameDir, fetch, sha512)
+        if (ok) failed.delete() else runCatching { failed.parentFile?.mkdirs(); failed.writeText(now.toString()) }
+        return ok
+    }
+
+    private const val RETRY_MS = 24L * 60 * 60 * 1000
+
+    private fun tryInstall(gameDir: File, fetch: (String) -> File, sha512: String): Boolean {
         val zip = runCatching { fetch(URL) }.getOrNull() ?: return false
+        val tmp = File(dir(gameDir).parentFile, "menu-pack.part")
         try {
             if (!zip.isFile || hash(zip) != sha512) return false
             val out = dir(gameDir)
-            val tmp = File(out.parentFile, "menu-pack.part").apply { deleteRecursively(); mkdirs() }
+            tmp.deleteRecursively(); tmp.mkdirs()
             var faces = 0
             ZipFile(zip).use { z ->
                 for (name in FACES) {
@@ -52,7 +65,7 @@ object MenuBackground {
                     faces++
                 }
             }
-            if (faces != FACES.size) { tmp.deleteRecursively(); return false }
+            if (faces != FACES.size) return false
             File(tmp, "assets/minecraft/textures/gui/title/edition.png").writeBytes(CLEAR_PNG)
             File(tmp, "pack.mcmeta").writeText(
                 """{"pack":{"pack_format":75,"description":"Aqualis title screen. Background: GAMING_SHORTS(RAMA), CC BY 4.0"}}""")
@@ -60,6 +73,8 @@ object MenuBackground {
             return tmp.renameTo(out)
         } catch (t: Throwable) {
             return false
+        } finally {
+            tmp.deleteRecursively() // gone after a successful rename; leftovers after a failure
         }
     }
 

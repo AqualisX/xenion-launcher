@@ -28,6 +28,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,6 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.ui.XenionMark
 
+/** After this long the boot screen offers Hide (the game may be stuck or showing an error). */
+private const val HIDE_AFTER_MS = 20_000L
+
 /** How far the thin line goes in each start-up stage (it eases towards the next mark). */
 private val MARKS = listOf(0.18f, 0.45f, 0.7f, 0.92f, 1f)
 
@@ -49,13 +57,16 @@ private val MARKS = listOf(0.18f, 0.45f, 0.7f, 0.92f, 1f)
  * screen takes over. Kept plain on purpose: the phone is busy starting the game.
  */
 @Composable
-internal fun BootCurtain(stage: Int, still: Boolean) {
+internal fun BootCurtain(stage: Int, still: Boolean, onHide: () -> Unit = {}) {
     AnimatedVisibility(visible = stage < BootStages.DONE, enter = fadeIn(tween(0)), exit = fadeOut(tween(400))) {
         val p by animateFloatAsState(MARKS[stage.coerceIn(0, MARKS.lastIndex)], tween(if (still) 0 else 1600), label = "boot-line")
         val a = if (still) 1f else {
             val breathe = rememberInfiniteTransition(label = "boot-mark")
             breathe.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse), label = "boot-alpha").value
         }
+        // if the game is stuck or showed an error, the player can still get past this screen
+        var offerHide by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { delay(HIDE_AFTER_MS); offerHide = true }
         Box(
             Modifier.fillMaxSize().background(Color.Black)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
@@ -75,6 +86,12 @@ internal fun BootCurtain(stage: Int, still: Boolean) {
                     BasicText(BootStages.LABELS[s], style = TextStyle(color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp, letterSpacing = 0.6.sp))
                 }
             }
+            if (offerHide) BasicText(
+                "Hide", style = TextStyle(color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onHide).padding(horizontal = 16.dp, vertical = 12.dp)
+                    .semantics { contentDescription = "Hide the boot screen" },
+            )
         }
     }
 }

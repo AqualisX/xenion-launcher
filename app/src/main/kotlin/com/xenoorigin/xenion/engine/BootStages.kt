@@ -17,4 +17,20 @@ object BootStages {
         "Loading Minecraft" in line && "Fabric Loader" in line -> 1
         else -> null
     }
+
+    /**
+     * Reads the game's log as it arrives. The engine hands it over in raw pieces that can cut a line in two,
+     * so the unfinished end of each piece is kept and read again with the next one.
+     */
+    class Reader {
+        private var tail = ""
+
+        /** The highest stage started in this piece, or null. */
+        @Synchronized fun feed(chunk: String): Int? {
+            val text = tail + chunk
+            val cut = text.lastIndexOf('\n')
+            tail = (if (cut < 0) text else text.substring(cut + 1)).takeLast(200)
+            return text.lineSequence().mapNotNull(::stageOf).maxOrNull()
+        }
+    }
 }

@@ -134,13 +134,15 @@ internal fun BoxScope.ClientMenu(state: PanelState, cine: CinemaScope) {
         // the big tabs
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             XenionMark(26.dp, Modifier.padding(end = 4.dp).cineIn(0, from = CineFrom.LEFT))
+            // the tabs scroll sideways on narrow phones or with big text, so Close always stays on screen
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TopTab("Mods", selected = true, modifier = Modifier.cineIn(1, from = CineFrom.LEFT)) { picked = null }
             TopTab("Edit HUD", enabled = state.clientOn, modifier = Modifier.cineIn(2, from = CineFrom.LEFT)) { state.menuOpen = false; state.hudEdit = true }
             TopTab("Buttons", modifier = Modifier.cineIn(3, from = CineFrom.LEFT).semantics { contentDescription = "Move buttons" }) {
                 state.menuOpen = false; state.buttonsEdit = true
             }
             TopTab("Waypoints", enabled = state.clientOn, modifier = Modifier.cineIn(4, from = CineFrom.LEFT)) { state.menuOpen = false; state.waypointsOpen = true }
-            Spacer(Modifier.weight(1f))
+            }
             Box(
                 Modifier.size(40.dp).glassTile(12.dp).semantics { contentDescription = "Close" }.pressable { state.menuOpen = false },
                 contentAlignment = Alignment.Center,
@@ -192,7 +194,7 @@ internal fun BoxScope.ClientMenu(state: PanelState, cine: CinemaScope) {
                     style = Type.Small.copy(color = Warn, fontSize = 11.sp),
                 )
                 if (shown.isEmpty()) BasicText(
-                    if (favOnly && state.favorites.isEmpty()) "No favourites yet. Tap ♥ on a mod." else "Nothing matches \"${query.trim()}\".",
+                    ModFavorites.emptyMessage(favOnly, state.favorites.size, query),
                     style = Type.Body.copy(color = Xc.Muted), modifier = Modifier.padding(8.dp),
                 )
                 LazyVerticalGrid(

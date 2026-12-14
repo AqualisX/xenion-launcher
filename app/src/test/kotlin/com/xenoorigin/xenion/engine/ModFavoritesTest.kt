@@ -43,4 +43,11 @@ class ModFavoritesTest {
         val s = ModFavorites.shown(ClientTools.TOOLS, "PvP", "", false, emptySet())
         assertTrue(s.isNotEmpty() && s.all { it.group == ClientTools.Group.PVP })
     }
+
+    @Test fun emptyMessageExplainsWhyNothingShows() {
+        assertEquals("No favourites yet. Tap ♥ on a mod.", ModFavorites.emptyMessage(favOnly = true, favCount = 0, query = ""))
+        assertEquals("No favourites in this category.", ModFavorites.emptyMessage(favOnly = true, favCount = 2, query = ""))
+        assertEquals("No favourites match \"zz\".", ModFavorites.emptyMessage(favOnly = true, favCount = 2, query = " zz "))
+        assertEquals("Nothing matches \"zz\".", ModFavorites.emptyMessage(favOnly = false, favCount = 2, query = "zz"))
+    }
 }

@@ -30,4 +30,15 @@ object ModFavorites {
                 (q.isEmpty() || t.title.lowercase().contains(q) || t.help.lowercase().contains(q) || t.group.title.lowercase().contains(q))
         }
     }
+
+    /** Why the grid is empty, for the line shown in its place. */
+    fun emptyMessage(favOnly: Boolean, favCount: Int, query: String): String {
+        val q = query.trim()
+        return when {
+            favOnly && favCount == 0 -> "No favourites yet. Tap ♥ on a mod."
+            favOnly && q.isNotEmpty() -> "No favourites match \"$q\"."
+            favOnly -> "No favourites in this category."
+            else -> "Nothing matches \"$q\"."
+        }
+    }
 }

@@ -112,6 +112,7 @@ object GamePanel {
             reduceMotion = prefs.getString("reduce_motion", null) == "true",
         )
         state.dock.putAll(DockLayout.decode(prefs.getString(DockLayout.PREF, null)))
+        watchBoot(activity, state)
         state.favorites = ModFavorites.decode(prefs.getString(ModFavorites.PREF, null))
         state.saveFavorites = { prefs.edit().putString(ModFavorites.PREF, ModFavorites.encode(it)).apply() }
         state.look = DockLook(host.buttonStyle, host.buttonColor, host.buttonOpacity, host.buttonRound)
@@ -320,6 +321,9 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var look by mutableStateOf(DockLook("glass", 0xFF2E8BFF.toInt(), 60, 100))
     /** The round-button editor is open. */
     var buttonsEdit by mutableStateOf(false)
+    /** How far the game's start-up is (see [BootStages]); the boot screen shows until [BootStages.DONE]. */
+    var bootStage by mutableStateOf(0)
+    val booting: Boolean get() = bootStage < BootStages.DONE
     /** Mods with a heart in the Client menu (see [ModFavorites]). */
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** Keeps the favourites on the phone (set by GamePanel). */
@@ -413,7 +417,7 @@ internal val TABS = listOf("Play", "Mods", "Graphics", "Controls", "Performance"
 private fun Overlay(state: PanelState, host: GameHost) {
     val dur = if (state.reduceMotion) 0 else 220
     // the engine's on-screen buttons (MENU, SHIFT, LEFT CLICK…) fade away while a menu covers the game
-    val covered = state.open || state.menuOpen || state.waypointsOpen || state.musicOpen || state.emotesOpen || state.settingsFor != null
+    val covered = state.booting || state.open || state.menuOpen || state.waypointsOpen || state.musicOpen || state.emotesOpen || state.settingsFor != null
     LaunchedEffect(covered) { host.fadeControls(covered, if (state.reduceMotion) 0L else 240L) }
     CompositionLocalProvider(LocalCineStill provides state.reduceMotion) {
     Box(Modifier.fillMaxSize()) {
@@ -440,8 +444,28 @@ private fun Overlay(state: PanelState, host: GameHost) {
         AnimatedVisibility(state.settingsFor != null, enter = fade.first, exit = fade.second) {
             state.settingsFor?.let { ToolSettings(state, it) }
         }
+        // over everything while Minecraft starts; gone once the Mojang loading screen is up
+        BootCurtain(state.bootStage, state.reduceMotion)
     }
     }
+}
+
+/** Longest the boot screen stays, in case the game never logs that it is loading. */
+private const val BOOT_TIMEOUT_MS = 120_000L
+
+/** Follows the game's log to move the boot screen along, and lets it go when the game is loading or after a while. */
+private fun watchBoot(activity: EngineActivity, state: PanelState) {
+    val listener = object : net.kdt.pojavlaunch.Logger.eventLogListener {
+        override fun onEventLogged(text: String) {
+            val s = text.lineSequence().mapNotNull(BootStages::stageOf).maxOrNull() ?: return
+            if (s >= BootStages.DONE) net.kdt.pojavlaunch.Logger.removeLogListener(this)
+            activity.runOnUiThread { if (s > state.bootStage) state.bootStage = s }
+        }
+    }
+    runCatching { net.kdt.pojavlaunch.Logger.addLogListener(listener) }.onFailure { state.bootStage = BootStages.DONE; return }
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        if (state.booting) { state.bootStage = BootStages.DONE; runCatching { net.kdt.pojavlaunch.Logger.removeLogListener(listener) } }
+    }, BOOT_TIMEOUT_MS)
 }
 
 /** The Game menu: sections on the left, the picked section on the right, sliding in the way you moved. */
@@ -600,7 +624,7 @@ internal fun Modifier.dockFace(look: DockLook, size: androidx.compose.ui.unit.Dp
 
 /** Which round buttons show right now. */
 private fun dockShown(state: PanelState, key: String): Boolean {
-    if (state.open || state.menuOpen || state.hudEdit || state.waypointsOpen || state.emotesOpen || state.buttonsEdit || state.musicOpen) return false
+    if (state.booting || state.open || state.menuOpen || state.hudEdit || state.waypointsOpen || state.emotesOpen || state.buttonsEdit || state.musicOpen) return false
     return dockWanted(state, key)
 }
 

@@ -15,6 +15,8 @@ import com.xenoorigin.xenion.engine.GameMenu
 import com.xenoorigin.xenion.engine.PanelState
 import com.xenoorigin.xenion.engine.ToolSettings
 import androidx.compose.ui.test.onRoot
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
@@ -76,6 +78,18 @@ class MenuShots {
         rule.mainClock.advanceTimeBy(1500); save("client_mods_favs")
         rule.runOnUiThread { state.menuOpen = false; state.settingsFor = "shulker_preview" }
         rule.mainClock.advanceTimeBy(1500); save("mod_detail")
+    }
+
+    @Test fun bootCurtain() {
+        assumeTrue(out != null)
+        var stage by androidx.compose.runtime.mutableIntStateOf(1)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.engine.BootCurtain(stage, still = false) }
+        rule.mainClock.advanceTimeBy(2000); save("boot_curtain")
+        rule.runOnUiThread { stage = com.xenoorigin.xenion.engine.BootStages.DONE }
+        rule.mainClock.advanceTimeBy(1000)
+        // gone: nothing is drawn over the game any more
+        rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Minecraft is starting")).fetchSemanticsNodes().let { org.junit.Assert.assertEquals(0, it.size) }
     }
 
     @Test fun emoteBar() {

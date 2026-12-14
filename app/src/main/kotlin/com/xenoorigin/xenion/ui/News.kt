@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(89, "2.15.6", "Clean mod icons", "Mod cards in the game show a big white line icon instead of a coloured tile. Mods that are off turn grey, so you see at a glance what is on.", "Dec 2026"),
         NewsItem(88, "2.15.5", "New mod menu", "The in-game mod menu has big tabs on top and easier cards: tap the wide Enabled bar to turn a mod on or off, the gear for its settings, and the heart in the corner to keep it in your favourites. Motion blur is lighter now and turns itself off while the game runs under 30 FPS.", "Dec 2026"),
         NewsItem(87, "2.15.4", "Skin picker fixes", "Getting a skin by Minecraft name works now (it stopped at \"Mojang sent something unexpected\"). The skin window fits short screens and scrolls, the Skin button sits in your offline account's row, and the account list no longer gets squashed.", "Dec 2026"),
         NewsItem(86, "2.15.3", "Your own skin on offline accounts", "Offline accounts can now wear a skin: pick a PNG file from your phone, or take the skin of any Minecraft player by name. Open Accounts, choose your offline account and tap Your skin. You see it in the launcher, in the emote bar and in the game (third person, your hand, inventory, player list). Other players don't see it. Classic or Slim arms are worked out for you and you can switch them.", "Dec 2026"),

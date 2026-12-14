@@ -245,6 +245,7 @@ private fun ModCard(state: PanelState, t: ClientTools.Tool, fav: Boolean, onFav:
     val still = LocalCineStill.current
     val accent = Xc.Accent
     val ms = if (still) 0 else 260
+    val ink by androidx.compose.animation.animateColorAsState(if (on) Color.White else Xc.Muted, tween(ms), label = "ink")
     val barTop by androidx.compose.animation.animateColorAsState(if (on) accent else Color.White.copy(alpha = 0.06f), tween(ms), label = "bar")
     val barBottom by androidx.compose.animation.animateColorAsState(if (on) accent.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.04f), tween(ms), label = "bar2")
     // the icon pops a little when the mod is turned on
@@ -261,7 +262,7 @@ private fun ModCard(state: PanelState, t: ClientTools.Tool, fav: Boolean, onFav:
     ) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(
-                t.title, style = Type.Body.copy(fontSize = 13.sp, lineHeight = 15.sp, color = Xc.Text),
+                t.title, style = Type.Body.copy(fontSize = 13.sp, lineHeight = 15.sp, color = if (on) Xc.Text else Xc.Muted),
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 4.dp),
             )
             Box(
@@ -271,7 +272,12 @@ private fun ModCard(state: PanelState, t: ClientTools.Tool, fav: Boolean, onFav:
                 contentAlignment = Alignment.Center,
             ) { Heart(fav, Modifier.size(17.dp)) }
         }
-        ModTile(t.key, on, 46.dp, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value })
+        // a big white line icon; grey while the mod is off
+        ToolIcon(
+            t.key, ink, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 2.dp).size(52.dp)
+                .graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+            stroke = 1.6f,
+        )
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(
@@ -322,7 +328,7 @@ private fun Heart(filled: Boolean, modifier: Modifier) {
 private fun ToolDetail(state: PanelState, t: ClientTools.Tool, onDone: (() -> Unit)? = null) {
     ClipPlayer(t.key)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ModTile(t.key, state.isOn(t.key), 40.dp)
+        ToolIcon(t.key, if (state.isOn(t.key)) Color.White else Xc.Muted, Modifier.size(40.dp), stroke = 1.7f)
         Column(Modifier.weight(1f)) {
             BasicText(t.title, style = Type.Title.copy(fontSize = 17.sp))
             BasicText(t.group.title, style = Type.Small.copy(fontSize = 11.sp))
@@ -559,14 +565,15 @@ internal fun HudEditor(state: PanelState) {
 
 /** Line icon for each mod, drawn on the same 24-unit grid as the app's other icons. */
 @Composable
-internal fun ToolIcon(key: String, color: Color, modifier: Modifier) {
-    Canvas(modifier) { drawTool(key, color) }
+internal fun ToolIcon(key: String, color: Color, modifier: Modifier, stroke: Float = 2f) {
+    Canvas(modifier) { drawTool(key, color, stroke) }
 }
 
-private fun DrawScope.drawTool(key: String, c: Color) {
+/** [stroke] is the line width on a 24-unit grid; big icons look better a little thinner. */
+private fun DrawScope.drawTool(key: String, c: Color, stroke: Float = 2f) {
     val u = size.minDimension / 24f
     val ox = (size.width - 24f * u) / 2; val oy = (size.height - 24f * u) / 2
-    val st = Stroke(width = 2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val st = Stroke(width = stroke * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
     fun p(x: Float, y: Float) = Offset(ox + x * u, oy + y * u)
     fun line(vararg pts: Float) = drawPath(androidx.compose.ui.graphics.Path().apply {
         moveTo(ox + pts[0] * u, oy + pts[1] * u)

@@ -500,7 +500,7 @@ private fun OwnSkinDialog(vm: LauncherViewModel, acc: com.xenoorigin.xenion.acco
         if (uri != null) { busy = true; scope.launch {
             val err = kotlinx.coroutines.withContext(io) {
                 runCatching {
-                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(1_000_001) } ?: return@runCatching "Couldn't open that file."
+                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { com.xenoorigin.xenion.core.Streams.readUpTo(it, 1_000_001) } ?: return@runCatching "Couldn't open that file."
                     com.xenoorigin.xenion.ui.skin.OfflineSkin.save(ctx, acc.uuid, bytes)
                 }.getOrElse { "Couldn't read that file." }
             }
@@ -674,7 +674,7 @@ private fun ControlsImportRow() {
                     val name = ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
                         ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "Imported.json"
                     val bytes = ctx.contentResolver.openInputStream(uri)?.use { i ->
-                        val b = i.readNBytes(4_000_001); if (b.size > 4_000_000) throw com.xenoorigin.xenion.engine.ControlImport.ImportException("That file is too big to be a button layout."); b
+                        val b = com.xenoorigin.xenion.core.Streams.readUpTo(i, 4_000_001); if (b.size > 4_000_000) throw com.xenoorigin.xenion.engine.ControlImport.ImportException("That file is too big to be a button layout."); b
                     } ?: throw IllegalStateException("Couldn't open the file")
                     com.xenoorigin.xenion.engine.GameBridge.importControls(ctx, String(bytes, Charsets.UTF_8), name)
                 }

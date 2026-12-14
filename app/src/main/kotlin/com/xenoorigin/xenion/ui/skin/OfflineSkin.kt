@@ -157,7 +157,7 @@ object OfflineSkin {
         return try {
             conn.connectTimeout = 15_000; conn.readTimeout = 15_000
             if (conn.responseCode != 200) return null
-            conn.inputStream.use { it.readNBytes(MAX_BYTES + 1) }.takeIf { it.size <= MAX_BYTES }
+            conn.inputStream.use { com.xenoorigin.xenion.core.Streams.readUpTo(it, MAX_BYTES + 1) }.takeIf { it.size <= MAX_BYTES }
         } finally {
             conn.disconnect()
         }

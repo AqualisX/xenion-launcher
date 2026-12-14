@@ -14,6 +14,7 @@ import net.minecraft.world.flag.FeatureFlagSet;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,6 +37,25 @@ public final class MenuPack {
     }
 
     static Path root() { return AqualisConfig.dir().resolve("aqualis").resolve("menu-pack"); }
+
+    /**
+     * Puts our pack just above the game's own pictures ("vanilla"). Without this it can end up below them
+     * (it did with Fabric API installed), and then the game's own panorama and "Java Edition" win.
+     * Packs the player picked stay above ours.
+     */
+    public static List<Pack> placeAboveVanilla(List<Pack> selected) {
+        int ours = -1, vanilla = -1;
+        for (int i = 0; i < selected.size(); i++) {
+            String id = selected.get(i).getId();
+            if (ID.equals(id)) ours = i;
+            else if ("vanilla".equals(id)) vanilla = i;
+        }
+        if (ours < 0 || vanilla < 0 || ours > vanilla) return selected;
+        List<Pack> out = new ArrayList<>(selected);
+        Pack p = out.remove(ours);
+        out.add(out.indexOf(selected.get(vanilla)) + 1, p);
+        return out;
+    }
 
     public static final RepositorySource SOURCE = add -> {
         Path root = root();

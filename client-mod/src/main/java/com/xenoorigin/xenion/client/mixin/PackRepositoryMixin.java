@@ -10,6 +10,10 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.server.packs.repository.Pack;
+import java.util.Collection;
+import java.util.List;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -27,5 +31,11 @@ public abstract class PackRepositoryMixin {
         if (own) s.add(OwnPack.SOURCE);
         if (menu) s.add(com.xenoorigin.xenion.client.MenuPack.SOURCE);
         sources = Set.copyOf(s);
+    }
+
+    /** Our menu pack sits just above the game's own pictures (see MenuPack.placeAboveVanilla). */
+    @Inject(method = "rebuildSelected", at = @At("RETURN"), cancellable = true)
+    private void aqualis$menuAboveVanilla(Collection<String> ids, CallbackInfoReturnable<List<Pack>> cir) {
+        cir.setReturnValue(com.xenoorigin.xenion.client.MenuPack.placeAboveVanilla(cir.getReturnValue()));
     }
 }

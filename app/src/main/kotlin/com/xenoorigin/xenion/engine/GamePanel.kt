@@ -112,6 +112,8 @@ object GamePanel {
             reduceMotion = prefs.getString("reduce_motion", null) == "true",
         )
         state.dock.putAll(DockLayout.decode(prefs.getString(DockLayout.PREF, null)))
+        state.favorites = ModFavorites.decode(prefs.getString(ModFavorites.PREF, null))
+        state.saveFavorites = { prefs.edit().putString(ModFavorites.PREF, ModFavorites.encode(it)).apply() }
         state.look = DockLook(host.buttonStyle, host.buttonColor, host.buttonOpacity, host.buttonRound)
         // Aqualis Client (the Fabric mod) and the tools the player picked for it
         runCatching {
@@ -318,6 +320,10 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var look by mutableStateOf(DockLook("glass", 0xFF2E8BFF.toInt(), 60, 100))
     /** The round-button editor is open. */
     var buttonsEdit by mutableStateOf(false)
+    /** Mods with a heart in the Client menu (see [ModFavorites]). */
+    var favorites by mutableStateOf<Set<String>>(emptySet())
+    /** Keeps the favourites on the phone (set by GamePanel). */
+    var saveFavorites: (Set<String>) -> Unit = {}
     /** Saves a new button layout and moves the buttons (set by GamePanel). */
     var saveDock: (Map<String, DockLayout.Slot>) -> Unit = {}
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()

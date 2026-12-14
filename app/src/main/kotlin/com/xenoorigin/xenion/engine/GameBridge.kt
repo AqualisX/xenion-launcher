@@ -159,9 +159,11 @@ object GameBridge {
     fun installJava(major: Int, status: (String) -> Unit): String {
         MultiRTUtils.getExactJreName(major)?.let { return it }
         val name = "External-$major"
-        val url = "https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download_jre$major/jre$major-android-arm64.tar.xz"
+        val url = JavaRuntimes.url(major) ?: error("Aqualis doesn't have Java $major for this phone.")
         val tmp = File(Tools.DIR_CACHE, "jre$major-android-arm64.tar.xz")
         download(url, tmp) { pct -> status("Downloading Java $major $pct%") }
+        // only the exact file we checked gets installed
+        if (!JavaRuntimes.verify(tmp, major)) { tmp.delete(); error("Java $major didn't match its published file, so it wasn't installed.") }
         status("Installing Java $major…")
         FileInputStream(tmp).use { MultiRTUtils.installRuntimeNamed(Tools.NATIVE_LIB_DIR, it, name) }
         MultiRTUtils.postPrepare(name)

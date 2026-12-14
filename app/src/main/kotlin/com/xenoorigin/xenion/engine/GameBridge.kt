@@ -104,7 +104,6 @@ object GameBridge {
             // this version's own game folder: worlds, options, mods, Aqualis settings (1.21.11 keeps .minecraft)
             val game = com.xenoorigin.xenion.ui.GameVersions.byId(versionId) ?: com.xenoorigin.xenion.ui.GameVersions.DEFAULT
             val dir = com.xenoorigin.xenion.ui.GameVersions.dataDir(File(Tools.DIR_GAME_HOME), game).apply { mkdirs() }
-            activity.getSharedPreferences("xenion", 0).edit().putString(DATA_DIR_PREF, dir.absolutePath).apply()
             if (com.xenoorigin.xenion.ui.VersionLabel.isFabric(versionId)) {
                 // ม็อดของเวอร์ชันนี้เข้าไปอยู่ใน mods/ แล้วปิดตัวที่ทำมาสำหรับเกม/Java รุ่นอื่น (ไม่งั้น Fabric จะไม่เปิดเกม)
                 val gv = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(versionId)
@@ -165,13 +164,19 @@ object GameBridge {
         val name = "External-$major"
         val url = JavaRuntimes.url(major) ?: error("Aqualis doesn't have Java $major for this phone.")
         val tmp = File(Tools.DIR_CACHE, "jre$major-android-arm64.tar.xz")
-        download(url, tmp) { pct -> status("Downloading Java $major $pct%") }
-        // only the exact file we checked gets installed
-        if (!JavaRuntimes.verify(tmp, major)) { tmp.delete(); error("Java $major didn't match its published file, so it wasn't installed.") }
-        status("Installing Java $major…")
-        FileInputStream(tmp).use { MultiRTUtils.installRuntimeNamed(Tools.NATIVE_LIB_DIR, it, name) }
-        MultiRTUtils.postPrepare(name)
-        tmp.delete()
+        val freeMb = android.os.StatFs(Tools.DIR_CACHE.apply { mkdirs() }.path).availableBytes / 1_000_000
+        if (!JavaRuntimes.hasRoom(freeMb, major))
+            error("Not enough free space for Java $major: it needs about ${JavaRuntimes.neededMb(major)} MB, the phone has $freeMb MB free.")
+        try {
+            download(url, tmp) { pct -> status("Downloading Java $major $pct%") }
+            // only the exact file we checked gets installed
+            if (!JavaRuntimes.verify(tmp, major)) error("Java $major didn't match its published file, so it wasn't installed.")
+            status("Installing Java $major…")
+            FileInputStream(tmp).use { MultiRTUtils.installRuntimeNamed(Tools.NATIVE_LIB_DIR, it, name) }
+            MultiRTUtils.postPrepare(name)
+        } finally {
+            tmp.delete() // never leave a half-downloaded archive behind
+        }
         if (MultiRTUtils.forceReread(name).javaVersion == 0) error("Java $major did not install correctly.")
         return name
     }
@@ -248,9 +253,6 @@ object GameBridge {
             .commit()
         LauncherPreferences.PREF_IGNORE_NOTCH = s.fullScreen
     }
-
-    /** Where the running game keeps its data (for the in-game panel): set at every launch. */
-    const val DATA_DIR_PREF = "game_data_dir"
 
     private fun writeProfile(versionId: String, runtime: String, renderer: String?, game: com.xenoorigin.xenion.ui.GameVersion) {
         LauncherProfiles.load()

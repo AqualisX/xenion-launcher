@@ -118,8 +118,10 @@ object GamePanel {
         state.look = DockLook(host.buttonStyle, host.buttonColor, host.buttonOpacity, host.buttonRound)
         // Aqualis Client (the Fabric mod) and the tools the player picked for it
         runCatching {
-            val dir = prefs.getString(GameBridge.DATA_DIR_PREF, null)?.let(::File)?.takeIf { it.isDirectory }
-                ?: File(net.kdt.pojavlaunch.Tools.DIR_GAME_NEW)
+            // this game's own folder, worked out from the version the engine was started with
+            val running = com.xenoorigin.xenion.ui.GameVersions.byId(activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION))
+            val dir = running?.let { com.xenoorigin.xenion.ui.GameVersions.dataDir(File(net.kdt.pojavlaunch.Tools.DIR_GAME_HOME), it) }
+                ?.takeIf { it.isDirectory } ?: File(net.kdt.pojavlaunch.Tools.DIR_GAME_NEW)
             state.gameDir = dir
             state.gameVersion = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION) ?: "")
             state.clientOn = File(dir, "mods/${ClientMod.FILE}").isFile
@@ -128,7 +130,7 @@ object GamePanel {
             // the player's own skin, off the main thread (a Microsoft skin may need fetching once)
             Thread {
                 val skin = runCatching {
-                    com.xenoorigin.xenion.ui.skin.PlayerSkin.load(activity, dir, prefs.getString("skin_hash", null), prefs.getString("player_uuid", null))
+                    com.xenoorigin.xenion.ui.skin.PlayerSkin.load(activity, File(net.kdt.pojavlaunch.Tools.DIR_GAME_NEW), prefs.getString("skin_hash", null), prefs.getString("player_uuid", null))
                 }.getOrNull()
                 if (skin != null) activity.runOnUiThread { state.skin = skin }
             }.apply { isDaemon = true }.start()

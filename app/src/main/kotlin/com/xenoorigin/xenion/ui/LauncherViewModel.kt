@@ -382,6 +382,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val err = withContext(Dispatchers.IO) {
                 val player = playerFor(acc) ?: return@withContext "Couldn't sign in to Microsoft again. Sign in once more in Accounts."
                 splitSharedMods()
+                // a version's own folder (26.3…) gets the player's settings and this phone's tuning on its first start
+                if (dataDir != gameDir) runCatching { VersionSetup.seed(dataDir, gameDir, DeviceProfile.options(tier)) }
                 if (settings.int(Setting.PerfTuned) < DeviceProfile.VERSION) {
                     // first start on this phone: view distance and the like come down to what it can draw (numbers only go lower)
                     runCatching { LowMemory.apply(dataDir, DeviceProfile.options(tier)) }

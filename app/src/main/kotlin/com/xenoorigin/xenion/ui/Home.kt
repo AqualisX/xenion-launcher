@@ -234,7 +234,7 @@ private fun HeroCard(vm: LauncherViewModel, stats: PlayStats, still: Boolean) {
                 val faceShape = RoundedCornerShape(16.dp)
                 com.xenoorigin.xenion.ui.skin.SkinFaceImage(
                     com.xenoorigin.xenion.account.Account.skinHash(vm.accounts.activeAccount?.skinUrl),
-                    vm.accounts.activeAccount?.uuid, vm.dataDir,
+                    vm.accounts.activeAccount?.uuid, vm.gameDir,
                     Modifier.weight(1f, fill = false).aspectRatio(1f).sizeIn(maxWidth = 120.dp, maxHeight = 120.dp)
                         .clip(faceShape)
                         .semantics { contentDescription = "Your skin" }

@@ -33,4 +33,10 @@ class JavaRuntimesTest {
         val h = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
         assertTrue(JavaRuntimes.verify(f, h))
     }
+
+    @Test fun roomForJavaIsTheDownloadPlusItsUnpackedSize() {
+        assertTrue(JavaRuntimes.neededMb(25)!! >= 150)
+        assertFalse(JavaRuntimes.hasRoom(freeMb = 100, major = 25))
+        assertTrue(JavaRuntimes.hasRoom(freeMb = 2_000, major = 25))
+    }
 }

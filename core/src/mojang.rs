@@ -179,8 +179,24 @@ pub fn required_java_major(v: &VersionJson) -> u32 {
 
 // ---------------- เครือข่าย + ตรวจ SHA-1 ----------------
 
-pub(crate) fn net<E: std::fmt::Display>(e: E) -> CoreError {
-    CoreError::Network(e.to_string())
+/// Text of an error with the reasons under it ("error sending request: connection error: Connection refused…").
+/// reqwest's own text stops at "error sending request", which hides why (DNS, certificate, timeout, refused).
+pub(crate) fn describe(e: &dyn std::error::Error) -> String {
+    let mut out = e.to_string();
+    let mut cur = e.source();
+    while let Some(c) = cur {
+        let t = c.to_string();
+        if !out.contains(&t) {
+            out.push_str(": ");
+            out.push_str(&t);
+        }
+        cur = c.source();
+    }
+    out
+}
+
+pub(crate) fn net<E: std::error::Error>(e: E) -> CoreError {
+    CoreError::Network(describe(&e))
 }
 
 pub(crate) fn client() -> Result<reqwest::blocking::Client, CoreError> {
@@ -209,12 +225,29 @@ fn sha1_file(path: &Path) -> std::io::Result<String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// Gets a small file. A dropped connection or a 5xx answer is tried again (3 tries); a 4xx is not (waiting won't fix it).
 pub(crate) fn get_bytes(c: &reqwest::blocking::Client, url: &str) -> Result<Vec<u8>, CoreError> {
-    let resp = c.get(url).send().map_err(net)?;
-    if !resp.status().is_success() {
-        return Err(CoreError::Network(format!("HTTP {} จาก {url}", resp.status())));
+    let mut last = None;
+    for attempt in 0..3u32 {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(300 * 2u64.pow(attempt - 1)));
+        }
+        let resp = match c.get(url).send() {
+            Ok(r) => r,
+            Err(e) => { last = Some(net(e)); continue; }
+        };
+        let status = resp.status();
+        if status.is_success() {
+            match resp.bytes() {
+                Ok(b) => return Ok(b.to_vec()),
+                Err(e) => { last = Some(net(e)); continue; }
+            }
+        }
+        let err = CoreError::Network(format!("HTTP {status} จาก {url}"));
+        if status.is_server_error() { last = Some(err); continue; }
+        return Err(err);
     }
-    Ok(resp.bytes().map_err(net)?.to_vec())
+    Err(last.expect("มีอย่างน้อยหนึ่งครั้ง"))
 }
 
 pub fn fetch_manifest(url: &str) -> Result<Vec<VersionRef>, CoreError> {

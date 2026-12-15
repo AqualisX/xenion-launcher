@@ -91,8 +91,8 @@ pub fn default_jre_spec(major: u32) -> JreSpec {
     }
 }
 
-fn net<E: std::fmt::Display>(e: E) -> CoreError {
-    CoreError::Network(e.to_string())
+fn net<E: std::error::Error>(e: E) -> CoreError {
+    CoreError::Network(crate::mojang::describe(&e))
 }
 
 fn sibling(dest: &Path, suffix: &str) -> PathBuf {

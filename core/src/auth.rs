@@ -68,7 +68,7 @@ pub struct McAccount {
     pub skin_url: Option<String>,
 }
 
-fn net<E: std::fmt::Display>(e: E) -> CoreError { CoreError::Network(e.to_string()) }
+fn net<E: std::error::Error>(e: E) -> CoreError { CoreError::Network(crate::mojang::describe(&e)) }
 
 fn client() -> Result<reqwest::blocking::Client, CoreError> {
     reqwest::blocking::Client::builder()

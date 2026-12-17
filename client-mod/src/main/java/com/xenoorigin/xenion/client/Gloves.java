@@ -2,28 +2,22 @@ package com.xenoorigin.xenion.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.resources.Identifier;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * Vampire gloves: leather over each hand, a flared cuff with red trim, a blood gem, small claws and
  * bat-wing tips, the same boxes as the launcher's Home (GloveModel.kt), on the same texture.
- * Their aura: red mist and sparks round the hands (dust particles: one per hand each tenth of a
- * second, now and then a spark) and three bats circling the player. All of it is drawn on your phone only.
+ * Their aura is the same as on Home ({@link GloveAura}): soft red mist and sparks round the hands
+ * and three bats circling the player. All of it is drawn on your phone only.
  */
 public final class Gloves {
     private Gloves() {}
@@ -80,69 +74,51 @@ public final class Gloves {
         return new ModelPart[]{root.getChild("right"), root.getChild("left")};
     }
 
-    // ---- the aura ----
+    // ---- the aura: the launcher's Home aura (GloveAura), drawn as quads that face the camera ----
 
-    private static final Map<Integer, Long> lastPuff = new HashMap<>();
-    private static long lastSweep;
-
-    /**
-     * Puffs a little mist from one hand. [handPose] is the arm's pose after translateAndRotate:
-     * its matrix takes the arm's space (in blocks) to the world, relative to the camera.
-     */
-    public static void puff(int id, boolean right, Matrix4f handPose) {
-        Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
-        if (level == null || mc.isPaused()) return;
-        long now = System.currentTimeMillis();
-        int key = id * 2 + (right ? 0 : 1);
-        Long last = lastPuff.get(key);
-        if (last != null && now - last < 100) return;
-        lastPuff.put(key, now);
-        sweep(now);
-        // the hand: about 8.5 px down the arm (out of 12), in the middle of it
-        Vector3f p = handPose.transformPosition(new Vector3f(right ? -1f / 16f : 1f / 16f, 8.5f / 16f, 0f));
-        var cam = mc.gameRenderer.getMainCamera().position();
-        double x = cam.x + p.x, y = cam.y + p.y, z = cam.z + p.z;
-        {
-            double a = Math.random() * Math.PI * 2, r = 0.14 + Math.random() * 0.14;
-            boolean dark = Math.random() < 0.3;
-            level.addParticle(new DustParticleOptions(dark ? 0x46000E : 0xBE0E24, dark ? 0.9f : 0.7f),
-                x + Math.cos(a) * r, y + (Math.random() - 0.5) * 0.3, z + Math.sin(a) * r, 0, 0.02, 0);
-        }
-        if (Math.random() < 0.25) level.addParticle(new DustParticleOptions(0xFF3C50, 0.35f), x, y, z, 0, 0.06, 0);
+    /** A point in the launcher's arm space (model px, y up, front +z) to the game's arm space (blocks). */
+    static Vector3f armPoint(GloveAura.Bit b) {
+        float x = b.arm() == 1 ? b.x() + 5f : b.x() - 5f;
+        return new Vector3f(x / 16f, (22f - b.y()) / 16f, -b.z() / 16f);
     }
 
-    private static void sweep(long now) {
-        if (now - lastSweep < 10_000) return;
-        lastSweep = now;
-        lastPuff.values().removeIf(t -> now - t > 10_000);
+    /** A point round the body (model px, y up from the feet) to the game's model space (blocks, y down from the neck). */
+    static Vector3f bodyPoint(GloveAura.Bit b) {
+        return new Vector3f(b.x() / 16f, (24f - b.y()) / 16f, -b.z() / 16f);
     }
 
     /**
-     * Three bats circling the player, each two wings that flap. Drawn in the body's space (blocks,
-     * y down, origin at the neck), so they turn with the player and look right from any side.
+     * One aura bit, centred at [c] (camera-relative world), drawn flat to the camera. [left]/[up]
+     * are the camera's directions; sizes are model pixels, so a bat is 2 × its size wide.
      */
-    public static void bats(PoseStack.Pose p, VertexConsumer v, float seconds, int light) {
-        for (int i = 0; i < 3; i++) {
-            float a = seconds * (0.7f + 0.12f * i) + i * 2.1f;
-            float r = (11.5f + 1.5f * i) / 16f;
-            float y = (24f - (15f + 3f * i + 1.2f * (float) Math.sin(seconds * 2.3f + i))) / 16f;
-            float cx = (float) Math.cos(a) * r, cz = (float) Math.sin(a) * r;
-            // flying along the circle: forward is the tangent, the wings spread across it
-            float fx = (float) -Math.sin(a), fz = (float) Math.cos(a);
-            float sx = -fz, sz = fx;
-            float span = (3f - 0.4f * i) / 16f, chord = (1.6f - 0.2f * i) / 16f;
-            float flap = (float) Math.sin(seconds * 14f + i * 1.7f) * 0.9f;
-            for (int side = -1; side <= 1; side += 2) {
-                float ux = sx * side * span * (float) Math.cos(flap), uy = -span * (float) Math.sin(flap), uz = sz * side * span * (float) Math.cos(flap);
-                float u0 = side < 0 ? 0f : 8f / 64f, u1 = side < 0 ? 8f / 64f : 16f / 64f;
-                float tipU = side < 0 ? u0 : u1, rootU = side < 0 ? u1 : u0;
-                vertex(p, v, cx + fx * chord, y, cz + fz * chord, rootU, 20f / 32f, light);
-                vertex(p, v, cx + fx * chord + ux, y + uy, cz + fz * chord + uz, tipU, 20f / 32f, light);
-                vertex(p, v, cx - fx * chord + ux, y + uy, cz - fz * chord + uz, tipU, 28f / 32f, light);
-                vertex(p, v, cx - fx * chord, y, cz - fz * chord, rootU, 28f / 32f, light);
-            }
-        }
+    static void quad(PoseStack.Pose p, VertexConsumer v, GloveAura.Bit b, Vector3f c, Vector3f left, Vector3f up, Vector3f toCam) {
+        boolean bat = b.kind() == GloveAura.Kind.BAT;
+        float hw = (bat ? b.size() * 2f : b.size()) / 16f, hh = b.size() / 16f;
+        float u0, u1, v0, v1;
+        if (bat) { u0 = b.frame() * 16f / 64f; u1 = (b.frame() + 1) * 16f / 64f; v0 = 20f / 32f; v1 = 28f / 32f; }
+        else if (b.kind() == GloveAura.Kind.SPARK) { u0 = 40.5f / 64f; u1 = 43.5f / 64f; v0 = 0.5f / 32f; v1 = 3.5f / 32f; }
+        else { u0 = 48f / 64f; u1 = 1f; v0 = 16f / 32f; v1 = 1f; }
+        int col = bat ? 0xFFFFFFFF : argb(b);
+        // right = -left; corners: top-left, top-right, bottom-right, bottom-left
+        corner(p, v, c, left, up, hw, hh, u0, v0, col, toCam);
+        corner(p, v, c, left, up, -hw, hh, u1, v0, col, toCam);
+        corner(p, v, c, left, up, -hw, -hh, u1, v1, col, toCam);
+        corner(p, v, c, left, up, hw, -hh, u0, v1, col, toCam);
+    }
+
+    /**
+     * Mist and sparks are blended over the picture (not added as light like on Home's dark
+     * background), a little stronger, so they show in daylight too.
+     */
+    private static int argb(GloveAura.Bit b) {
+        float a = Math.max(0f, Math.min(1f, b.a() * 1.5f));
+        return ((int) (a * 255) << 24) | ((int) (b.r() * 255) << 16) | ((int) (b.g() * 255) << 8) | (int) (b.b() * 255);
+    }
+
+    private static void corner(PoseStack.Pose p, VertexConsumer v, Vector3f c, Vector3f left, Vector3f up, float l, float u,
+                               float tu, float tv, int col, Vector3f n) {
+        v.addVertex(p, c.x + left.x * l + up.x * u, c.y + left.y * l + up.y * u, c.z + left.z * l + up.z * u)
+            .setColor(col).setUv(tu, tv).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(p, n.x, n.y, n.z);
     }
 
     private static void vertex(PoseStack.Pose p, VertexConsumer v, float x, float y, float z, float u, float w, int light) {

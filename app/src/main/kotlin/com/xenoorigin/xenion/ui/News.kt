@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(107, "2.20.1", "Glove aura in game, like Home", "In game the vampire gloves now have the same aura as on Home: soft red mist curling round your hands, rising sparks, and the same little bats flapping round you.", "Dec 2026"),
         NewsItem(106, "2.20.0", "Vampire gloves", "New in Cosmetics, free: vampire gloves. Dark leather, red trim, a blood gem and small claws, with red mist round your hands and bats flying round you. You wear them on Home and in game, in first person too. Turn the mist and bats off if you like them plain.", "Dec 2026"),
         NewsItem(105, "2.19.7", "New Home backgrounds", "Deep blue waves now sit behind your player in Aqualis, and red ones in Demo. If you picked your own picture with Picture, it still shows instead.", "Dec 2026"),
         NewsItem(104, "2.19.6", "Cosmetics: pick your stand", "A new Cosmetics tab at the top holds everything your player wears, all free: your cape and how you stand on Home. Pick one of four stands, or Random to switch between them: standing straight (the new default), a hand up by the face, hands behind the back, or hands behind the back with a look aside. Home no longer plays moves by itself; tap the player or press Wave or Dance. In game your player stands the normal way again.", "Dec 2026"),

@@ -11,6 +11,9 @@ Layout (u, v = top-left of each box's net; see GloveModel.kt / Gloves.java):
   tip    (32, 0)            ... and their red ends; also the thin red trim round the cuff's top
   trim   (36, 0)            the crimson trim round the cuff's bottom
   bats   (0, 20), (16, 20)  16x8 bat, wings up / wings down (the aura)
+  spark  (40, 0)            4x4 white: a spark of the aura in game (tinted)
+  mist   (48, 0)            16x16 soft round puff, premultiplied (for glow)
+  mist   (48, 16)           the same puff in plain white with soft alpha (tinted, blended in game)
 """
 import random, sys
 from PIL import Image
@@ -47,6 +50,16 @@ fill(24, 0, 28, 4, (89, 8, 18), 0.15)
 fill(28, 0, 32, 4, LEATHER, 0.3)
 fill(32, 0, 36, 4, RED, 0.1)
 fill(36, 0, 40, 4, CRIMSON, 0.1)
+
+# aura pieces for the game (the launcher draws these in its shader)
+fill(40, 0, 44, 4, (255, 255, 255), 0)
+for y in range(16):
+    for x in range(16):
+        r = (((x + 0.5 - 8) ** 2 + (y + 0.5 - 8) ** 2) ** 0.5) / 8
+        f = max(0.0, 1.0 - r) ** 2
+        v = int(round(255 * f))
+        px[48 + x, y] = (v, v, v, v)   # premultiplied, so it also works added as light
+        px[48 + x, 16 + y] = (255, 255, 255, v)   # the same puff, plain white: blended over the picture
 
 # bats: 16x8, body in the middle, two frames
 BAT = [

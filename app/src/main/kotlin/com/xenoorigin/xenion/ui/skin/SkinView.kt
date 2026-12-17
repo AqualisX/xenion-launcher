@@ -56,6 +56,8 @@ fun SkinView(
     glovesAura: Boolean = true,
     /** a glowing outline in this colour (ARGB), like the Glowing effect in game; 0 = none */
     outline: Int = 0,
+    /** shop wearables on the player */
+    cosmetics: Set<Cosmetic> = emptySet(),
     /** called on a tap (instead of a move), e.g. to change the stand on Home */
     onTap: (() -> Unit)? = null,
 ) {
@@ -65,6 +67,12 @@ fun SkinView(
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(request) { request?.let { renderer.play(it.action) } }
     LaunchedEffect(cape) { renderer.setCape(cape) }
+    LaunchedEffect(cosmetics.isNotEmpty()) {
+        if (cosmetics.isNotEmpty()) renderer.setCosmeticsTexture(withContext(Dispatchers.IO) {
+            android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.cosmetics,
+                android.graphics.BitmapFactory.Options().apply { inScaled = false })
+        })
+    }
     LaunchedEffect(gloves) {
         renderer.setGloves(if (!gloves) null else withContext(Dispatchers.IO) {
             android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.gloves_vampire,
@@ -73,7 +81,7 @@ fun SkinView(
     }
 
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
-    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura; renderer.outline = outline }
+    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura; renderer.outline = outline; renderer.cosmetics = cosmetics }
     LaunchedEffect(skinHash, uuid, refresh) {
         val skin = withContext(Dispatchers.IO) {
             if (gameDir != null) PlayerSkin.load(context, gameDir, skinHash, uuid)

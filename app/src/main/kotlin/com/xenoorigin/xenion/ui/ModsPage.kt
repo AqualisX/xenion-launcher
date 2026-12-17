@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -305,6 +307,7 @@ private fun GetMods(vm: LauncherViewModel) {
                     vm.modSearching -> "Searching Modrinth…"
                     vm.modQuery.isBlank() -> "Popular mods for Fabric $gv"
                     vm.modHits.isEmpty() -> "Nothing found for \"${vm.modQuery.trim()}\"."
+                    vm.modPages > 1 -> "Page ${vm.modPage + 1} of ${vm.modPages}"
                     else -> "${vm.modHits.size} results"
                 },
                 style = Type.Small.copy(color = if (err || vm.modError != null) Color(0xFFFF9C9C) else if (vm.modStatus.isNotEmpty()) Xc.Accent else Xc.Muted),
@@ -328,6 +331,19 @@ private fun GetMods(vm: LauncherViewModel) {
                     GlyphIcon(Glyph.CHECK, Color(0xFF4ADE80), Modifier.size(14.dp))
                     BasicText("Installed", style = Type.Small.copy(color = Color(0xFF4ADE80)))
                 } else XenionButton("Install", size = ButtonSize.SM, enableParticles = false, enabled = !busy) { vm.openMod(h) }
+            }
+        }
+        if (vm.modPages > 1 && vm.modHits.isNotEmpty()) item(key = "pager") {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            ) {
+                XenionButton("‹ Back", Modifier.width(120.dp), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false,
+                    enabled = vm.modPage > 0 && !vm.modSearching) { vm.searchMods(page = vm.modPage - 1) }
+                BasicText("${vm.modPage + 1} / ${vm.modPages}", style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.widthIn(min = 64.dp).semantics { contentDescription = "Page ${vm.modPage + 1} of ${vm.modPages}" })
+                XenionButton("Next ›", Modifier.width(120.dp), size = ButtonSize.SM, enableParticles = false,
+                    enabled = vm.modPage + 1 < vm.modPages && !vm.modSearching) { vm.searchMods(page = vm.modPage + 1) }
             }
         }
     }

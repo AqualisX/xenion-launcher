@@ -55,12 +55,21 @@ object Modrinth {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     /** popular = ไม่มีคำค้น เรียงตามยอดดาวน์โหลด */
-    fun searchUrl(query: String, gameVersion: String, limit: Int = 30): String {
+    fun searchUrl(query: String, gameVersion: String, limit: Int = PAGE, page: Int = 0): String {
         val facets = """[["categories:fabric"],["versions:$gameVersion"],["project_type:mod"]]"""
         val q = query.trim()
         val index = if (q.isEmpty()) "downloads" else "relevance"
-        return "$API/search?limit=$limit&index=$index&facets=${enc(facets)}" + (if (q.isEmpty()) "" else "&query=${enc(q)}")
+        return "$API/search?limit=$limit&offset=${page.coerceAtLeast(0) * limit}&index=$index&facets=${enc(facets)}" + (if (q.isEmpty()) "" else "&query=${enc(q)}")
     }
+
+    /** Results per page of a search. */
+    const val PAGE = 30
+
+    /** How many hits the whole search has (Modrinth's "total_hits"); 0 when it doesn't say. */
+    fun totalHits(json: String): Int = JSONObject(json).optInt("total_hits", 0)
+
+    /** Pages of [PAGE] for [total] hits; always at least one. */
+    fun pageCount(total: Int): Int = ((total + PAGE - 1) / PAGE).coerceAtLeast(1)
 
     fun versionsUrl(project: String, gameVersion: String): String =
         "$API/project/${enc(project)}/version?loaders=${enc("[\"fabric\"]")}&game_versions=${enc("[\"$gameVersion\"]")}"

@@ -353,16 +353,26 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var clientRev by mutableStateOf(0)
     private var searchJob: kotlinx.coroutines.Job? = null
 
-    fun searchMods(debounce: Boolean = false) {
+    /** The page of search results shown (0 = first) and how many pages the search has. */
+    var modPage by mutableStateOf(0)
+        private set
+    var modPages by mutableStateOf(1)
+        private set
+
+    /** Searches again from page 1 (a new word, a new game), or shows another [page] of the same search. */
+    fun searchMods(debounce: Boolean = false, page: Int = 0) {
         val gv = modGameVersion() ?: return
         val q = modQuery
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             if (debounce) delay(400)
             modSearching = true; modError = null
-            val r = withContext(Dispatchers.IO) { runCatching { Modrinth.parseSearch(Modrinth.get(Modrinth.searchUrl(q, gv))) } }
+            val r = withContext(Dispatchers.IO) {
+                runCatching { Modrinth.get(Modrinth.searchUrl(q, gv, page = page)).let { Modrinth.parseSearch(it) to Modrinth.totalHits(it) } }
+            }
             modSearching = false
-            r.onSuccess { modHits = it }.onFailure { modError = "Couldn't reach Modrinth. Check your internet and try again." }
+            r.onSuccess { (hits, total) -> modHits = hits; modPage = page; modPages = Modrinth.pageCount(total) }
+                .onFailure { modError = "Couldn't reach Modrinth. Check your internet and try again." }
         }
     }
 

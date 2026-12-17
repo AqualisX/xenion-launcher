@@ -89,7 +89,8 @@ fun XenionApp(vm: LauncherViewModel) {
     Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.OCEAN
     Xc.accent = ServerModes.accent(vm.serverMode, Accent.of(vm.settings.choice(Setting.AccentColor)).takeIf { it != Accent.AQUALIS })
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
-    AnimatedPalette(reduced)
+    // the target is passed in, so a new theme or accent always starts the colour change
+    AnimatedPalette(Xc.accent ?: Xc.theme.accent, reduced)
     com.xenoorigin.xenion.ui.pixel.PixelFx.sfx = vm.settings.bool(Setting.ButtonSounds)
     com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)
     val particles = remember { com.xenoorigin.xenion.ui.pixel.ParticleField() }
@@ -338,10 +339,19 @@ fun GlowField(colors: List<Color>, still: Boolean, modifier: Modifier = Modifier
 
 /** Black, with the highlight colour glowing very faintly from the top edge. */
 @Composable
-fun BlackGround(modifier: Modifier = Modifier) {
+fun BlackGround(modifier: Modifier = Modifier, wall: Int = 0, reduced: Boolean = false) {
+    // the theme's picture (if it has one) fades into the next one when you change theme
+    androidx.compose.animation.Crossfade(wall, modifier, tween(if (reduced) 0 else 600), label = "wall") { w ->
+        if (w == 0) Box(Modifier.fillMaxSize().background(Xc.Ground))
+        else Image(
+            androidx.compose.ui.res.painterResource(w), null, Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        )
+    }
     val tint = Xc.Accent
     androidx.compose.foundation.Canvas(modifier) {
-        drawRect(Xc.Ground)
+        // a little darker over a picture, so cards and text stay easy to read
+        if (wall != 0) drawRect(Color.Black.copy(alpha = 0.28f))
         val r = size.maxDimension * 0.7f
         val c = androidx.compose.ui.geometry.Offset(size.width * 0.5f, -r * 0.55f)
         drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.07f), Color.Transparent), c, r), r, c)

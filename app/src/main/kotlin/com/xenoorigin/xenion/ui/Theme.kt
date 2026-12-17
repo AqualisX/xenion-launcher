@@ -26,6 +26,8 @@ enum class XTheme(
     val glow: List<Color>,
     /** the theme's own highlight colour */
     val accent: Accent,
+    /** the picture behind everything (0 = plain black) */
+    val wall: Int = 0,
 ) {
     OCEAN("Ocean", R.drawable.scene_muted, Ground0, Color(0x0AFFFFFF), Color(0xFF2FB4FF), Muted0, Panel0, Line0, Text0, Muted0,
         Color(0x1F2E8BFF), Color(0xFF7FD4FF), Text0, Color(0xFF0A2E8C), Ground0, Line0, Text0,
@@ -36,6 +38,12 @@ enum class XTheme(
     MIDNIGHT("Midnight", R.drawable.scene_muted, Ground0, Color(0x0AFFFFFF), Color(0xFF9A86FF), Muted0, Panel0, Line0, Text0, Muted0,
         Color(0x1F7C88FF), Color(0xFFB7A9FF), Text0, Color(0xFF2A1A80), Ground0, Line0, Text0,
         listOf(Color(0xFF3A3FD9), Color(0xFF6A4BFF), Color(0xFF1A1060)), Accent.VIOLET),
+    AQUA("Aqua", R.drawable.scene_muted, Ground0, Color(0x0AFFFFFF), Color(0xFF2FB4FF), Muted0, Panel0, Line0, Text0, Muted0,
+        Color(0x1F2E8BFF), Color(0xFF7FD4FF), Text0, Color(0xFF0A2E8C), Ground0, Line0, Text0,
+        listOf(Color(0xFF0A2A8A), Color(0xFF1E5BFF), Color(0xFF22B0FF)), Accent.AQUALIS, R.drawable.wall_aqua),
+    CRIMSON("Crimson", R.drawable.scene_muted, Ground0, Color(0x0AFFFFFF), Color(0xFFF26B76), Muted0, Panel0, Line0, Text0, Muted0,
+        Color(0x1FF26B76), Color(0xFFFF8E98), Text0, Color(0xFF6E1520), Ground0, Line0, Text0,
+        listOf(Color(0xFF5A0008), Color(0xFFB0000E), Color(0xFFE0101C)), Accent.RED, R.drawable.wall_crimson),
 }
 
 /** The shared ground: black, dark grey panels, a quiet edge, near-white text and grey hints. */
@@ -72,11 +80,16 @@ object Xc {
     val pick: com.xenoorigin.xenion.ui.Accent get() = accent ?: theme.accent
 
     // The highlight colours as drawn: they glide to a new theme or accent (see [AnimatedPalette]).
-    var aBase by mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.base)
-    var aTop by mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.top)
-    var aLip by mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.lip)
-    var aRim by mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.rim)
-    var aLink by mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.link)
+    internal var sBase: androidx.compose.runtime.State<Color> = mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.base)
+    internal var sTop: androidx.compose.runtime.State<Color> = mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.top)
+    internal var sLip: androidx.compose.runtime.State<Color> = mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.lip)
+    internal var sRim: androidx.compose.runtime.State<Color> = mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.rim)
+    internal var sLink: androidx.compose.runtime.State<Color> = mutableStateOf(com.xenoorigin.xenion.ui.Accent.AQUALIS.link)
+    val aBase get() = sBase.value
+    val aTop get() = sTop.value
+    val aLip get() = sLip.value
+    val aRim get() = sRim.value
+    val aLink get() = sLink.value
 
     val Ground get() = theme.bg
     val Panel get() = theme.panel
@@ -98,15 +111,14 @@ object Xc {
 
 /** Moves the highlight colours smoothly to the current theme and accent (about half a second). */
 @androidx.compose.runtime.Composable
-fun AnimatedPalette(reduced: Boolean) {
-    val p = Xc.pick
+fun AnimatedPalette(p: Accent, reduced: Boolean) {
     val spec = androidx.compose.animation.core.tween<Color>(if (reduced) 0 else 520, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-    val base by androidx.compose.animation.animateColorAsState(p.base, spec, label = "base")
-    val top by androidx.compose.animation.animateColorAsState(p.top, spec, label = "top")
-    val lip by androidx.compose.animation.animateColorAsState(p.lip, spec, label = "lip")
-    val rim by androidx.compose.animation.animateColorAsState(p.rim, spec, label = "rim")
-    val link by androidx.compose.animation.animateColorAsState(p.link, spec, label = "link")
-    androidx.compose.runtime.SideEffect { Xc.aBase = base; Xc.aTop = top; Xc.aLip = lip; Xc.aRim = rim; Xc.aLink = link }
+    // whoever draws with these colours reads the animation itself, so it redraws as they glide
+    Xc.sBase = androidx.compose.animation.animateColorAsState(p.base, spec, label = "base")
+    Xc.sTop = androidx.compose.animation.animateColorAsState(p.top, spec, label = "top")
+    Xc.sLip = androidx.compose.animation.animateColorAsState(p.lip, spec, label = "lip")
+    Xc.sRim = androidx.compose.animation.animateColorAsState(p.rim, spec, label = "rim")
+    Xc.sLink = androidx.compose.animation.animateColorAsState(p.link, spec, label = "link")
 }
 
 val PixelFont = FontFamily(Font(R.font.inter_semibold, FontWeight.Bold))

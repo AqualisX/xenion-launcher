@@ -321,8 +321,14 @@ private fun GlassChip(label: String, selected: Boolean = false, description: Str
 @Composable
 private fun DarkStage(modifier: Modifier) {
     val tint = Xc.Accent
+    val wall = Xc.theme.wall
+    // a theme with a picture (Aqua, Crimson) shows it here, behind the player; it fades when the theme changes
+    androidx.compose.animation.Crossfade(wall, modifier, tween(if (PixelFx.reducedMotion) 0 else 600), label = "stage") { w ->
+        if (w == 0) Box(Modifier.fillMaxSize().background(Color(0xFF0B0C0F)))
+        else Image(androidx.compose.ui.res.painterResource(w), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
     androidx.compose.foundation.Canvas(modifier) {
-        drawRect(Color(0xFF0B0C0F))
+        if (wall != 0) drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.45f))))
         val c = Offset(size.width / 2f, size.height * 0.48f)
         val r = size.height * 0.62f
         drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.20f), tint.copy(alpha = 0.05f), Color.Transparent), c, r), r, c)

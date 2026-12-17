@@ -93,6 +93,27 @@ class ScreenShots {
         save("home_mode_demo$suffix")
     }
 
+    /** The picture themes (Aqua, Crimson) on Home and Settings, and halfway through the fade between them. */
+    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun themeWalls() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        vm.addOffline("Xeno_F1")
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AppTheme, "Aqua")
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        save("theme_aqua_home")
+        rule.runOnUiThread { vm.settings.set(com.xenoorigin.xenion.ui.Setting.AppTheme, "Crimson") }
+        rule.mainClock.advanceTimeBy(300)
+        save("theme_fade")
+        rule.mainClock.advanceTimeBy(2_000)
+        save("theme_crimson_home")
+        rule.runOnUiThread { vm.tab = Tab.SETTINGS }
+        rule.mainClock.advanceTimeBy(2_000)
+        save("theme_crimson_settings")
+    }
+
     /** Quick join at 1600x720 and 2400x1080: the "Where" line, the picker sheet, then Home with a world picked. */
     @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun quickJoin() = quickJoinShots("")
 

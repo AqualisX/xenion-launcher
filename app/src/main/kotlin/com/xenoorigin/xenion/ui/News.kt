@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(111, "2.22.0", "Bring your game over", "Import a game from PojavLauncher, Amethyst, Zalith, FCL or any .minecraft folder (or a .zip or .mrpack) on the Versions page. Its mods become their own set, and its worlds and packs come too. On the Mods page, tap the game chip to pick which game and mod set you work on, and page through Modrinth with Back and Next.", "Dec 2026"),
         NewsItem(110, "2.21.1", "A new Play button", "The Play button on Home has a new shape: cut corners, a darker rim, a thin line inside and big bold letters. It takes your colour: blue in Aqualis blue, red in Crimson and in Demo.", "Dec 2026"),
         NewsItem(109, "2.21.0", "A new look", "Aqualis is black now, with dark grey cards. The tabs at the top are icons (hold one to see its name), Cosmetics is now the Shop, and your skin's face sits top right. Two new themes, Aqua and Crimson, put a picture behind your player; changing theme fades smoothly. Your player can glow in your colour on Home. Settings has a side list and a search, Where to play opens from the bottom, and the Mods header no longer covers the list.", "Dec 2026"),
         NewsItem(108, "2.20.2", "Other players see your gloves", "If you share with other Aqualis players (Show to other Aqualis players), they now see your vampire gloves too, with the mist and bats if you have them on. And you see theirs.", "Dec 2026"),

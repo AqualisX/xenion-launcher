@@ -466,24 +466,48 @@ const stage=$("stage");
 stage.addEventListener("pointerdown",e=>{
   if(e.target.closest("button"))return;
   const hit=st.mode==="anim"&&playing?null:pickAt(e.clientX,e.clientY);
-  stage.setPointerCapture(e.pointerId);
+  try{stage.setPointerCapture(e.pointerId)}catch(err){}
   if(hit){
     stopPlay();
     if(st.sel!=="root")st.sel=hit;
     push();dragPart=true;stage.classList.add("part");
-    drag={x:e.clientX,y:e.clientY,part:st.sel,start:clone(rotOf(st.sel)),moved:false};sync();
+    drag={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,part:st.sel,start:clone(rotOf(st.sel)),moved:false};sync();
   }else drag={x:e.clientX,y:e.clientY,yaw,pitch,cam:true};
 });
+// the point of each part that should follow the finger (model pixels, before the part turns)
+const TIP={head:[0,28,12],body:[0,24,0],rightArm:[-6,12,0],leftArm:[6,12,0],rightLeg:[-2,0,0],leftLeg:[2,0,0]};
+// which two turns a drag uses: arms and legs swing (x) and spread (z), the head nods (x) and turns (y), the body bends (x, z)
+const DRAG_AXES={head:["x","y"],body:["x","z"]};
+function screenOf(pose,part){
+  const m=partMatrices(pose)[part],[x,y,z]=TIP[part];
+  const cx=m[0]*x+m[4]*y+m[8]*z+m[12],cy=m[1]*x+m[5]*y+m[9]*z+m[13],cw=m[3]*x+m[7]*y+m[11]*z+m[15];
+  return [(cx/cw+1)/2*cv.clientWidth,(1-cy/cw)/2*cv.clientHeight];
+}
+// turn the part so its tip moves the way the finger moved on screen, whatever its twist,
+// the camera angle or the body's turn: a small least-squares step over the two drag turns
+function follow(part,dx,dy){
+  const pose=target(),axes=DRAG_AXES[part]||["x","z"],base=screenOf(pose,part),J=[];
+  for(const a of axes){const t=clone(pose);t.parts[part][a]+=1;const q=screenOf(t,part);J.push([q[0]-base[0],q[1]-base[1]])}
+  // (JᵀJ + λI) Δ = Jᵀ d, with a little damping so a limb pointing at the camera doesn't spin
+  const a11=J[0][0]**2+J[0][1]**2+.02,a22=J[1][0]**2+J[1][1]**2+.02,a12=J[0][0]*J[1][0]+J[0][1]*J[1][1];
+  const b1=J[0][0]*dx+J[0][1]*dy,b2=J[1][0]*dx+J[1][1]*dy,det=a11*a22-a12*a12;
+  if(!(Math.abs(det)>1e-9))return;
+  const cap=v=>Math.max(-12,Math.min(12,v));
+  const d1=cap((a22*b1-a12*b2)/det),d2=cap((a11*b2-a12*b1)/det);
+  setVal(part,axes[0],pose.parts[part][axes[0]]+d1);setVal(part,axes[1],pose.parts[part][axes[1]]+d2);
+}
 stage.addEventListener("pointermove",e=>{
   if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(drag.cam){yaw=drag.yaw+dx*.5;pitch=Math.max(-60,Math.min(60,drag.pitch+dy*.3));return}
   drag.moved=true;
-  const face=Math.cos((yaw+target().root.yaw)*Math.PI/180)>=0?1:-1,s=drag.start,k=.5;
   const p=drag.part;
-  if(p==="root"){setVal(p,"yaw",s.yaw+dx*k);setVal(p,"pitch",s.pitch+dy*k*.6)}
-  else if(p==="head"){setVal(p,"y",s.y+dx*k*face);setVal(p,"x",s.x+dy*k)}
-  else if(p==="body"){setVal(p,"x",s.x+dy*k);setVal(p,"z",s.z-dx*k*face)}
-  else{setVal(p,"x",s.x+dy*k);setVal(p,"z",s.z+dx*k*face)}
+  if(p==="root"){const s=drag.start;setVal(p,"yaw",s.yaw+dx*.5);setVal(p,"pitch",s.pitch+dy*.3)}
+  else{
+    // big jumps between events are split so each step stays small
+    let mx=e.clientX-drag.lx,my=e.clientY-drag.ly;const n=Math.max(1,Math.ceil(Math.hypot(mx,my)/8));
+    for(let i=0;i<n;i++)follow(p,mx/n,my/n);
+    drag.lx=e.clientX;drag.ly=e.clientY;
+  }
   sync();
 });
 const end=()=>{if(drag&&!drag.cam&&!drag.moved)hist.pop(),$("undo").disabled=!hist.length;drag=null;dragPart=false;stage.classList.remove("part")};

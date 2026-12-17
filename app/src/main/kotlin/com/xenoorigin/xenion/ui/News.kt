@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(101, "2.19.3", "Your own stand", "Your player on Home now stands the way you posed it in the pose editor: body turned a little, arms and feet set at their own angles, breathing softly. Every move starts from this stand and settles back into it without a jump.", "Dec 2026"),
         NewsItem(100, "2.19.2", "A more relaxed stand", "Your player on Home now stands at ease: arms held out wide from the sides and a little forward, feet close together, still breathing and swaying gently. Wave, Dance and the other moves start and end in this stand. With Reduce motion on, the player stands still.", "Dec 2026"),
         NewsItem(99, "2.19.1", "Steadier server list", "If a server's live icon is broken, the icon the game saved shows instead. Aqualis never asks more than 8 servers at once, and a server that sends odd or endless data can't slow the list down.", "Dec 2026"),
         NewsItem(98, "2.19.0", "Pictures and live server info", "In Where to play, each world shows its picture and each server its icon. Servers show their message the way the server styles it (colours, gradients, bold and more), how many players are on and the ping. A server that can't be reached says so and can still be picked. The place you picked shows its small picture under Play.", "Dec 2026"),

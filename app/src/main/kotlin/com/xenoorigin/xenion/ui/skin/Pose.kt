@@ -12,6 +12,20 @@ data class Rot(val x: Float = 0f, val y: Float = 0f, val z: Float = 0f)
 /** การขยับทั้งตัว: ยกขึ้น/ลง (พิกเซลของโมเดล) และหมุนรอบแกนตั้ง (องศา) */
 data class Root(val lift: Float = 0f, val yaw: Float = 0f)
 
+/**
+ * The standing pose, as made in the pose editor (tools/pose-editor) and saved as aqualis-pose.json:
+ * each part's angle at rest (degrees, same order as [Rot]), the whole body's turn, and how much the
+ * idle motion moves (degrees): breath = arms in and out, sway = arms forward and back,
+ * headNod / headTurn = the head.
+ */
+data class Stand(
+    val head: Rot = Rot(), val body: Rot = Rot(),
+    val rightArm: Rot = Rot(), val leftArm: Rot = Rot(),
+    val rightLeg: Rot = Rot(), val leftLeg: Rot = Rot(),
+    val turn: Float = 0f,
+    val breath: Float = 2f, val sway: Float = 3f, val headNod: Float = 3f, val headTurn: Float = 6f,
+)
+
 /** ท่าที่ผู้เล่นใน Lobby เล่นเอง (สุ่ม) หรือเมื่อถูกแตะ/เลือก */
 enum class Action(val seconds: Double, val label: String) {
     WAVE(2.6, "Wave"),       // ยกแขนขวาโบก
@@ -28,12 +42,15 @@ object Pose {
     const val WAVE_SECONDS = 2.6
     private const val RAISE = 0.35
     private const val SIT_EASE = 0.7
-    /** Standing: how far each arm is held out from the side (degrees), an easy A shape instead of straight down. */
-    const val ARM_REST = 32.0
-    /** Standing: arms a little in front of the body (degrees). */
-    const val ARM_FORWARD = 10.0
-    /** Standing: feet almost together, just off straight (degrees each leg). */
-    const val LEG_REST = 1.5
+    /** The stand the user made in the pose editor (aqualis-pose.json, Dec 2026). */
+    val STAND = Stand(
+        rightArm = Rot(x = -10f, y = -144f, z = 10f),
+        leftArm = Rot(x = -10f, y = 22f, z = 8f),
+        rightLeg = Rot(x = -3f, y = -27f, z = -6f),
+        leftLeg = Rot(x = 0f, y = 17f, z = 1.5f),
+        turn = -18f,
+        breath = 1f, sway = 3f, headNod = 3f, headTurn = 6f,
+    )
     /** How far the cape hangs out from the back when standing still (degrees). */
     const val CAPE_REST = 7.0
 
@@ -61,22 +78,28 @@ object Pose {
         return minOf(smooth(tw / ease), smooth((a.seconds - tw) / ease))
     }
 
-    fun at(t: Double, action: Action?, start: Double?, reduced: Boolean = false): Map<PartName, Rot> {
+    fun at(t: Double, action: Action?, start: Double?, reduced: Boolean = false, stand: Stand = STAND): Map<PartName, Rot> {
         // ลดการเคลื่อนไหว: ยืนนิ่ง (ไม่หายใจ ไม่แกว่ง) แต่ยังทำท่าได้เมื่อผู้ใช้แตะเอง
-        val breath = if (reduced) 0.0 else sin(t * 1.6)
-        val sway = if (reduced) 0.0 else sin(t * 0.8)
-        val idleRight = Rot(x = (-ARM_FORWARD + 3 * sway).toFloat(), z = (-(ARM_REST + 2 * breath)).toFloat())
-        val idleLeft = Rot(x = (-ARM_FORWARD - 3 * sway).toFloat(), z = (ARM_REST + 2 * breath).toFloat())
+        val breath = if (reduced) 0.0 else stand.breath * sin(t * 1.6)
+        val sway = if (reduced) 0.0 else stand.sway * sin(t * 0.8)
+        val idleRight = stand.rightArm.let { Rot(x = (it.x + sway).toFloat(), y = it.y, z = (it.z - breath).toFloat()) }
+        val idleLeft = stand.leftArm.let { Rot(x = (it.x - sway).toFloat(), y = it.y, z = (it.z + breath).toFloat()) }
 
         var right = idleRight
         var left = idleLeft
-        var headX = if (reduced) 0.0 else 3 * sin(t * 0.7)
-        var headY = if (reduced) 0.0 else 6 * sin(t * 0.4)
+        var headX = if (reduced) 0.0 else stand.headNod * sin(t * 0.7)
+        var headY = if (reduced) 0.0 else stand.headTurn * sin(t * 0.4)
         var headTilt = 0.0
         var legR = Rot(); var legL = Rot()
+        // how far the move has taken over (0 = standing, 1 = fully in the move)
+        var e = 0.0
+        var movesRight = false; var movesLeft = false; var movesLegs = false
         val tw = if (action != null && start != null) t - start else -1.0
         if (action != null && tw in 0.0..action.seconds) {
-            val e = envelope(action, tw)
+            e = envelope(action, tw)
+            movesRight = action != Action.LOOK
+            movesLeft = action != Action.LOOK && action != Action.WAVE
+            movesLegs = action in setOf(Action.HOP, Action.DANCE, Action.SIT, Action.SWORD, Action.CHEER)
             when (action) {
                 Action.WAVE -> {
                     // ยกแขนขึ้น ค้างไว้โบก แล้ววางลง (ค่อยๆ เข้าออกแบบนุ่ม)
@@ -100,8 +123,8 @@ object Pose {
                 Action.DANCE -> {
                     // แขนชี้ขึ้นสลับข้างทุกครึ่งวินาที ขาก้าวตามจังหวะ หัวพยักตามบีต
                     val s = sin(2 * PI * tw)
-                    right = Rot(x = (-10 * e).toFloat(), z = (lerp(idleRight.z.toDouble(), -(20 + 130 * max(0.0, s)), e)).toFloat())
-                    left = Rot(x = (-10 * e).toFloat(), z = (lerp(idleLeft.z.toDouble(), 20 + 130 * max(0.0, -s), e)).toFloat())
+                    right = Rot(x = lerp(idleRight.x.toDouble(), -10.0, e).toFloat(), z = (lerp(idleRight.z.toDouble(), -(20 + 130 * max(0.0, s)), e)).toFloat())
+                    left = Rot(x = lerp(idleLeft.x.toDouble(), -10.0, e).toFloat(), z = (lerp(idleLeft.z.toDouble(), 20 + 130 * max(0.0, -s), e)).toFloat())
                     legR = Rot(x = (14 * s * e).toFloat()); legL = Rot(x = (-14 * s * e).toFloat())
                     headX = lerp(headX, 10 * abs(sin(2 * PI * 2 * tw)), e)
                     headTilt = 8 * s * e
@@ -124,7 +147,7 @@ object Pose {
                         else -> lerp(-25.0, idleRight.x.toDouble(), smooth((tw - 1.1) / 0.4))
                     }
                     right = Rot(x = x.toFloat(), z = (idleRight.z * (1 - e) - 8 * e).toFloat())
-                    left = Rot(x = (14 * e).toFloat(), z = (idleLeft.z * (1 - e) + 12 * e).toFloat())
+                    left = Rot(x = lerp(idleLeft.x.toDouble(), 14.0, e).toFloat(), z = (idleLeft.z * (1 - e) + 12 * e).toFloat())
                     val k = strike(tw)
                     legR = Rot(x = (-16 * k).toFloat()); legL = Rot(x = (14 * k).toFloat())
                     headX = lerp(headX, 8 * k, e)
@@ -146,14 +169,19 @@ object Pose {
                 }
             }
         }
+        // a limb the move uses lets go of its stand twist; legs ease from the stand into the move
+        val k = (1 - e).toFloat()
+        if (movesRight) right = right.copy(y = idleRight.y * k)
+        if (movesLeft) left = left.copy(y = idleLeft.y * k)
+        fun leg(move: Rot, rest: Rot) = if (movesLegs) Rot(move.x + rest.x * k, move.y + rest.y * k, move.z + rest.z * k) else rest
+        val h = stand.head
         return mapOf(
-            PartName.HEAD to Rot(x = headX.toFloat(), y = headY.toFloat(), z = headTilt.toFloat()),
-            PartName.BODY to Rot(),
+            PartName.HEAD to Rot(x = h.x + headX.toFloat(), y = h.y + headY.toFloat(), z = h.z + headTilt.toFloat()),
+            PartName.BODY to stand.body,
             PartName.RIGHT_ARM to right,
             PartName.LEFT_ARM to left,
-            // feet stay a little apart through every move
-            PartName.RIGHT_LEG to legR.copy(z = (legR.z - LEG_REST).toFloat()),
-            PartName.LEFT_LEG to legL.copy(z = (legL.z + LEG_REST).toFloat()),
+            PartName.RIGHT_LEG to leg(legR, stand.rightLeg),
+            PartName.LEFT_LEG to leg(legL, stand.leftLeg),
         )
     }
 
@@ -197,7 +225,12 @@ object Pose {
     fun lift(t: Double, action: Action?, start: Double?): Float = root(t, action, start).lift
 
     /** การขยับทั้งตัวตอนเวลา t */
-    fun root(t: Double, action: Action?, start: Double?): Root {
+    fun root(t: Double, action: Action?, start: Double?, stand: Stand = STAND): Root {
+        val m = move(t, action, start)
+        return m.copy(yaw = m.yaw + stand.turn)
+    }
+
+    private fun move(t: Double, action: Action?, start: Double?): Root {
         if (action == null || start == null) return Root()
         val tw = t - start
         if (tw !in 0.0..action.seconds) return Root()

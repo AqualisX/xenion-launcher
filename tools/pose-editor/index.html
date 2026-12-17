@@ -91,8 +91,8 @@ const PARTS=[
 ];
 const AXES=[["x","ก้ม / เงย (ไปหน้า–หลัง)"],["y","บิด"],["z","กาง / หุบ (ออกด้านข้าง)"]];
 const MOTION=[["breath","หายใจ: แขนกางเข้าออก",0,10,2],["sway","โยกแขนไปหน้า–หลัง",0,10,3],["headNod","พยักหัว",0,15,3],["headTurn","หันหัวไปมา",0,30,6]];
-// the stand in the app now (2.19.2)
-const APP={parts:{head:{x:0,y:0,z:0},body:{x:0,y:0,z:0},rightArm:{x:-10,y:0,z:-32},leftArm:{x:-10,y:0,z:32},rightLeg:{x:0,y:0,z:-1.5},leftLeg:{x:0,y:0,z:1.5}},turn:0,motion:{breath:2,sway:3,headNod:3,headTurn:6}};
+// the stand in the app now (2.19.3)
+const APP={parts:{head:{x:0,y:0,z:0},body:{x:0,y:0,z:0},rightArm:{x:-10,y:-144,z:10},leftArm:{x:-10,y:22,z:8},rightLeg:{x:-3,y:-27,z:-6},leftLeg:{x:0,y:17,z:1.5}},turn:-18,motion:{breath:1,sway:3,headNod:3,headTurn:6}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const $=i=>document.getElementById(i);
 const KEY="aqualis-pose-editor";

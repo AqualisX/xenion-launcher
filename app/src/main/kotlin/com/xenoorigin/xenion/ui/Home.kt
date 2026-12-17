@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -230,11 +231,15 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
     Box(Modifier.fillMaxSize().clip(shape).background(Surf.Panel)) {
         Crossfade(vm.serverMode, animationSpec = tween(if (still) 0 else 300), label = "stage") { m ->
             val g = m.gradient
-            if (g != null) Box(Modifier.fillMaxSize().background(Brush.linearGradient(g)))
+            if (m.art != null) Image(
+                ImageBitmap.imageResource(m.art), contentDescription = null, contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium, modifier = Modifier.fillMaxSize(),
+            )
+            else if (g != null) Box(Modifier.fillMaxSize().background(Brush.linearGradient(g)))
             else art?.let { a ->
                 Image(
                     a.first, contentDescription = null, contentScale = ContentScale.Crop,
-                    filterQuality = if (a.second) FilterQuality.Medium else FilterQuality.Low,
+                    filterQuality = FilterQuality.Medium,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -822,7 +827,7 @@ private fun ArtSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 item("xenion") {
                     ArtTile("Aqualis", selected = !own, onClick = { apply { BannerArt.reset(ctx); true } }) {
-                        defaultThumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.None) }
+                        defaultThumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium) }
                     }
                 }
                 item("photos") {

@@ -64,8 +64,8 @@ object BannerArt {
     fun load(ctx: Context): Pair<Bitmap, Boolean>? = runCatching {
         file(ctx.filesDir).takeIf { it.isFile }?.let { f -> decode({ f.inputStream() }, MAX_SIDE)?.let { return it to true } }
         val o = BitmapFactory.Options().apply { inScaled = false }
-        val px = BitmapFactory.decodeResource(ctx.resources, com.xenoorigin.xenion.R.drawable.banner_default, o) ?: return null
-        Bitmap.createScaledBitmap(px, px.width * 4, px.height * 4, false).also { if (it !== px) px.recycle() } to false
+        // the Aqualis picture (smooth art, shown as it is)
+        (BitmapFactory.decodeResource(ctx.resources, com.xenoorigin.xenion.R.drawable.banner_default, o) ?: return null) to false
     }.getOrNull()
 
     /** ภาพย่อสำหรับแถวเลือกภาพ */

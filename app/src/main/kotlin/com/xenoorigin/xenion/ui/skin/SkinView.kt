@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -55,8 +56,11 @@ fun SkinView(
     glovesAura: Boolean = true,
     /** a glowing outline in this colour (ARGB), like the Glowing effect in game; 0 = none */
     outline: Int = 0,
+    /** called on a tap (instead of a move), e.g. to change the stand on Home */
+    onTap: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val tap = androidx.compose.runtime.rememberUpdatedState(onTap)
     val renderer = remember { SkinRenderer() }
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(request) { request?.let { renderer.play(it.action) } }
@@ -78,7 +82,10 @@ fun SkinView(
         if (skin != null) { renderer.setSkin(skin.bitmap, skin.slim); loaded = true }
     }
 
-    Box(modifier.semantics { contentDescription = if (tapRandom) "Player model. Drag to turn, tap for a move." else "Player model. Drag to turn, tap to wave." }) {
+    Box(modifier.semantics {
+        contentDescription = when { onTap != null -> "Player model. Drag to turn, tap to change how you stand."; tapRandom -> "Player model. Drag to turn, tap for a move."; else -> "Player model. Drag to turn, tap to wave." }
+        if (onTap != null) onClick(label = "Change stand") { onTap(); true }
+    }) {
         if (!loaded) PlayerSilhouette(Modifier.fillMaxSize())
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         var view by remember { mutableStateOf<GLSurfaceView?>(null) }
@@ -122,7 +129,7 @@ fun SkinView(
                                 // a finger that stopped before lifting doesn't flick
                                 val flick = if (ev.eventTime - lastT > 80L) 0f else speed
                                 renderer.letGo(if (moved < 12f) 0f else flick)
-                                if (moved < 12f) { if (tapRandom) renderer.playRandom() else renderer.wave() }
+                                if (moved < 12f) { val t = tap.value; if (t != null) v.post { t() } else if (tapRandom) renderer.playRandom() else renderer.wave() }
                             }
                             MotionEvent.ACTION_CANCEL -> renderer.letGo(0f)
                         }

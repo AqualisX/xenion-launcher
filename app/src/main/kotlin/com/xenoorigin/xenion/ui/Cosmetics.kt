@@ -63,29 +63,8 @@ fun CosmeticsPage(vm: LauncherViewModel) {
         )
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BasicText("Everything here is free. Pick something and your player wears it right away.", style = Type.Small)
-            StandPicker(vm)
             GlovesPicker(vm, gloves)
             CapePicker(vm)
-        }
-    }
-}
-
-@Composable
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-private fun StandPicker(vm: LauncherViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicText("Stand", style = Type.Body.copy(fontSize = 15.sp))
-        BasicText("How your player stands on Home. Random switches between them every so often. In game you stand the normal way.", style = Type.Small)
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (o in Setting.HomeStand.options) {
-                val picked = vm.settings.choice(Setting.HomeStand) == o
-                BasicText(
-                    o, style = Type.Body.copy(fontSize = 14.sp, color = if (picked) Xc.Text else Xc.Muted),
-                    modifier = Modifier.glassChip(10.dp, picked).pressable { vm.settings.set(Setting.HomeStand, o) }
-                        .semantics { contentDescription = "Stand: $o" + if (picked) ", chosen" else "" }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                )
-            }
         }
     }
 }

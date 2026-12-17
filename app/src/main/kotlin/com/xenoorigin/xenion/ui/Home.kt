@@ -93,6 +93,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.withStyle
@@ -259,11 +260,25 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
             NameTag(acc?.name ?: "Player")
             val body = Modifier.weight(1f).aspectRatio(0.62f, matchHeightConstraintsFirst = true)
             val gl = rememberGloves(vm)
-            if (showSkin) SkinView(
-                body, skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still, request = pose,
-                tapRandom = true, cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = standPin(vm), gloves = gl.on, glovesAura = gl.aura,
-                outline = if (vm.settings.bool(Setting.PlayerGlow)) Xc.Accent.toArgb() else 0,
-            ) else Spacer(body)
+            var standShown by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(standShown) { if (standShown != null) { kotlinx.coroutines.delay(1400); standShown = null } }
+            if (showSkin) Box(body, contentAlignment = Alignment.BottomCenter) {
+                SkinView(
+                    Modifier.fillMaxSize(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still, request = pose,
+                    cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = standPin(vm), gloves = gl.on, glovesAura = gl.aura,
+                    outline = if (vm.settings.bool(Setting.PlayerGlow)) Xc.Accent.toArgb() else 0,
+                    onTap = { standShown = vm.nextStand() },
+                )
+                val label = standShown ?: if (!vm.standHintSeen) "Tap to change how you stand" else null
+                androidx.compose.animation.AnimatedVisibility(label != null, enter = fadeIn(tween(140)), exit = fadeOut(tween(260))) {
+                    BasicText(
+                        label ?: "", style = Type.Small.copy(fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f))
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                            .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                    )
+                }
+            } else Spacer(body)
         }
 
         ModeSwitch(vm, Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 2.dp))

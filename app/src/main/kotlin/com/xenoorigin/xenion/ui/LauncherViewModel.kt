@@ -171,6 +171,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("quick_recent.${version.id}", QuickTargets.encodeRecent(quickRecent)).apply()
     }
 
+    /** Whether the player has changed their Home stand by tapping yet (the hint shows until they have). */
+    var standHintSeen by mutableStateOf(prefs.getBoolean("stand_hint_seen", false))
+        private set
+
+    /** Home: a tap on the player moves to the next stand (Stand 1 … Stand 4, then Random). Returns its name. */
+    fun nextStand(): String {
+        val opts = Setting.HomeStand.options
+        val next = opts[(opts.indexOf(settings.choice(Setting.HomeStand)) + 1).mod(opts.size)]
+        settings.set(Setting.HomeStand, next)
+        if (!standHintSeen) { standHintSeen = true; prefs.edit().putBoolean("stand_hint_seen", true).apply() }
+        return next
+    }
+
     fun selectGame(v: GameVersion) {
         version = v
         reloadQuick()

@@ -1,0 +1,57 @@
+package com.xenoorigin.xenion.ui
+
+import android.app.Application
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** Home: the mode switch (Aqualis, and Demo only with Test versions on), the player model and Play. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
+class HomeModeSwitchTest {
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private fun open(testVersions: Boolean): LauncherViewModel {
+        val app = RuntimeEnvironment.getApplication() as Application
+        app.getSharedPreferences("xenion", 0).edit().clear().commit()
+        val vm = LauncherViewModel(app)
+        vm.settings.set(Setting.AcceptedTerms, 99)
+        vm.switchTestVersions(testVersions)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        return vm
+    }
+
+    @Test fun demoChipRecoloursTheLauncher() {
+        val vm = open(testVersions = true)
+        rule.onNodeWithContentDescription("Mode Aqualis, selected").assertExists()
+        rule.onNodeWithContentDescription("Mode Demo").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        assertEquals("demo", vm.serverMode.id)
+        assertEquals(Accent.RED, Xc.accent)
+        rule.onNodeWithContentDescription("Mode Demo, selected").assertExists()
+    }
+
+    @Test fun noDemoChipWithoutTestVersions() {
+        open(testVersions = false)
+        rule.onAllNodesWithContentDescription("Mode Demo", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun homeShowsThePlayerAndPlay() {
+        open(testVersions = false)
+        rule.onNodeWithContentDescription("Player model", substring = true).assertExists()
+        // a fresh app has nothing installed yet, so the same button reads Install
+        rule.onNode(hasText("Play") or hasText("Install"), useUnmergedTree = true).assertExists()
+    }
+}

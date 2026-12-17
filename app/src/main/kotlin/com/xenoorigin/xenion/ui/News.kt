@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(95, "2.17.0", "A new Home and server modes", "Home is new: your player stands full-size in the middle, with your cape on. Drag to turn them, tap for a move, or press Wave or Dance. News and Play sit on the right, and Client mods and Stats are one tap away at the top. With Test versions on, a mode switch at the top left changes the colours of the whole launcher.", "Dec 2026"),
         NewsItem(94, "2.16.4", "Clearer connection errors", "When Aqualis cannot reach Mojang or another server, the message now says why (no internet, DNS, a certificate problem, a timeout). A shaky connection is tried again up to three times before showing an error.", "Dec 2026"),
         NewsItem(93, "2.16.3", "Safer Java installs", "The Java that Minecraft runs on is now checked against the exact file Aqualis expects before it is installed. Behind the scenes, Aqualis is getting ready for newer Minecraft versions.", "Dec 2026"),
         NewsItem(92, "2.16.2", "Main menu fix", "With Fabric API installed (it comes with the FPS pack), the Aqualis main menu showed the game's own background and \"Java Edition\" under the Aqualis name. The beach background now shows and the Aqualis name sits cleanly under the logo.", "Dec 2026"),

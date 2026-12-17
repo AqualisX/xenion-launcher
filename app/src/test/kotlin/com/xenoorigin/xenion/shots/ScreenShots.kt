@@ -73,6 +73,26 @@ class ScreenShots {
         File(out, "skin_dialog.png").outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** The reworked Home at 1600x720 and 2400x1080: the player standing on the stage, then the Demo mode (red). */
+    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun homeRework() = homeShots("")
+
+    @Test @Config(qualifiers = "w1200dp-h540dp-land-xhdpi") fun homeReworkWide() = homeShots("_wide")
+
+    private fun homeShots(suffix: String) {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        vm.switchTestVersions(true)
+        vm.addOffline("Xeno_F1")
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        save("home_rework$suffix")
+        rule.onNodeWithContentDescription("Mode Demo").performClick()
+        rule.mainClock.advanceTimeBy(2_000)
+        save("home_mode_demo$suffix")
+    }
+
     /** Versions page with Test versions on: 1.21.11 and 26.3 (Wilderness Bound, marked Test). */
     @Test fun testVersions() {
         assumeTrue(out != null)

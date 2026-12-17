@@ -33,6 +33,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private val random = kotlin.random.Random(SystemClock.uptimeMillis())
     private var last: Action? = null
     private val stands = StandCycle(random)
+    /** The stand picked in Cosmetics (index into Pose.STANDS), or null to switch at random. */
+    @Volatile var standPin: Int? = null
 
     @Volatile private var model = SkinModel.classic()
     @Volatile private var pendingSlim: Boolean? = null
@@ -50,7 +52,6 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var texture = 0
     private var hasSkin = false
     private var aspect = 1f
-    private var lastAuto = 0.0
     private val buffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
 
     fun setSkin(bitmap: Bitmap, slim: Boolean = false) { pendingSlim = slim; pendingSkin = bitmap }
@@ -82,23 +83,18 @@ class SkinRenderer : GLSurfaceView.Renderer {
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         pendingSlim?.let { sl -> pendingSlim = null; model = SkinModel.classic(sl); model.parts.forEach { buffers[it.name] = build(it) } }
-        pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true; if (MotionPolicy.autoWaveAllowed(reducedMotion)) wave(); lastAuto = now() }
+        pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true }
         pendingCape?.let { c -> pendingCape = null; hasCape = c.bmp != null; c.bmp?.let { upload(it, capeTexture) } }
         if (!hasSkin) return
         val t = now()
         val a = action; val st = actionStart
-        // ท่าที่ผู้ใช้สั่งหรือท่าก่อนหน้ายังเล่นอยู่: นับเวลารอบถัดไปหลังท่านั้นจบ
-        if (a != null && st != null && t - st <= a.seconds) lastAuto = maxOf(lastAuto, st + a.seconds)
-        if (MotionPolicy.autoWaveAllowed(reducedMotion) && t - lastAuto > Pose.AUTO_EVERY) {
-            playRandom(); lastAuto = t
-        }
         val dt = (t - lastFrame).toFloat().coerceIn(0f, 0.1f); lastFrame = t
         if (!dragging) {
             val n = SkinSpin.step(SkinSpin.State(yaw, pitch, spin), dt, (t - releasedAt).toFloat(), t, reducedMotion)
             yaw = n.yaw; pitch = n.pitch; spin = n.spin
         }
         val busy = a != null && st != null && t - st <= a.seconds
-        val stand = stands.at(t, busy, reducedMotion)
+        val stand = stands.at(t, busy, reducedMotion, standPin)
         val pose = Pose.at(t, action, actionStart, reducedMotion, stand)
         val root = Pose.root(t, action, actionStart, stand)
         val global = viewMatrix(aspect, yaw, pitch, if (fitMoves) fitDistance(aspect) else 80f) * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)

@@ -97,9 +97,6 @@ public final class Emotes {
         if (frame.size() > 256) frame.clear();
     }
 
-    /** Whether this player shows an emote this frame (set by {@link #bind}). */
-    public static boolean active(int entityId) { return frame.containsKey(entityId); }
-
     /**
      * After the game posed the model: bend it into the emote. Each move has a short wind-up,
      * settles with a little spring, keeps breathing while it holds, and the head follows the hands.

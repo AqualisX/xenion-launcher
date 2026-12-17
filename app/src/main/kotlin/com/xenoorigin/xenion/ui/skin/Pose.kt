@@ -42,14 +42,14 @@ object Pose {
     const val WAVE_SECONDS = 2.6
     private const val RAISE = 0.35
     private const val SIT_EASE = 0.7
-    /** The stand the user made in the pose editor (aqualis-pose.json, Dec 2026). */
+    /** The main stand (aqualis-pose_1_1.json, Dec 2026): standing straight, arms close to the sides, held still. */
     val STAND = Stand(
-        rightArm = Rot(x = -10f, y = -144f, z = 10f),
-        leftArm = Rot(x = -10f, y = 22f, z = 8f),
-        rightLeg = Rot(x = -3f, y = -27f, z = -6f),
-        leftLeg = Rot(x = 0f, y = 17f, z = 1.5f),
-        turn = -18f,
-        breath = 1f, sway = 3f, headNod = 3f, headTurn = 6f,
+        head = Rot(x = 5f, y = 0f, z = 0f),
+        rightArm = Rot(x = 1f, y = -43f, z = -5f),
+        leftArm = Rot(x = 1f, y = 43f, z = 5f),
+        rightLeg = Rot(x = 0f, y = -24.5f, z = -1f),
+        leftLeg = Rot(x = 0f, y = 24.5f, z = 1f),
+        breath = 0f, sway = 0f, headNod = 0f, headTurn = 0f,
     )
     /** The second stand (aqualis-pose_1.json, Dec 2026): left arm raised, head tilted. */
     val STAND_2 = Stand(
@@ -62,8 +62,14 @@ object Pose {
         turn = -18f,
         breath = 1f, sway = 3f, headNod = 3f, headTurn = 6f,
     )
-    /** The stands Home switches between at random (see [StandCycle]). */
-    val STANDS = listOf(STAND, STAND_2)
+    /** Stands 3 and 4 (aqualis-pose_1_2, _1_3.json): held still, without breathing or sway. */
+    private val STILL = Stand(rightLeg = Rot(1f, -24.5f, -1f), leftLeg = Rot(1f, 24.5f, 1f), breath = 0f, sway = 0f, headNod = 0f, headTurn = 0f)
+    /** Hands behind the back, looking down. */
+    val STAND_3 = STILL.copy(head = Rot(27f, 0f, 0f), rightArm = Rot(41.5f, -43f, -5f), leftArm = Rot(41.5f, 43f, 5f))
+    /** Hands behind the back, the left hand out and a look to the side. */
+    val STAND_4 = STILL.copy(head = Rot(16.4f, 22.8f, 0f), rightArm = Rot(41.5f, -43f, -5f), leftArm = Rot(10f, 49.5f, 32.5f))
+    /** The stands to pick from in Cosmetics, or to switch between at random (see [StandCycle]). */
+    val STANDS = listOf(STAND, STAND_2, STAND_3, STAND_4)
 
     /** Part of the way from stand [a] to stand [b] (k = 0 → a, 1 → b). */
     fun blend(a: Stand, b: Stand, k: Float): Stand {
@@ -83,8 +89,8 @@ object Pose {
 
     /** ท่าที่ให้เลือกในหน้า Home (ตามลำดับที่แสดง) */
     val PICKABLE = listOf(Action.WAVE, Action.DANCE, Action.SIT, Action.SWORD, Action.STRETCH, Action.LOOK, Action.CHEER)
-    /** เล่นท่าสุ่มเองทุก AUTO_EVERY วินาที */
-    const val AUTO_EVERY = 7.0
+    /** Moves never start on their own on Home (the user asked): only a tap or a button plays one. */
+    const val AUTO_MOVES = false
 
     /** ท่าสุ่มถัดไป ไม่ซ้ำท่าเดิม */
     fun next(random: Random, last: Action?): Action {
@@ -282,7 +288,8 @@ object Pose {
 /**
  * Picks which stand the Home figure holds: one at random to start, kept for HOLD_MIN..HOLD_MAX
  * seconds, then an easy SWITCH-second blend into a different one. It waits while a move plays
- * ([busy]) and never changes with reduced motion on. Call [at] from one thread only.
+ * ([busy]) and never changes with reduced motion on. A [pinned] stand (picked in Cosmetics)
+ * replaces the random switching. Call [at] from one thread only.
  */
 class StandCycle(private val random: Random, private val stands: List<Stand> = Pose.STANDS) {
     private var current = random.nextInt(stands.size)
@@ -290,8 +297,11 @@ class StandCycle(private val random: Random, private val stands: List<Stand> = P
     private var holdUntil = Double.NaN
     private var switchStart = Double.NaN
 
-    fun at(t: Double, busy: Boolean = false, reduced: Boolean = false): Stand {
+    fun at(t: Double, busy: Boolean = false, reduced: Boolean = false, pinned: Int? = null): Stand {
+        val pin = pinned?.takeIf { it in stands.indices }
         if (holdUntil.isNaN()) holdUntil = t + hold()
+        // a stand the user picked: ease into it now (after any blend already under way), then keep it
+        if (pin != null && switchStart.isNaN() && current != pin) { next = pin; switchStart = t }
         if (!switchStart.isNaN()) {
             val x = ((t - switchStart) / SWITCH).coerceIn(0.0, 1.0)
             if (x >= 1.0) {
@@ -300,7 +310,7 @@ class StandCycle(private val random: Random, private val stands: List<Stand> = P
                 return Pose.blend(stands[current], stands[next], (x * x * (3 - 2 * x)).toFloat())
             }
         }
-        if (stands.size > 1 && !busy && !reduced && t >= holdUntil) {
+        if (pin == null && stands.size > 1 && !busy && !reduced && t >= holdUntil) {
             next = (current + 1 + random.nextInt(stands.size - 1)) % stands.size
             switchStart = t
         }
@@ -313,6 +323,6 @@ class StandCycle(private val random: Random, private val stands: List<Stand> = P
     companion object {
         const val HOLD_MIN = 10.0
         const val HOLD_MAX = 20.0
-        const val SWITCH = 1.2
+        const val SWITCH = 1.8
     }
 }

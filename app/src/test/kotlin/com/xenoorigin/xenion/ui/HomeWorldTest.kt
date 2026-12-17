@@ -48,8 +48,8 @@ class HomeWorldTest {
     }
 
     @Test fun idleMotionIsClearlyVisible() {
-        // แขนต้องแกว่งให้เห็นได้ ไม่ใช่นิ่งสนิท
-        val zs = (0 until 40).map { Pose.at(it * 0.1, null, null).getValue(PartName.LEFT_ARM).z }
+        // a stand that breathes swings its arms visibly (the main stand is held still on purpose)
+        val zs = (0 until 40).map { Pose.at(it * 0.1, null, null, stand = Pose.STAND_2).getValue(PartName.LEFT_ARM).z }
         assertTrue((zs.max() - zs.min()) > 1.5f)
     }
 }

@@ -48,6 +48,8 @@ fun SkinView(
     uuid: String? = null,
     /** change this to load the skin again (e.g. after you picked a new one) */
     refresh: Any? = null,
+    /** the stand to hold (index into Pose.STANDS); null = switch between them at random */
+    stand: Int? = null,
 ) {
     val context = LocalContext.current
     val renderer = remember { SkinRenderer() }
@@ -56,7 +58,7 @@ fun SkinView(
     LaunchedEffect(cape) { renderer.setCape(cape) }
 
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
-    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves }
+    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand }
     LaunchedEffect(skinHash, uuid, refresh) {
         val skin = withContext(Dispatchers.IO) {
             if (gameDir != null) PlayerSkin.load(context, gameDir, skinHash, uuid)

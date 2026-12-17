@@ -30,7 +30,7 @@ import com.xenoorigin.xenion.quick.ServerRead
 import com.xenoorigin.xenion.quick.WorldEntry
 import com.xenoorigin.xenion.quick.Worlds
 
-enum class Tab { HOME, PROFILES, MODS, SKINS, STATS, SETTINGS }
+enum class Tab { HOME, PROFILES, MODS, COSMETICS, SKINS, STATS, SETTINGS }
 
 data class Profile(
     val id: String,

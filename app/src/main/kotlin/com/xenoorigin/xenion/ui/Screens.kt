@@ -131,6 +131,7 @@ fun XenionApp(vm: LauncherViewModel) {
                     showSkin = introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && !vm.launching && !(vm.updatePrompt && vm.update != null),
                 )
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
+                Tab.COSMETICS -> Page(haze, "cosmetics") { CosmeticsPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
                 Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }
                 Tab.STATS -> Page(haze, "stats") { StatsPage(vm) }
@@ -153,7 +154,7 @@ internal val BarH = 46.dp
 
 private data class TabItem(val tab: Tab, val label: String)
 private val TABS = listOf(
-    TabItem(Tab.HOME, "Home"), TabItem(Tab.PROFILES, "Versions"), TabItem(Tab.MODS, "Mods"),
+    TabItem(Tab.HOME, "Home"), TabItem(Tab.PROFILES, "Versions"), TabItem(Tab.MODS, "Mods"), TabItem(Tab.COSMETICS, "Cosmetics"),
     TabItem(Tab.SKINS, "Accounts"), TabItem(Tab.STATS, "Stats"), TabItem(Tab.SETTINGS, "Settings"),
 )
 

@@ -7,27 +7,28 @@ import org.junit.Test
 class PoseTest {
     private val S = Pose.STAND
 
-    /** The stand made in the pose editor (aqualis-pose.json): every part at its saved angle, the body turned. */
+    /** The main stand (aqualis-pose_1_1.json): standing straight, arms close to the sides, not turned. */
     @Test fun standMatchesTheSavedPoseFile() {
         val still = Pose.at(3.0, waveStart = null, reduced = true)
-        assertEquals(Rot(-10f, -144f, 10f), still.getValue(PartName.RIGHT_ARM))
-        assertEquals(Rot(-10f, 22f, 8f), still.getValue(PartName.LEFT_ARM))
-        assertEquals(Rot(-3f, -27f, -6f), still.getValue(PartName.RIGHT_LEG))
-        assertEquals(Rot(0f, 17f, 1.5f), still.getValue(PartName.LEFT_LEG))
-        assertEquals(Rot(), still.getValue(PartName.HEAD))
+        assertEquals(Rot(1f, -43f, -5f), still.getValue(PartName.RIGHT_ARM))
+        assertEquals(Rot(1f, 43f, 5f), still.getValue(PartName.LEFT_ARM))
+        assertEquals(Rot(0f, -24.5f, -1f), still.getValue(PartName.RIGHT_LEG))
+        assertEquals(Rot(0f, 24.5f, 1f), still.getValue(PartName.LEFT_LEG))
+        assertEquals(Rot(5f, 0f, 0f), still.getValue(PartName.HEAD))
         assertEquals(Rot(), still.getValue(PartName.BODY))
-        assertEquals(Root(yaw = -18f), Pose.root(3.0, null, null))
-        assertEquals(1f, S.breath); assertEquals(3f, S.sway); assertEquals(3f, S.headNod); assertEquals(6f, S.headTurn)
+        assertEquals(Root(yaw = 0f), Pose.root(3.0, null, null))
+        assertEquals(0f, S.breath); assertEquals(0f, S.sway); assertEquals(0f, S.headNod); assertEquals(0f, S.headTurn)
     }
 
-    /** Breathing and sway move the arms by the saved amounts around the saved angles. */
+    /** The file asks for no idle motion: standing, the player holds the pose exactly, even with motion on. */
     @Test fun idleMotionUsesTheSavedAmounts() {
+        val still = Pose.at(3.0, waveStart = null, reduced = true)
+        for (t in (0 until 80).map { it * 0.1 }) assertEquals("t=$t", still, Pose.at(t, waveStart = null))
+        // a stand that breathes still moves by its own amounts
+        val two = Pose.STAND_2
         for (t in (0 until 80).map { it * 0.1 }) {
-            val p = Pose.at(t, waveStart = null)
-            val r = p.getValue(PartName.RIGHT_ARM); val l = p.getValue(PartName.LEFT_ARM)
-            assertTrue("t=$t", r.z in 9f..11f && l.z in 7f..9f)
-            assertTrue("t=$t", r.x in -13f..-7f && l.x in -13f..-7f)
-            assertEquals(-144f, r.y)
+            val r = Pose.at(t, null, null, stand = two).getValue(PartName.RIGHT_ARM)
+            assertTrue("t=$t", r.z in 9f..11f && r.x in -13f..-7f)
         }
     }
 
@@ -40,7 +41,7 @@ class PoseTest {
         for (a in Action.entries) for (tw in listOf(0.0, a.seconds)) {
             val p = Pose.at(10.0 + tw, a, 10.0, reduced = true)
             for (part in PartName.entries) assertTrue("$a $part at $tw: ${p[part]} vs ${stand[part]}", near(p.getValue(part), stand.getValue(part)))
-            assertEquals("$a root at $tw", -18f, Pose.root(10.0 + tw, a, 10.0).yaw, 0.5f)
+            assertEquals("$a root at $tw", S.turn, Pose.root(10.0 + tw, a, 10.0).yaw, 0.5f)
         }
     }
 
@@ -48,7 +49,7 @@ class PoseTest {
     @Test fun armTwistEasesOutDuringAMove() {
         val mid = Pose.at(11.3, waveStart = 10.0).getValue(PartName.RIGHT_ARM)
         assertTrue("y=${mid.y}", kotlin.math.abs(mid.y) < 1f)
-        assertEquals(22f, Pose.at(11.3, waveStart = 10.0).getValue(PartName.LEFT_ARM).y)
+        assertEquals(S.leftArm.y, Pose.at(11.3, waveStart = 10.0).getValue(PartName.LEFT_ARM).y)
     }
 
     private fun atRest(r: Rot, part: PartName) = near(r, Pose.at(0.0, null, null, reduced = true).getValue(part), 3.5f)
@@ -81,8 +82,8 @@ class PoseTest {
             }
             val after = Pose.at(10.0 + a.seconds + 0.2, a, 10.0, reduced = true)
             assertTrue("$a right arm", atRest(after.getValue(PartName.RIGHT_ARM), PartName.RIGHT_ARM))
-            assertEquals("$a legs", Rot(-3f, -27f, -6f), after.getValue(PartName.RIGHT_LEG))
-            assertEquals(Root(yaw = -18f), Pose.root(10.0 + a.seconds + 0.2, a, 10.0))
+            assertEquals("$a legs", S.rightLeg, after.getValue(PartName.RIGHT_LEG))
+            assertEquals(Root(yaw = S.turn), Pose.root(10.0 + a.seconds + 0.2, a, 10.0))
         }
     }
 

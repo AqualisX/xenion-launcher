@@ -253,7 +253,7 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
             val body = Modifier.weight(1f).aspectRatio(0.62f, matchHeightConstraintsFirst = true)
             if (showSkin) SkinView(
                 body, skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still, request = pose,
-                tapRandom = true, cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev,
+                tapRandom = true, cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = standPin(vm),
             ) else Spacer(body)
         }
 

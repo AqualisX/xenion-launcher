@@ -17,6 +17,8 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
     class Choice(key: String, tab: Tab2, title: String, help: String, val options: List<String>, val defaultChoice: String, live: Boolean = true) : Setting(key, tab, title, help, live)
 
     companion object {
+        /** Picked in Cosmetics (not listed in Settings). */
+        val HomeStand = Choice("home_stand", Tab2.APPEARANCE, "Stand", "How your player stands on Home.", listOf("Stand 1", "Stand 2", "Stand 3", "Stand 4", "Random"), "Stand 1")
         val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Stop Steve's idle moves, the Play glow and the soft background motion.", false)
         val AsciiBackground = Toggle("ascii_bg", Tab2.APPEARANCE, "ASCII Earth", "Show the animated ASCII planet behind the Versions, Mods, Accounts and Settings pages.", false)
         val UiSize = Choice("ui_size", Tab2.APPEARANCE, "Interface size", "Auto fits the app to your screen. Pick a size if text looks too big or small.", listOf("Auto", "Small", "Normal", "Large", "Huge"), "Auto")

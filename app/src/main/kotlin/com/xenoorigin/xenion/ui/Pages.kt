@@ -396,7 +396,7 @@ fun AccountsPage(vm: LauncherViewModel) {
     var skinFor by remember { mutableStateOf<com.xenoorigin.xenion.account.Account?>(null) }
     val list = vm.accounts
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid, refresh = vm.skinRev)
+        SkinView(Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid, refresh = vm.skinRev, stand = standPin(vm))
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.accounts.isEmpty()) {
                 BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
@@ -410,7 +410,10 @@ fun AccountsPage(vm: LauncherViewModel) {
                 BigButton("Add offline account", primary = false) { addingOffline = true }
             }
             if (vm.loginStatus.isNotEmpty() && vm.deviceLogin == null) BasicText(vm.loginStatus, style = Type.Small)
-            CapePicker(vm)
+            BasicText(
+                "Capes and stands are in Cosmetics", style = Type.Body.copy(fontSize = 14.sp),
+                modifier = Modifier.glassChip(10.dp).pressable { vm.tab = Tab.COSMETICS }.padding(horizontal = 14.dp, vertical = 8.dp),
+            )
         }
     }
     if (addingOffline) OfflineDialog(vm) { addingOffline = false }
@@ -430,7 +433,7 @@ internal fun rememberCape(vm: LauncherViewModel): android.graphics.Bitmap? {
 
 /** Aqualis cape: off, an Aqualis design or your own picture. Saved for the game (Aqualis Client draws it). */
 @Composable
-private fun CapePicker(vm: LauncherViewModel) {
+internal fun CapePicker(vm: LauncherViewModel) {
     val ctx = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var rev by remember { mutableStateOf(0) }

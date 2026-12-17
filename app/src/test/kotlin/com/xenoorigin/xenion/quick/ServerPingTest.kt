@@ -118,4 +118,33 @@ class ServerPingTest {
         assertNull(ServerPing.ping("slow.example.net:25565", 1000, srv = { null }, resolve = { Thread.sleep(10_000); java.net.InetAddress.getLoopbackAddress() }))
         assertTrue(System.currentTimeMillis() - t0 < 2500)
     }
+    /** Deeply nested JSON would overflow the parser's stack; it is refused instead. */
+    @Test fun very_deep_json_is_refused_not_a_crash() {
+        assertNull(ServerPing.status("{\"description\":" + "[".repeat(200_000) + "]".repeat(200_000) + "}", 1))
+        assertNull(ServerPing.status("[".repeat(65) + "]".repeat(65), 1))
+        // brackets inside strings don't count
+        assertEquals(listOf(Run("[[[[", null)), ServerPing.status("{\"description\":\"" + "[".repeat(4) + "\"}", 1)!!.motd)
+    }
+
+    @Test fun json_depth_counts_brackets_outside_strings() {
+        assertEquals(3, ServerPing.jsonDepth("""{"a":[{"b":1}]}"""))
+        assertEquals(1, ServerPing.jsonDepth("""{"t":"[[[{{{\"[["}"""))
+        assertEquals(ServerPing.MAX_JSON_DEPTH + 1, ServerPing.jsonDepth("[".repeat(100_000)))
+    }
+
+    /** A server that sends one byte at a time can't stretch the 3 s limit. */
+    @Test fun a_server_that_trickles_bytes_times_out() {
+        val server = ServerSocket(0)
+        thread {
+            runCatching { server.accept().use { s ->
+                val out = s.getOutputStream()
+                out.write(byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0x7F)); out.flush()
+                repeat(20) { out.write(0); out.flush(); Thread.sleep(300) }
+            } }
+        }
+        val t0 = System.currentTimeMillis()
+        assertNull(ServerPing.ping("127.0.0.1:${server.localPort}", 1000, srv = { null }))
+        assertTrue(System.currentTimeMillis() - t0 < 2500)
+        server.close()
+    }
 }

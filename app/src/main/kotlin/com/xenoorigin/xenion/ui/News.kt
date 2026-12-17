@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(99, "2.19.1", "Steadier server list", "If a server's live icon is broken, the icon the game saved shows instead. Aqualis never asks more than 8 servers at once, and a server that sends odd or endless data can't slow the list down.", "Dec 2026"),
         NewsItem(98, "2.19.0", "Pictures and live server info", "In Where to play, each world shows its picture and each server its icon. Servers show their message the way the server styles it (colours, gradients, bold and more), how many players are on and the ping. A server that can't be reached says so and can still be picked. The place you picked shows its small picture under Play.", "Dec 2026"),
         NewsItem(97, "2.18.0", "Jump straight into a world or server", "Under Play on Home, tap Where to pick one of your worlds or servers. Play then opens the game right into it, with no menus to tap through. Aqualis remembers your pick for each version, keeps your last three places under Recent, and can add a server to the game's own list. A world last played in another version asks before it opens.", "Dec 2026"),
         NewsItem(96, "2.17.1", "Updates work again", "Aqualis now finds its own updates again. When a new version is out, a card shows on Home: tap Update, wait for the download, then confirm the install. Every download is checked against the exact file before it installs.", "Dec 2026"),

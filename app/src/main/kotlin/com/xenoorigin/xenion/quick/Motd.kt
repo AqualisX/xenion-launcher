@@ -27,6 +27,8 @@ object Motd {
     const val MAX_CHARS = 4096
     const val MAX_RUNS = 2000
     const val MAX_DEPTH = 32
+    /** More than a sheet row can show; keeps the per-frame work of an obfuscated line small. */
+    const val MAX_LINE_CHARS = 120
 
     private val CODES = mapOf(
         '0' to 0x000000, '1' to 0x0000AA, '2' to 0x00AA00, '3' to 0x00AAAA, '4' to 0xAA0000, '5' to 0xAA00AA,
@@ -143,8 +145,8 @@ object Motd {
         )
     }
 
-    /** The runs cut into lines at `\n`, at most [max] lines (the game's server list shows two). */
-    fun lines(runs: List<Run>, max: Int = 2): List<List<Run>> {
+    /** The runs cut into lines at `\n`, at most [max] lines (the game's server list shows two), each at most [maxChars] long. */
+    fun lines(runs: List<Run>, max: Int = 2, maxChars: Int = MAX_LINE_CHARS): List<List<Run>> {
         val lines = ArrayList<MutableList<Run>>().apply { add(ArrayList()) }
         for (r in runs) {
             val parts = r.text.split('\n')
@@ -153,6 +155,17 @@ object Motd {
                 if (p.isNotEmpty()) lines.last() += r.copy(text = p)
             }
         }
-        return lines.take(max)
+        return lines.take(max).map { clip(it, maxChars) }
+    }
+
+    private fun clip(line: List<Run>, maxChars: Int): List<Run> {
+        var left = maxChars
+        val out = ArrayList<Run>()
+        for (r in line) {
+            if (left <= 0) break
+            out += if (r.text.length <= left) r else r.copy(text = r.text.take(left))
+            left -= r.text.length
+        }
+        return out
     }
 }

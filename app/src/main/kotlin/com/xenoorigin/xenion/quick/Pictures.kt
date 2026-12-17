@@ -48,4 +48,7 @@ object Pictures {
         if (f == null || !f.isFile || f.length() > MAX_BYTES) return null
         return try { decode(f.readBytes()) } catch (_: java.io.IOException) { null }
     }
+
+    /** The first of [candidates] (Base64 PNGs, best first) that decodes, or null. */
+    fun firstOf(candidates: List<String?>): Bitmap? = candidates.firstNotNullOfOrNull { decode(base64Png(it)) }
 }

@@ -129,6 +129,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Bumped by each new round and when the sheet closes; answers from an older round are dropped. */
     private var pingRound = 0
+    /** Shared by every round, so a cut-short round's pings still count toward the limit of [MAX_PINGS]. */
+    private val pingGate = kotlinx.coroutines.sync.Semaphore(MAX_PINGS)
 
     /**
      * Pings every server in the list that has no answer yet, at most [MAX_PINGS] at a time, each bounded by
@@ -143,11 +145,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             ++pingRound to todo
         }
         if (addresses.isEmpty()) return
-        val gate = kotlinx.coroutines.sync.Semaphore(MAX_PINGS)
         kotlinx.coroutines.coroutineScope {
             addresses.forEach { a ->
                 launch(Dispatchers.IO) {
-                    val state = gate.withPermit { runCatching { pinger(a) }.getOrNull() }
+                    val state = pingGate.withPermit { runCatching { pinger(a) }.getOrNull() }
                         ?.let { PingState.Done(it) } ?: PingState.Unreachable
                     // a newer round or a closed sheet owns the map now; this answer is not kept
                     synchronized(pingLock) { if (pingRound == round) serverInfo = serverInfo + (a to state) }

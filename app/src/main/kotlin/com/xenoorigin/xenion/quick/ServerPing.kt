@@ -34,7 +34,28 @@ object ServerPing {
         return s to null
     }
 
+    /** Deeper than any real status needs; JSON parsers recurse per level and could run out of stack. */
+    const val MAX_JSON_DEPTH = 64
+
+    /** How deep `{`/`[` nest outside strings, stopping early once past [limit]. */
+    fun jsonDepth(json: String, limit: Int = MAX_JSON_DEPTH): Int {
+        var depth = 0; var most = 0; var inString = false; var escaped = false
+        for (c in json) {
+            if (inString) {
+                when { escaped -> escaped = false; c == '\\' -> escaped = true; c == '"' -> inString = false }
+                continue
+            }
+            when (c) {
+                '"' -> inString = true
+                '{', '[' -> { depth++; if (depth > most) { most = depth; if (most > limit) return most } }
+                '}', ']' -> depth--
+            }
+        }
+        return most
+    }
+
     fun status(json: String, pingMs: Long): ServerStatus? = try {
+        if (jsonDepth(json) > MAX_JSON_DEPTH) throw JSONException("too deep")
         val o = JSONObject(json)
         val players = o.optJSONObject("players")
         ServerStatus(
@@ -45,7 +66,7 @@ object ServerPing {
             favicon = o.optString("favicon").takeIf { it.startsWith("data:image/png;base64,") },
             pingMs = pingMs,
         )
-    } catch (_: JSONException) { null }
+    } catch (_: JSONException) { null } catch (_: StackOverflowError) { null }
 
     /** Asks the server for its status; null = can't reach it (or it answered nonsense). Blocking: call off the main thread. */
     fun ping(
@@ -88,7 +109,7 @@ object ServerPing {
                 }.getOrDefault(statusMs)
                 status(json, pingMs)
             }
-        } catch (_: IOException) { null } catch (_: RuntimeException) { null }
+        } catch (_: IOException) { null } catch (_: RuntimeException) { null } catch (_: StackOverflowError) { null }
     }
 
     /** The name lookup blocks and has no timeout of its own, so it runs aside and gets only the time left. */

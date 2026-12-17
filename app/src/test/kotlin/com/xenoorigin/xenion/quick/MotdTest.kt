@@ -60,4 +60,11 @@ class MotdTest {
         assertTrue(long.sumOf { it.text.length } <= Motd.MAX_CHARS)
         assertEquals(emptyList<Run>(), Motd.fromDescription(null))
     }
+    /** A line holds at most [Motd.MAX_LINE_CHARS] characters, so a huge obfuscated MOTD costs little per tick. */
+    @Test fun lines_are_cut_to_what_fits_on_screen() {
+        val l = Motd.lines(listOf(Run("x".repeat(4000), null, obfuscated = true), Run("y", 0xFF0000), Run("\nnext", null)))
+        assertEquals(Motd.MAX_LINE_CHARS, l[0].sumOf { it.text.length })
+        assertEquals(listOf(Run("next", null)), l[1])
+        assertEquals(listOf(Run("ab", null), Run("c", 0xFF0000)), Motd.lines(listOf(Run("ab", null), Run("cd", 0xFF0000)), maxChars = 3)[0])
+    }
 }

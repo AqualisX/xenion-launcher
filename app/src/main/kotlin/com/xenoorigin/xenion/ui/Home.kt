@@ -365,7 +365,7 @@ private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier, onWhere: () -> 
                     val t = vm.quickResolved.target
                     val world = (t as? QuickTarget.World)?.let { w -> vm.quickWorlds.firstOrNull { it.folder == w.folder } }
                     val server = (t as? QuickTarget.Server)?.let { sv -> (vm.quickServers as? ServerRead.Ok)?.servers?.firstOrNull { it.address == sv.address } }
-                    PlaceThumb(place, world?.icon, server?.icon, 24.dp, describe = false)
+                    PlaceThumb(place, world?.icon, listOf(server?.icon), 24.dp, describe = false)
                 }
                 BasicText(
                     androidx.compose.ui.text.buildAnnotatedString {
@@ -531,7 +531,7 @@ private fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, still: Boolea
                 items(vm.quickWorlds, key = { "w:" + it.folder }) { w ->
                     val t = QuickTarget.World(w.folder)
                     PlaceRow(w.name, "Last played ${playedAgo(w.lastPlayed)}" + (w.version?.let { " · $it" } ?: ""), current == t,
-                        thumb = { PlaceThumb(w.name, w.icon, null) }) { pick(t) }
+                        thumb = { PlaceThumb(w.name, w.icon, emptyList()) }) { pick(t) }
                 }
                 item(key = "servers") { PlaceHeader("Servers") }
                 when {
@@ -598,17 +598,17 @@ private fun PlaceRow(
 }
 
 /**
- * A world's or server's picture: [file] (a world's icon.png) or [base64] (a server icon), shrunk off the main
- * thread; none, or a broken one, shows the first letter of [name] instead.
+ * A world's or server's picture: [file] (a world's icon.png) or the first of [base64] (server icons, best first)
+ * that decodes, shrunk off the main thread; none, or only broken ones, shows the first letter of [name] instead.
  */
 @Composable
-private fun PlaceThumb(name: String, file: java.io.File?, base64: String?, size: androidx.compose.ui.unit.Dp = 44.dp, describe: Boolean = true) {
+private fun PlaceThumb(name: String, file: java.io.File?, base64: List<String?>, size: androidx.compose.ui.unit.Dp = 44.dp, describe: Boolean = true) {
     val picture by produceState<ImageBitmap?>(null, file?.path, base64) {
         value = withContext(Dispatchers.IO) {
-            (if (file != null) Pictures.file(file) else Pictures.decode(Pictures.base64Png(base64)))?.asImageBitmap()
+            (if (file != null) Pictures.file(file) else Pictures.firstOf(base64))?.asImageBitmap()
         }
     }
-    val has = file != null || base64 != null
+    val has = file != null || base64.any { it != null }
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size * 0.18f)).background(Color.White.copy(alpha = 0.08f))
             .then(if (describe && has) Modifier.semantics { contentDescription = "$name picture" } else Modifier),
@@ -645,8 +645,8 @@ private fun ServerRow(sv: ServerEntry, info: PingState?, selected: Boolean, stil
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (selected) Xc.Accent else Color.White.copy(alpha = 0.18f)))
-        // the live icon first, then the one the game saved
-        PlaceThumb(sv.name, null, status?.favicon ?: sv.icon)
+        // the live icon first, then the one the game saved (also when the live one is broken)
+        PlaceThumb(sv.name, null, listOf(status?.favicon, sv.icon))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicText(sv.name, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

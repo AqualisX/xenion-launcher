@@ -60,4 +60,11 @@ class PicturesTest {
         val ok = File(dir, "ok.png").also { it.writeBytes(png(64, 64)) }
         assertEquals(64, Pictures.file(ok)!!.width)
     }
+    /** A server's live icon first; if it is broken, the icon the game saved; else nothing. */
+    @Test fun the_first_picture_that_decodes_wins() {
+        val good = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(png(8, 8))
+        assertNotNull(Pictures.firstOf(listOf("data:image/png;base64,AAAA", good)))
+        assertNotNull(Pictures.firstOf(listOf(null, good)))
+        assertNull(Pictures.firstOf(listOf("data:image/png;base64,AAAA", null)))
+    }
 }

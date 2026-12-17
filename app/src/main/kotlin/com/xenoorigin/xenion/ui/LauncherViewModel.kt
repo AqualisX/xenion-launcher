@@ -388,6 +388,36 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return Packs.modpacks(dataDir).firstOrNull { it.key == key }?.title ?: "a modpack"
     }
 
+    // ---- which game and mod set the Mods page works on (Play uses the same) ----
+    private val gameHome: File get() = gameDir.parentFile ?: gameDir
+
+    /** Every Fabric game the player has, each with "My mods" and its modpacks. */
+    fun modTargets(): List<ModTarget> {
+        modsRev.let { }
+        val games = GameVersions.offered(testVersions).filter { mainFabric(it) != null }.map { it.id to GameVersions.dataDir(gameHome, it) }
+        return ModTargets.list(games)
+    }
+
+    fun currentModTarget(): ModTarget? {
+        modsRev.let { }
+        val gv = modGameVersion() ?: return null
+        return ModTargets.current(modTargets(), gv, ModSets.activeKey(dataDir, gv))
+    }
+
+    /** Switches the Mods page, and the game Play opens, to [t]. Not while the game is starting or installing. */
+    fun pickModTarget(t: ModTarget) {
+        if (launching || installingId != null) { notice = "Wait until the game has started or finished installing."; return }
+        val game = GameVersions.offered(testVersions).firstOrNull { it.id == t.gameVersion } ?: return
+        val switchingGame = game != version
+        if (switchingGame) selectGame(game)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { ModSets.setActive(dataDir, t.gameVersion, t.key) }
+            modsRev++
+            packs.rev++
+            if (switchingGame) searchMods()
+        }
+    }
+
     /** โฟลเดอร์ม็อดของเวอร์ชันที่หน้า Mods กำลังจัดการ; null = ยังไม่มี Fabric */
     fun modsDir(): File? = modGameVersion()?.let { Mods.dir(dataDir, it) }
 

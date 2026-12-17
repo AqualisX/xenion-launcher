@@ -35,7 +35,7 @@ class PacksModel(
     var status by mutableStateOf("")
     /** Goes up whenever files change, so lists reload. */
     var rev by mutableStateOf(0)
-        private set
+        internal set
     private var searchJob: Job? = null
 
     fun folder(kind: PackKind) = File(dataDir(), kind.folder)

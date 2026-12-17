@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
@@ -74,18 +75,21 @@ fun ModsPage(vm: LauncherViewModel) {
     var browse by rememberSaveable { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf("Mods") }
     val kind = PackKind.entries.firstOrNull { it.label == category }
+    var pickTarget by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // one slim row: what to look at, installed or new, and the game it's for
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Chips(listOf("Mods") + PackKind.entries.map { it.label }, category, { category = it })
                 if (kind == null && vm.mainFabric() != null) SegTabs(listOf("Installed", "Get mods"), if (browse) "Get mods" else "Installed") { browse = it == "Get mods" }
-                FabricPill()
-                BasicText(vm.version.id, style = Type.Small.copy(color = Xc.Text))
+                TargetChip(vm) { pickTarget = true }
             }
             if (vm.mainFabric() == null) NeedFabric(vm)
             else if (kind != null) PacksPage(vm, kind)
             else if (browse) GetMods(vm) else InstalledMods(vm) { browse = true }
+        }
+        AnimatedVisibility(pickTarget, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+            TargetSheet(vm) { pickTarget = false }
         }
         AnimatedVisibility(vm.modSheet != null, enter = fadeIn(tween(160)) + scaleIn(tween(220), initialScale = 0.97f), exit = fadeOut(tween(120))) {
             vm.modSheet?.let { ModSheet(vm, it) }
@@ -463,3 +467,63 @@ internal fun shortCount(n: Long): String = when {
     n >= 1_000 -> "%.1fK".format(n / 1_000.0)
     else -> n.toString()
 }.replace(".0M", "M").replace(".0K", "K")
+
+/** "Fabric 1.21.11 · My mods ▾": which game and mod set this page works on. Tap to change. */
+@Composable
+private fun TargetChip(vm: LauncherViewModel, onClick: () -> Unit) {
+    val t = vm.currentModTarget()
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, Surf.Border, RoundedCornerShape(50))
+            .pressable(onClick = onClick)
+            .semantics { contentDescription = "Mods for ${t?.label ?: vm.version.id}. Change game" }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FabricPill()
+        BasicText(t?.label ?: vm.version.id, style = Type.Small.copy(color = Xc.Text, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
+        BasicText("▾", style = Type.Small.copy(color = Xc.Muted))
+    }
+}
+
+/** Every game and mod set; picking one points the Mods page, and Play, at it. */
+@Composable
+private fun TargetSheet(vm: LauncherViewModel, onClose: () -> Unit) {
+    val targets = vm.modTargets()
+    val cur = vm.currentModTarget()
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { onClose() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(16.dp)
+                .background(Xc.Panel, RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+                .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BasicText("Which game?", style = Type.Label.copy(fontSize = 16.sp))
+            BasicText("Mods you add or remove go to this one. Play opens it too.", style = Type.Small)
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                targets.groupBy { it.gameVersion }.forEach { (gv, list) ->
+                    BasicText("Fabric $gv", style = Type.Small.copy(color = Xc.Muted, fontSize = 12.sp), modifier = Modifier.padding(top = 6.dp))
+                    list.forEach { t ->
+                        val on = t == cur
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).glassChip(12.dp, selected = on)
+                                .pressable(role = Role.RadioButton) { vm.pickModTarget(t); onClose() }
+                                .semantics { stateDescription = if (on) "Selected" else "Not selected" }
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            BasicText(t.title, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Text), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            BasicText(if (t.own) "Your mods" else "Modpack", style = Type.Small.copy(fontSize = 12.sp, color = Xc.Muted))
+                            if (on) GlyphIcon(Glyph.CHECK, Xc.Accent, Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

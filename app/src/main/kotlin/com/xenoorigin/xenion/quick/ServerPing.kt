@@ -27,8 +27,14 @@ object ServerPing {
     const val MAX_JSON = 262_144
     private val IP = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
 
+    /** Host and port the way the game splits them: [v6]:port, a bare v6 address (no port), or host:port. */
     fun parseAddress(a: String): Pair<String, Int?> {
         val s = a.trim()
+        if (s.startsWith("[")) {
+            val close = s.indexOf(']')
+            if (close > 0) return s.substring(1, close) to s.substring(close + 1).removePrefix(":").toIntOrNull()
+        }
+        if (s.count { it == ':' } > 1) return s to null
         val colon = s.lastIndexOf(':')
         if (colon > 0) s.substring(colon + 1).toIntOrNull()?.let { return s.substring(0, colon) to it }
         return s to null
@@ -78,7 +84,7 @@ object ServerPing {
         val (host, explicit) = parseAddress(address)
         val (connectHost, port) = when {
             explicit != null -> host to explicit
-            IP.matches(host) -> host to DEFAULT_PORT
+            IP.matches(host) || QuickJoin.isIpv6(host) -> host to DEFAULT_PORT
             else -> srv(host) ?: (host to DEFAULT_PORT)
         }
         return try {

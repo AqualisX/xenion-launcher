@@ -15,6 +15,9 @@ class ServerPingTest {
         assertEquals("a.b" to null, ServerPing.parseAddress("a.b"))
         assertEquals("a.b" to 25570, ServerPing.parseAddress("a.b:25570"))
         assertEquals("10.0.0.5" to 25565, ServerPing.parseAddress(" 10.0.0.5:25565 "))
+        assertEquals("2001:db8::1" to 25570, ServerPing.parseAddress("[2001:db8::1]:25570"))
+        assertEquals("::1" to null, ServerPing.parseAddress("[::1]"))
+        assertEquals("2001:db8::1" to null, ServerPing.parseAddress("2001:db8::1"))
     }
 
     @Test fun status_json_both_kinds_of_description() {
@@ -110,6 +113,36 @@ class ServerPingTest {
         ServerPing.ping("mc.example.net", 1500, srv = { "127.0.0.1" to server.localPort })
         server.close()
         assertEquals("mc.example.net" to 25565, seen)
+    }
+
+    private fun handshakeOn(server: ServerSocket, out: (Pair<String, Int>) -> Unit) = thread {
+        runCatching { server.accept().use { s ->
+            val input = DataInputStream(s.getInputStream())
+            val hs = ByteArray(readVarInt(input)); input.readFully(hs)
+            val d = DataInputStream(hs.inputStream())
+            readVarInt(d); readVarInt(d)
+            out(ByteArray(readVarInt(d)).also { d.readFully(it) }.toString(Charsets.UTF_8) to d.readUnsignedShort())
+        } }
+    }
+
+    /** An IPv6 address is looked up as itself (no SRV), and the handshake names it without brackets, as the game does. */
+    @Test fun an_ipv6_address_is_pinged_directly() {
+        val server = ServerSocket(0)
+        var seen: Pair<String, Int>? = null
+        var looked: String? = null
+        val t = handshakeOn(server) { seen = it }
+        ServerPing.ping("[2001:db8::1]:${server.localPort}", 1500, srv = { error("no SRV for an address") },
+            resolve = { looked = it; java.net.InetAddress.getLoopbackAddress() })
+        t.join(2000); server.close()
+        assertEquals("2001:db8::1", looked)
+        assertEquals("2001:db8::1" to server.localPort, seen)
+    }
+
+    @Test fun a_bare_ipv6_address_uses_the_default_port_without_srv() {
+        var looked: String? = null
+        ServerPing.ping("2001:db8::1", 500, srv = { error("no SRV for an address") },
+            resolve = { looked = it; throw java.net.UnknownHostException() })
+        assertEquals("2001:db8::1", looked)
     }
 
     /** Looking the name up counts against the same 3 s: a slow resolver can't hold the row on "Checking…". */

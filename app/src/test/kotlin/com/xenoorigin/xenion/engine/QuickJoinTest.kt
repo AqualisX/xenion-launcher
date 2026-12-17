@@ -20,8 +20,29 @@ class QuickJoinTest {
             .forEach { assertFalse(it.toString(), QuickJoin.valid(it)) }
     }
 
+    /** IPv6 the way the game reads it (Guava HostAndPort): [addr], [addr]:port, or a bare address. */
+    @Test fun ipv6_addresses_are_valid() {
+        listOf("[2001:db8::1]", "[2001:db8::1]:25565", "2001:db8::1", "[::1]:25570", "::1", "::ffff:10.0.0.5",
+            "[fe80::1]", "2001:DB8:0:0:0:0:0:1", "[1:2:3:4:5:6:7:8]:1")
+            .forEach { assertTrue(it, QuickJoin.valid(it)) }
+    }
+
+    @Test fun bad_ipv6_addresses_are_refused() {
+        listOf("[2001:db8::1", "[2001:db8::1]x", "[]", "[2001:db8::1]:0", "[2001:db8::1]:65536", "[2001:db8::1]:",
+            "2001:db8:::1", "1::2::3", "1:2:3:4:5:6:7:8:9", "[g::1]", "[2001:db8::1%eth0]", "[host.net]:25565",
+            "[::1] --demo", "12345::1", "::1.2.3", "::256.1.1.1", "[[::1]]", ":::")
+            .forEach { assertFalse(it, QuickJoin.valid(it)) }
+    }
+
+    @Test fun ipv6_literal_check() {
+        assertTrue(QuickJoin.isIpv6("2001:db8::1"))
+        assertFalse(QuickJoin.isIpv6("10.0.0.5"))
+        assertFalse(QuickJoin.isIpv6("mc.example.net"))
+    }
+
     @Test fun args_are_the_two_items() {
         assertArrayEquals(arrayOf("--quickPlayMultiplayer", "mc.example.org:25566"), QuickJoin.args("mc.example.org:25566"))
+        assertArrayEquals(arrayOf("--quickPlayMultiplayer", "[2001:db8::1]:25566"), QuickJoin.args("[2001:db8::1]:25566"))
     }
 
     @Test fun no_or_bad_address_adds_nothing() {

@@ -53,7 +53,10 @@ game's main menu. On a phone the in-game menus are slow and fiddly to tap throug
 - `saves/<folder>/level.dat`: NBT (gzip in practice; detect by the `1f 8b` header rather than assume).
   `Data.LevelName` (String), `Data.LastPlayed` (Long, Unix ms), `Data.Version.Name` (String),
   `Data.Version.Id` / `Data.DataVersion` (Int).
-- All versions share one game folder (`Tools.DIR_GAME_NEW`), so `saves/` and `servers.dat` are shared.
+- Each game version has its own game folder (`GameVersions.dataDir`, the app's `vm.dataDir`; 1.21.11
+  keeps `.minecraft`). `saves/` and `servers.dat` live there, so the picker lists the worlds and servers
+  of the version that is selected, and the engine receives that folder as `gameDir`.
+  (Correction made while planning: an earlier draft said all versions share one folder.)
 
 ## Approaches considered
 
@@ -79,9 +82,10 @@ game's main menu. On a phone the in-game menus are slow and fiddly to tap throug
     name when `LevelName` is missing).
   - A servers reader/writer for `servers.dat` (skip `hidden = 1`; a missing file = empty list; a broken
     file = empty list in the picker and **no writes** until it reads cleanly).
-  - The pick is saved as one pref, `quick_target` = `world:<folder>` or `server:<address>`; empty =
-    Main menu. Recent places are kept by Aqualis (newest first, at most 3) when a launch with a target
-    starts.
+  - The pick is saved per game version, pref `quick_target.<game version>` = `world:<folder>` or
+    `server:<address>`; empty = Main menu (builder's call: lists are per version, so one shared pick
+    would fall back every time you switch versions). Recent places are kept the same way, per version,
+    newest first, at most 3, recorded when a launch with a target starts.
   - Adding a server: name (1–64 chars, shown as typed) and address (the existing server address rule);
     appended to the end of the list; `servers.dat.bak` written first; not allowed while the game is
     running (the game writes the same file).

@@ -1,0 +1,96 @@
+package com.xenoorigin.xenion.quick
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.ServerSocket
+import kotlin.concurrent.thread
+
+class ServerPingTest {
+    @Test fun addresses_split_into_host_and_port() {
+        assertEquals("a.b" to null, ServerPing.parseAddress("a.b"))
+        assertEquals("a.b" to 25570, ServerPing.parseAddress("a.b:25570"))
+        assertEquals("10.0.0.5" to 25565, ServerPing.parseAddress(" 10.0.0.5:25565 "))
+    }
+
+    @Test fun status_json_both_kinds_of_description() {
+        val s = ServerPing.status("""{"version":{"name":"Paper 1.21.11","protocol":774},"players":{"max":100,"online":12},"description":{"text":"Hi","color":"gold"},"favicon":"data:image/png;base64,AAAA"}""", 45)!!
+        assertEquals(listOf(Run("Hi", 0xFFAA00)), s.motd)
+        assertEquals(12, s.online); assertEquals(100, s.max); assertEquals("Paper 1.21.11", s.version)
+        assertEquals("data:image/png;base64,AAAA", s.favicon); assertEquals(45L, s.pingMs)
+        val v = ServerPing.status("""{"description":"§aA Minecraft Server"}""", 3)!!
+        assertEquals(listOf(Run("A Minecraft Server", 0x55FF55)), v.motd)
+        assertNull(v.online); assertNull(v.favicon)
+        assertNull(ServerPing.status("not json", 1))
+    }
+
+    /** A DNS answer for _minecraft._tcp.example.com SRV 0 5 25570 mc.example.org, built by hand. */
+    @Test fun srv_answer_is_read() {
+        val out = ByteArrayOutputStream()
+        DataOutputStream(out).run {
+            writeShort(0x1234); writeShort(0x8180); writeShort(1); writeShort(1); writeShort(0); writeShort(0)
+            for (l in listOf("_minecraft", "_tcp", "example", "com")) { writeByte(l.length); writeBytes(l) }
+            writeByte(0); writeShort(33); writeShort(1)
+            writeShort(0xC00C)                       // name: pointer to the question
+            writeShort(33); writeShort(1); writeInt(300)
+            val rdata = ByteArrayOutputStream().also { r -> DataOutputStream(r).run {
+                writeShort(0); writeShort(5); writeShort(25570)
+                for (l in listOf("mc", "example", "org")) { writeByte(l.length); writeBytes(l) }
+                writeByte(0)
+            } }.toByteArray()
+            writeShort(rdata.size); write(rdata)
+        }
+        assertEquals("mc.example.org" to 25570, ServerPing.parseSrv(out.toByteArray()))
+        assertNull(ServerPing.parseSrv(byteArrayOf(0, 1, 2)))
+    }
+
+    private fun varInt(out: DataOutputStream, v: Int) { var x = v; while (true) { if (x and 0x7F.inv() == 0) { out.writeByte(x); return }; out.writeByte((x and 0x7F) or 0x80); x = x ushr 7 } }
+    private fun readVarInt(input: DataInputStream): Int { var r = 0; var s = 0; while (true) { val b = input.readUnsignedByte(); r = r or ((b and 0x7F) shl s); if (b and 0x80 == 0) return r; s += 7 } }
+    private fun packet(out: DataOutputStream, body: ByteArray) { varInt(out, body.size); out.write(body); out.flush() }
+
+    @Test fun pings_a_real_socket() {
+        val server = ServerSocket(0)
+        val json = """{"version":{"name":"1.21.11"},"players":{"max":20,"online":3},"description":{"text":"Hello","color":"#00AAFF"}}"""
+        thread {
+            server.accept().use { s ->
+                val input = DataInputStream(s.getInputStream()); val out = DataOutputStream(s.getOutputStream())
+                repeat(2) { input.readFully(ByteArray(readVarInt(input))) }  // handshake + status request
+                val body = ByteArrayOutputStream().also { b -> DataOutputStream(b).run {
+                    varInt(this, 0); val j = json.toByteArray(); varInt(this, j.size); write(j)
+                } }.toByteArray()
+                packet(out, body)
+                val ping = ByteArray(readVarInt(input)); input.readFully(ping)
+                packet(out, ping)                                              // pong: same id + payload
+            }
+        }
+        val st = ServerPing.ping("127.0.0.1:${server.localPort}", 2000) { null }!!
+        assertEquals(listOf(Run("Hello", 0x00AAFF)), st.motd)
+        assertEquals(3, st.online)
+        assertTrue(st.pingMs >= 0)
+        server.close()
+    }
+
+    @Test fun a_server_that_promises_a_big_packet_and_stalls_times_out() {
+        val server = ServerSocket(0)
+        thread {
+            runCatching { server.accept().use { s ->
+                s.getOutputStream().apply { write(byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0x7F)); flush() }
+                Thread.sleep(5000)
+            } }
+        }
+        val t0 = System.currentTimeMillis()
+        assertNull(ServerPing.ping("127.0.0.1:${server.localPort}", 1000) { null })
+        assertTrue(System.currentTimeMillis() - t0 < 2500)
+        server.close()
+    }
+
+    @Test fun a_closed_port_is_unreachable() {
+        val port = ServerSocket(0).use { it.localPort }
+        assertNull(ServerPing.ping("127.0.0.1:$port", 1000) { null })
+        assertNull(ServerPing.ping("bad host!", 1000) { null })
+    }
+}

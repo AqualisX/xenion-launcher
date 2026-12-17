@@ -58,3 +58,17 @@ same idea, in its own look, so players get more than a bare Play button.
 ## Left to the builder
 
 Chip styling, the exact Demo colours, and test layout, following the existing Home look.
+
+## Addendum (same day): Home rework, approved ("เอาตามนี้")
+
+The user asked for a reworked Home with the player standing full-body in the middle, like Dawn's hero.
+
+- Left, most of the width: one big hero card. Mode switch chips on its top-left. Background = mode
+  gradient or the player's banner art. The existing 3D `SkinView` stands in the middle (drag to turn,
+  tap for a move, cape on, still when Reduce motion is on) with the name tag above, and two pose
+  chips (Wave, Dance) at the bottom.
+- Right column: news (two latest, "See all" opens the full list) and a Play box showing the version
+  and the mode's Play label.
+- Greeting, Client mods card and the stats line leave the main area; small chips top-right open the
+  Client mods and Stats tabs.
+- Our own art only. Execution: inline in this session, one whole-branch review at the end.

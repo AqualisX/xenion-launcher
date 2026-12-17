@@ -60,6 +60,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         testVersions = on
         prefs.edit().putString("test_versions", on.toString()).apply()
         if (!on && version.test) selectGame(GameVersions.DEFAULT)
+        serverMode = ServerModes.pick(serverMode.id, on)
+    }
+
+    /** The Home mode: colours, hero and where Play goes (see [ServerModes]). */
+    var serverMode by mutableStateOf(ServerModes.pick(prefs.getString(ServerModes.PREF, null), testVersions))
+        private set
+
+    fun selectMode(m: ServerMode) {
+        serverMode = ServerModes.pick(m.id, testVersions)
+        prefs.edit().putString(ServerModes.PREF, serverMode.id).apply()
     }
 
     fun selectGame(v: GameVersion) {
@@ -390,7 +400,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     settings.set(Setting.PerfTuned, DeviceProfile.VERSION)
                 }
                 if (low) runCatching { LowMemory.apply(dataDir) }
-                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, onModsChecked = { r ->
+                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, joinAddress = ServerModes.joinAddress(serverMode), onModsChecked = { r ->
                     if (r.turnedOff.isNotEmpty()) viewModelScope.launch {
                         notice = "Turned off ${r.turnedOff.size} mod${if (r.turnedOff.size > 1) "s" else ""} made for another game version: ${r.turnedOff.joinToString(", ")}"
                         modsRev++

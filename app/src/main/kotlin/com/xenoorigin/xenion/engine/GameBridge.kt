@@ -90,6 +90,7 @@ object GameBridge {
      */
     fun launch(
         activity: Activity, versionId: String, javaMajor: Int, player: Player, settings: EngineSettings,
+        joinAddress: String? = null,
         onModsChecked: (com.xenoorigin.xenion.ui.ModCompat.Reconcile) -> Unit = {}, onStatus: (String) -> Unit,
     ): String? {
         val times = LaunchTimes(activity.filesDir)
@@ -133,6 +134,7 @@ object GameBridge {
             activity.startActivity(
                 Intent(activity, EngineActivity::class.java)
                     .putExtra(EngineActivity.INTENT_MINECRAFT_VERSION, versionId)
+                    .apply { if (net.kdt.pojavlaunch.QuickJoin.valid(joinAddress)) putExtra(EngineActivity.INTENT_QUICK_JOIN, joinAddress) }
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
             times.finish()

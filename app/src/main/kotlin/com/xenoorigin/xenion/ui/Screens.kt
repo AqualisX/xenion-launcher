@@ -84,7 +84,7 @@ fun XenionApp(vm: LauncherViewModel) {
     val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
     Xc.blurDp = vm.settings.int(Setting.BlurStrength)
     Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.OCEAN
-    Xc.accent = Accent.of(vm.settings.choice(Setting.AccentColor)).takeIf { it != Accent.AQUALIS }
+    Xc.accent = ServerModes.accent(vm.serverMode, Accent.of(vm.settings.choice(Setting.AccentColor)).takeIf { it != Accent.AQUALIS })
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
     com.xenoorigin.xenion.ui.pixel.PixelFx.sfx = vm.settings.bool(Setting.ButtonSounds)
     com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)

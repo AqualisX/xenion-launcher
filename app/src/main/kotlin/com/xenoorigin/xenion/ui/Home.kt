@@ -57,6 +57,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +70,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.composed
@@ -86,11 +91,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.account.AccountType
+import com.xenoorigin.xenion.quick.AddResult
+import com.xenoorigin.xenion.quick.QuickTarget
+import com.xenoorigin.xenion.quick.QuickTargets
+import com.xenoorigin.xenion.quick.Resolved
+import com.xenoorigin.xenion.quick.ServerRead
+import com.xenoorigin.xenion.quick.playedAgo
 import com.xenoorigin.xenion.ui.pixel.ButtonSize
 import com.xenoorigin.xenion.ui.pixel.ButtonVariant
 import com.xenoorigin.xenion.ui.pixel.ExpBar
@@ -124,6 +136,10 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
     var choosingArt by remember { mutableStateOf(false) }
     var allNews by remember { mutableStateOf(false) }
     var clientMods by remember { mutableStateOf(false) }
+    var places by remember { mutableStateOf(false) }
+    var oldWorld by remember { mutableStateOf<Resolved?>(null) }
+    // the game changes saves/ and servers.dat, so read them again for each version and after each game
+    LaunchedEffect(vm.version.id, vm.launching) { withContext(Dispatchers.IO) { runCatching { vm.refreshPlaces() } } }
     val news by produceState(News.BUILT_IN) {
         value = withContext(Dispatchers.IO) { News.load(ctx.cacheDir) }
     }
@@ -134,12 +150,18 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Entrance(0, still, Modifier.weight(1f).fillMaxHeight()) {
                     // the 3D player draws above everything on the screen, so it steps out while a sheet is open
-                    HeroStage(vm, showSkin && !choosingArt && !allNews && !clientMods, still, onClientMods = { clientMods = true }) { choosingArt = true }
+                    HeroStage(vm, showSkin && !choosingArt && !allNews && !clientMods && !places && oldWorld == null, still, onClientMods = { clientMods = true }) { choosingArt = true }
                 }
                 Entrance(1, still, Modifier.width(side).fillMaxHeight()) {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         NewsCard(news, Modifier.fillMaxWidth().weight(1f)) { allNews = true }
-                        PlayBlock(vm, Modifier.fillMaxWidth())
+                        PlayBlock(vm, Modifier.fillMaxWidth(), onWhere = { places = true }) {
+                            val r = vm.quickResolved
+                            // a world last played in another version can be damaged by this one: ask first
+                            if (ServerModes.joinAddress(vm.serverMode) == null && r.target is QuickTarget.World &&
+                                r.worldVersion != null && r.worldVersion != vm.version.id && vm.selected.state == InstallState.INSTALLED) oldWorld = r
+                            else vm.play()
+                        }
                     }
                 }
             }
@@ -152,6 +174,12 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
         }
         AnimatedVisibility(clientMods, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
             ClientModsSheet(vm, haze) { clientMods = false }
+        }
+        AnimatedVisibility(places, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+            QuickJoinSheet(vm, haze) { places = false }
+        }
+        oldWorld?.let { r ->
+            OldWorldDialog(r, vm.version.id, haze, cancel = { oldWorld = null }) { oldWorld = null; vm.play() }
         }
     }
 }
@@ -295,7 +323,7 @@ private fun NameTag(name: String) {
 
 /** The version you will play (tap for versions) and the Play button, which names the mode's server when it has one. */
 @Composable
-private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier) {
+private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier, onWhere: () -> Unit, onPlay: () -> Unit) {
     val p = vm.selected
     val enabled = HomeRules.playEnabled(p.state)
     val game = VersionLabel.gameVersion(p.versionId)
@@ -317,15 +345,35 @@ private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier) {
             if (p.loader == "Fabric") FabricPill()
         }
         if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.fillMaxWidth())
+        val place = vm.quickResolved.name
+        // a mode with its own server always goes there, so there is nothing to pick
+        if (ServerModes.joinAddress(vm.serverMode) == null) {
+            val shown = place ?: "Main menu"
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.22f))
+                    .pressable(role = Role.Button) { onWhere() }.padding(horizontal = 12.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = "Where to play: $shown. Tap to change." },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = Xc.Muted, fontSize = 12.sp)) { append("Where: ") }
+                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(shown) }
+                    },
+                    style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                BasicText("▾", style = Type.Body.copy(fontSize = 13.sp, color = Xc.Muted))
+            }
+        }
         XenionButton(
-            when { enabled -> ServerModes.playLabel(vm.serverMode); p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install" },
+            when { enabled -> ServerModes.playLabel(vm.serverMode, place); p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install" },
             Modifier.fillMaxWidth(),
             variant = ButtonVariant.EMERALD,
             size = ButtonSize.HERO,
             icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
             enabled = p.state != InstallState.INSTALLING,
             isLoading = vm.launching && vm.launchStatus != null,
-        ) { vm.play() }
+        ) { onPlay() }
     }
 }
 
@@ -425,6 +473,143 @@ private fun ClientModsSheet(vm: LauncherViewModel, haze: HazeState, close: () ->
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Pick where Play goes: the main menu, a recent place, a world from saves/, or a server from the game's list. */
+@Composable
+private fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) {
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { vm.refreshPlaces() } } }
+    val pick: (QuickTarget) -> Unit = { vm.selectQuickTarget(it); close() }
+    val servers = (vm.quickServers as? ServerRead.Ok)?.servers.orEmpty()
+    val recent = vm.quickRecent.map { QuickTargets.resolve(it, vm.quickWorlds, servers) }.filter { it.target != QuickTarget.MainMenu }
+    val current = vm.quickResolved.target
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
+            .pointerInput(Unit) { detectTapGestures { close() } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 560.dp).fillMaxWidth(0.86f).fillMaxHeight(0.9f).glass(haze, 14.dp)
+                .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BasicText("Where to play", style = SectionLabel, modifier = Modifier.weight(1f))
+                XenionButton("Done", Modifier.width(120.dp), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
+            }
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                item(key = "main") { PlaceRow("Main menu", "The game's normal start", current == QuickTarget.MainMenu) { pick(QuickTarget.MainMenu) } }
+                if (recent.isNotEmpty()) {
+                    item(key = "recent") { PlaceHeader("Recent") }
+                    items(recent, key = { "r:" + it.target.encode() }) { r ->
+                        PlaceRow(r.name ?: "", if (r.target is QuickTarget.World) "World" else "Server", current == r.target) { pick(r.target) }
+                    }
+                }
+                item(key = "worlds") { PlaceHeader("Worlds") }
+                if (vm.quickWorlds.isEmpty()) item(key = "noworlds") { PlaceNote("No worlds yet. Make one in the game first.") }
+                items(vm.quickWorlds, key = { "w:" + it.folder }) { w ->
+                    val t = QuickTarget.World(w.folder)
+                    PlaceRow(w.name, "Last played ${playedAgo(w.lastPlayed)}" + (w.version?.let { " · $it" } ?: ""), current == t) { pick(t) }
+                }
+                item(key = "servers") { PlaceHeader("Servers") }
+                when {
+                    vm.quickServers is ServerRead.Broken -> item(key = "broken") { PlaceNote("The game's server list can't be read, so Aqualis won't change it.") }
+                    servers.isEmpty() -> item(key = "noservers") { PlaceNote("No servers yet. Add one below.") }
+                }
+                items(servers, key = { "s:" + it.address + ":" + it.name }) { sv ->
+                    val t = QuickTarget.Server(sv.address)
+                    PlaceRow(sv.name, sv.address, current == t) { pick(t) }
+                }
+                item(key = "add") {
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PlaceHeader("Add server")
+                        PlaceField(name, "Server name", "Name, like Home") { name = it.take(com.xenoorigin.xenion.quick.ServerList.MAX_NAME); message = null }
+                        PlaceField(address, "Server address", "Address, like play.example.net") { address = it.take(260).trim(); message = null }
+                        XenionButton("Add", Modifier.fillMaxWidth(), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) {
+                            message = when (vm.addServer(name, address)) {
+                                null -> "Close the game first: it uses the same list."
+                                AddResult.ADDED -> { name = ""; address = ""; "Added. It's in the game's server list too." }
+                                AddResult.BAD_NAME -> "Give it a name (up to ${com.xenoorigin.xenion.quick.ServerList.MAX_NAME} letters)."
+                                AddResult.BAD_ADDRESS -> "That address doesn't look right."
+                                AddResult.BROKEN_FILE -> "The game's server list can't be read, so Aqualis won't change it."
+                            }
+                        }
+                        message?.let { BasicText(it, style = Type.Small.copy(fontSize = 12.sp)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceHeader(text: String) {
+    BasicText(text, style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Xc.Muted), modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+}
+
+@Composable
+private fun PlaceNote(text: String) {
+    BasicText(text, style = Type.Small.copy(fontSize = 12.sp), modifier = Modifier.padding(vertical = 6.dp))
+}
+
+@Composable
+private fun PlaceRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent)
+            .pressable(role = Role.Button) { onClick() }.padding(horizontal = 10.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$title, $subtitle" + if (selected) ", selected" else "" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (selected) Xc.Accent else Color.White.copy(alpha = 0.18f)))
+        Column(Modifier.weight(1f)) {
+            BasicText(title, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(subtitle, style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun PlaceField(value: String, label: String, hint: String, onChange: (String) -> Unit) {
+    BasicTextField(
+        value, onChange, singleLine = true,
+        textStyle = Type.Body.copy(fontSize = 14.sp),
+        cursorBrush = SolidColor(Xc.Accent),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.25f))
+            .border(1.dp, Surf.Border, RoundedCornerShape(10.dp)).semantics { contentDescription = label },
+        decorationBox = { inner ->
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
+                if (value.isEmpty()) BasicText(hint, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Muted))
+                inner()
+            }
+        },
+    )
+}
+
+/** Before opening a world last played in another version: it can be damaged, so ask. */
+@Composable
+private fun OldWorldDialog(r: Resolved, version: String, haze: HazeState, cancel: () -> Unit, play: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
+            .pointerInput(Unit) { detectTapGestures { cancel() } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 420.dp).fillMaxWidth(0.8f).glass(haze, 14.dp)
+                .pointerInput(Unit) { detectTapGestures { } }.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BasicText("Open ${r.name}?", style = SectionLabel)
+            BasicText("Last played in ${r.worldVersion}. Opening it in $version can damage it. Make a copy in the game first if you want to keep it safe.", style = Type.Body.copy(fontSize = 13.sp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                XenionButton("Cancel", Modifier.weight(1f), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { cancel() }
+                XenionButton("Play anyway", Modifier.weight(1f), variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false) { play() }
             }
         }
     }

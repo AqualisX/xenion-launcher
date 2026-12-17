@@ -61,3 +61,16 @@ object QuickTargets {
         }
     }
 }
+
+/** "just now", "5 minutes ago", "3 hours ago", "2 days ago", then a date. */
+fun playedAgo(ms: Long, now: Long = System.currentTimeMillis()): String {
+    val d = (now - ms).coerceAtLeast(0) / 1000
+    fun n(v: Long, unit: String) = "$v $unit${if (v == 1L) "" else "s"} ago"
+    return when {
+        d < 60 -> "just now"
+        d < 3600 -> n(d / 60, "minute")
+        d < 86_400 -> n(d / 3600, "hour")
+        d < 30 * 86_400 -> n(d / 86_400, "day")
+        else -> java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.ENGLISH).format(java.util.Date(ms))
+    }
+}

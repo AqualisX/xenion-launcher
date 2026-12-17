@@ -93,6 +93,44 @@ class ScreenShots {
         save("home_mode_demo$suffix")
     }
 
+    /** Quick join at 1600x720 and 2400x1080: the "Where" line, the picker sheet, then Home with a world picked. */
+    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun quickJoin() = quickJoinShots("")
+
+    @Test @Config(qualifiers = "w1200dp-h540dp-land-xhdpi") fun quickJoinWide() = quickJoinShots("_wide")
+
+    private fun quickJoinShots(suffix: String) {
+        assumeTrue(out != null)
+        val app = RuntimeEnvironment.getApplication() as Application
+        app.getSharedPreferences("xenion", 0).edit().clear().commit()
+        val vm = LauncherViewModel(app)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        vm.addOffline("Xeno_F1")
+        vm.dataDir.deleteRecursively()
+        val now = System.currentTimeMillis()
+        listOf(Triple("Survival", now - 2 * 3_600_000L, "1.21.11"), Triple("Creative build", now - 3 * 86_400_000L, "1.21.11"), Triple("Old Island", now - 40 * 86_400_000L, "1.21.4"))
+            .forEach { (name, played, ver) ->
+                val data = com.xenoorigin.xenion.quick.Tag.Compound(linkedMapOf("Data" to com.xenoorigin.xenion.quick.Tag.Compound(linkedMapOf(
+                    "LevelName" to com.xenoorigin.xenion.quick.Tag.Str(name), "LastPlayed" to com.xenoorigin.xenion.quick.Tag.TLong(played),
+                    "Version" to com.xenoorigin.xenion.quick.Tag.Compound(linkedMapOf("Name" to com.xenoorigin.xenion.quick.Tag.Str(ver))),
+                ))))
+                java.io.File(vm.dataDir, "saves/$name").mkdirs()
+                java.io.File(vm.dataDir, "saves/$name/level.dat").writeBytes(com.xenoorigin.xenion.quick.Nbt.write(data))
+            }
+        com.xenoorigin.xenion.quick.ServerList.add(vm.dataDir, "Home server", "192.168.1.20")
+        com.xenoorigin.xenion.quick.ServerList.add(vm.dataDir, "Friends", "play.example.net:25570")
+        vm.refreshPlaces()
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        rule.onNodeWithContentDescription("Where to play: Main menu. Tap to change.").performClick()
+        rule.mainClock.advanceTimeBy(2_000)
+        save("quick_join_sheet$suffix")
+        rule.runOnUiThread { vm.selectQuickTarget(com.xenoorigin.xenion.quick.QuickTarget.World("Survival")) }
+        rule.onNodeWithText("Done").performClick()
+        rule.mainClock.advanceTimeBy(2_000)
+        save("home_quick_world$suffix")
+    }
+
     /** Versions page with Test versions on: 1.21.11 and 26.3 (Wilderness Bound, marked Test). */
     @Test fun testVersions() {
         assumeTrue(out != null)

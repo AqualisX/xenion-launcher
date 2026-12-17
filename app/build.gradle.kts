@@ -47,6 +47,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
+    // The app runs on arm64 phones only (abiFilters above), so leave out the engine's LWJGL natives
+    // for other CPUs (x86, x86_64, 32-bit arm): about 25 MB of the APK. The engine unpacks only the
+    // folder for the phone's own CPU. The first part is the build tools' default list.
+    androidResources {
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!x86:!x86_64:!armeabi-v7a"
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true

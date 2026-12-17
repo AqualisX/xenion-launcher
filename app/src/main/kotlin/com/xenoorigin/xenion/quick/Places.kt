@@ -6,8 +6,11 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-/** A singleplayer world in `saves/`: [folder] is what the game is started with, [name] is what players see. */
-data class WorldEntry(val folder: String, val name: String, val lastPlayed: Long, val version: String?)
+/**
+ * A singleplayer world in `saves/`: [folder] is what the game is started with, [name] is what players see,
+ * [icon] the world's picture (`icon.png`) if it has one.
+ */
+data class WorldEntry(val folder: String, val name: String, val lastPlayed: Long, val version: String?, val icon: File? = null)
 
 object Worlds {
     /** A real level.dat is a few KB (gzip); anything this big is not one we want to read into memory. */
@@ -26,11 +29,12 @@ object Worlds {
         val name = (data.map["LevelName"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: folder.name
         val played = (data.map["LastPlayed"] as? Tag.TLong)?.v ?: folder.lastModified()
         val version = ((data.map["Version"] as? Tag.Compound)?.map?.get("Name") as? Tag.Str)?.v
-        return WorldEntry(folder.name, name, played, version)
+        return WorldEntry(folder.name, name, played, version, File(folder, "icon.png").takeIf { it.isFile })
     }
 }
 
-data class ServerEntry(val name: String, val address: String)
+/** A server in the game's list; [icon] is the Base64 PNG the game cached for it, if any. */
+data class ServerEntry(val name: String, val address: String, val icon: String? = null)
 
 sealed class ServerRead {
     data class Ok(val servers: List<ServerEntry>) : ServerRead()
@@ -61,7 +65,7 @@ object ServerList {
             val m = (e as? Tag.Compound)?.map ?: return@mapNotNull null
             if ((m["hidden"] as? Tag.TByte)?.v?.toInt() == 1) return@mapNotNull null
             val ip = (m["ip"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            ServerEntry((m["name"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: ip, ip)
+            ServerEntry((m["name"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: ip, ip, (m["icon"] as? Tag.Str)?.v)
         }
         return ServerRead.Ok(servers)
     }

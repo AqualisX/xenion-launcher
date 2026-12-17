@@ -110,4 +110,18 @@ class PlacesTest {
         java.io.RandomAccessFile(File(g, "saves/Huge/level.dat"), "rw").use { it.setLength(64L * 1024 * 1024) }
         assertEquals(listOf("Good"), Worlds.list(g).map { it.folder })
     }
+
+    @Test fun worlds_carry_their_picture_and_servers_their_icon() {
+        val g = dir()
+        world(g, "Pic", "Pic", 2, "1.21.11")
+        world(g, "NoPic", "NoPic", 1, "1.21.11")
+        File(g, "saves/Pic/icon.png").writeBytes(byteArrayOf(1))
+        val w = Worlds.list(g)
+        assertEquals(File(g, "saves/Pic/icon.png"), w.first { it.folder == "Pic" }.icon)
+        assertEquals(null, w.first { it.folder == "NoPic" }.icon)
+        File(g, "servers.dat").writeBytes(Nbt.write(Tag.Compound(linkedMapOf("servers" to Tag.NList(Tag.COMPOUND, listOf(
+            Tag.Compound(linkedMapOf("name" to Tag.Str("A"), "ip" to Tag.Str("a.org"), "icon" to Tag.Str("iVBORw0KGgo="))),
+        ))))))
+        assertEquals("iVBORw0KGgo=", ((ServerList.read(g) as ServerRead.Ok).servers[0]).icon)
+    }
 }

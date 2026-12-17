@@ -1,0 +1,92 @@
+package com.xenoorigin.xenion.quick
+
+import net.kdt.pojavlaunch.QuickJoin
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+/** A singleplayer world in `saves/`: [folder] is what the game is started with, [name] is what players see. */
+data class WorldEntry(val folder: String, val name: String, val lastPlayed: Long, val version: String?)
+
+object Worlds {
+    /** Every world in `<gameDir>/saves` with a readable `level.dat`, last played first. */
+    fun list(gameDir: File): List<WorldEntry> {
+        val folders = File(gameDir, "saves").listFiles { f -> f.isDirectory } ?: return emptyList()
+        return folders.mapNotNull { read(it) }.sortedByDescending { it.lastPlayed }
+    }
+
+    private fun read(folder: File): WorldEntry? {
+        if (!QuickJoin.validWorld(folder.name)) return null
+        val level = File(folder, "level.dat").takeIf { it.isFile } ?: return null
+        val data = try { Nbt.read(level.readBytes()).map["Data"] as? Tag.Compound } catch (_: IOException) { null } ?: return null
+        val name = (data.map["LevelName"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: folder.name
+        val played = (data.map["LastPlayed"] as? Tag.TLong)?.v ?: folder.lastModified()
+        val version = ((data.map["Version"] as? Tag.Compound)?.map?.get("Name") as? Tag.Str)?.v
+        return WorldEntry(folder.name, name, played, version)
+    }
+}
+
+data class ServerEntry(val name: String, val address: String)
+
+sealed class ServerRead {
+    data class Ok(val servers: List<ServerEntry>) : ServerRead()
+    /** The file is there but can't be read: show nothing and never write over it. */
+    object Broken : ServerRead()
+}
+
+enum class AddResult { ADDED, BAD_NAME, BAD_ADDRESS, BROKEN_FILE }
+
+/** The game's own server list (`servers.dat`, raw NBT) in a version's game folder. */
+object ServerList {
+    const val MAX_NAME = 64
+
+    private fun file(gameDir: File) = File(gameDir, "servers.dat")
+
+    /** null = missing file (an empty list); throws [IOException] when it can't be read. */
+    private fun load(gameDir: File): Tag.Compound? {
+        val f = file(gameDir)
+        if (!f.exists()) return null
+        return Nbt.read(f.readBytes())
+    }
+
+    private fun entries(root: Tag.Compound?): List<Tag> = (root?.map?.get("servers") as? Tag.NList)?.items.orEmpty()
+
+    fun read(gameDir: File): ServerRead {
+        val root = try { load(gameDir) } catch (_: IOException) { return ServerRead.Broken }
+        val servers = entries(root).mapNotNull { e ->
+            val m = (e as? Tag.Compound)?.map ?: return@mapNotNull null
+            if ((m["hidden"] as? Tag.TByte)?.v?.toInt() == 1) return@mapNotNull null
+            val ip = (m["ip"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            ServerEntry((m["name"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: ip, ip)
+        }
+        return ServerRead.Ok(servers)
+    }
+
+    /**
+     * Adds a server at the end of the game's list. The old file is copied to `servers.dat.bak` first, the new
+     * one is written to `servers.dat.tmp` and moved over; every other entry and tag is kept as it was.
+     * Callers must not call this while the game is running (it writes the same file).
+     */
+    fun add(gameDir: File, name: String, address: String): AddResult {
+        val n = name.trim()
+        val a = address.trim()
+        if (n.isEmpty() || n.length > MAX_NAME) return AddResult.BAD_NAME
+        if (!QuickJoin.valid(a)) return AddResult.BAD_ADDRESS
+        val root = try { load(gameDir) } catch (_: IOException) { return AddResult.BROKEN_FILE }
+        val old = root?.map?.get("servers")
+        if (old != null && (old !is Tag.NList || (old.items.isNotEmpty() && old.elementType != Tag.COMPOUND))) return AddResult.BROKEN_FILE
+        val entry = Tag.Compound(linkedMapOf("name" to Tag.Str(n), "ip" to Tag.Str(a), "hidden" to Tag.TByte(0)))
+        val map = LinkedHashMap(root?.map.orEmpty())
+        map["servers"] = Tag.NList(Tag.COMPOUND, entries(root) + entry)
+        val bytes = Nbt.write(Tag.Compound(map))
+
+        gameDir.mkdirs()
+        val target = file(gameDir)
+        if (target.exists()) Files.copy(target.toPath(), File(gameDir, "servers.dat.bak").toPath(), StandardCopyOption.REPLACE_EXISTING)
+        val tmp = File(gameDir, "servers.dat.tmp")
+        tmp.writeBytes(bytes)
+        Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        return AddResult.ADDED
+    }
+}

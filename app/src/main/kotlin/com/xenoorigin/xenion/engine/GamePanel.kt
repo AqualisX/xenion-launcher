@@ -198,7 +198,8 @@ object GamePanel {
             val share = state.values["badge_share"] == "on"
             val style = state.values["cape_style"] ?: "mark"
             val capeOn = state.isOn("cape")
-            list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null)) }
+            val gloves = AqualisList.sharedGloves(state.isOn("gloves"), state.values["gloves_aura"] != "off")
+            list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null, gloves)) }
             if (!share) list.execute { emotesOff?.invoke() }
         }
         if (state.clientOn) state.syncList()
@@ -361,7 +362,7 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
             dir?.let { runCatching { ClientTools.save(it, key, value) } }
             if (clientOn && t.isNotEmpty()) ClientTools.send(ClientTools.setMessage(t, key, value))
         }
-        if (key == "badge_share" || key == "cape_style" || key == "cape") syncList()
+        if (key == "badge_share" || key == "cape_style" || key == "cape" || key == "gloves" || key == "gloves_aura") syncList()
         // picking a kill effect plays it once in front of you
         if (key == "kill_effect_style" && clientOn && t.isNotEmpty()) io.execute { ClientTools.send("$t killfx $value") }
         // the music HUD listens to the phone's sound: Android asks for the permission once

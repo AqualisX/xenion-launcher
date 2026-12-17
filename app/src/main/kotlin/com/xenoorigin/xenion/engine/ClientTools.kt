@@ -177,7 +177,7 @@ object ClientTools {
         )),
         Tool("badge", "Aqualis mark", "The Aqualis logo in front of your name tag (turn on Own nametag to see it).", Group.UTILITY, listOf(
             Setting("badge_share", "Show to other Aqualis players", ON_OFF, "off"),
-        ), note = "Sharing sends your player name, UUID and Aqualis cape design (never your own picture) to the Aqualis player list, and checks the names of players near you. Off: nothing is sent.", defaultOn = true),
+        ), note = "Sharing sends your player name, UUID, Aqualis cape design (never your own picture) and whether you wear the vampire gloves to the Aqualis player list, and checks the names of players near you. Off: nothing is sent.", defaultOn = true),
         Tool("emotes", "Emotes", "A button on the screen opens the emote wheel: wave, dance, cheer, clap, bow, sit, point, shrug, facepalm. Moving ends an emote.", Group.UTILITY,
             note = "Other Aqualis players on the same server see your emotes when you share in Aqualis mark.", defaultOn = true),
         Tool("title_screen", "Aqualis menu", "The game's main menu in Aqualis style: white glass buttons, a beach background with shaders and the Aqualis name and version under the logo. Changes show the next time the game starts.", Group.UTILITY, listOf(

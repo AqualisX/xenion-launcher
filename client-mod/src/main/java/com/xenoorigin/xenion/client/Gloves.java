@@ -17,7 +17,7 @@ import org.joml.Vector3f;
  * Vampire gloves: leather over each hand, a flared cuff with red trim, a blood gem, small claws and
  * bat-wing tips, the same boxes as the launcher's Home (GloveModel.kt), on the same texture.
  * Their aura is the same as on Home ({@link GloveAura}): soft red mist and sparks round the hands
- * and three bats circling the player. All of it is drawn on your phone only.
+ * and three bats circling the player. Other Aqualis players who share theirs (the player list) show them too.
  */
 public final class Gloves {
     private Gloves() {}
@@ -25,6 +25,19 @@ public final class Gloves {
     public static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("xenion-client", "textures/cosmetic/gloves_vampire.png");
 
     public static boolean on() { return AqualisConfig.on("gloves"); }
+
+    /** What other Aqualis players can wear: gloves with their aura, or plain. */
+    public static final java.util.Set<String> KINDS = java.util.Set.of("vampire", "vampire_plain");
+
+    /** Entity id of another Aqualis player to their gloves (filled while their render state is built). */
+    private static final java.util.Map<Integer, String> peerGloves = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void setPeer(int entityId, String kind) {
+        if (kind == null || !KINDS.contains(kind)) peerGloves.remove(entityId); else peerGloves.put(entityId, kind);
+    }
+
+    /** Another player's gloves kind, or null. */
+    public static String peer(int entityId) { return peerGloves.get(entityId); }
     public static boolean aura() { return !"off".equals(AqualisConfig.str("gloves_aura", "on")); }
 
     // [right, left] for classic (4 px) and slim (3 px) arms, built once

@@ -11,13 +11,17 @@ import java.security.SecureRandom
  * "Show to other Aqualis players" see each other's Aqualis mark and preset cape.
  *
  * Sends only the player name, Minecraft UUID, a per-install secret (the server keeps its hash) and
- * the preset cape; and, to look players up, the names of players near you. Pictures you upload as
+ * the preset cape and whether you wear the free vampire gloves; and, to look players up, the names of players near you. Pictures you upload as
  * a cape are never sent. Call everything here off the main thread.
  */
 object AqualisList {
     private val URL_BASE = BuildConfig.AQUALIS_URL.trimEnd('/')
     private val KEY = BuildConfig.AQUALIS_KEY
     val PRESETS = setOf("tide", "aurora", "mark", "frost", "abyss", "coral")
+    val GLOVES = setOf("vampire", "vampire_plain")
+
+    /** What another Aqualis player shows: their preset cape and gloves (null = none). */
+    data class Look(val cape: String?, val gloves: String? = null)
     private val NAME = Regex("[A-Za-z0-9_]{1,16}")
     private val UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
     private val SECRET = Regex("[0-9a-f]{64}")
@@ -28,6 +32,9 @@ object AqualisList {
 
     /** The cape others may see: the Aqualis cape only (older designs count as it), never "custom" (your own picture). */
     fun sharedCape(style: String?): String? = style?.takeIf { it in PRESETS }?.let { "mark" }
+
+    /** The gloves others may see: "vampire" (with mist and bats), "vampire_plain", or null. */
+    fun sharedGloves(on: Boolean, aura: Boolean): String? = if (!on) null else if (aura) "vampire" else "vampire_plain"
 
     // ---- this install's secret and the name it registered (app-private files) ----
 
@@ -48,7 +55,7 @@ object AqualisList {
      * Brings the server in line with the player's choice: registers (or updates the cape) when sharing
      * is on; removes the entry this install made when it is off. Returns a line for the engine log.
      */
-    fun sync(filesDir: File, share: Boolean, name: String?, uuid: String?, capeStyle: String?): String {
+    fun sync(filesDir: File, share: Boolean, name: String?, uuid: String?, capeStyle: String?, gloves: String? = null): String {
         if (!configured) return "Aqualis player list: not set up in this build"
         val secret = secret(filesDir)
         val old = registeredName(filesDir)
@@ -60,7 +67,7 @@ object AqualisList {
         }
         if (name == null || !validName(name) || uuid == null || !UUID.matches(uuid)) return "Aqualis player list: no usable player name"
         if (old != null && !old.equals(name, ignoreCase = true)) forget(old, secret)
-        val ok = claim(name, uuid, secret, sharedCape(capeStyle))
+        val ok = claim(name, uuid, secret, sharedCape(capeStyle), gloves)
         if (ok == true) marker(filesDir).writeText(name)
         return when (ok) {
             true -> "Aqualis player list: on as $name"
@@ -89,8 +96,8 @@ object AqualisList {
 
     // ---- requests ----
 
-    fun claimBody(name: String, uuid: String, secret: String, cape: String?) =
-        """{"p_name":"$name","p_uuid":"$uuid","p_secret":"$secret","p_cape":${cape?.let { "\"$it\"" } ?: "null"}}"""
+    fun claimBody(name: String, uuid: String, secret: String, cape: String?, gloves: String?) =
+        """{"p_name":"$name","p_uuid":"$uuid","p_secret":"$secret","p_cape":${cape?.let { "\"$it\"" } ?: "null"},"p_gloves":${gloves?.takeIf { it in GLOVES }?.let { "\"$it\"" } ?: "null"}}"""
 
     fun lookupBody(names: List<String>) =
         names.filter { validName(it) }.distinctBy { it.lowercase() }.take(100).joinToString(",", """{"p_names":[""", "]}") { "\"$it\"" }
@@ -98,35 +105,42 @@ object AqualisList {
     fun forgetBody(name: String, secret: String) = """{"p_name":"$name","p_secret":"$secret"}"""
 
     /** true/false from the server, or null when it could not be reached. */
-    fun claim(name: String, uuid: String, secret: String, cape: String?): Boolean? =
-        rpc("claim", claimBody(name, uuid, secret, sharedCape(cape)))?.trim()?.toBooleanStrictOrNull()
+    fun claim(name: String, uuid: String, secret: String, cape: String?, gloves: String? = null): Boolean? =
+        rpc("claim_look", claimBody(name, uuid, secret, sharedCape(cape), gloves))?.trim()?.toBooleanStrictOrNull()
 
     fun forget(name: String, secret: String): Boolean? =
         rpc("forget", forgetBody(name, secret))?.trim()?.toBooleanStrictOrNull()
 
-    /** Which of these names use Aqualis, with their preset cape (null = none); null when offline. */
-    fun lookup(names: List<String>): Map<String, String?>? {
+    /** Which of these names use Aqualis, with their preset cape and gloves; null when offline. */
+    fun lookup(names: List<String>): Map<String, Look>? {
         val body = lookupBody(names)
         if (body == """{"p_names":[]}""") return emptyMap()
-        return rpc("lookup", body)?.let { parseLookup(it) }
+        return rpc("lookup_look", body)?.let { parseLookup(it) }
     }
 
-    /** `[{"name":"Steve","cape":"tide"},{"name":"Alex","cape":null}]` → name to cape. Ignores anything odd. */
-    fun parseLookup(json: String): Map<String, String?> {
-        val out = LinkedHashMap<String, String?>()
+    /** `[{"name":"Steve","cape":"tide","gloves":"vampire"},…]` → name to look. Ignores anything odd. */
+    fun parseLookup(json: String): Map<String, Look> {
+        val out = LinkedHashMap<String, Look>()
         Regex("""\{[^{}]*\}""").findAll(json).forEach { m ->
             val o = m.value
             val name = Regex(""""name"\s*:\s*"([A-Za-z0-9_]{1,16})"""").find(o)?.groupValues?.get(1) ?: return@forEach
             val cape = Regex(""""cape"\s*:\s*"([a-z]{1,12})"""").find(o)?.groupValues?.get(1)?.takeIf { it in PRESETS }
-            out[name] = cape
+            val gloves = Regex(""""gloves"\s*:\s*"([a-z_]{1,16})"""").find(o)?.groupValues?.get(1)?.takeIf { it in GLOVES }
+            out[name] = Look(cape, gloves)
         }
         return out
     }
 
-    /** "<token> peers Steve=tide Alex" for the mod (see Badges.setPeers). */
-    fun peersMessage(token: String, found: Map<String, String?>): String? {
+    /** "<token> peers Steve=mark/vampire Alex=/vampire_plain Bob" for the mod (see Badges.setPeers). */
+    fun peersMessage(token: String, found: Map<String, Look>): String? {
         if (found.isEmpty()) return null
-        return found.entries.take(100).joinToString(" ", "$token peers ") { (n, c) -> if (c != null) "$n=$c" else n }
+        return found.entries.take(100).joinToString(" ", "$token peers ") { (n, l) ->
+            when {
+                l.gloves != null -> "$n=${l.cape ?: ""}/${l.gloves}"
+                l.cape != null -> "$n=${l.cape}"
+                else -> n
+            }
+        }
     }
 
     /** What the mod saw: the server key ("-" in single player) and the players around you. */

@@ -15,7 +15,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Draws the vampire gloves on your player's arms, and their aura: the same mist, sparks and bats as on Home. */
+/** Draws the vampire gloves on your player's arms (and on other Aqualis players who share theirs), and their aura: the same mist, sparks and bats as on Home. */
 public final class GlovesLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     private final boolean slim;
     private static final long START = System.nanoTime();
@@ -25,10 +25,19 @@ public final class GlovesLayer extends RenderLayer<AvatarRenderState, PlayerMode
         this.slim = slim;
     }
 
-    /** Whose gloves show: yours, when they're on. */
-    static boolean wears(AvatarRenderState s) {
+    private static boolean mine(AvatarRenderState s) {
         Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && s.id == mc.player.getId() && Gloves.on();
+        return mc.player != null && s.id == mc.player.getId();
+    }
+
+    /** Whose gloves show: yours when they're on, and other Aqualis players' who share theirs. */
+    static boolean wears(AvatarRenderState s) {
+        return mine(s) ? Gloves.on() : Gloves.peer(s.id) != null;
+    }
+
+    /** Mist and bats: your own setting for you, their choice for others. */
+    static boolean aura(AvatarRenderState s) {
+        return mine(s) ? Gloves.aura() : "vampire".equals(Gloves.peer(s.id));
     }
 
     @Override
@@ -36,7 +45,7 @@ public final class GlovesLayer extends RenderLayer<AvatarRenderState, PlayerMode
         if (state.isInvisible || !wears(state)) return;
         PlayerModel model = getParentModel();
         var type = RenderTypes.entityCutoutNoCull(Gloves.TEXTURE);
-        boolean aura = Gloves.aura();
+        boolean aura = aura(state);
         // where the body and each arm are (camera-relative world), for the aura
         Matrix4f body = new Matrix4f(pose.last().pose()), rightArm = null, leftArm = null;
         for (boolean right : new boolean[]{true, false}) {

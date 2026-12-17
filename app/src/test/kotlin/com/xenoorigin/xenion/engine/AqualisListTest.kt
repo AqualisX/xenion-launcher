@@ -16,9 +16,16 @@ class AqualisListTest {
         assertNull(AqualisList.sharedCape(null))
     }
 
-    @Test fun claimBodyCarriesOnlyNameUuidSecretAndCape() {
-        val body = AqualisList.claimBody("Steve", "00000000-0000-0000-0000-000000000001", "a".repeat(64), null)
-        assertEquals("""{"p_name":"Steve","p_uuid":"00000000-0000-0000-0000-000000000001","p_secret":"${"a".repeat(64)}","p_cape":null}""", body)
+    @Test fun claimBodyCarriesOnlyNameUuidSecretCapeAndGloves() {
+        val body = AqualisList.claimBody("Steve", "00000000-0000-0000-0000-000000000001", "a".repeat(64), null, null)
+        assertEquals("""{"p_name":"Steve","p_uuid":"00000000-0000-0000-0000-000000000001","p_secret":"${"a".repeat(64)}","p_cape":null,"p_gloves":null}""", body)
+        assertTrue(AqualisList.claimBody("Steve", "00000000-0000-0000-0000-000000000001", "a".repeat(64), "mark", "vampire").endsWith(""""p_cape":"mark","p_gloves":"vampire"}"""))
+    }
+
+    @Test fun sharedGlovesFollowTheGlovesAndAuraChoice() {
+        assertEquals("vampire", AqualisList.sharedGloves(true, true))
+        assertEquals("vampire_plain", AqualisList.sharedGloves(true, false))
+        assertNull(AqualisList.sharedGloves(false, true))
     }
 
     @Test fun lookupBodyDropsBadNamesAndDuplicatesAndCapsAt100() {
@@ -28,13 +35,19 @@ class AqualisListTest {
     }
 
     @Test fun parsesLookupAnswerAndIgnoresOddValues() {
-        val m = AqualisList.parseLookup("""[{"name":"Steve","cape":"tide"},{"name":"Alex","cape":null},{"name":"Bad","cape":"evil"},{"name":"no way","cape":"tide"}]""")
-        assertEquals(mapOf("Steve" to "tide", "Alex" to null, "Bad" to null), m)
+        val m = AqualisList.parseLookup("""[{"name":"Steve","cape":"tide","gloves":"vampire"},{"name":"Alex","cape":null,"gloves":"vampire_plain"},{"name":"Bad","cape":"evil","gloves":"evil"},{"name":"no way","cape":"tide"}]""")
+        assertEquals(mapOf(
+            "Steve" to AqualisList.Look("tide", "vampire"),
+            "Alex" to AqualisList.Look(null, "vampire_plain"),
+            "Bad" to AqualisList.Look(null, null),
+        ), m)
         assertTrue(AqualisList.parseLookup("garbage").isEmpty())
     }
 
     @Test fun peersMessageForTheMod() {
-        assertEquals("$token peers Steve=tide Alex", AqualisList.peersMessage(token, linkedMapOf("Steve" to "tide", "Alex" to null)))
+        assertEquals("$token peers Steve=tide Alex", AqualisList.peersMessage(token, linkedMapOf("Steve" to AqualisList.Look("tide"), "Alex" to AqualisList.Look(null))))
+        assertEquals("$token peers Steve=mark/vampire Alex=/vampire_plain",
+            AqualisList.peersMessage(token, linkedMapOf("Steve" to AqualisList.Look("mark", "vampire"), "Alex" to AqualisList.Look(null, "vampire_plain"))))
         assertNull(AqualisList.peersMessage(token, emptyMap()))
     }
 

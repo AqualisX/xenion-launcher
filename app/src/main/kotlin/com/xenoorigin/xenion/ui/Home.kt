@@ -522,7 +522,8 @@ private fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, close: () -> 
                     vm.quickServers is ServerRead.Broken -> item(key = "broken") { PlaceNote("The game's server list can't be read, so Aqualis won't change it.") }
                     servers.isEmpty() -> item(key = "noservers") { PlaceNote("No servers yet. Add one below.") }
                 }
-                items(servers, key = { "s:" + it.address + ":" + it.name }) { sv ->
+                // the game's list may hold the same server twice, so rows are keyed by their place in it
+                itemsIndexed(servers, key = { i, _ -> "s:$i" }) { _, sv ->
                     val t = QuickTarget.Server(sv.address)
                     PlaceRow(sv.name, sv.address, current == t) { pick(t) }
                 }
@@ -538,6 +539,7 @@ private fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, close: () -> 
                                 AddResult.BAD_NAME -> "Give it a name (up to ${com.xenoorigin.xenion.quick.ServerList.MAX_NAME} letters)."
                                 AddResult.BAD_ADDRESS -> "That address doesn't look right."
                                 AddResult.BROKEN_FILE -> "The game's server list can't be read, so Aqualis won't change it."
+                                AddResult.WRITE_FAILED -> "Couldn't save the server list. Is the phone full?"
                             }
                         }
                         message?.let { BasicText(it, style = Type.Small.copy(fontSize = 12.sp)) }

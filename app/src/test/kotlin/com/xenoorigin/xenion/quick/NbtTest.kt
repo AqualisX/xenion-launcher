@@ -62,4 +62,16 @@ class NbtTest {
     @Test(expected = java.io.IOException::class) fun a_root_that_is_not_a_compound_is_an_io_error() {
         Nbt.read(byteArrayOf(8, 0, 0, 0, 1, 65))
     }
+
+    @Test(expected = java.io.IOException::class) fun a_huge_list_of_tiny_things_is_refused_not_out_of_memory() {
+        val raw = ByteArrayOutputStream()
+        DataOutputStream(raw).run {
+            writeByte(10); writeUTF("")
+            writeByte(9); writeUTF("x"); writeByte(10); writeInt(5_000_000)
+            repeat(5_000_000) { writeByte(0) } // 5 million empty compounds
+            writeByte(0)
+        }
+        val gz = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(raw.toByteArray()) } }.toByteArray()
+        Nbt.read(gz)
+    }
 }

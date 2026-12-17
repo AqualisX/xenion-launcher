@@ -48,6 +48,8 @@ object Nbt {
     /** Files bigger than this (after unzipping) are not save files we understand. */
     private const val MAX_BYTES = 32 * 1024 * 1024
     private const val MAX_DEPTH = 512
+    /** Save files hold thousands of tags, not millions: a cap keeps a hostile file from filling memory. */
+    private const val MAX_TAGS = 1_000_000
 
     /** Reads a file's bytes: gzip when they start with 1f 8b, else raw. Throws [IOException] on anything malformed. */
     fun read(bytes: ByteArray): Tag.Compound {
@@ -56,7 +58,7 @@ object Nbt {
             val input = DataInputStream(ByteArrayInputStream(raw))
             if (input.readUnsignedByte() != Tag.COMPOUND) throw IOException("root is not a compound")
             input.readUTF()
-            return readPayload(input, Tag.COMPOUND, 0, raw.size) as Tag.Compound
+            return Reader(input, raw.size).payload(Tag.COMPOUND, 0) as Tag.Compound
         } catch (e: EOFException) {
             throw IOException("file ends too early", e)
         } catch (e: RuntimeException) {
@@ -85,44 +87,51 @@ object Nbt {
         return out.toByteArray()
     }
 
-    private fun count(input: DataInputStream, size: Int, each: Int): Int {
-        val n = input.readInt()
-        if (n < 0 || n.toLong() * each > size) throw IOException("bad length $n")
-        return n
-    }
+    /** Reads one file; [tags] counts every tag read so far against [MAX_TAGS]. */
+    private class Reader(val input: DataInputStream, val size: Int) {
+        var tags = 0
 
-    private fun readPayload(input: DataInputStream, type: Int, depth: Int, size: Int): Tag {
-        if (depth > MAX_DEPTH) throw IOException("nested too deep")
-        return when (type) {
-            Tag.BYTE -> Tag.TByte(input.readByte())
-            Tag.SHORT -> Tag.TShort(input.readShort())
-            Tag.INT -> Tag.TInt(input.readInt())
-            Tag.LONG -> Tag.TLong(input.readLong())
-            Tag.FLOAT -> Tag.TFloat(input.readFloat())
-            Tag.DOUBLE -> Tag.TDouble(input.readDouble())
-            Tag.BYTE_ARRAY -> Tag.ByteArr(ByteArray(count(input, size, 1)).also { input.readFully(it) })
-            Tag.STRING -> Tag.Str(input.readUTF())
-            Tag.LIST -> {
-                val element = input.readUnsignedByte()
-                if (element > Tag.LONG_ARRAY) throw IOException("bad list type $element")
-                val n = count(input, size, 1)
-                if (element == Tag.END && n > 0) throw IOException("list of End")
-                Tag.NList(element, List(n) { readPayload(input, element, depth + 1, size) })
-            }
-            Tag.COMPOUND -> {
-                val map = LinkedHashMap<String, Tag>()
-                while (true) {
-                    val t = input.readUnsignedByte()
-                    if (t == Tag.END) break
-                    if (t > Tag.LONG_ARRAY) throw IOException("bad tag type $t")
-                    val name = input.readUTF()
-                    map[name] = readPayload(input, t, depth + 1, size)
+        fun count(each: Int): Int {
+            val n = input.readInt()
+            if (n < 0 || n.toLong() * each > size) throw IOException("bad length $n")
+            return n
+        }
+
+        fun payload(type: Int, depth: Int): Tag {
+            if (depth > MAX_DEPTH) throw IOException("nested too deep")
+            if (++tags > MAX_TAGS) throw IOException("too many tags")
+            return when (type) {
+                Tag.BYTE -> Tag.TByte(input.readByte())
+                Tag.SHORT -> Tag.TShort(input.readShort())
+                Tag.INT -> Tag.TInt(input.readInt())
+                Tag.LONG -> Tag.TLong(input.readLong())
+                Tag.FLOAT -> Tag.TFloat(input.readFloat())
+                Tag.DOUBLE -> Tag.TDouble(input.readDouble())
+                Tag.BYTE_ARRAY -> Tag.ByteArr(ByteArray(count(1)).also { input.readFully(it) })
+                Tag.STRING -> Tag.Str(input.readUTF())
+                Tag.LIST -> {
+                    val element = input.readUnsignedByte()
+                    if (element > Tag.LONG_ARRAY) throw IOException("bad list type $element")
+                    val n = count(1)
+                    if (element == Tag.END && n > 0) throw IOException("list of End")
+                    if (tags.toLong() + n > MAX_TAGS) throw IOException("too many tags")
+                    Tag.NList(element, List(n) { payload(element, depth + 1) })
                 }
-                Tag.Compound(map)
+                Tag.COMPOUND -> {
+                    val map = LinkedHashMap<String, Tag>()
+                    while (true) {
+                        val t = input.readUnsignedByte()
+                        if (t == Tag.END) break
+                        if (t > Tag.LONG_ARRAY) throw IOException("bad tag type $t")
+                        val name = input.readUTF()
+                        map[name] = payload(t, depth + 1)
+                    }
+                    Tag.Compound(map)
+                }
+                Tag.INT_ARRAY -> Tag.IntArr(IntArray(count(4)) { input.readInt() })
+                Tag.LONG_ARRAY -> Tag.LongArr(LongArray(count(8)) { input.readLong() })
+                else -> throw IOException("bad tag type $type")
             }
-            Tag.INT_ARRAY -> Tag.IntArr(IntArray(count(input, size, 4)) { input.readInt() })
-            Tag.LONG_ARRAY -> Tag.LongArr(LongArray(count(input, size, 8)) { input.readLong() })
-            else -> throw IOException("bad tag type $type")
         }
     }
 

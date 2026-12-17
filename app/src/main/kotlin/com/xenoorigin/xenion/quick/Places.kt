@@ -10,6 +10,9 @@ import java.nio.file.StandardCopyOption
 data class WorldEntry(val folder: String, val name: String, val lastPlayed: Long, val version: String?)
 
 object Worlds {
+    /** A real level.dat is a few KB (gzip); anything this big is not one we want to read into memory. */
+    const val MAX_LEVEL_DAT = 4L * 1024 * 1024
+
     /** Every world in `<gameDir>/saves` with a readable `level.dat`, last played first. */
     fun list(gameDir: File): List<WorldEntry> {
         val folders = File(gameDir, "saves").listFiles { f -> f.isDirectory } ?: return emptyList()
@@ -18,7 +21,7 @@ object Worlds {
 
     private fun read(folder: File): WorldEntry? {
         if (!QuickJoin.validWorld(folder.name)) return null
-        val level = File(folder, "level.dat").takeIf { it.isFile } ?: return null
+        val level = File(folder, "level.dat").takeIf { it.isFile && it.length() <= MAX_LEVEL_DAT } ?: return null
         val data = try { Nbt.read(level.readBytes()).map["Data"] as? Tag.Compound } catch (_: IOException) { null } ?: return null
         val name = (data.map["LevelName"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: folder.name
         val played = (data.map["LastPlayed"] as? Tag.TLong)?.v ?: folder.lastModified()
@@ -35,7 +38,7 @@ sealed class ServerRead {
     object Broken : ServerRead()
 }
 
-enum class AddResult { ADDED, BAD_NAME, BAD_ADDRESS, BROKEN_FILE }
+enum class AddResult { ADDED, BAD_NAME, BAD_ADDRESS, BROKEN_FILE, WRITE_FAILED }
 
 /** The game's own server list (`servers.dat`, raw NBT) in a version's game folder. */
 object ServerList {
@@ -81,12 +84,18 @@ object ServerList {
         map["servers"] = Tag.NList(Tag.COMPOUND, entries(root) + entry)
         val bytes = Nbt.write(Tag.Compound(map))
 
-        gameDir.mkdirs()
         val target = file(gameDir)
-        if (target.exists()) Files.copy(target.toPath(), File(gameDir, "servers.dat.bak").toPath(), StandardCopyOption.REPLACE_EXISTING)
         val tmp = File(gameDir, "servers.dat.tmp")
-        tmp.writeBytes(bytes)
-        Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        return AddResult.ADDED
+        return try {
+            gameDir.mkdirs()
+            if (target.exists()) Files.copy(target.toPath(), File(gameDir, "servers.dat.bak").toPath(), StandardCopyOption.REPLACE_EXISTING)
+            java.io.FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            AddResult.ADDED
+        } catch (e: IOException) {
+            // full phone, no permission, a file where the folder should be: the old list is untouched
+            tmp.delete()
+            AddResult.WRITE_FAILED
+        }
     }
 }

@@ -41,7 +41,7 @@ class QuickJoinHomeTest {
         app.getSharedPreferences("xenion", 0).edit().clear().commit()
         val vm = LauncherViewModel(app)
         vm.settings.set(Setting.AcceptedTerms, 99)
-        vm.dataDir.deleteRecursively()
+        File(vm.dataDir, "saves").deleteRecursively()
         val data = Tag.Compound(linkedMapOf("Data" to Tag.Compound(linkedMapOf(
             "LevelName" to Tag.Str("My World"), "LastPlayed" to Tag.TLong(System.currentTimeMillis() - 3_600_000),
             "Version" to Tag.Compound(linkedMapOf("Name" to Tag.Str(vm.version.id))),
@@ -61,6 +61,12 @@ class QuickJoinHomeTest {
      * for the whole sheet to show without scrolling.
      */
     private fun sheetItem(m: SemanticsMatcher) = rule.onNode(m)
+
+    @org.junit.Before fun cleanGameFolder() {
+        val app = RuntimeEnvironment.getApplication() as Application
+        app.getSharedPreferences("xenion", 0).edit().clear().commit()
+        LauncherViewModel(app).dataDir.deleteRecursively()
+    }
 
     private fun openSheet() {
         rule.onNodeWithContentDescription("Where to play: Main menu. Tap to change.").performClick()
@@ -105,6 +111,16 @@ class QuickJoinHomeTest {
         rule.mainClock.advanceTimeBy(1_000)
         sheetItem(hasText("That address doesn't look right.")).assertExists()
         assertFalse(File(vm.dataDir, "servers.dat").exists())
+    }
+
+    @Test fun twoSameServersDoNotCrashTheSheet() {
+        val app = RuntimeEnvironment.getApplication() as Application
+        app.getSharedPreferences("xenion", 0).edit().clear().commit()
+        val dir = LauncherViewModel(app).dataDir
+        repeat(2) { ServerList.add(dir, "Home", "10.0.0.5") }
+        open()
+        openSheet()
+        rule.onAllNodesWithContentDescription("Home, 10.0.0.5", substring = true).assertCountEquals(2)
     }
 
     @Test fun playerStepsOutWhileTheSheetIsOpen() {

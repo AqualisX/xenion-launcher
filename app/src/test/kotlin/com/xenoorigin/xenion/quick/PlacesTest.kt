@@ -97,4 +97,17 @@ class PlacesTest {
         assertEquals(AddResult.BAD_ADDRESS, ServerList.add(g, "Home", "-x.org"))
         assertFalse(File(g, "servers.dat").exists())
     }
+
+    @Test fun a_failed_write_is_reported_not_thrown() {
+        val g = File(dir(), "not-a-folder").also { it.writeText("x") }
+        assertEquals(AddResult.WRITE_FAILED, ServerList.add(g, "Home", "10.0.0.5"))
+    }
+
+    @Test fun a_world_whose_level_dat_cannot_be_read_is_skipped() {
+        val g = dir()
+        world(g, "Good", "Good", 1, "1.21.11")
+        File(g, "saves/Huge").mkdirs()
+        java.io.RandomAccessFile(File(g, "saves/Huge/level.dat"), "rw").use { it.setLength(64L * 1024 * 1024) }
+        assertEquals(listOf("Good"), Worlds.list(g).map { it.folder })
+    }
 }

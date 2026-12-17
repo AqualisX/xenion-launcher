@@ -457,7 +457,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (low) runCatching { LowMemory.apply(dataDir) }
                 // where to go: the pick, checked against the folder as it is right now (a deleted world = main menu)
-                val picked = QuickTargets.resolve(quickTarget, Worlds.list(dataDir), (ServerList.read(dataDir) as? ServerRead.Ok)?.servers.orEmpty()).target
+                val picked = if (quickTarget == QuickTarget.MainMenu) QuickTarget.MainMenu else runCatching {
+                    QuickTargets.resolve(quickTarget, Worlds.list(dataDir), (ServerList.read(dataDir) as? ServerRead.Ok)?.servers.orEmpty()).target
+                }.getOrDefault(QuickTarget.MainMenu)
                 val (joinServer, joinWorld) = QuickTargets.extras(serverMode, picked)
                 if (ServerModes.joinAddress(serverMode) == null && picked != QuickTarget.MainMenu) withContext(Dispatchers.Main) { recordRecent(picked) }
                 GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, joinAddress = joinServer, joinWorld = joinWorld, onModsChecked = { r ->

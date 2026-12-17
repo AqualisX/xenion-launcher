@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -154,6 +155,7 @@ fun VersionsPage(vm: LauncherViewModel) {
                 if (wide) Box(Modifier.width(cardW * 0.62f).staggerIn(games.size)) { AboutVersions(tall = true) }
             }
             if (!wide) AboutVersions()
+            ImportGame(vm)
         }
     }
 }
@@ -177,5 +179,46 @@ private fun AboutVersions(tall: Boolean = false) {
     ) {
         GlyphIcon(Glyph.INFO, Xc.Accent, Modifier.size(18.dp))
         BasicText("$body More versions come after we test them on phones.", style = Type.Small.copy(fontSize = 12.sp, lineHeight = 17.sp), modifier = Modifier.weight(1f))
+    }
+}
+
+/** Bring a game in from another launcher: its mods become a mod set of their own, worlds and packs come along. */
+@Composable
+private fun ImportGame(vm: LauncherViewModel) {
+    val folder = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) vm.importGame(uri, tree = true)
+    }
+    val file = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importGame(uri, tree = false)
+    }
+    val shape = RoundedCornerShape(14.dp)
+    val busy = vm.importStatus
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, Color.White.copy(alpha = 0.06f), shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlyphIcon(Glyph.DOWNLOAD, Xc.Accent, Modifier.size(20.dp))
+            BasicText("Import a game", style = Type.Label.copy(fontSize = 16.sp))
+        }
+        BasicText(
+            "Bring your game over from PojavLauncher, Amethyst, Zalith, FCL or any .minecraft folder. Its mods become their own set, " +
+                "and its worlds, resource packs, shaders and mod settings come too. Your own mods and options stay as they are.",
+            style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
+        )
+        if (busy != null) {
+            com.xenoorigin.xenion.ui.pixel.ExpBar(null)
+            BasicText(busy, style = Type.Small.copy(color = Xc.Text), modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+        } else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            XenionButton("Pick a folder", size = ButtonSize.SM, enableParticles = false, enabled = !vm.launching) { folder.launch(null) }
+            XenionButton("Pick a .zip or .mrpack", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false, enabled = !vm.launching) {
+                file.launch(arrayOf("application/zip", "application/x-modrinth-modpack+zip", "application/octet-stream"))
+            }
+        }
+        BasicText(
+            "Minecraft ${GameVersions.offered(vm.testVersions).joinToString(" or ") { it.id }} with Fabric only. CurseForge packs aren't supported. " +
+                "Android 11 and newer don't let apps open Android/data, so if your launcher keeps the game there, export a .zip from it first.",
+            style = Type.Small.copy(fontSize = 11.sp, lineHeight = 16.sp, color = Xc.Muted),
+        )
     }
 }

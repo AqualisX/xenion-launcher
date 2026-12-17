@@ -32,6 +32,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile private var actionStart: Double? = null
     private val random = kotlin.random.Random(SystemClock.uptimeMillis())
     private var last: Action? = null
+    private val stands = StandCycle(random)
 
     @Volatile private var model = SkinModel.classic()
     @Volatile private var pendingSlim: Boolean? = null
@@ -96,8 +97,10 @@ class SkinRenderer : GLSurfaceView.Renderer {
             val n = SkinSpin.step(SkinSpin.State(yaw, pitch, spin), dt, (t - releasedAt).toFloat(), t, reducedMotion)
             yaw = n.yaw; pitch = n.pitch; spin = n.spin
         }
-        val pose = Pose.at(t, action, actionStart, reducedMotion)
-        val root = Pose.root(t, action, actionStart)
+        val busy = a != null && st != null && t - st <= a.seconds
+        val stand = stands.at(t, busy, reducedMotion)
+        val pose = Pose.at(t, action, actionStart, reducedMotion, stand)
+        val root = Pose.root(t, action, actionStart, stand)
         val global = viewMatrix(aspect, yaw, pitch, if (fitMoves) fitDistance(aspect) else 80f) * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
 
         GLES20.glUseProgram(program)

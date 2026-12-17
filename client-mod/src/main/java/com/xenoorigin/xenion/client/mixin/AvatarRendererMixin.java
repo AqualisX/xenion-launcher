@@ -22,6 +22,7 @@ public abstract class AvatarRendererMixin {
         String name = p.getGameProfile().name();
         if (!mine) Capes.setPeerCape(state.id, Badges.capeOf(name));
         com.xenoorigin.xenion.client.Emotes.bind(p, state.id, mine);
+        com.xenoorigin.xenion.client.Stands.bind(p, state.id, mine, com.xenoorigin.xenion.client.Emotes.active(state.id));
         if (state.nameTag != null && Badges.on() && (mine || Badges.isPeer(name))) state.nameTag = Badges.mark(state.nameTag);
     }
 }

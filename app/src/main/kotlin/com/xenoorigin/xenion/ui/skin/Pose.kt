@@ -51,6 +51,33 @@ object Pose {
         turn = -18f,
         breath = 1f, sway = 3f, headNod = 3f, headTurn = 6f,
     )
+    /** The second stand (aqualis-pose_1.json, Dec 2026): left arm raised, head tilted. */
+    val STAND_2 = Stand(
+        head = Rot(x = 7.7f, y = 25.5f, z = 0f),
+        body = Rot(x = 0.1f, y = 0f, z = -1.2f),
+        rightArm = Rot(x = -10f, y = -144f, z = 10f),
+        leftArm = Rot(x = -117.8f, y = 22f, z = -63.2f),
+        rightLeg = Rot(x = 4.5f, y = -27f, z = -12.4f),
+        leftLeg = Rot(x = 0.8f, y = 17f, z = 6.2f),
+        turn = -18f,
+        breath = 1f, sway = 3f, headNod = 3f, headTurn = 6f,
+    )
+    /** The stands Home switches between at random (see [StandCycle]). */
+    val STANDS = listOf(STAND, STAND_2)
+
+    /** Part of the way from stand [a] to stand [b] (k = 0 → a, 1 → b). */
+    fun blend(a: Stand, b: Stand, k: Float): Stand {
+        if (k <= 0f) return a
+        if (k >= 1f) return b
+        fun f(x: Float, y: Float) = x + (y - x) * k
+        fun r(x: Rot, y: Rot) = Rot(f(x.x, y.x), f(x.y, y.y), f(x.z, y.z))
+        return Stand(
+            r(a.head, b.head), r(a.body, b.body), r(a.rightArm, b.rightArm), r(a.leftArm, b.leftArm),
+            r(a.rightLeg, b.rightLeg), r(a.leftLeg, b.leftLeg), f(a.turn, b.turn),
+            f(a.breath, b.breath), f(a.sway, b.sway), f(a.headNod, b.headNod), f(a.headTurn, b.headTurn),
+        )
+    }
+
     /** How far the cape hangs out from the back when standing still (degrees). */
     const val CAPE_REST = 7.0
 
@@ -249,5 +276,43 @@ object Pose {
             }).toFloat())
             else -> Root()
         }
+    }
+}
+
+/**
+ * Picks which stand the Home figure holds: one at random to start, kept for HOLD_MIN..HOLD_MAX
+ * seconds, then an easy SWITCH-second blend into a different one. It waits while a move plays
+ * ([busy]) and never changes with reduced motion on. Call [at] from one thread only.
+ */
+class StandCycle(private val random: Random, private val stands: List<Stand> = Pose.STANDS) {
+    private var current = random.nextInt(stands.size)
+    private var next = current
+    private var holdUntil = Double.NaN
+    private var switchStart = Double.NaN
+
+    fun at(t: Double, busy: Boolean = false, reduced: Boolean = false): Stand {
+        if (holdUntil.isNaN()) holdUntil = t + hold()
+        if (!switchStart.isNaN()) {
+            val x = ((t - switchStart) / SWITCH).coerceIn(0.0, 1.0)
+            if (x >= 1.0) {
+                current = next; switchStart = Double.NaN; holdUntil = t + hold()
+            } else {
+                return Pose.blend(stands[current], stands[next], (x * x * (3 - 2 * x)).toFloat())
+            }
+        }
+        if (stands.size > 1 && !busy && !reduced && t >= holdUntil) {
+            next = (current + 1 + random.nextInt(stands.size - 1)) % stands.size
+            switchStart = t
+        }
+        if (busy || reduced) holdUntil = maxOf(holdUntil, t + HOLD_MIN / 2)
+        return stands[current]
+    }
+
+    private fun hold() = HOLD_MIN + random.nextDouble() * (HOLD_MAX - HOLD_MIN)
+
+    companion object {
+        const val HOLD_MIN = 10.0
+        const val HOLD_MAX = 20.0
+        const val SWITCH = 1.2
     }
 }

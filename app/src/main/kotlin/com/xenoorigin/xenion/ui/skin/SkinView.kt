@@ -50,15 +50,24 @@ fun SkinView(
     refresh: Any? = null,
     /** the stand to hold (index into Pose.STANDS); null = switch between them at random */
     stand: Int? = null,
+    /** vampire gloves on the hands, and whether their red mist and bats show */
+    gloves: Boolean = false,
+    glovesAura: Boolean = true,
 ) {
     val context = LocalContext.current
     val renderer = remember { SkinRenderer() }
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(request) { request?.let { renderer.play(it.action) } }
     LaunchedEffect(cape) { renderer.setCape(cape) }
+    LaunchedEffect(gloves) {
+        renderer.setGloves(if (!gloves) null else withContext(Dispatchers.IO) {
+            android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.gloves_vampire,
+                android.graphics.BitmapFactory.Options().apply { inScaled = false })
+        })
+    }
 
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
-    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand }
+    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura }
     LaunchedEffect(skinHash, uuid, refresh) {
         val skin = withContext(Dispatchers.IO) {
             if (gameDir != null) PlayerSkin.load(context, gameDir, skinHash, uuid)

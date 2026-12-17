@@ -49,8 +49,14 @@ fun partMatrix(global: Mat4, part: Part, rot: Rot): Mat4 {
 
 /** มุมมองกล้องคงที่ + การหมุนจากนิ้ว (yaw/pitch) */
 fun viewMatrix(aspect: Float, yaw: Float, pitch: Float, distance: Float = 80f): Mat4 =
-    Mat4.perspective(30f, aspect, 10f, 260f) * Mat4.translate(0f, 0f, -distance) *
-        Mat4.rotX(pitch) * Mat4.rotY(yaw) * Mat4.translate(0f, -17f, 0f)
+    projection(aspect) * cameraMatrix(yaw, pitch, distance)
+
+/** The lens only (30° tall). */
+fun projection(aspect: Float): Mat4 = Mat4.perspective(30f, aspect, 10f, 260f)
+
+/** Model pixels to the camera's space, before the lens. */
+fun cameraMatrix(yaw: Float, pitch: Float, distance: Float = 80f): Mat4 =
+    Mat4.translate(0f, 0f, -distance) * Mat4.rotX(pitch) * Mat4.rotY(yaw) * Mat4.translate(0f, -17f, 0f)
 
 /** Camera distance that keeps arms flung out to the sides (±21 model px) inside a narrow view. */
 fun fitDistance(aspect: Float): Float = maxOf(80f, 21f / (0.2679f * aspect.coerceAtLeast(0.3f)))

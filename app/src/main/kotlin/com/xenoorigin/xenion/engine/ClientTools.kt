@@ -115,6 +115,9 @@ object ClientTools {
             Setting("cape_style", "Design", c("mark", "Aqualis", "custom", "Your picture"), "mark"),
             Setting("cape_physics", "Moves with you", ON_OFF, "on"),
         ), note = "Other Aqualis players see your design when you share in Aqualis mark. Your own picture never leaves your phone."),
+        Tool("gloves", "Vampire gloves", "Dark leather gloves with red trim, a blood gem and small claws, wrapped in red mist with bats flying round you.", Group.VISUAL, listOf(
+            Setting("gloves_aura", "Mist and bats", ON_OFF, "on"),
+        ), note = "Free. Pick them in Cosmetics too."),
         Tool("kill_effect", "Kill animations", "What you kill plays a death animation, with a hit marker and kill pop on your screen. Only you see them.", Group.VISUAL, listOf(
             Setting("kill_effect_style", "Animation", c(
                 "soar", "Rise away", "shatter", "Shatter", "spin", "Spin out", "launch", "Launch", "sink", "Sink",

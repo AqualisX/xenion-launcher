@@ -47,6 +47,19 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var capeTexture = 0
     private var hasCape = false
     private var capeBuffer: Pair<FloatBuffer, Int>? = null
+    /** Vampire gloves: the texture (null = off), whether the aura shows, and the glove boxes for the current arm width. */
+    private class GloveSet(val bmp: Bitmap?)
+    @Volatile private var pendingGloves: GloveSet? = null
+    @Volatile private var glovesBitmap: Bitmap? = null
+    @Volatile var aura = true
+    private var gloveTexture = 0
+    private var hasGloves = false
+    private var slim = false
+    private var gloveParts: List<Part> = GloveModel.parts(false)
+    private val gloveBuffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
+    private var auraProgram = 0
+    private var auraData = FloatArray(0)
+    private var auraBuffer: FloatBuffer? = null
     private val start = SystemClock.uptimeMillis()
     private var program = 0
     private var texture = 0
@@ -57,6 +70,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
     fun setSkin(bitmap: Bitmap, slim: Boolean = false) { pendingSlim = slim; pendingSkin = bitmap }
     /** Shows this cape texture (2:1, cape layout) on the player's back; null takes it off. */
     fun setCape(bitmap: Bitmap?) { capeBitmap = bitmap; pendingCape = CapeSet(bitmap) }
+    /** Shows the vampire gloves with this texture (gloves_vampire.png); null takes them off. */
+    fun setGloves(bitmap: Bitmap?) { glovesBitmap = bitmap; pendingGloves = GloveSet(bitmap) }
     fun wave() = play(Action.WAVE)
     fun play(a: Action) { action = a; actionStart = now(); last = a }
     /** A move other than the last one. */
@@ -65,8 +80,12 @@ class SkinRenderer : GLSurfaceView.Renderer {
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         program = link(VERTEX, FRAGMENT)
-        val ids = IntArray(2); GLES20.glGenTextures(2, ids, 0); texture = ids[0]; capeTexture = ids[1]
+        auraProgram = link(AURA_VERTEX, AURA_FRAGMENT)
+        val ids = IntArray(3); GLES20.glGenTextures(3, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]
         model.parts.forEach { buffers[it.name] = build(it) }
+        gloveParts.forEach { gloveBuffers[it.name] = build(it, 64f, 32f) }
+        hasGloves = false
+        glovesBitmap?.let { pendingGloves = GloveSet(it) }
         capeBuffer = build(capePart, 64f, 32f)
         hasCape = false
         capeBitmap?.let { pendingCape = CapeSet(it) }
@@ -82,7 +101,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        pendingSlim?.let { sl -> pendingSlim = null; model = SkinModel.classic(sl); model.parts.forEach { buffers[it.name] = build(it) } }
+        pendingSlim?.let { sl ->
+            pendingSlim = null; slim = sl; model = SkinModel.classic(sl); model.parts.forEach { buffers[it.name] = build(it) }
+            gloveParts = GloveModel.parts(sl); gloveParts.forEach { gloveBuffers[it.name] = build(it, 64f, 32f) }
+        }
+        pendingGloves?.let { g -> pendingGloves = null; hasGloves = g.bmp != null; g.bmp?.let { upload(it, gloveTexture) } }
         pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true }
         pendingCape?.let { c -> pendingCape = null; hasCape = c.bmp != null; c.bmp?.let { upload(it, capeTexture) } }
         if (!hasSkin) return
@@ -97,7 +120,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val stand = stands.at(t, busy, reducedMotion, standPin)
         val pose = Pose.at(t, action, actionStart, reducedMotion, stand)
         val root = Pose.root(t, action, actionStart, stand)
-        val global = viewMatrix(aspect, yaw, pitch, if (fitMoves) fitDistance(aspect) else 80f) * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
+        val lens = projection(aspect)
+        val camera = cameraMatrix(yaw, pitch, if (fitMoves) fitDistance(aspect) else 80f) * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
+        val global = lens * camera
 
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -120,6 +145,46 @@ class SkinRenderer : GLSurfaceView.Renderer {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, capeTexture)
             draw(cb, partMatrix(global, capePart, Pose.cape(t, action, actionStart, reducedMotion)), uMvp, aPos, aUv, aShade)
         }
+        if (hasGloves) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, gloveTexture)
+            for (g in gloveParts) gloveBuffers[g.name]?.let { draw(it, partMatrix(global, g, pose.getValue(g.name)), uMvp, aPos, aUv, aShade) }
+            if (aura) drawAura(t, lens, camera, pose)
+        }
+    }
+
+    /**
+     * The gloves' aura ([GloveAura]): each bit is a little square that always faces the camera,
+     * worked out here in the camera's space and handed to the GPU ready to draw. Bats are solid;
+     * mist and sparks are see-through and glow (premultiplied, so they add light over the picture).
+     */
+    private fun drawAura(t: Double, lens: Mat4, camera: Mat4, pose: Map<PartName, Rot>) {
+        val bits = GloveAura.at(t, if (slim) 3f else 4f, reducedMotion)
+        val arms = gloveParts.associate { it.name to partMatrix(camera, it, pose.getValue(it.name)) }
+        val need = bits.size * 6 * GloveAura.FLOATS
+        if (auraData.size < need) {
+            auraData = FloatArray(need)
+            auraBuffer = ByteBuffer.allocateDirect(need * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        }
+        val i = GloveAura.vertices(bits, lens, camera, arms, auraData)
+        val bats = bits.count { it.kind == GloveAura.Kind.BAT }
+        val buf = auraBuffer ?: return
+        buf.position(0); buf.put(auraData, 0, i)
+        GLES20.glUseProgram(auraProgram)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(auraProgram, "uTex"), 0)
+        val names = listOf("aClip" to 4, "aUv" to 2, "aColor" to 4, "aKind" to 1)
+        var off = 0
+        for ((n, size) in names) {
+            val loc = GLES20.glGetAttribLocation(auraProgram, n)
+            buf.position(off); GLES20.glVertexAttribPointer(loc, size, GLES20.GL_FLOAT, false, GloveAura.FLOATS * 4, buf); GLES20.glEnableVertexAttribArray(loc)
+            off += size
+        }
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, bats * 6)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glDepthMask(false)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, bats * 6, (bits.size - bats) * 6)
+        GLES20.glDepthMask(true)
+        GLES20.glDisable(GLES20.GL_BLEND)
     }
 
     private fun draw(b: Pair<FloatBuffer, Int>, mvp: Mat4, uMvp: Int, aPos: Int, aUv: Int, aShade: Int) {
@@ -173,6 +238,30 @@ class SkinRenderer : GLSurfaceView.Renderer {
         const val FLOATS = 6
         const val STRIDE = FLOATS * 4
         const val INSET = 0.01f
+        const val AURA_VERTEX = """
+            attribute vec4 aClip; attribute vec2 aUv; attribute vec4 aColor; attribute float aKind;
+            varying vec2 vUv; varying vec4 vColor; varying float vKind;
+            void main() { vUv = aUv; vColor = aColor; vKind = aKind; gl_Position = aClip; }
+        """
+        // 0 = soft round mist, 1 = a square spark, 2 = a bat from the gloves texture. Out: premultiplied.
+        const val AURA_FRAGMENT = """
+            precision mediump float;
+            uniform sampler2D uTex;
+            varying vec2 vUv; varying vec4 vColor; varying float vKind;
+            void main() {
+                if (vKind > 1.5) {
+                    vec4 c = texture2D(uTex, vUv);
+                    if (c.a < 0.5) discard;
+                    gl_FragColor = vec4(c.rgb, 1.0);
+                } else if (vKind > 0.5) {
+                    gl_FragColor = vec4(vColor.rgb * vColor.a, vColor.a * 0.6);
+                } else {
+                    float r = length(vUv - vec2(0.5)) * 2.0;
+                    float a = vColor.a * pow(max(0.0, 1.0 - r), 2.0);
+                    gl_FragColor = vec4(vColor.rgb * a * 1.6, a * 0.7);
+                }
+            }
+        """
         const val VERTEX = """
             uniform mat4 uMvp;
             attribute vec3 aPos; attribute vec2 aUv; attribute float aShade;

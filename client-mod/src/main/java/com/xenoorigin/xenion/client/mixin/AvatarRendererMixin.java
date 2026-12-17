@@ -15,6 +15,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Puts the Aqualis mark in front of the name tag of Aqualis players (you, and known peers), and notes their preset cape. */
 @Mixin(AvatarRenderer.class)
 public abstract class AvatarRendererMixin {
+    /** Adds the vampire gloves layer to every player renderer (classic and slim arms). */
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void aqualis$gloves(net.minecraft.client.renderer.entity.EntityRendererProvider.Context ctx, boolean slim, CallbackInfo ci) {
+        AvatarRenderer<?> self = (AvatarRenderer<?>) (Object) this;
+        aqualis$slim = slim;
+        ((LivingEntityRendererInvoker) self).aqualis$addLayer(new com.xenoorigin.xenion.client.GlovesLayer(self, slim));
+    }
+
+    /** Your gloves on your own hand in first person too. */
+    @Inject(method = "renderHand", at = @At("TAIL"))
+    private void aqualis$firstPersonGlove(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector out, int light,
+                                          net.minecraft.resources.Identifier skin, net.minecraft.client.model.geom.ModelPart arm, boolean sleeve, CallbackInfo ci) {
+        if (!com.xenoorigin.xenion.client.Gloves.on()) return;
+        var model = ((AvatarRenderer<?>) (Object) this).getModel();
+        boolean right = arm == model.rightArm;
+        boolean slim = aqualis$slim;
+        pose.pushPose();
+        arm.translateAndRotate(pose);
+        out.submitModelPart(com.xenoorigin.xenion.client.Gloves.part(right, slim), pose,
+            net.minecraft.client.renderer.rendertype.RenderTypes.entityCutoutNoCull(com.xenoorigin.xenion.client.Gloves.TEXTURE),
+            light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, null);
+        pose.popPose();
+    }
+
+    @org.spongepowered.asm.mixin.Unique private boolean aqualis$slim;
+
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
     private void aqualis$badge(Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
         if (!(entity instanceof Player p)) return;

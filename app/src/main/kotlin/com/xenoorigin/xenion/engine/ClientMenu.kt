@@ -633,6 +633,7 @@ private fun DrawScope.drawTool(key: String, c: Color, stroke: Float = 2f) {
         "emotes" -> { ring(12f, 12f, 9f); dot(9f, 10f); dot(15f, 10f); arc(7.5f, 9.5f, 9f, 7f, 20f, 140f) }
         "steady_fps" -> { arc(3f, 5f, 18f, 18f, 180f, 180f); line(12f, 14f, 16.5f, 8.5f); dot(12f, 14f, 1.6f); line(4f, 19.5f, 8f, 18f, 12f, 19.5f, 16f, 18f, 20f, 19.5f) }
         "cape" -> { shape(7f, 4f, 17f, 4f, 19f, 20f, 12f, 17.5f, 5f, 20f); line(9f, 4f, 9f, 8f); line(15f, 4f, 15f, 8f) }
+        "gloves" -> { shape(7f, 21f, 7f, 10f, 9f, 6f, 11f, 9f, 12f, 4f, 13f, 9f, 15f, 6f, 17f, 10f, 17f, 21f); line(6f, 17f, 18f, 17f) }
         "badge" -> { shape(4f, 15f, 9f, 6f, 15f, 6f, 10f, 15f); shape(11f, 18f, 15f, 11f, 20f, 11f, 16f, 18f) }
         "clear_weather" -> { arc(3f, 9f, 9f, 9f, 90f, 180f); arc(7f, 5f, 11f, 11f, 180f, 180f); arc(13f, 9f, 8f, 9f, -90f, 180f); line(7.5f, 18f, 17.5f, 18f) }
         "zoom" -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20f, 20f); line(10.5f, 7.5f, 10.5f, 13.5f); line(7.5f, 10.5f, 13.5f, 10.5f) }

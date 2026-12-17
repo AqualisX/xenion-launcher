@@ -256,9 +256,10 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
             val acc = vm.accounts.activeAccount
             NameTag(acc?.name ?: "Player")
             val body = Modifier.weight(1f).aspectRatio(0.62f, matchHeightConstraintsFirst = true)
+            val gl = rememberGloves(vm)
             if (showSkin) SkinView(
                 body, skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still, request = pose,
-                tapRandom = true, cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = standPin(vm),
+                tapRandom = true, cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = standPin(vm), gloves = gl.on, glovesAura = gl.aura,
             ) else Spacer(body)
         }
 

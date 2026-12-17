@@ -31,6 +31,22 @@ import kotlinx.coroutines.withContext
 internal fun standPin(vm: LauncherViewModel): Int? =
     vm.settings.choice(Setting.HomeStand).removePrefix("Stand ").toIntOrNull()?.minus(1)
 
+/** What the player wears on their hands: gloves on, and their mist and bats on. Same keys the game reads. */
+internal data class GlovesLook(val on: Boolean, val aura: Boolean) {
+    companion object {
+        fun of(values: Map<String, String>) = GlovesLook(values["gloves"] == "1", values["gloves_aura"] != "off")
+    }
+}
+
+/** The gloves as saved for the game; read again whenever a cosmetic changes. */
+@Composable
+internal fun rememberGloves(vm: LauncherViewModel): GlovesLook {
+    val look by androidx.compose.runtime.produceState(GlovesLook(false, true), vm.capeRev, vm.dataDir) {
+        value = withContext(Dispatchers.IO) { GlovesLook.of(com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir)) }
+    }
+    return look
+}
+
 /**
  * Cosmetics: everything your player wears or does, in one place, next to a 3D preview.
  * All free; nothing to buy or unlock.
@@ -38,15 +54,17 @@ internal fun standPin(vm: LauncherViewModel): Int? =
 @Composable
 fun CosmeticsPage(vm: LauncherViewModel) {
     val acc = vm.accounts.activeAccount
+    val gloves = rememberGloves(vm)
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         SkinView(
             Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
             still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid,
-            refresh = vm.skinRev, stand = standPin(vm),
+            refresh = vm.skinRev, stand = standPin(vm), gloves = gloves.on, glovesAura = gloves.aura,
         )
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BasicText("Everything here is free. Pick something and your player wears it right away.", style = Type.Small)
             StandPicker(vm)
+            GlovesPicker(vm, gloves)
             CapePicker(vm)
         }
     }
@@ -70,4 +88,37 @@ private fun StandPicker(vm: LauncherViewModel) {
             }
         }
     }
+}
+
+@Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private fun GlovesPicker(vm: LauncherViewModel, look: GlovesLook) {
+    val scope = rememberCoroutineScope()
+    fun save(key: String, value: String) {
+        scope.launch {
+            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, key, value) }
+            vm.capeRev++
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicText("Gloves", style = Type.Body.copy(fontSize = 15.sp))
+        BasicText("Vampire gloves: dark leather, red trim, a blood gem and small claws. Red mist curls round your hands and bats fly round you. You see them on Home and in game.", style = Type.Small)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Off", !look.on, "Gloves: off") { save("gloves", "0") }
+            Chip("Vampire", look.on, "Gloves: vampire") { save("gloves", "1") }
+            if (look.on) Chip(if (look.aura) "Mist and bats: on" else "Mist and bats: off", look.aura, "Mist and bats") {
+                save("gloves_aura", if (look.aura) "off" else "on")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Chip(label: String, picked: Boolean, said: String, onClick: () -> Unit) {
+    BasicText(
+        label, style = Type.Body.copy(fontSize = 14.sp, color = if (picked) Xc.Text else Xc.Muted),
+        modifier = Modifier.glassChip(10.dp, picked).pressable(onClick = onClick)
+            .semantics { contentDescription = said + if (picked) ", chosen" else "" }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
 }

@@ -53,10 +53,10 @@ class SkinModel(val parts: List<Part>) {
         ) = Part(name, pivot, box(x, y, z, w, h, d, baseUv, 0f), box(x, y, z, w, h, d, overlayUv, inflate))
 
         /** กล่องหนึ่งกล่อง: UV ตามรูปแบบมาตรฐานของสกิน Minecraft (ขนาด UV ไม่เปลี่ยนตามการพองชั้นนอก) */
-        fun box(x: Float, y: Float, z: Float, w: Float, h: Float, d: Float, uv: Pair<Float, Float>, inflate: Float): List<Face> {
+        fun box(x: Float, y: Float, z: Float, w: Float, h: Float, d: Float, uv: Pair<Float, Float>, inflate: Float, inflateY: Float = inflate): List<Face> {
             val (u, v) = uv
             val x0 = x - inflate; val x1 = x + w + inflate
-            val y0 = y - inflate; val y1 = y + h + inflate
+            val y0 = y - inflateY; val y1 = y + h + inflateY
             val z0 = z - inflate; val z1 = z + d + inflate
             fun rect(ru: Float, rv: Float, rw: Float, rh: Float) =
                 listOf(ru to rv, ru + rw to rv, ru + rw to rv + rh, ru to rv + rh)

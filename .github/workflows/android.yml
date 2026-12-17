@@ -11,10 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch the game engine (Amethyst submodule, shallow)
-        run: |
-          git submodule update --init --depth 1 third_party/amethyst
-          git -C third_party/amethyst submodule update --init --depth 1 androidnsbypass
+      - name: Fetch the game engine (private aqualis-engine submodule, shallow)
+        env: { ENGINE_READ_TOKEN: "${{ secrets.ENGINE_READ_TOKEN }}" }
+        run: tools/fetch-engine.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

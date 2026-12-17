@@ -1,7 +1,7 @@
 name: Release
 
-# สร้าง APK ที่เซ็นด้วยกุญแจถาวร แล้วปล่อยเป็น GitHub Release (แอปอ่าน release ล่าสุดเพื่ออัปเดตตัวเอง)
-# วิธีปล่อย: push tag ชื่อ build-<versionCode> เช่น build-8
+# สร้าง APK ที่เซ็นด้วยกุญแจถาวร แล้วปล่อยเป็น GitHub Release ใน repo นี้ (แอปอ่าน release ล่าสุดเพื่ออัปเดตตัวเอง)
+# วิธีปล่อย: push main แล้ว push tag ชื่อ build-<versionCode> เช่น build-96 (เลขต้องตรงกับ versionCode)
 on:
   push:
     tags: ["build-*"]
@@ -14,10 +14,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch the game engine (Amethyst submodule, shallow)
+      - name: Check the tag matches the app version
+        id: ver
         run: |
-          git submodule update --init --depth 1 third_party/amethyst
-          git -C third_party/amethyst submodule update --init --depth 1 androidnsbypass
+          code=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          name=$(sed -n 's/^ *versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          if [ "${GITHUB_REF_NAME#build-}" != "$code" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionCode $code in app/build.gradle.kts"; exit 1
+          fi
+          tools/release-notes.py "$code" > "$RUNNER_TEMP/notes.md"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: Fetch the game engine (private aqualis-engine submodule, shallow)
+        env: { ENGINE_READ_TOKEN: "${{ secrets.ENGINE_READ_TOKEN }}" }
+        run: tools/fetch-engine.sh
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       - uses: android-actions/setup-android@v3
@@ -32,7 +42,7 @@ jobs:
         id: key
         env: { KS: "${{ secrets.XENION_KEYSTORE_B64 }}" }
         run: |
-          if [ -z "$KS" ]; then echo "::warning::XENION_KEYSTORE_B64 secret is not set; skipping the signed build"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$KS" ]; then echo "::error::XENION_KEYSTORE_B64 secret is not set, so there is nothing to publish"; exit 1; fi
           echo "$KS" | base64 -d > "$RUNNER_TEMP/xenion.jks"
           echo "ok=true" >> "$GITHUB_OUTPUT"
       - name: Build signed release APK
@@ -46,13 +56,18 @@ jobs:
         run: |
           ./gradlew assembleRelease
           tools/check-16kb.sh app/build/outputs/apk/release/app-release.apk
-          cp app/build/outputs/apk/release/app-release.apk "xenion-${GITHUB_REF_NAME}.apk"
+          # every Aqualis is signed with one key; an APK signed with another cannot update anyone's phone
+          want=5d5c4f8d647596d104e6d968d814287b353b1c3700f78eaec233b336f2d1794d
+          got=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          if [ "$got" != "$want" ]; then echo "::error::The APK is signed with a different key ($got); check the XENION_KEYSTORE_B64 secret"; exit 1; fi
+          cp app/build/outputs/apk/release/app-release.apk "aqualis-${{ steps.ver.outputs.name }}-build-${{ steps.ver.outputs.code }}.apk"
       - name: Publish release
         if: steps.key.outputs.ok == 'true'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          APK="aqualis-${{ steps.ver.outputs.name }}-build-${{ steps.ver.outputs.code }}.apk"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "xenion-${GITHUB_REF_NAME}.apk" --clobber
+            gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "xenion-${GITHUB_REF_NAME}.apk" --title "Xenion ${GITHUB_REF_NAME#build-}" --notes "Automatic build"
+            gh release create "$GITHUB_REF_NAME" "$APK" --title "Aqualis ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi

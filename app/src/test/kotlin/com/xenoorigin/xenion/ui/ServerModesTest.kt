@@ -39,4 +39,11 @@ class ServerModesTest {
         assertNull(ServerModes.joinAddress(m))
         assertEquals("Play", ServerModes.playLabel(m))
     }
+
+    @Test fun play_label_names_the_place() {
+        assertEquals("Play · My World", ServerModes.playLabel(ServerModes.AQUALIS, "My World"))
+        assertEquals("Play", ServerModes.playLabel(ServerModes.AQUALIS, null))
+        val m = ServerModes.DEMO.copy(name = "Test SMP", address = "mc.example.org")
+        assertEquals("Play on Test SMP", ServerModes.playLabel(m, "My World"))
+    }
 }

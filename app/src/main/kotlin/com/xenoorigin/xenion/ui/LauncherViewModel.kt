@@ -17,6 +17,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.xenoorigin.xenion.quick.AddResult
+import com.xenoorigin.xenion.quick.QuickTarget
+import com.xenoorigin.xenion.quick.QuickTargets
+import com.xenoorigin.xenion.quick.Resolved
+import com.xenoorigin.xenion.quick.ServerList
+import com.xenoorigin.xenion.quick.ServerRead
+import com.xenoorigin.xenion.quick.WorldEntry
+import com.xenoorigin.xenion.quick.Worlds
 
 enum class Tab { HOME, PROFILES, MODS, SKINS, STATS, SETTINGS }
 
@@ -72,8 +80,56 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString(ServerModes.PREF, serverMode.id).apply()
     }
 
+    // ---- Quick join: where Play goes, kept per game version (each version has its own worlds and servers) ----
+    var quickTarget by mutableStateOf(QuickTarget.decode(prefs.getString("quick_target.${version.id}", null)))
+        private set
+    var quickRecent by mutableStateOf(QuickTargets.decodeRecent(prefs.getString("quick_recent.${version.id}", null)))
+        private set
+    /** The selected version's worlds and server list, as last read by [refreshPlaces]. */
+    var quickWorlds by mutableStateOf(emptyList<WorldEntry>())
+        private set
+    var quickServers by mutableStateOf<ServerRead>(ServerRead.Ok(emptyList()))
+        private set
+
+    /** The pick checked against the lists: a world or server that is gone reads as the main menu. */
+    val quickResolved: Resolved
+        get() = QuickTargets.resolve(quickTarget, quickWorlds, (quickServers as? ServerRead.Ok)?.servers.orEmpty())
+
+    fun selectQuickTarget(t: QuickTarget) {
+        quickTarget = t
+        val key = "quick_target.${version.id}"
+        prefs.edit().apply { t.encode()?.let { putString(key, it) } ?: remove(key) }.apply()
+    }
+
+    /** Reads the worlds and the server list again (they live on disk and the game changes them). */
+    fun refreshPlaces() {
+        val dir = dataDir
+        quickWorlds = Worlds.list(dir)
+        quickServers = ServerList.read(dir)
+    }
+
+    /** Adds a server to the game's own list; refused while the game runs (it writes the same file). */
+    fun addServer(name: String, address: String): AddResult? {
+        if (launching || launchStatus != null) return null
+        val r = ServerList.add(dataDir, name, address)
+        refreshPlaces()
+        return r
+    }
+
+    private fun reloadQuick() {
+        quickTarget = QuickTarget.decode(prefs.getString("quick_target.${version.id}", null))
+        quickRecent = QuickTargets.decodeRecent(prefs.getString("quick_recent.${version.id}", null))
+        quickWorlds = emptyList(); quickServers = ServerRead.Ok(emptyList())
+    }
+
+    private fun recordRecent(t: QuickTarget) {
+        quickRecent = QuickTargets.pushRecent(quickRecent, t)
+        prefs.edit().putString("quick_recent.${version.id}", QuickTargets.encodeRecent(quickRecent)).apply()
+    }
+
     fun selectGame(v: GameVersion) {
         version = v
+        reloadQuick()
         val f = mainFabric(v)
         selectVersion(f ?: v.id)
         profiles = scanProfiles()
@@ -400,7 +456,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     settings.set(Setting.PerfTuned, DeviceProfile.VERSION)
                 }
                 if (low) runCatching { LowMemory.apply(dataDir) }
-                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, joinAddress = ServerModes.joinAddress(serverMode), onModsChecked = { r ->
+                // where to go: the pick, checked against the folder as it is right now (a deleted world = main menu)
+                val picked = QuickTargets.resolve(quickTarget, Worlds.list(dataDir), (ServerList.read(dataDir) as? ServerRead.Ok)?.servers.orEmpty()).target
+                val (joinServer, joinWorld) = QuickTargets.extras(serverMode, picked)
+                if (ServerModes.joinAddress(serverMode) == null && picked != QuickTarget.MainMenu) withContext(Dispatchers.Main) { recordRecent(picked) }
+                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, joinAddress = joinServer, joinWorld = joinWorld, onModsChecked = { r ->
                     if (r.turnedOff.isNotEmpty()) viewModelScope.launch {
                         notice = "Turned off ${r.turnedOff.size} mod${if (r.turnedOff.size > 1) "s" else ""} made for another game version: ${r.turnedOff.joinToString(", ")}"
                         modsRev++

@@ -16,8 +16,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import com.xenoorigin.xenion.quick.AddResult
+import com.xenoorigin.xenion.quick.PingState
+import com.xenoorigin.xenion.quick.ServerPing
+import com.xenoorigin.xenion.quick.ServerStatus
 import com.xenoorigin.xenion.quick.QuickTarget
 import com.xenoorigin.xenion.quick.QuickTargets
 import com.xenoorigin.xenion.quick.Resolved
@@ -115,6 +119,38 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         refreshPlaces()
         return r
     }
+
+    /** Live info for each server address while the Quick join sheet is open (nothing is saved). */
+    var serverInfo by mutableStateOf(emptyMap<String, PingState>())
+        private set
+    /** Asks one server for its status; null = can't reach it. Tests swap it for a fake. */
+    var pinger: (String) -> ServerStatus? = { ServerPing.ping(it) }
+    private val pingLock = Any()
+
+    /**
+     * Pings every server in the list that has no answer yet, at most [MAX_PINGS] at a time, each bounded by
+     * [ServerPing.ping]'s own 3 s deadline. Results land in [serverInfo] as they come.
+     */
+    suspend fun refreshPings() {
+        val addresses = (quickServers as? ServerRead.Ok)?.servers.orEmpty().map { it.address.trim() }.distinct()
+            .filter { it !in serverInfo }
+        if (addresses.isEmpty()) return
+        synchronized(pingLock) { serverInfo = serverInfo + addresses.associateWith { PingState.Loading } }
+        val gate = kotlinx.coroutines.sync.Semaphore(MAX_PINGS)
+        kotlinx.coroutines.coroutineScope {
+            addresses.forEach { a ->
+                launch(Dispatchers.IO) {
+                    val state = gate.withPermit { runCatching { pinger(a) }.getOrNull() }
+                        ?.let { PingState.Done(it) } ?: PingState.Unreachable
+                    // the sheet may have closed while we waited; its answers are not kept
+                    if (isActive) synchronized(pingLock) { serverInfo = serverInfo + (a to state) }
+                }
+            }
+        }
+    }
+
+    /** The sheet closed: forget what the servers said so the next open asks again. */
+    fun forgetPings() = synchronized(pingLock) { serverInfo = emptyMap() }
 
     private fun reloadQuick() {
         quickTarget = QuickTarget.decode(prefs.getString("quick_target.${version.id}", null))
@@ -737,5 +773,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         /** The default version (1.21.11); see GameVersions for the others. */
         val M1_VERSION = GameVersions.DEFAULT.id
         fun mainKey(v: GameVersion) = "main:${v.id}"
+        /** Servers asked at the same time when the Quick join sheet opens. */
+        const val MAX_PINGS = 8
     }
 }

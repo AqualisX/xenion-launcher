@@ -98,7 +98,10 @@ class ScreenShots {
 
     @Test @Config(qualifiers = "w1200dp-h540dp-land-xhdpi") fun quickJoinWide() = quickJoinShots("_wide")
 
-    private fun quickJoinShots(suffix: String) {
+    /** The servers part of the sheet: no worlds, so the servers fit without scrolling. */
+    @Test @Config(qualifiers = "w1200dp-h540dp-land-xhdpi") fun quickJoinServersWide() = quickJoinShots("_servers_wide", worlds = false)
+
+    private fun quickJoinShots(suffix: String, worlds: Boolean = true) {
         assumeTrue(out != null)
         val app = RuntimeEnvironment.getApplication() as Application
         app.getSharedPreferences("xenion", 0).edit().clear().commit()
@@ -108,7 +111,7 @@ class ScreenShots {
         vm.dataDir.deleteRecursively()
         val now = System.currentTimeMillis()
         listOf(Triple("Survival", now - 2 * 3_600_000L, "1.21.11"), Triple("Creative build", now - 3 * 86_400_000L, "1.21.11"), Triple("Old Island", now - 40 * 86_400_000L, "1.21.4"))
-            .forEach { (name, played, ver) ->
+            .filter { worlds }.forEach { (name, played, ver) ->
                 val data = com.xenoorigin.xenion.quick.Tag.Compound(linkedMapOf("Data" to com.xenoorigin.xenion.quick.Tag.Compound(linkedMapOf(
                     "LevelName" to com.xenoorigin.xenion.quick.Tag.Str(name), "LastPlayed" to com.xenoorigin.xenion.quick.Tag.TLong(played),
                     "Version" to com.xenoorigin.xenion.quick.Tag.Compound(linkedMapOf("Name" to com.xenoorigin.xenion.quick.Tag.Str(ver))),
@@ -116,15 +119,45 @@ class ScreenShots {
                 java.io.File(vm.dataDir, "saves/$name").mkdirs()
                 java.io.File(vm.dataDir, "saves/$name/level.dat").writeBytes(com.xenoorigin.xenion.quick.Nbt.write(data))
             }
+        // simple made-up pictures: a sky-and-grass square per world and a plain badge for one server
+        fun png(top: Int, bottom: Int, mark: Int?): ByteArray {
+            val b = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+            for (y in 0 until 64) for (x in 0 until 64) b.setPixel(x, y, if (y < 40) top else bottom)
+            if (mark != null) for (y in 14 until 30) for (x in 24 until 40) b.setPixel(x, y, mark)
+            return java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        }
+        if (worlds) java.io.File(vm.dataDir, "saves/Survival/icon.png").writeBytes(png(0xFF6FA8DC.toInt(), 0xFF5B8C3A.toInt(), 0xFFFFE08A.toInt()))
+        if (worlds) java.io.File(vm.dataDir, "saves/Creative build/icon.png").writeBytes(png(0xFFF2B880.toInt(), 0xFF8A6E4B.toInt(), null))
         com.xenoorigin.xenion.quick.ServerList.add(vm.dataDir, "Home server", "192.168.1.20")
         com.xenoorigin.xenion.quick.ServerList.add(vm.dataDir, "Friends", "play.example.net:25570")
+        com.xenoorigin.xenion.quick.ServerList.add(vm.dataDir, "Old box", "old.example.net")
+        val badge = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(png(0xFF22324A.toInt(), 0xFF22324A.toInt(), 0xFF7FB2FF.toInt()))
+        val gradient = org.json.JSONObject().put("text", "").put("extra", org.json.JSONArray().apply {
+            val word = "Friends SMP"; val from = intArrayOf(0x55, 0xCC, 0xFF); val to = intArrayOf(0xFF, 0x66, 0xCC)
+            word.forEachIndexed { i, c ->
+                val k = i / (word.length - 1f)
+                val rgb = (0..2).map { (from[it] + (to[it] - from[it]) * k).toInt() }
+                put(org.json.JSONObject().put("text", c.toString()).put("color", "#%02X%02X%02X".format(rgb[0], rgb[1], rgb[2])).put("bold", true))
+            }
+            put(org.json.JSONObject().put("text", "\n§7Season 3 is open · §e§lnew map §r§d§kxx"))
+        })
+        vm.pinger = { a ->
+            when {
+                a.startsWith("192.168") -> com.xenoorigin.xenion.quick.ServerStatus(com.xenoorigin.xenion.quick.Motd.legacy("§aA Minecraft Server"), 1, 20, "1.21.11", null, 18)
+                a.startsWith("play.") -> com.xenoorigin.xenion.quick.ServerStatus(com.xenoorigin.xenion.quick.Motd.fromDescription(gradient), 37, 100, "Paper 1.21.11", badge, 64)
+                else -> null
+            }
+        }
         vm.refreshPlaces()
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
         rule.onNodeWithContentDescription("Where to play: Main menu. Tap to change.").performClick()
         rule.mainClock.advanceTimeBy(2_000)
+        repeat(40) { if (vm.serverInfo.size == 3 && vm.serverInfo.values.none { it == com.xenoorigin.xenion.quick.PingState.Loading }) return@repeat; Thread.sleep(25); rule.mainClock.advanceTimeBy(100) }
+        repeat(10) { Thread.sleep(25); rule.mainClock.advanceTimeBy(100) }   // pictures decode off the main thread
         save("quick_join_sheet$suffix")
+        if (!worlds) return
         rule.runOnUiThread { vm.selectQuickTarget(com.xenoorigin.xenion.quick.QuickTarget.World("Survival")) }
         rule.onNodeWithText("Done").performClick()
         rule.mainClock.advanceTimeBy(2_000)

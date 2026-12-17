@@ -61,6 +61,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,6 +103,11 @@ import com.xenoorigin.xenion.quick.QuickTarget
 import com.xenoorigin.xenion.quick.QuickTargets
 import com.xenoorigin.xenion.quick.Resolved
 import com.xenoorigin.xenion.quick.ServerRead
+import com.xenoorigin.xenion.quick.ServerEntry
+import com.xenoorigin.xenion.quick.PingState
+import com.xenoorigin.xenion.quick.Pictures
+import com.xenoorigin.xenion.quick.Motd
+import com.xenoorigin.xenion.quick.Run
 import com.xenoorigin.xenion.quick.playedAgo
 import com.xenoorigin.xenion.ui.pixel.ButtonSize
 import com.xenoorigin.xenion.ui.pixel.ButtonVariant
@@ -176,7 +182,7 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
             ClientModsSheet(vm, haze) { clientMods = false }
         }
         AnimatedVisibility(places, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-            QuickJoinSheet(vm, haze) { places = false }
+            QuickJoinSheet(vm, haze, still) { places = false }
         }
         oldWorld?.let { r ->
             OldWorldDialog(r, vm.version.id, haze, cancel = { oldWorld = null }) { oldWorld = null; vm.play() }
@@ -353,8 +359,14 @@ private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier, onWhere: () -> 
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.22f))
                     .pressable(role = Role.Button) { onWhere() }.padding(horizontal = 12.dp)
                     .semantics(mergeDescendants = true) { contentDescription = "Where to play: $shown. Tap to change." },
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (place != null) {
+                    val t = vm.quickResolved.target
+                    val world = (t as? QuickTarget.World)?.let { w -> vm.quickWorlds.firstOrNull { it.folder == w.folder } }
+                    val server = (t as? QuickTarget.Server)?.let { sv -> (vm.quickServers as? ServerRead.Ok)?.servers?.firstOrNull { it.address == sv.address } }
+                    PlaceThumb(place, world?.icon, server?.icon, 24.dp, describe = false)
+                }
                 BasicText(
                     androidx.compose.ui.text.buildAnnotatedString {
                         withStyle(androidx.compose.ui.text.SpanStyle(color = Xc.Muted, fontSize = 12.sp)) { append("Where: ") }
@@ -480,10 +492,13 @@ private fun ClientModsSheet(vm: LauncherViewModel, haze: HazeState, close: () ->
 
 /** Pick where Play goes: the main menu, a recent place, a world from saves/, or a server from the game's list. */
 @Composable
-private fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) {
+private fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, still: Boolean, close: () -> Unit) {
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { vm.refreshPlaces() } } }
     val pick: (QuickTarget) -> Unit = { vm.selectQuickTarget(it); close() }
     val servers = (vm.quickServers as? ServerRead.Ok)?.servers.orEmpty()
+    // each server is asked once while the sheet is open; a newly added one is asked when it shows up
+    LaunchedEffect(servers.map { it.address }) { vm.refreshPings() }
+    DisposableEffect(Unit) { onDispose { vm.forgetPings() } }
     val recent = vm.quickRecent.map { QuickTargets.resolve(it, vm.quickWorlds, servers) }.filter { it.target != QuickTarget.MainMenu }
     val current = vm.quickResolved.target
     var name by remember { mutableStateOf("") }
@@ -515,7 +530,8 @@ private fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, close: () -> 
                 if (vm.quickWorlds.isEmpty()) item(key = "noworlds") { PlaceNote("No worlds yet. Make one in the game first.") }
                 items(vm.quickWorlds, key = { "w:" + it.folder }) { w ->
                     val t = QuickTarget.World(w.folder)
-                    PlaceRow(w.name, "Last played ${playedAgo(w.lastPlayed)}" + (w.version?.let { " · $it" } ?: ""), current == t) { pick(t) }
+                    PlaceRow(w.name, "Last played ${playedAgo(w.lastPlayed)}" + (w.version?.let { " · $it" } ?: ""), current == t,
+                        thumb = { PlaceThumb(w.name, w.icon, null) }) { pick(t) }
                 }
                 item(key = "servers") { PlaceHeader("Servers") }
                 when {
@@ -525,7 +541,7 @@ private fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, close: () -> 
                 // the game's list may hold the same server twice, so rows are keyed by their place in it
                 itemsIndexed(servers, key = { i, _ -> "s:$i" }) { _, sv ->
                     val t = QuickTarget.Server(sv.address)
-                    PlaceRow(sv.name, sv.address, current == t) { pick(t) }
+                    ServerRow(sv, vm.serverInfo[sv.address.trim()], current == t, still) { pick(t) }
                 }
                 item(key = "add") {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -561,21 +577,134 @@ private fun PlaceNote(text: String) {
 }
 
 @Composable
-private fun PlaceRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+private fun PlaceRow(
+    title: String, subtitle: String, selected: Boolean,
+    thumb: (@Composable () -> Unit)? = null, onClick: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp))
             .background(if (selected) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent)
-            .pressable(role = Role.Button) { onClick() }.padding(horizontal = 10.dp)
+            .pressable(role = Role.Button) { onClick() }.padding(horizontal = 10.dp, vertical = if (thumb != null) 6.dp else 0.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$title, $subtitle" + if (selected) ", selected" else "" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (selected) Xc.Accent else Color.White.copy(alpha = 0.18f)))
+        thumb?.invoke()
         Column(Modifier.weight(1f)) {
             BasicText(title, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(subtitle, style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
+
+/**
+ * A world's or server's picture: [file] (a world's icon.png) or [base64] (a server icon), shrunk off the main
+ * thread; none, or a broken one, shows the first letter of [name] instead.
+ */
+@Composable
+private fun PlaceThumb(name: String, file: java.io.File?, base64: String?, size: androidx.compose.ui.unit.Dp = 44.dp, describe: Boolean = true) {
+    val picture by produceState<ImageBitmap?>(null, file?.path, base64) {
+        value = withContext(Dispatchers.IO) {
+            (if (file != null) Pictures.file(file) else Pictures.decode(Pictures.base64Png(base64)))?.asImageBitmap()
+        }
+    }
+    val has = file != null || base64 != null
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.18f)).background(Color.White.copy(alpha = 0.08f))
+            .then(if (describe && has) Modifier.semantics { contentDescription = "$name picture" } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        val p = picture
+        if (p != null) Image(p, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.None)
+        else BasicText(
+            name.trim().firstOrNull()?.uppercase() ?: "?",
+            style = Type.Body.copy(fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.SemiBold, color = Xc.Muted),
+        )
+    }
+}
+
+/** A server row like the game's list: icon, name, players and ping, then up to two lines of its message. */
+@Composable
+private fun ServerRow(sv: ServerEntry, info: PingState?, selected: Boolean, still: Boolean, onClick: () -> Unit) {
+    val status = (info as? PingState.Done)?.status
+    val state = when (info) {
+        is PingState.Done -> listOfNotNull(
+            status?.let { s -> if (s.online != null && s.max != null) "${s.online} of ${s.max} players" else null },
+            "${status?.pingMs} ms",
+        ).joinToString(", ")
+        PingState.Unreachable -> "Can't reach right now"
+        else -> "Checking"
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent)
+            .pressable(role = Role.Button) { onClick() }.padding(horizontal = 10.dp, vertical = 6.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${sv.name}, ${sv.address}, $state" + if (selected) ", selected" else ""
+            },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (selected) Xc.Accent else Color.White.copy(alpha = 0.18f)))
+        // the live icon first, then the one the game saved
+        PlaceThumb(sv.name, null, status?.favicon ?: sv.icon)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BasicText(sv.name, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (status?.online != null && status.max != null)
+                    BasicText("${status.online}/${status.max}", style = Type.Small.copy(fontSize = 12.sp, color = Xc.Muted), maxLines = 1)
+                if (status != null) BasicText("${status.pingMs} ms", style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = pingColor(status.pingMs)), maxLines = 1)
+            }
+            val lines = status?.let { Motd.lines(it.motd) }.orEmpty().filter { it.isNotEmpty() }
+            when {
+                lines.isNotEmpty() -> lines.forEach { MotdLine(it, still) }
+                info == PingState.Unreachable -> BasicText("${sv.address} · Can't reach right now", style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                info == null || info == PingState.Loading -> BasicText("${sv.address} · Checking…", style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else -> BasicText(sv.address, style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+private fun pingColor(ms: Long) = when {
+    ms < 150 -> Color(0xFF7BD88F)
+    ms < 300 -> Color(0xFFE8C96A)
+    else -> Color(0xFFE88A7A)
+}
+
+/** Letters that stand in for obfuscated (§k) text; all about the same width so the line doesn't jump. */
+private const val SCRAMBLE = "ABCDEFGHJKLMNOPQRSTUVWXYZabcdefghjkmnopqrstuvwxyz0123456789"
+
+/** One MOTD line with the server's own colours and styles; obfuscated parts flicker unless motion is reduced. */
+@Composable
+private fun MotdLine(runs: List<Run>, still: Boolean) {
+    val scrambles = runs.any { it.obfuscated }
+    val tick by produceState(0, scrambles, still) {
+        if (scrambles && !still) while (true) { delay(90); value++ }
+    }
+    val text = remember(runs, tick) {
+        val rnd = kotlin.random.Random(tick * 31 + 7)
+        androidx.compose.ui.text.buildAnnotatedString {
+            runs.forEach { r ->
+                val deco = listOfNotNull(
+                    if (r.underlined) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+                    if (r.strikethrough) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                )
+                withStyle(androidx.compose.ui.text.SpanStyle(
+                    color = r.color?.let { Color(0xFF000000 or it.toLong()) } ?: MOTD_GRAY,
+                    fontWeight = if (r.bold) FontWeight.Bold else null,
+                    fontStyle = if (r.italic) androidx.compose.ui.text.font.FontStyle.Italic else null,
+                    textDecoration = if (deco.isEmpty()) null else androidx.compose.ui.text.style.TextDecoration.combine(deco),
+                )) {
+                    append(if (r.obfuscated) r.text.map { if (it.isWhitespace()) it else SCRAMBLE[rnd.nextInt(SCRAMBLE.length)] }.joinToString("") else r.text)
+                }
+            }
+        }
+    }
+    BasicText(text, style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** The game's default colour for server messages (§7). */
+private val MOTD_GRAY = Color(0xFFAAAAAA)
 
 @Composable
 private fun PlaceField(value: String, label: String, hint: String, onChange: (String) -> Unit) {

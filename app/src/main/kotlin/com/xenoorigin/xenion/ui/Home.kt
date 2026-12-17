@@ -424,14 +424,14 @@ private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier, onWhere: () -> 
                 BasicText("▾", style = Type.Body.copy(fontSize = 13.sp, color = Xc.Muted))
             }
         }
-        XenionButton(
-            when { enabled -> ServerModes.playLabel(vm.serverMode, place); p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install" },
+        PlayButton(
+            when {
+                vm.launching && vm.launchStatus != null -> "Starting…"
+                enabled -> ServerModes.playLabel(vm.serverMode, place); p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install"
+            },
             Modifier.fillMaxWidth().playGlow(enabled && !vm.launching, still = PixelFx.reducedMotion),
-            variant = ButtonVariant.EMERALD,
-            size = ButtonSize.HERO,
-            icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
-            enabled = p.state != InstallState.INSTALLING,
-            isLoading = vm.launching && vm.launchStatus != null,
+            enabled = p.state != InstallState.INSTALLING && !vm.launching,
+            showIcon = enabled,
         ) { onPlay() }
     }
 }
@@ -448,10 +448,8 @@ private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed 
         val r = 16.dp.toPx()
         for (i in 1..3) {
             val o = (i * 3f + k * 3f).dp.toPx()
-            drawRoundRect(
-                glow.copy(alpha = (0.14f - i * 0.03f) * (0.6f + 0.4f * k)),
-                topLeft = Offset(-o, -o), size = Size(size.width + 2 * o, size.height + 2 * o), cornerRadius = CornerRadius(r + o),
-            )
+            // the same cut corners as the Play button, a bit bigger each ring
+            drawPath(chamfer(size, r * 0.75f, -o), glow.copy(alpha = (0.16f - i * 0.035f) * (0.6f + 0.4f * k)))
         }
     }
 }

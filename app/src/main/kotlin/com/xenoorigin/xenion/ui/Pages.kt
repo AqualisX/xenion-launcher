@@ -164,7 +164,7 @@ fun SettingsPage(vm: LauncherViewModel) {
                             val more = extras.filter { it.section == sec }
                             if (more.isNotEmpty()) SettingsGroup { more.forEachIndexed { i, e -> if (i > 0) Divider(); e.content() } }
                             if (sec == SettingsSection.ABOUT) BasicText(
-                                "Aqualis ${com.xenoorigin.xenion.BuildConfig.VERSION_NAME}  ·  Fonts: Inter, JetBrains Mono, Pixelify Sans — SIL Open Font License 1.1",
+                                "Aqualis ${com.xenoorigin.xenion.BuildConfig.VERSION_NAME}  ·  Fonts: Inter, JetBrains Mono, Pixelify Sans, Russo One — SIL Open Font License 1.1",
                                 style = Type.Small, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                             )
                         }

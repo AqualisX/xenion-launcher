@@ -28,6 +28,12 @@ object Pose {
     const val WAVE_SECONDS = 2.6
     private const val RAISE = 0.35
     private const val SIT_EASE = 0.7
+    /** Standing: how far each arm is held out from the side (degrees), an easy A shape instead of straight down. */
+    const val ARM_REST = 32.0
+    /** Standing: arms a little in front of the body (degrees). */
+    const val ARM_FORWARD = 10.0
+    /** Standing: feet almost together, just off straight (degrees each leg). */
+    const val LEG_REST = 1.5
     /** How far the cape hangs out from the back when standing still (degrees). */
     const val CAPE_REST = 7.0
 
@@ -59,8 +65,8 @@ object Pose {
         // ลดการเคลื่อนไหว: ยืนนิ่ง (ไม่หายใจ ไม่แกว่ง) แต่ยังทำท่าได้เมื่อผู้ใช้แตะเอง
         val breath = if (reduced) 0.0 else sin(t * 1.6)
         val sway = if (reduced) 0.0 else sin(t * 0.8)
-        val idleRight = Rot(x = (3 * sway).toFloat(), z = (-(3 + 2 * breath)).toFloat())
-        val idleLeft = Rot(x = (-3 * sway).toFloat(), z = (3 + 2 * breath).toFloat())
+        val idleRight = Rot(x = (-ARM_FORWARD + 3 * sway).toFloat(), z = (-(ARM_REST + 2 * breath)).toFloat())
+        val idleLeft = Rot(x = (-ARM_FORWARD - 3 * sway).toFloat(), z = (ARM_REST + 2 * breath).toFloat())
 
         var right = idleRight
         var left = idleLeft
@@ -145,8 +151,9 @@ object Pose {
             PartName.BODY to Rot(),
             PartName.RIGHT_ARM to right,
             PartName.LEFT_ARM to left,
-            PartName.RIGHT_LEG to legR,
-            PartName.LEFT_LEG to legL,
+            // feet stay a little apart through every move
+            PartName.RIGHT_LEG to legR.copy(z = (legR.z - LEG_REST).toFloat()),
+            PartName.LEFT_LEG to legL.copy(z = (legL.z + LEG_REST).toFloat()),
         )
     }
 

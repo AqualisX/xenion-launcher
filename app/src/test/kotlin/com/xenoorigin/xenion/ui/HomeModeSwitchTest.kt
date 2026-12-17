@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -53,5 +54,42 @@ class HomeModeSwitchTest {
         rule.onNodeWithContentDescription("Player model", substring = true).assertExists()
         // a fresh app has nothing installed yet, so the same button reads Install
         rule.onNode(hasText("Play") or hasText("Install"), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun pickingAModeShowsItsTagline() {
+        open(testVersions = true)
+        rule.onNodeWithText("Your own Aqualis").assertExists()
+        rule.onNodeWithContentDescription("Mode Demo").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("A test mode to try the switch").assertExists()
+    }
+
+    // the 3D player draws above every other layer, so it must step out under the launch panel
+    @Test fun playerStepsOutWhileTheGameStarts() {
+        val vm = open(testVersions = false)
+        rule.runOnUiThread { vm.launching = true }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onAllNodesWithContentDescription("Player model", substring = true).assertCountEquals(0)
+    }
+
+    // ...and under the update card that opens by itself at start
+    @Test fun playerStepsOutUnderTheUpdateCard() {
+        val vm = open(testVersions = false)
+        rule.runOnUiThread {
+            vm.update = com.xenoorigin.xenion.update.UpdateInfo(999, "Aqualis 9.9.9", "notes", "https://example.com/a.apk", 1_000)
+            vm.updatePrompt = true
+        }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onAllNodesWithContentDescription("Player model", substring = true).assertCountEquals(0)
+    }
+
+    // Client mods opens its own sheet on Home with switches, not another tab
+    @Test fun clientModsChipOpensTheSwitchesSheet() {
+        val vm = open(testVersions = false)
+        rule.onNodeWithContentDescription("Client mods").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        assertEquals(Tab.HOME, vm.tab)
+        rule.onNodeWithText("of ${com.xenoorigin.xenion.engine.ClientTools.TOOLS.size} on", substring = true).assertExists()
+        rule.onAllNodesWithContentDescription("Player model", substring = true).assertCountEquals(0)
     }
 }

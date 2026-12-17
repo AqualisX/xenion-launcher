@@ -125,7 +125,11 @@ fun XenionApp(vm: LauncherViewModel) {
             label = "tab",
         ) { tab ->
             when (tab) {
-                Tab.HOME -> HomeScreen(vm, haze, showSkin = introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION, still = reduced)
+                // Home's 3D player draws above every layer, so it steps out while the launch panel or the update card is up
+                Tab.HOME -> HomeScreen(
+                    vm, haze, still = reduced,
+                    showSkin = introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && !vm.launching && !(vm.updatePrompt && vm.update != null),
+                )
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
                 Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }

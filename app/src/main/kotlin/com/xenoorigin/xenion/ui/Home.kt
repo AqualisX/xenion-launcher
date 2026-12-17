@@ -123,6 +123,7 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
     val ctx = LocalContext.current
     var choosingArt by remember { mutableStateOf(false) }
     var allNews by remember { mutableStateOf(false) }
+    var clientMods by remember { mutableStateOf(false) }
     val news by produceState(News.BUILT_IN) {
         value = withContext(Dispatchers.IO) { News.load(ctx.cacheDir) }
     }
@@ -133,7 +134,7 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Entrance(0, still, Modifier.weight(1f).fillMaxHeight()) {
                     // the 3D player draws above everything on the screen, so it steps out while a sheet is open
-                    HeroStage(vm, showSkin && !choosingArt && !allNews, still) { choosingArt = true }
+                    HeroStage(vm, showSkin && !choosingArt && !allNews && !clientMods, still, onClientMods = { clientMods = true }) { choosingArt = true }
                 }
                 Entrance(1, still, Modifier.width(side).fillMaxHeight()) {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -148,6 +149,9 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
         }
         AnimatedVisibility(allNews, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
             NewsSheet(news, haze) { allNews = false }
+        }
+        AnimatedVisibility(clientMods, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+            ClientModsSheet(vm, haze) { clientMods = false }
         }
     }
 }
@@ -181,7 +185,7 @@ private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () 
  * middle with the cape you picked. Changing mode fades the background over 300 ms (at once with Reduce motion).
  */
 @Composable
-private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, onArt: () -> Unit) {
+private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, onClientMods: () -> Unit, onArt: () -> Unit) {
     val ctx = LocalContext.current
     val art by produceState<Pair<ImageBitmap, Boolean>?>(null, vm.bannerRev) {
         value = withContext(Dispatchers.IO) { BannerArt.load(ctx)?.let { (b, own) -> b.asImageBitmap() to own } }
@@ -221,7 +225,7 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
 
         ModeSwitch(vm, Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 2.dp))
         Row(Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassChip("Client mods") { vm.tab = Tab.MODS }
+            GlassChip("Client mods", onClick = onClientMods)
             GlassChip("Stats") { vm.tab = Tab.STATS }
             GlassChip("Picture", description = "Change the player card picture", onClick = onArt)
         }
@@ -232,16 +236,22 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
     }
 }
 
-/** Aqualis and the other modes on offer; shown only when there is more than one to pick from. */
+/** Aqualis and the other modes on offer, with the picked mode's tagline; shown only when there is more than one to pick from. */
 @Composable
 private fun ModeSwitch(vm: LauncherViewModel, modifier: Modifier) {
     val modes = ServerModes.offered(vm.testVersions)
     if (modes.size < 2) return
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        modes.forEach { m ->
-            val on = m.id == vm.serverMode.id
-            GlassChip(m.name, selected = on, description = "Mode ${m.name}" + if (on) ", selected" else "") { vm.selectMode(m) }
+    Column(modifier) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            modes.forEach { m ->
+                val on = m.id == vm.serverMode.id
+                GlassChip(m.name, selected = on, description = "Mode ${m.name}" + if (on) ", selected" else "") { vm.selectMode(m) }
+            }
         }
+        BasicText(
+            vm.serverMode.tagline, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = Type.Small.copy(fontSize = 12.sp, color = OnArt, shadow = TextShadow), modifier = Modifier.padding(start = 6.dp).widthIn(max = 220.dp),
+        )
     }
 }
 
@@ -371,6 +381,52 @@ private fun NewsEntry(n: NewsItem, summaryLines: Int) {
         BasicText(n.title, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         BasicText("${n.version}${if (n.date.isNotEmpty()) "  ·  ${n.date}" else ""}", style = Type.Small.copy(fontSize = 11.sp), maxLines = 1)
         if (n.summary.isNotEmpty() && summaryLines > 0) BasicText(n.summary, style = Type.Small.copy(fontSize = 12.sp, lineHeight = 16.sp), maxLines = summaryLines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * Client mods: the in-game mods that are on, each with a switch to turn it off before you play.
+ * The rest are turned on from the Client menu in game.
+ */
+@Composable
+private fun ClientModsSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val values by produceState(emptyMap<String, String>(), vm.launching, vm.clientRev) {
+        value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir) }.getOrDefault(emptyMap()) }
+    }
+    val tools = com.xenoorigin.xenion.engine.ClientTools.TOOLS
+    val on = tools.filter { values[it.key] == "1" }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { close() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 560.dp).fillMaxWidth(0.86f).fillMaxHeight(0.9f).glass(haze, 14.dp)
+                .clickable(remember { MutableInteractionSource() }, indication = null) { }.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BasicText("Client mods", style = SectionLabel)
+                BasicText("  ${animatedCount(on.size.toLong())} of ${tools.size} on", style = Type.Small.copy(fontSize = 12.sp), modifier = Modifier.weight(1f))
+                XenionButton("Done", Modifier.width(120.dp), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
+            }
+            if (on.isEmpty()) BasicText("None are on. Turn some on from the Client menu in game.", style = Type.Small.copy(fontSize = 12.sp))
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                itemsIndexed(on, key = { _, t -> t.key }) { i, t ->
+                    Row(Modifier.animateItem().staggerIn(i).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.xenoorigin.xenion.engine.ToolIcon(t.key, Xc.Muted, Modifier.size(16.dp))
+                        BasicText(t.title, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        XSwitch(true) {
+                            scope.launch {
+                                withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, t.key, false) }
+                                vm.clientRev++
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

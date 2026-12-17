@@ -127,30 +127,37 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var pinger: (String) -> ServerStatus? = { ServerPing.ping(it) }
     private val pingLock = Any()
 
+    /** Bumped by each new round and when the sheet closes; answers from an older round are dropped. */
+    private var pingRound = 0
+
     /**
      * Pings every server in the list that has no answer yet, at most [MAX_PINGS] at a time, each bounded by
-     * [ServerPing.ping]'s own 3 s deadline. Results land in [serverInfo] as they come.
+     * [ServerPing.ping]'s own 3 s deadline. Results land in [serverInfo] as they come. A server still marked
+     * Loading by a round that was cancelled (the list changed) is asked again here.
      */
     suspend fun refreshPings() {
-        val addresses = (quickServers as? ServerRead.Ok)?.servers.orEmpty().map { it.address.trim() }.distinct()
-            .filter { it !in serverInfo }
+        val all = (quickServers as? ServerRead.Ok)?.servers.orEmpty().map { it.address.trim() }.distinct()
+        val (round, addresses) = synchronized(pingLock) {
+            val todo = all.filter { serverInfo[it] == null || serverInfo[it] == PingState.Loading }
+            if (todo.isNotEmpty()) serverInfo = serverInfo + todo.associateWith { PingState.Loading }
+            ++pingRound to todo
+        }
         if (addresses.isEmpty()) return
-        synchronized(pingLock) { serverInfo = serverInfo + addresses.associateWith { PingState.Loading } }
         val gate = kotlinx.coroutines.sync.Semaphore(MAX_PINGS)
         kotlinx.coroutines.coroutineScope {
             addresses.forEach { a ->
                 launch(Dispatchers.IO) {
                     val state = gate.withPermit { runCatching { pinger(a) }.getOrNull() }
                         ?.let { PingState.Done(it) } ?: PingState.Unreachable
-                    // the sheet may have closed while we waited; its answers are not kept
-                    if (isActive) synchronized(pingLock) { serverInfo = serverInfo + (a to state) }
+                    // a newer round or a closed sheet owns the map now; this answer is not kept
+                    synchronized(pingLock) { if (pingRound == round) serverInfo = serverInfo + (a to state) }
                 }
             }
         }
     }
 
     /** The sheet closed: forget what the servers said so the next open asks again. */
-    fun forgetPings() = synchronized(pingLock) { serverInfo = emptyMap() }
+    fun forgetPings() = synchronized(pingLock) { pingRound++; serverInfo = emptyMap() }
 
     private fun reloadQuick() {
         quickTarget = QuickTarget.decode(prefs.getString("quick_target.${version.id}", null))

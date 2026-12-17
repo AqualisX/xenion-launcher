@@ -67,7 +67,7 @@ class ServerPingTest {
                 packet(out, ping)                                              // pong: same id + payload
             }
         }
-        val st = ServerPing.ping("127.0.0.1:${server.localPort}", 2000) { null }!!
+        val st = ServerPing.ping("127.0.0.1:${server.localPort}", 2000, srv = { null })!!
         assertEquals(listOf(Run("Hello", 0x00AAFF)), st.motd)
         assertEquals(3, st.online)
         assertTrue(st.pingMs >= 0)
@@ -83,14 +83,39 @@ class ServerPingTest {
             } }
         }
         val t0 = System.currentTimeMillis()
-        assertNull(ServerPing.ping("127.0.0.1:${server.localPort}", 1000) { null })
+        assertNull(ServerPing.ping("127.0.0.1:${server.localPort}", 1000, srv = { null }))
         assertTrue(System.currentTimeMillis() - t0 < 2500)
         server.close()
     }
 
     @Test fun a_closed_port_is_unreachable() {
         val port = ServerSocket(0).use { it.localPort }
-        assertNull(ServerPing.ping("127.0.0.1:$port", 1000) { null })
-        assertNull(ServerPing.ping("bad host!", 1000) { null })
+        assertNull(ServerPing.ping("127.0.0.1:$port", 1000, srv = { null }))
+        assertNull(ServerPing.ping("bad host!", 1000, srv = { null }))
+    }
+    /** Behind an SRV record, the handshake names what the player typed (proxies route by it), not the SRV target. */
+    @Test fun the_handshake_names_the_typed_host_not_the_srv_target() {
+        val server = ServerSocket(0)
+        var seen: Pair<String, Int>? = null
+        thread {
+            runCatching { server.accept().use { s ->
+                val input = DataInputStream(s.getInputStream())
+                val hs = ByteArray(readVarInt(input)); input.readFully(hs)
+                val d = DataInputStream(hs.inputStream())
+                readVarInt(d); readVarInt(d)                                   // packet id, protocol
+                val host = ByteArray(readVarInt(d)).also { d.readFully(it) }.toString(Charsets.UTF_8)
+                seen = host to d.readUnsignedShort()
+            } }
+        }
+        ServerPing.ping("mc.example.net", 1500, srv = { "127.0.0.1" to server.localPort })
+        server.close()
+        assertEquals("mc.example.net" to 25565, seen)
+    }
+
+    /** Looking the name up counts against the same 3 s: a slow resolver can't hold the row on "Checking…". */
+    @Test fun a_slow_name_lookup_is_cut_off_by_the_deadline() {
+        val t0 = System.currentTimeMillis()
+        assertNull(ServerPing.ping("slow.example.net:25565", 1000, srv = { null }, resolve = { Thread.sleep(10_000); java.net.InetAddress.getLoopbackAddress() }))
+        assertTrue(System.currentTimeMillis() - t0 < 2500)
     }
 }

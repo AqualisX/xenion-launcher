@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.CountDownLatch
@@ -47,7 +48,10 @@ object ServerPing {
     } catch (_: JSONException) { null }
 
     /** Asks the server for its status; null = can't reach it (or it answered nonsense). Blocking: call off the main thread. */
-    fun ping(address: String, timeoutMs: Int = 3000, srv: (String) -> Pair<String, Int>? = ::srvLookup): ServerStatus? {
+    fun ping(
+        address: String, timeoutMs: Int = 3000, srv: (String) -> Pair<String, Int>? = ::srvLookup,
+        resolve: (String) -> InetAddress = { InetAddress.getByName(it) },
+    ): ServerStatus? {
         if (!QuickJoin.valid(address.trim())) return null
         val deadline = System.currentTimeMillis() + timeoutMs
         val (host, explicit) = parseAddress(address)
@@ -58,12 +62,13 @@ object ServerPing {
         }
         return try {
             Socket().use { socket ->
-                socket.connect(InetSocketAddress(connectHost, port), left(deadline))
+                socket.connect(InetSocketAddress(lookUp(connectHost, resolve, deadline), port), left(deadline))
                 socket.tcpNoDelay = true
                 val out = socket.getOutputStream()
                 val input = socket.getInputStream()
                 val sent = System.currentTimeMillis()
-                out.write(packet(0) { varInt(it, -1); string(it, connectHost); it.writeShort(port); varInt(it, 1) })
+                // like the game, name what the player typed: proxies behind an SRV record pick the backend by it
+                out.write(packet(0) { varInt(it, -1); string(it, host); it.writeShort(explicit ?: DEFAULT_PORT); varInt(it, 1) })
                 out.write(packet(0) {})
                 out.flush()
                 val body = readPacket(input, socket, deadline)
@@ -84,6 +89,21 @@ object ServerPing {
                 status(json, pingMs)
             }
         } catch (_: IOException) { null } catch (_: RuntimeException) { null }
+    }
+
+    /** The name lookup blocks and has no timeout of its own, so it runs aside and gets only the time left. */
+    private fun lookUp(host: String, resolve: (String) -> InetAddress, deadline: Long): InetAddress {
+        val task = java.util.concurrent.FutureTask { resolve(host) }
+        Thread(task, "aqualis-ping-dns").apply { isDaemon = true }.start()
+        return try {
+            task.get(left(deadline).toLong(), TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.ExecutionException) {
+            throw IOException("lookup failed", e.cause)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            task.cancel(true); throw IOException("lookup timed out")
+        } catch (e: InterruptedException) {
+            task.cancel(true); Thread.currentThread().interrupt(); throw IOException("interrupted")
+        }
     }
 
     private fun left(deadline: Long): Int {

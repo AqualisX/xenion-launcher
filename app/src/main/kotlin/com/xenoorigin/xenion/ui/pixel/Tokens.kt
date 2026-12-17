@@ -8,13 +8,13 @@ import com.xenoorigin.xenion.R
 
 /** พื้นผิวของ Aqualis: น้ำเงินเข้มเกือบดำ + กระจกใส (Liquid Glass) */
 object Surf {
-    val App = Color(0xFF050A17)      // พื้นหลังทั้งแอป: navy ลึก
-    val Panel = Color(0xFF0C1528)    // แผงหลัก (สีสำรองเมื่อไม่มีเบลอ)
-    val Card = Color(0x14FFFFFF)     // การ์ดข้างใน: ขาวโปร่ง 8%
-    val Border = Color(0x24FFFFFF)   // เส้นขอบกระจก
-    val Outline = Color(0xFF030712)  // ขอบมืด (ใช้น้อยมาก)
-    val Text = Color(0xFFEAF2FF)
-    val Muted = Color(0xFF93A6C6)
+    val App = Color(0xFF050506)      // พื้นหลังทั้งแอป: ดำ
+    val Panel = Color(0xFF111215)    // แผงหลัก: เทาเข้ม
+    val Card = Color(0x0DFFFFFF)     // การ์ดข้างใน: ขาวโปร่ง 5%
+    val Border = Color(0x1AFFFFFF)   // เส้นขอบ
+    val Outline = Color(0xFF000000)  // ขอบมืด (ใช้น้อยมาก)
+    val Text = Color(0xFFF2F4F7)
+    val Muted = Color(0xFF8F96A1)
 }
 
 /**
@@ -30,13 +30,14 @@ enum class ButtonVariant(private val b0: Color, private val h0: Color, private v
     REDSTONE(Color(0xFFD63B4A), Color(0xFFE64A58), Color(0xFFF26B76), Color(0xFF6E1520), Color(0xFFFF8E98)), // อันตราย
     ;
 
-    /** the main button follows the accent colour the player picked */
-    private val pick get() = if (this == EMERALD) com.xenoorigin.xenion.ui.Xc.accent else null
-    val base: Color get() = pick?.base ?: b0
-    val hover: Color get() = pick?.let { androidx.compose.ui.graphics.lerp(it.base, it.top, 0.25f) } ?: h0
-    val top: Color get() = pick?.top ?: t0
-    val lip: Color get() = pick?.lip ?: l0
-    val rim: Color get() = pick?.rim ?: r0
+    /** the main button follows the theme or the accent colour the player picked (gliding between them) */
+    private val main get() = this == EMERALD
+    private val x get() = com.xenoorigin.xenion.ui.Xc
+    val base: Color get() = if (main) x.aBase else b0
+    val hover: Color get() = if (main) androidx.compose.ui.graphics.lerp(x.aBase, x.aTop, 0.25f) else h0
+    val top: Color get() = if (main) x.aTop else t0
+    val lip: Color get() = if (main) x.aLip else l0
+    val rim: Color get() = if (main) x.aRim else r0
 }
 
 /** ขนาดปุ่ม (§3.2): ตัวอักษร, ความลึกขอบล่าง, padding ปกติ (บน ข้าง ล่าง) และตอนกด (บน ล่าง) หน่วย dp */

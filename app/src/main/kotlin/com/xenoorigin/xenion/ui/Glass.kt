@@ -31,29 +31,19 @@ import dev.chrisbanes.haze.hazeChild
 import com.xenoorigin.xenion.ui.pixel.Surf
 
 /**
- * กระจก Liquid Glass: เบลอสิ่งที่อยู่ข้างหลัง (Android 12+) ทับด้วยสีน้ำเงินจางๆ,
- * ไล่แสงขาวบางๆ จากบนลงล่าง และขอบสว่างด้านบนที่ค่อยๆ จางลง
+ * A page panel: solid dark grey on the black ground, with a quiet 1 px edge. (It used to be blurred
+ * glass; [state] is kept so callers don't change.)
  */
+@Suppress("UNUSED_PARAMETER")
 fun Modifier.glass(state: HazeState, radius: Dp = 12.dp, strong: Boolean = true): Modifier {
     val shape = RoundedCornerShape(radius + 8.dp)
     return this
         .clip(shape)
-        .hazeChild(
-            state, shape,
-            HazeStyle(
-                backgroundColor = Surf.App,
-                tint = HazeTint(Panel.copy(alpha = if (strong) 0.62f else 0.48f)),
-                blurRadius = Xc.blurDp.dp,
-                noiseFactor = 0f,
-            ),
-        )
-        .glassLight()
+        .background(if (strong) Panel0 else Panel0.copy(alpha = 0.92f))
         .border(1.dp, Edge, shape)
 }
 
-/** a flat panel colour, a little lighter than the background, and a quiet edge */
-private val Panel = Color(0xFF0E1626)
-private val Edge = Color.White.copy(alpha = 0.08f)
+private val Edge = Color.White.copy(alpha = 0.07f)
 
 /** การ์ดข้างในกระจก: ขาวโปร่งบางๆ; selected = สว่างขึ้นและขอบเป็นสีเน้น */
 fun Modifier.glassChip(radius: Dp = 10.dp, selected: Boolean = false): Modifier {
@@ -88,8 +78,7 @@ fun Modifier.glassPanel(radius: Dp = 20.dp, opacity: Float = 0.86f): Modifier {
     val accent = Xc.Accent
     return this
         .clip(shape)
-        .background(Panel.copy(alpha = opacity * 0.82f))
-        .glassLight()
+        .background(Panel0.copy(alpha = opacity))
         .border(1.dp, Edge, shape)
 }
 

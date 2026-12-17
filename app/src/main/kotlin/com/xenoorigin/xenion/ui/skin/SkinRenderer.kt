@@ -52,6 +52,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile private var pendingGloves: GloveSet? = null
     @Volatile private var glovesBitmap: Bitmap? = null
     @Volatile var aura = true
+    /** The glow outline round the player, as ARGB (0 = none); it breathes softly unless motion is reduced. */
+    @Volatile var outline = 0
+    private var outlineProgram = 0
+    private var hullParts: List<Part> = SkinModel.hull(false).parts
+    private val hullBuffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
     private var gloveTexture = 0
     private var hasGloves = false
     private var slim = false
@@ -81,6 +86,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         program = link(VERTEX, FRAGMENT)
         auraProgram = link(AURA_VERTEX, AURA_FRAGMENT)
+        outlineProgram = link(VERTEX, OUTLINE_FRAGMENT)
+        hullParts.forEach { hullBuffers[it.name] = build(it) }
         val ids = IntArray(3); GLES20.glGenTextures(3, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]
         model.parts.forEach { buffers[it.name] = build(it) }
         gloveParts.forEach { gloveBuffers[it.name] = build(it, 64f, 32f) }
@@ -104,6 +111,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         pendingSlim?.let { sl ->
             pendingSlim = null; slim = sl; model = SkinModel.classic(sl); model.parts.forEach { buffers[it.name] = build(it) }
             gloveParts = GloveModel.parts(sl); gloveParts.forEach { gloveBuffers[it.name] = build(it, 64f, 32f) }
+            hullParts = SkinModel.hull(sl).parts; hullParts.forEach { hullBuffers[it.name] = build(it) }
         }
         pendingGloves?.let { g -> pendingGloves = null; hasGloves = g.bmp != null; g.bmp?.let { upload(it, gloveTexture) } }
         pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true }
@@ -123,6 +131,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val lens = projection(aspect)
         val camera = cameraMatrix(yaw, pitch, if (fitMoves) fitDistance(aspect) else 80f) * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
         val global = lens * camera
+
+        val glow = outline
+        if (glow != 0) drawOutline(glow, t, global, pose)
 
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -183,6 +194,28 @@ class SkinRenderer : GLSurfaceView.Renderer {
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glDepthMask(false)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, bats * 6, (bits.size - bats) * 6)
+        GLES20.glDepthMask(true)
+        GLES20.glDisable(GLES20.GL_BLEND)
+    }
+
+    /**
+     * Like the Glowing effect in game: the player's shape a little larger in one flat colour, drawn
+     * first and without depth, so the player covers all of it but a thin bright rim.
+     */
+    private fun drawOutline(argb: Int, t: Double, global: Mat4, pose: Map<PartName, Rot>) {
+        val breathe = if (reducedMotion) 1f else 0.78f + 0.22f * kotlin.math.sin(t * 2.2).toFloat()
+        val a = ((argb ushr 24) and 0xFF) / 255f * breathe
+        val r = ((argb shr 16) and 0xFF) / 255f; val g = ((argb shr 8) and 0xFF) / 255f; val b = (argb and 0xFF) / 255f
+        GLES20.glUseProgram(outlineProgram)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(outlineProgram, "uColor"), r * a, g * a, b * a, a)
+        val uMvp = GLES20.glGetUniformLocation(outlineProgram, "uMvp")
+        val aPos = GLES20.glGetAttribLocation(outlineProgram, "aPos")
+        val aUv = GLES20.glGetAttribLocation(outlineProgram, "aUv")
+        val aShade = GLES20.glGetAttribLocation(outlineProgram, "aShade")
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glDepthMask(false)
+        for (h in hullParts) hullBuffers[h.name]?.let { draw(it, partMatrix(global, h, pose.getValue(h.name)), uMvp, aPos, aUv, aShade) }
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
     }
@@ -261,6 +294,13 @@ class SkinRenderer : GLSurfaceView.Renderer {
                     gl_FragColor = vec4(vColor.rgb * a * 1.6, a * 0.7);
                 }
             }
+        """
+        /** one flat colour (premultiplied), for the glow outline */
+        const val OUTLINE_FRAGMENT = """
+            precision mediump float;
+            uniform vec4 uColor;
+            varying vec2 vUv; varying float vShade;
+            void main() { gl_FragColor = uColor; }
         """
         const val VERTEX = """
             uniform mat4 uMvp;

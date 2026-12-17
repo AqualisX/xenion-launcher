@@ -87,6 +87,8 @@ import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import com.xenoorigin.xenion.ui.pixel.PixelFx
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -236,13 +238,13 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
                 filterQuality = FilterQuality.Medium, modifier = Modifier.fillMaxSize(),
             )
             else if (g != null) Box(Modifier.fillMaxSize().background(Brush.linearGradient(g)))
-            else art?.let { a ->
+            else art?.takeIf { it.second }?.let { a ->
                 Image(
                     a.first, contentDescription = null, contentScale = ContentScale.Crop,
                     filterQuality = FilterQuality.Medium,
                     modifier = Modifier.fillMaxSize(),
                 )
-            }
+            } ?: DarkStage(Modifier.fillMaxSize())
         }
         // a little darker at the top and the bottom so the chips and the name read well
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Surf.App.copy(alpha = 0.5f), 0.25f to Color.Transparent, 0.7f to Color.Transparent, 1f to Surf.App.copy(alpha = 0.75f))))
@@ -260,14 +262,15 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
             if (showSkin) SkinView(
                 body, skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still, request = pose,
                 tapRandom = true, cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = standPin(vm), gloves = gl.on, glovesAura = gl.aura,
+                outline = if (vm.settings.bool(Setting.PlayerGlow)) Xc.Accent.toArgb() else 0,
             ) else Spacer(body)
         }
 
         ModeSwitch(vm, Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 2.dp))
         Row(Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassChip("Client mods", onClick = onClientMods)
-            GlassChip("Stats") { vm.tab = Tab.STATS }
-            GlassChip("Picture", description = "Change the player card picture", onClick = onArt)
+            IconChip(Glyph.MODS, "Client mods", onClick = onClientMods)
+            IconChip(Glyph.STATS, "Stats") { vm.tab = Tab.STATS }
+            IconChip(Glyph.IMAGE, "Change the player card picture", onClick = onArt)
         }
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassChip("Wave", description = "Wave") { play(com.xenoorigin.xenion.ui.skin.Action.WAVE) }
@@ -311,6 +314,38 @@ private fun GlassChip(label: String, selected: Boolean = false, description: Str
         ) {
             BasicText(label, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White), maxLines = 1)
         }
+    }
+}
+
+/** The stage when you haven't picked your own picture: near black, a soft light of your colour behind the player and a shadow at the feet. */
+@Composable
+private fun DarkStage(modifier: Modifier) {
+    val tint = Xc.Accent
+    androidx.compose.foundation.Canvas(modifier) {
+        drawRect(Color(0xFF0B0C0F))
+        val c = Offset(size.width / 2f, size.height * 0.48f)
+        val r = size.height * 0.62f
+        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.20f), tint.copy(alpha = 0.05f), Color.Transparent), c, r), r, c)
+        val feet = Offset(size.width / 2f, size.height * 0.86f)
+        drawOval(
+            Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), feet, size.height * 0.16f),
+            topLeft = Offset(feet.x - size.height * 0.16f, feet.y - size.height * 0.035f), size = Size(size.height * 0.32f, size.height * 0.07f),
+        )
+    }
+}
+
+/** A round icon button over the player card (48dp to touch); [description] is read out and shown on long press. */
+@Composable
+private fun IconChip(glyph: Glyph, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).pressable(onClick = onClick).semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { GlyphIcon(glyph, Color.White, Modifier.size(18.dp)) }
     }
 }
 
@@ -385,7 +420,7 @@ private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier, onWhere: () -> 
         }
         XenionButton(
             when { enabled -> ServerModes.playLabel(vm.serverMode, place); p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install" },
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().playGlow(enabled && !vm.launching, still = PixelFx.reducedMotion),
             variant = ButtonVariant.EMERALD,
             size = ButtonSize.HERO,
             icon = if (enabled) ({ GlyphIcon(Glyph.PLAY, Color.White, Modifier.size(16.dp)) }) else null,
@@ -510,16 +545,24 @@ private fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, still: Boolea
     var name by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    // a sheet that rises from the bottom, wide and with big rows, easy to reach with a thumb
+    val rise = remember { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!still) rise.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
+        Modifier.fillMaxSize().graphicsLayer { alpha = rise.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.6f))
             .pointerInput(Unit) { detectTapGestures { close() } },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.BottomCenter,
     ) {
+        val top = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth(0.86f).fillMaxHeight(0.9f).glass(haze, 14.dp)
-                .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
+            Modifier.widthIn(max = 760.dp).fillMaxWidth(0.94f).fillMaxHeight(0.92f)
+                .graphicsLayer { translationY = (1f - rise.value) * size.height * 0.4f }
+                // drawn in the shape, not clipped to it: a clip with only the top corners round misses taps on some devices
+                .background(Xc.Panel, top).border(1.dp, Color.White.copy(alpha = 0.07f), top)
+                .pointerInput(Unit) { detectTapGestures { } }.padding(start = 18.dp, end = 18.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText("Where to play", style = SectionLabel, modifier = Modifier.weight(1f))
                 XenionButton("Done", Modifier.width(120.dp), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
@@ -588,7 +631,7 @@ private fun PlaceRow(
     thumb: (@Composable () -> Unit)? = null, onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp))
             .background(if (selected) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent)
             .pressable(role = Role.Button) { onClick() }.padding(horizontal = 10.dp, vertical = if (thumb != null) 6.dp else 0.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$title, $subtitle" + if (selected) ", selected" else "" },
@@ -795,11 +838,6 @@ private fun ArtSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) 
     var busy by remember { mutableStateOf(false) }
     val own by produceState(false, vm.bannerRev) { value = withContext(Dispatchers.IO) { BannerArt.file(ctx.filesDir).isFile } }
     val shots by produceState(emptyList<File>()) { value = withContext(Dispatchers.IO) { BannerArt.screenshots(vm.dataDir) } }
-    val defaultThumb by produceState<ImageBitmap?>(null) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { android.graphics.BitmapFactory.decodeResource(ctx.resources, com.xenoorigin.xenion.R.drawable.banner_default)?.asImageBitmap() }.getOrNull()
-        }
-    }
     fun apply(work: () -> Boolean) {
         if (busy) return
         busy = true
@@ -828,7 +866,7 @@ private fun ArtSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 item("xenion") {
                     ArtTile("Aqualis", selected = !own, onClick = { apply { BannerArt.reset(ctx); true } }) {
-                        defaultThumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium) }
+                        DarkStage(Modifier.fillMaxSize())
                     }
                 }
                 item("photos") {

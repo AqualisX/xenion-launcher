@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -73,18 +74,16 @@ fun ModsPage(vm: LauncherViewModel) {
     val kind = PackKind.entries.firstOrNull { it.label == category }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // one slim row: what to look at, installed or new, and the game it's for
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Chips(listOf("Mods") + PackKind.entries.map { it.label }, category, { category = it })
-                Box(Modifier.weight(1f))
+                if (kind == null && vm.mainFabric() != null) SegTabs(listOf("Installed", "Get mods"), if (browse) "Get mods" else "Installed") { browse = it == "Get mods" }
                 FabricPill()
-                BasicText("  ${vm.version.id}", style = Type.Small.copy(color = Xc.Text))
+                BasicText(vm.version.id, style = Type.Small.copy(color = Xc.Text))
             }
             if (vm.mainFabric() == null) NeedFabric(vm)
             else if (kind != null) PacksPage(vm, kind)
-            else {
-                SegTabs(listOf("Installed", "Get mods"), if (browse) "Get mods" else "Installed") { browse = it == "Get mods" }
-                if (browse) GetMods(vm) else InstalledMods(vm) { browse = true }
-            }
+            else if (browse) GetMods(vm) else InstalledMods(vm) { browse = true }
         }
         AnimatedVisibility(vm.modSheet != null, enter = fadeIn(tween(160)) + scaleIn(tween(220), initialScale = 0.97f), exit = fadeOut(tween(120))) {
             vm.modSheet?.let { ModSheet(vm, it) }
@@ -200,10 +199,10 @@ private fun InstalledMods(vm: LauncherViewModel, onBrowse: () -> Unit) {
         }
         item(key = "head") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    BasicText("${mods.count { it.first.enabled }} on · ${mods.size} mods", style = Type.Label.copy(fontSize = 16.sp))
-                    BasicText(status.ifEmpty { "Turn mods on or off, or tap ⓘ for details." }, style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+                BasicText(
+                    "${mods.count { it.first.enabled }} on · ${mods.size} mods" + (status.takeIf { it.isNotEmpty() }?.let { "  ·  $it" } ?: ""),
+                    style = Type.Small.copy(fontSize = 13.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
                 XenionButton("Add .jar", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) {
                     picker.launch(arrayOf("application/java-archive", "application/octet-stream", "application/zip"))
                 }

@@ -90,7 +90,7 @@ fun PixelProgress(fraction: Float?, modifier: Modifier = Modifier, @Suppress("UN
     com.xenoorigin.xenion.ui.pixel.ExpBar(fraction, modifier)
 }
 
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, STATS }
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, STATS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN }
 
 /** ไอคอนเส้นเรียบของ Aqualis */
 @Composable
@@ -149,6 +149,28 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
         Glyph.SEARCH -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20f, 20f) }
         Glyph.EXTERNAL -> { line(14f, 4f, 20f, 4f, 20f, 10f); line(20f, 4f, 11f, 13f); line(18f, 14f, 18f, 20f, 4f, 20f, 4f, 6f, 10f, 6f) }
         Glyph.STATS -> { line(5f, 20f, 5f, 13f); line(12f, 20f, 12f, 5f); line(19f, 20f, 19f, 10f) }
+        Glyph.PALETTE -> {
+            drawPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M12 3.5 a8.5 8.5 0 1 0 0 17 c1.4 0 1.9 -1.1 1.4 -2.1 c-0.6 -1.2 0.2 -2.4 1.6 -2.4 H17 a3.5 3.5 0 0 0 3.5 -3.5 C20.5 7.3 16.7 3.5 12 3.5 Z").toPath()
+                .apply { transform(androidx.compose.ui.graphics.Matrix().apply { translate(ox, oy); scale(u, u) }) }, c, style = st)
+            for ((x, y) in listOf(7.5f to 11f, 10f to 7.3f, 14.5f to 7.3f)) drawCircle(c, 1.3f * u, Offset(ox + x * u, oy + y * u))
+        }
+        Glyph.GAMEPAD -> {
+            drawRoundRect(c, Offset(ox + 2.5f * u, oy + 7f * u), Size(19f * u, 11f * u), androidx.compose.ui.geometry.CornerRadius(5f * u), style = st)
+            line(7.5f, 10.5f, 7.5f, 14.5f); line(5.5f, 12.5f, 9.5f, 12.5f)
+            drawCircle(c, 1.2f * u, Offset(ox + 15.5f * u, oy + 11.3f * u)); drawCircle(c, 1.2f * u, Offset(ox + 17.8f * u, oy + 13.7f * u))
+        }
+        Glyph.DISPLAY -> { shape(3f, 4.5f, 21f, 4.5f, 21f, 16f, 3f, 16f); line(12f, 16f, 12f, 20f); line(8f, 20f, 16f, 20f) }
+        Glyph.TOUCH -> {
+            ring(12f, 9f, 2.6f)
+            drawArc(c, 200f, 140f, false, Offset(ox + 5.5f * u, oy + 2.5f * u), Size(13f * u, 13f * u), style = st)
+            line(12f, 12f, 12f, 20.5f); line(9f, 17.5f, 12f, 20.5f, 15f, 17.5f)
+        }
+        Glyph.CHIP -> {
+            shape(7f, 7f, 17f, 7f, 17f, 17f, 7f, 17f); shape(10f, 10f, 14f, 10f, 14f, 14f, 10f, 14f)
+            for (k in listOf(9.5f, 14.5f)) { line(k, 3.5f, k, 7f); line(k, 17f, k, 20.5f); line(3.5f, k, 7f, k); line(17f, k, 20.5f, k) }
+        }
+        Glyph.SHIELD -> { shape(12f, 3f, 19.5f, 6f, 19.5f, 11.5f, 18f, 16f, 12f, 21f, 6f, 16f, 4.5f, 11.5f, 4.5f, 6f); line(8.8f, 12f, 11.2f, 14.4f, 15.4f, 9.8f) }
+        Glyph.COIN -> { ring(12f, 12f, 8.5f); ring(12f, 12f, 4.5f) }
         Glyph.STORE -> { shape(4.5f, 8f, 19.5f, 8f, 18.5f, 20.5f, 5.5f, 20.5f); line(8.5f, 10.5f, 8.5f, 6.5f, 10f, 4f, 14f, 4f, 15.5f, 6.5f, 15.5f, 10.5f) }
     }
 }

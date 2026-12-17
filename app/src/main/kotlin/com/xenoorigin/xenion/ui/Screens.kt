@@ -18,6 +18,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -86,6 +89,7 @@ fun XenionApp(vm: LauncherViewModel) {
     Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.OCEAN
     Xc.accent = ServerModes.accent(vm.serverMode, Accent.of(vm.settings.choice(Setting.AccentColor)).takeIf { it != Accent.AQUALIS })
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
+    AnimatedPalette(reduced)
     com.xenoorigin.xenion.ui.pixel.PixelFx.sfx = vm.settings.bool(Setting.ButtonSounds)
     com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)
     val particles = remember { com.xenoorigin.xenion.ui.pixel.ParticleField() }
@@ -103,9 +107,10 @@ fun XenionApp(vm: LauncherViewModel) {
     ) {
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
         // behind the glass: the player card picture, blurred, dark and drifting slowly (+ the ASCII world if it is on)
+        // the ground: black, with a very faint glow of the highlight colour at the top
         Box(Modifier.fillMaxSize().haze(haze)) {
-            MovingBackdrop(vm.bannerRev, still = reduced, modifier = Modifier.fillMaxSize())
-            if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, reduced)
+            BlackGround(Modifier.fillMaxSize())
+            if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.25f }, reduced)
         }
         AnimatedContent(
             modifier = Modifier.fillMaxSize().padding(top = BarH + 14.dp),
@@ -131,7 +136,7 @@ fun XenionApp(vm: LauncherViewModel) {
                     showSkin = introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && !vm.launching && !(vm.updatePrompt && vm.update != null),
                 )
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
-                Tab.COSMETICS -> Page(haze, "cosmetics") { CosmeticsPage(vm) }
+                Tab.COSMETICS -> Page(haze, "shop") { CosmeticsPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
                 Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }
                 Tab.STATS -> Page(haze, "stats") { StatsPage(vm) }
@@ -152,62 +157,85 @@ fun XenionApp(vm: LauncherViewModel) {
 
 internal val BarH = 46.dp
 
-private data class TabItem(val tab: Tab, val label: String)
+private data class TabItem(val tab: Tab, val label: String, val glyph: Glyph)
 private val TABS = listOf(
-    TabItem(Tab.HOME, "Home"), TabItem(Tab.PROFILES, "Versions"), TabItem(Tab.MODS, "Mods"), TabItem(Tab.COSMETICS, "Cosmetics"),
-    TabItem(Tab.SKINS, "Accounts"), TabItem(Tab.STATS, "Stats"), TabItem(Tab.SETTINGS, "Settings"),
+    TabItem(Tab.HOME, "Home", Glyph.HOME), TabItem(Tab.PROFILES, "Versions", Glyph.PROFILES), TabItem(Tab.MODS, "Mods", Glyph.MODS),
+    TabItem(Tab.COSMETICS, "Shop", Glyph.STORE), TabItem(Tab.SKINS, "Accounts", Glyph.ACCOUNTS), TabItem(Tab.STATS, "Stats", Glyph.STATS),
+    TabItem(Tab.SETTINGS, "Settings", Glyph.SETTINGS),
 )
 
 /**
- * Tabs along the top: the logo on the left, the pages in the middle and your account on the right.
- * The picked tab sits on a soft accent pill that slides from tab to tab.
+ * The bar along the top: the logo on the left, the pages as icons in the middle (hold one to see its
+ * name) and, on the right, your Aqua Coins and your skin's face.
  */
 @Composable
-private fun TopBar(vm: LauncherViewModel, haze: HazeState) {
+private fun TopBar(vm: LauncherViewModel, @Suppress("UNUSED_PARAMETER") haze: HazeState) {
+    var hint by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(hint) { if (hint != null) { delay(1400); hint = null } }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp)) {
         val roomy = maxWidth > 720.dp
         Row(
-            Modifier.fillMaxWidth().height(BarH).glass(haze, 10.dp).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().height(BarH).clip(RoundedCornerShape(BarH / 2)).background(Xc.Panel)
+                .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(BarH / 2)).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                XenionMark(24.dp)
-                if (roomy) BasicText("Aqualis", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, letterSpacing = (-0.2).sp))
+            Row(Modifier.weight(1f).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                XenionMark(22.dp)
+                if (roomy) BasicText("Aqualis", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp, letterSpacing = (-0.2).sp))
             }
-            TabStrip(vm)
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) { AccountButton(vm, showName = roomy) }
+            TabStrip(vm) { hint = it }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                CoinChip(vm)
+                AccountButton(vm)
+            }
+        }
+        // the name of a tab you hold, just under the bar
+        AnimatedVisibility(
+            hint != null, Modifier.align(Alignment.TopCenter).padding(top = BarH + 6.dp),
+            enter = fadeIn(tween(120)) + scaleIn(tween(160), initialScale = 0.9f), exit = fadeOut(tween(160)),
+        ) {
+            var last by remember { mutableStateOf("") }
+            hint?.let { last = it }
+            BasicText(
+                last, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF1C1E23)).padding(horizontal = 12.dp, vertical = 6.dp),
+            )
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun TabStrip(vm: LauncherViewModel) {
+private fun TabStrip(vm: LauncherViewModel, onHint: (String) -> Unit) {
     val widths = remember { mutableStateMapOf<Tab, Pair<Float, Float>>() }
     val sel = widths[vm.tab]
     val x by androidx.compose.animation.core.animateFloatAsState(sel?.first ?: 0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f), label = "x")
     val w by androidx.compose.animation.core.animateFloatAsState(sel?.second ?: 0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f), label = "w")
     val density = androidx.compose.ui.platform.LocalDensity.current
-    Box(Modifier.height(34.dp)) {
+    Box(Modifier.height(38.dp)) {
         if (sel != null) Box(
             Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }.width(with(density) { w.toDp() }).fillMaxHeight()
-                .clip(RoundedCornerShape(10.dp)).background(Xc.Accent.copy(alpha = 0.18f)),
+                .clip(RoundedCornerShape(19.dp)).background(Xc.Accent.copy(alpha = 0.18f)),
         )
-        Row(Modifier.fillMaxHeight()) {
+        Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             TABS.forEach { t ->
                 val on = vm.tab == t.tab
-                val color by androidx.compose.animation.animateColorAsState(if (on) Xc.Text else Xc.Muted, tween(180), label = "c")
+                val color by androidx.compose.animation.animateColorAsState(if (on) Xc.Accent else Xc.Muted, tween(180), label = "c")
+                val lift by androidx.compose.animation.core.animateFloatAsState(if (on) 1.08f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "s")
                 Box(
-                    Modifier.fillMaxHeight()
+                    Modifier.fillMaxHeight().width(48.dp)
                         .onGloballyPositioned { c -> widths[t.tab] = c.positionInParent().x to c.size.width.toFloat() }
-                        .clip(RoundedCornerShape(10.dp))
-                        .pressable(role = androidx.compose.ui.semantics.Role.Tab) { vm.tab = t.tab }
-                        .semantics { contentDescription = t.label + (if (t.tab == Tab.SETTINGS && vm.update != null) ", update ready" else "") + if (on) ", selected" else "" }
-                        .padding(horizontal = 12.dp),
+                        .clip(RoundedCornerShape(19.dp))
+                        .combinedClickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+                            role = androidx.compose.ui.semantics.Role.Tab, onLongClick = { onHint(t.label) },
+                        ) { vm.tab = t.tab }
+                        .semantics { contentDescription = t.label + (if (t.tab == Tab.SETTINGS && vm.update != null) ", update ready" else "") + if (on) ", selected" else "" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(t.label, style = Type.Body.copy(fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = color), maxLines = 1, softWrap = false)
+                    GlyphIcon(t.glyph, color, Modifier.size(21.dp).graphicsLayer { scaleX = lift; scaleY = lift })
                     if (t.tab == Tab.SETTINGS && vm.update != null) Box(
-                        Modifier.align(Alignment.TopEnd).padding(top = 7.dp).offset(x = 8.dp).size(7.dp)
+                        Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 9.dp).size(7.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape).background(Xc.Accent),
                     )
                 }
@@ -216,22 +244,47 @@ private fun TabStrip(vm: LauncherViewModel) {
     }
 }
 
-/** Your account at the right of the bar: a round initial and the name; tap to manage accounts. */
+/** Your Aqua Coins (spent in the Shop); tap to open the Shop. */
 @Composable
-private fun AccountButton(vm: LauncherViewModel, showName: Boolean) {
+private fun CoinChip(vm: LauncherViewModel) {
+    Row(
+        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(Color.White.copy(alpha = 0.06f))
+            .pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Aqua Coins: 0. Opens the Shop." }
+            .padding(start = 8.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(18.dp))
+        BasicText("0", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+    }
+}
+
+/** Your account at the right of the bar: your skin's face (with its hat layer); tap to manage accounts. */
+@Composable
+private fun AccountButton(vm: LauncherViewModel) {
     val acc = vm.accounts.activeAccount
     val name = acc?.name ?: "Add account"
-    Row(
-        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).pressable { vm.tab = Tab.SKINS }
-            .semantics { contentDescription = "Account: $name" }.padding(start = 3.dp, end = if (showName) 12.dp else 3.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    val ctx = LocalContext.current
+    val face by androidx.compose.runtime.produceState<ImageBitmap?>(null, acc?.uuid, acc?.skinUrl, vm.skinRev, vm.installedRev) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val skin = com.xenoorigin.xenion.ui.skin.PlayerSkin.load(ctx, vm.gameDir, com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), acc?.uuid)
+                skin?.bitmap?.let { SkinFace.face(it) }?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    Box(
+        Modifier.size(44.dp).pressable { vm.tab = Tab.SKINS }.semantics { contentDescription = "Account: $name" },
+        contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Xc.Accent),
+            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.06f))
+                .border(1.5.dp, if (vm.tab == Tab.SKINS) Xc.Accent else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp)),
             contentAlignment = Alignment.Center,
-        ) { BasicText(name.take(1).uppercase(), style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)) }
-        if (showName) BasicText(name, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
+        ) {
+            val f = face
+            if (f != null) Image(f, null, Modifier.fillMaxSize(), filterQuality = FilterQuality.None, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
+            else BasicText(name.take(1).uppercase(), style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp))
+        }
     }
 }
 
@@ -239,8 +292,9 @@ private fun AccountButton(vm: LauncherViewModel, showName: Boolean) {
 @Composable
 private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
-        Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 22.sp))
+        Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Mods and Settings carry their own headers; other pages get a small title
+            if (name != "mods" && name != "settings") BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 20.sp))
             content()
         }
     }
@@ -279,5 +333,17 @@ fun GlowField(colors: List<Color>, still: Boolean, modifier: Modifier = Modifier
         blob(colors[0], w * (0.12f + 0.10f * t), h * (0.05f + 0.12f * t), m * 0.55f, 0.55f)
         blob(colors[1], w * (0.92f - 0.12f * t), h * (0.45f + 0.10f * t), m * 0.42f, 0.38f)
         blob(colors[2], w * (0.45f + 0.08f * t), h * (1.05f - 0.06f * t), m * 0.6f, 0.6f)
+    }
+}
+
+/** Black, with the highlight colour glowing very faintly from the top edge. */
+@Composable
+fun BlackGround(modifier: Modifier = Modifier) {
+    val tint = Xc.Accent
+    androidx.compose.foundation.Canvas(modifier) {
+        drawRect(Xc.Ground)
+        val r = size.maxDimension * 0.7f
+        val c = androidx.compose.ui.geometry.Offset(size.width * 0.5f, -r * 0.55f)
+        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.07f), Color.Transparent), c, r), r, c)
     }
 }

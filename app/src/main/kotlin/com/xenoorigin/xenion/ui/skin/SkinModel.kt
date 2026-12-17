@@ -46,6 +46,18 @@ class SkinModel(val parts: List<Part>) {
             ),
         )
 
+        /**
+         * The glow outline: each body part as one box grown by [grow] px (the head a little more, to
+         * clear the hat layer). Drawn in one flat colour behind the player, only its rim shows.
+         */
+        fun hull(slim: Boolean = false, grow: Float = 0.6f): SkinModel = SkinModel(
+            classic(slim).parts.map { p ->
+                val xs = p.base.flatMap { f -> f.corners.map { it.x } }; val ys = p.base.flatMap { f -> f.corners.map { it.y } }; val zs = p.base.flatMap { f -> f.corners.map { it.z } }
+                val g = if (p.name == PartName.HEAD) grow + 0.35f else grow
+                Part(p.name, p.pivot, box(xs.min(), ys.min(), zs.min(), xs.max() - xs.min(), ys.max() - ys.min(), zs.max() - zs.min(), 0f to 0f, g), emptyList())
+            },
+        )
+
         private fun part(
             name: PartName, pivot: Vec3,
             x: Float, y: Float, z: Float, w: Float, h: Float, d: Float,

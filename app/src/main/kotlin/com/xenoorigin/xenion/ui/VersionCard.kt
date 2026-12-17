@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -141,33 +142,40 @@ fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier 
 fun VersionsPage(vm: LauncherViewModel) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 620.dp
-        val cardW = maxWidth * 0.6f
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.then(if (wide) Modifier.width(cardW) else Modifier.fillMaxWidth()).verticalScroll(rememberScrollState())) {
-                vm.testVersions.let { } // re-draw when Test versions is switched
-                GameVersions.offered(vm.testVersions).forEachIndexed { i, gv ->
-                    if (i > 0) Spacer(Modifier.height(14.dp))
-                    MainVersionCard(vm, compact = false, Modifier.fillMaxWidth(), v = gv)
+        val cardW = if (wide) (maxWidth * 0.48f).coerceAtMost(440.dp) else maxWidth * 0.86f
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            vm.testVersions.let { } // re-draw when Test versions is switched
+            // the games side by side; slide sideways for more
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                val games = GameVersions.offered(vm.testVersions)
+                games.forEachIndexed { i, gv ->
+                    Box(Modifier.width(cardW).staggerIn(i)) { MainVersionCard(vm, compact = false, Modifier.fillMaxWidth(), v = gv) }
                 }
-                if (!wide) Box(Modifier.padding(top = 14.dp)) { AboutVersions() }
+                if (wide) Box(Modifier.width(cardW * 0.62f).staggerIn(games.size)) { AboutVersions(tall = true) }
             }
-            if (wide) Box(Modifier.weight(1f)) { AboutVersions() }
+            if (!wide) AboutVersions()
         }
     }
 }
 
 @Composable
-private fun AboutVersions() {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun AboutVersions(tall: Boolean = false) {
+    val shape = RoundedCornerShape(if (tall) 20.dp else 14.dp)
+    val body = "Aqualis is tuned for Minecraft ${GameVersions.DEFAULT.id} with Fabric, so mods and the in-game tools work out of the box. " +
+        "Install downloads the game from Mojang, then Java and the Fabric loader, in one go."
+    if (tall) Column(
+        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, Color.White.copy(alpha = 0.06f), shape).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        GlyphIcon(Glyph.INFO, Xc.Accent, Modifier.size(22.dp))
         BasicText("One version, done well", style = Type.Label.copy(fontSize = 16.sp))
-        BasicText(
-            "Aqualis is tuned for Minecraft ${GameVersions.DEFAULT.id} with Fabric, so mods and the in-game tools work out of the box. " +
-                "More versions will come after we test them on phones.",
-            style = Type.Body.copy(color = Xc.Muted, lineHeight = 19.sp),
-        )
-        BasicText(
-            "Install downloads the game from Mojang, then Java and the Fabric loader, in one go.",
-            style = Type.Small.copy(lineHeight = 17.sp),
-        )
+        BasicText(body, style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp))
+        BasicText("More versions come after we test them on phones.", style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp, color = Xc.Accent))
+    } else Row(
+        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        GlyphIcon(Glyph.INFO, Xc.Accent, Modifier.size(18.dp))
+        BasicText("$body More versions come after we test them on phones.", style = Type.Small.copy(fontSize = 12.sp, lineHeight = 17.sp), modifier = Modifier.weight(1f))
     }
 }

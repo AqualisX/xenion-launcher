@@ -1,5 +1,7 @@
 package com.xenoorigin.xenion.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.animation.togetherWith
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
@@ -60,33 +62,147 @@ import dev.chrisbanes.haze.HazeState
 
 // ------------------------------------------------------------------ Settings
 
-private val TAB_NAMES = mapOf(Tab2.APPEARANCE to "Appearance", Tab2.GAME to "Game", Tab2.GRAPHICS to "Graphics", Tab2.TOUCH to "Touch", Tab2.JAVA to "Java")
+/** The parts of Settings, each with its icon, in the list on the left. */
+internal enum class SettingsSection(val label: String, val glyph: Glyph, val about: String) {
+    APPEARANCE("Appearance", Glyph.PALETTE, "Theme, colours and motion"),
+    GAME("Game", Glyph.GAMEPAD, "Play time, music and the app"),
+    GRAPHICS("Graphics", Glyph.DISPLAY, "How the game draws on your phone"),
+    CONTROLS("Controls", Glyph.TOUCH, "On-screen buttons"),
+    JAVA("Java", Glyph.CHIP, "Memory for Minecraft"),
+    PRIVACY("Privacy", Glyph.SHIELD, "Your data and the terms"),
+    ABOUT("About", Glyph.INFO, "Updates, logs and help");
 
+    companion object {
+        /** Where a setting is listed. */
+        fun of(s: Setting): SettingsSection = when {
+            s === Setting.AutoUpdate -> ABOUT
+            else -> when (s.tab) {
+                Tab2.APPEARANCE -> APPEARANCE; Tab2.GAME -> GAME; Tab2.GRAPHICS -> GRAPHICS; Tab2.TOUCH -> CONTROLS; Tab2.JAVA -> JAVA
+            }
+        }
+    }
+}
+
+/** A row that isn't a plain setting, with the words search finds it by. */
+private class ExtraRow(val section: SettingsSection, val words: String, val content: @Composable () -> Unit)
+
+/**
+ * Settings: the sections down the left (icons only on a narrow screen), the picked section's
+ * rows in tidy cards on the right, and a search box that looks through every section.
+ */
 @Composable
 fun SettingsPage(vm: LauncherViewModel) {
-    var tab by rememberSaveable { mutableStateOf(Tab2.APPEARANCE) }
+    var section by rememberSaveable { mutableStateOf(SettingsSection.APPEARANCE) }
+    var query by rememberSaveable { mutableStateOf("") }
     val ctx = LocalContext.current
     val totalRamMb = remember {
         ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }.totalMem / 1_048_576
     }
     vm.settingsRev.let { } // อ่านเพื่อให้หน้านี้วาดใหม่เมื่อค่าเปลี่ยน
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Chips(TAB_NAMES.values.toList(), TAB_NAMES.getValue(tab), { n -> tab = TAB_NAMES.entries.first { it.value == n }.key },
-            Modifier.horizontalScroll(rememberScrollState()))
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (tab == Tab2.GAME) { UpdateRow(vm); Divider(); TermsRow(vm); Divider(); DiscordRow(); Divider(); MyDataRow(vm); Divider(); LyricsAccessRow(); Divider(); MusicFolderRow(); Divider(); BatteryRow(); Divider()
-                GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once.", vm.accounts.accounts.map { it.name }); Divider()
-                GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news.", vm.accounts.accounts.map { it.name }); Divider() }
-            if (tab == Tab2.GRAPHICS) { PhoneRow(vm); Divider() }
-            Setting.all.filter { it.tab == tab }.forEachIndexed { i, s ->
-                Box(Modifier.staggerIn(i, key = tab)) { SettingRow(vm, s, totalRamMb) }
-                Divider()
+    val names = vm.accounts.accounts.map { it.name }
+    val extras = listOf(
+        ExtraRow(SettingsSection.GAME, "music folder songs") { MusicFolderRow() },
+        ExtraRow(SettingsSection.GAME, "lyrics notification access") { LyricsAccessRow() },
+        ExtraRow(SettingsSection.GAME, "battery background") { BatteryRow() },
+        ExtraRow(SettingsSection.GRAPHICS, "phone tuned performance") { PhoneRow(vm) },
+        ExtraRow(SettingsSection.CONTROLS, "import controls layout pojav zalith fcl") { ControlsImportRow() },
+        ExtraRow(SettingsSection.JAVA, "phone memory ram info") { InfoRows(totalRamMb) },
+        ExtraRow(SettingsSection.PRIVACY, "delete my data privacy") { MyDataRow(vm) },
+        ExtraRow(SettingsSection.PRIVACY, "terms privacy guide") { TermsRow(vm) },
+        ExtraRow(SettingsSection.ABOUT, "update version check") { UpdateRow(vm) },
+        ExtraRow(SettingsSection.ABOUT, "discord community help") { DiscordRow() },
+        ExtraRow(SettingsSection.ABOUT, "game log") { GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once.", names) },
+        ExtraRow(SettingsSection.ABOUT, "crash report") { GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news.", names) },
+    )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val narrow = maxWidth < 640.dp
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // the sections
+            Column(Modifier.width(if (narrow) 56.dp else 188.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SettingsSection.entries.forEach { sec ->
+                    val on = sec == section && query.isBlank()
+                    val fill by androidx.compose.animation.animateColorAsState(if (on) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent, androidx.compose.animation.core.tween(180), label = "sec")
+                    Row(
+                        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(fill)
+                            .pressable(role = androidx.compose.ui.semantics.Role.Tab) { section = sec; query = "" }
+                            .semantics(mergeDescendants = true) { contentDescription = sec.label + if (on) ", selected" else "" }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        GlyphIcon(sec.glyph, if (on) Xc.Accent else Xc.Muted, Modifier.size(20.dp))
+                        if (!narrow) BasicText(sec.label, style = Type.Body.copy(fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) Xc.Text else Xc.Muted))
+                    }
+                }
             }
-            if (tab == Tab2.TOUCH) ControlsImportRow()
-            if (tab == Tab2.JAVA) InfoRows(totalRamMb)
-            if (tab == Tab2.APPEARANCE) {
-                BasicText("Fonts: Inter, JetBrains Mono, Pixelify Sans — SIL Open Font License 1.1", style = Type.Small, modifier = Modifier.padding(top = 10.dp))
+            // the rows
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSearch(query) { query = it }
+                val q = query.trim().lowercase()
+                androidx.compose.animation.AnimatedContent(
+                    if (q.isEmpty()) section.name else "?", Modifier.fillMaxWidth().weight(1f),
+                    transitionSpec = {
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 40)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(240)) { it / 16 })
+                            .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+                    },
+                    label = "section",
+                ) { key ->
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (key == "?") {
+                            val hits = Setting.all.filter { (it.title + " " + it.help).lowercase().contains(q) }
+                            val extraHits = extras.filter { it.words.contains(q) }
+                            if (hits.isEmpty() && extraHits.isEmpty()) BasicText("Nothing matches \"${query.trim()}\".", style = Type.Small.copy(fontSize = 13.sp), modifier = Modifier.padding(top = 8.dp))
+                            if (hits.isNotEmpty()) SettingsGroup { hits.forEachIndexed { i, s -> if (i > 0) Divider(); SettingRow(vm, s, totalRamMb) } }
+                            if (extraHits.isNotEmpty()) SettingsGroup { extraHits.forEachIndexed { i, e -> if (i > 0) Divider(); e.content() } }
+                        } else {
+                            val sec = SettingsSection.valueOf(key)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                BasicText(sec.label, style = Type.Title.copy(fontSize = 19.sp))
+                                BasicText(sec.about, style = Type.Small.copy(fontSize = 12.sp))
+                            }
+                            val rows = Setting.all.filter { SettingsSection.of(it) == sec }
+                            if (rows.isNotEmpty()) SettingsGroup { rows.forEachIndexed { i, s -> if (i > 0) Divider(); SettingRow(vm, s, totalRamMb) } }
+                            val more = extras.filter { it.section == sec }
+                            if (more.isNotEmpty()) SettingsGroup { more.forEachIndexed { i, e -> if (i > 0) Divider(); e.content() } }
+                            if (sec == SettingsSection.ABOUT) BasicText(
+                                "Aqualis ${com.xenoorigin.xenion.BuildConfig.VERSION_NAME}  ·  Fonts: Inter, JetBrains Mono, Pixelify Sans — SIL Open Font License 1.1",
+                                style = Type.Small, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                            )
+                        }
+                    }
+                }
             }
+        }
+    }
+}
+
+/** Rows grouped on one soft card. */
+@Composable
+private fun SettingsGroup(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, Color.White.copy(alpha = 0.06f), shape).padding(horizontal = 16.dp, vertical = 2.dp)) {
+        content()
+    }
+}
+
+/** The search box at the top of Settings. */
+@Composable
+private fun SettingsSearch(value: String, onChange: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).background(Color.White.copy(alpha = 0.05f))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(23.dp)).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        GlyphIcon(Glyph.SEARCH, Xc.Muted, Modifier.size(18.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) BasicText("Search settings", style = Type.Body.copy(fontSize = 14.sp, color = Xc.Muted))
+            androidx.compose.foundation.text.BasicTextField(
+                value, { onChange(it.take(40)) }, singleLine = true,
+                textStyle = Type.Body.copy(fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search settings" },
+            )
+        }
+        if (value.isNotEmpty()) Box(Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).pressable { onChange("") }.semantics { contentDescription = "Clear search" }, contentAlignment = Alignment.Center) {
+            GlyphIcon(Glyph.CLOSE, Xc.Muted, Modifier.size(14.dp))
         }
     }
 }

@@ -20,6 +20,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         /** Picked in Cosmetics (not listed in Settings). */
         val HomeStand = Choice("home_stand", Tab2.APPEARANCE, "Stand", "How your player stands on Home.", listOf("Stand 1", "Stand 2", "Stand 3", "Stand 4", "Random"), "Stand 1")
         val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Stop Steve's idle moves, the Play glow and the soft background motion.", false)
+        val PlayerGlow = Toggle("player_glow", Tab2.APPEARANCE, "Player glow", "A soft glowing outline round your player on Home, in your highlight colour, like the Glowing effect in game.", true)
         val AsciiBackground = Toggle("ascii_bg", Tab2.APPEARANCE, "ASCII Earth", "Show the animated ASCII planet behind the Versions, Mods, Accounts and Settings pages.", false)
         val UiSize = Choice("ui_size", Tab2.APPEARANCE, "Interface size", "Auto fits the app to your screen. Pick a size if text looks too big or small.", listOf("Auto", "Small", "Normal", "Large", "Huge"), "Auto")
         val ButtonSounds = Toggle("btn_sfx", Tab2.APPEARANCE, "Button sounds", "A short, soft click when you tap a button.", false)
@@ -53,7 +54,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val all: List<Setting> by lazy {
             // Only settings that really change something. FpsLimit, ButtonSize, ButtonOpacity, LookSensitivity
             // and Vibrate are not wired to the game yet, so they stay hidden (saved values are kept).
-            listOf(AppTheme, AccentColor, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
+            listOf(AppTheme, AccentColor, PlayerGlow, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
                 LowMemory, JavaMemory)
         }
 

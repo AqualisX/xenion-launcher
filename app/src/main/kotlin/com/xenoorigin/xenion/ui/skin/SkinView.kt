@@ -53,6 +53,8 @@ fun SkinView(
     /** vampire gloves on the hands, and whether their red mist and bats show */
     gloves: Boolean = false,
     glovesAura: Boolean = true,
+    /** a glowing outline in this colour (ARGB), like the Glowing effect in game; 0 = none */
+    outline: Int = 0,
 ) {
     val context = LocalContext.current
     val renderer = remember { SkinRenderer() }
@@ -67,7 +69,7 @@ fun SkinView(
     }
 
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
-    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura }
+    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura; renderer.outline = outline }
     LaunchedEffect(skinHash, uuid, refresh) {
         val skin = withContext(Dispatchers.IO) {
             if (gameDir != null) PlayerSkin.load(context, gameDir, skinHash, uuid)

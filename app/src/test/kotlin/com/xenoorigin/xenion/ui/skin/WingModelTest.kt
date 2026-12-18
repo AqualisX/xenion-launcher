@@ -7,16 +7,17 @@ import java.io.File
 import kotlin.math.abs
 
 class WingModelTest {
+    // the wings are drawn at three quarters of their first size
     private val text = File("src/main/res/raw/vampire_wings.txt").readText()
     private val pieces = WingModel.parse(text)
 
     private fun col(a: FloatArray, k: Int) = (k until a.size step WingModel.FLOATS).map { a[it] }
 
-    @Test fun twoBigWingsOnTheBackOneEachSide() {
+    @Test fun twoWingsOnTheBackOneEachSide() {
         assertEquals(listOf(WingModel.Motion.FLAP_RIGHT, WingModel.Motion.FLAP_LEFT), pieces.map { it.motion })
         val (right, left) = pieces
-        assertTrue("right wing goes to -x", col(right.solid, 0).max() < 3f && col(right.solid, 0).min() < -22f)
-        assertTrue("left wing goes to +x", col(left.solid, 0).min() > -3f && col(left.solid, 0).max() > 22f)
+        assertTrue("right wing goes to -x", col(right.solid, 0).max() < 3f && col(right.solid, 0).min() < -16f && col(right.solid, 0).min() > -20f)
+        assertTrue("left wing goes to +x", col(left.solid, 0).min() > -3f && col(left.solid, 0).max() > 16f && col(left.solid, 0).max() < 20f)
         for (p in pieces) {
             assertTrue("a curved skin made of many quads", p.solidCount > 6 * 300)
             val zs = col(p.solid, 2)
@@ -52,26 +53,29 @@ class WingModelTest {
             assertTrue(p.edges.size >= 20)
             assertTrue(p.edges.all { it.z < -1.5f && abs(it.x) > 1f })
         }
-        val bits = WingAura.at(3.0, pieces, false) { WingModel.motion(it, 3.0, false) }
+        val bits = WingAura.at(3.0, pieces, false) { WingModel.motion(it, 22f, 0f) }
         assertEquals(WingAura.BATS + 2 * WingAura.MIST, bits.size)
         assertTrue("bats first", bits.take(WingAura.BATS).all { it.kind == GloveAura.Kind.BAT })
         assertTrue(bits.drop(WingAura.BATS).all { it.kind == GloveAura.Kind.MIST && it.arm == PartName.BODY })
         assertTrue("bats circle behind and round the wings", bits.take(WingAura.BATS).all { it.at.y in 20f..32f && abs(it.at.x) < 26f })
         // still with reduced motion
-        val a = WingAura.at(1.0, pieces, true) { WingModel.motion(it, 1.0, true) }.map { it.at }
-        val b = WingAura.at(7.0, pieces, true) { WingModel.motion(it, 7.0, true) }.map { it.at }
+        val a = WingAura.at(1.0, pieces, true) { WingModel.motion(it, 22f, 0f) }.map { it.at }
+        val b = WingAura.at(7.0, pieces, true) { WingModel.motion(it, 22f, 0f) }.map { it.at }
         assertEquals(a, b)
     }
 
-    @Test fun flapsSlowlyAndHoldsStillWithReducedMotion() {
-        val r = WingModel.Motion.FLAP_RIGHT; val l = WingModel.Motion.FLAP_LEFT
-        assertEquals(-22f, WingModel.angle(r, 1.7, true), 0f)
-        assertEquals(22f, WingModel.angle(l, 9.3, true), 0f)
-        val seen = (0..300).map { WingModel.angle(l, it / 50.0, false) }
-        assertTrue(seen.min() >= 9.9f && seen.max() <= 34.1f)
-        // a beat takes about 2.9 seconds
-        assertTrue(abs(WingModel.angle(l, 0.0, false) - WingModel.angle(l, 2 * Math.PI / 2.2, false)) < 1e-3f)
-        assertEquals(-WingModel.angle(l, 0.4, false), WingModel.angle(r, 0.4, false), 1e-5f)
+    @Test fun wingsTurnRoundTheirPivotMirrored() {
+        val (right, left) = pieces
+        // a tip point of each wing, swept back 30 and raised 20: both go back and up the same
+        val tipL = Vec3(15f, 24f, -4f); val tipR = Vec3(-15f, 24f, -4f)
+        val l = WingModel.motion(left, 30f, 20f).transform(tipL)
+        val r = WingModel.motion(right, 30f, 20f).transform(tipR)
+        assertEquals(-l[0], r[0], 1e-3f); assertEquals(l[1], r[1], 1e-3f); assertEquals(l[2], r[2], 1e-3f)
+        assertTrue("swept back", l[2] < -4f)
+        assertTrue("raised", l[1] > 24f)
+        // the pivot itself stays put
+        val p = WingModel.motion(left, 50f, -30f).transform(left.pivot)
+        assertEquals(left.pivot.x, p[0], 1e-3f); assertEquals(left.pivot.y, p[1], 1e-3f); assertEquals(left.pivot.z, p[2], 1e-3f)
     }
 
     @Test fun oddLinesAreSkipped() {

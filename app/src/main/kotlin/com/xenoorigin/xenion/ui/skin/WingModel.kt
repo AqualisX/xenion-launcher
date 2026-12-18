@@ -2,7 +2,6 @@ package com.xenoorigin.xenion.ui.skin
 
 import kotlin.math.abs
 import kotlin.math.sqrt
-import kotlin.math.sin
 
 /**
  * The vampire wings from the Shop. Their shape comes from res/raw/vampire_wings.txt and their picture
@@ -92,17 +91,12 @@ object WingModel {
     }
 
     /**
-     * How far back the wing is swept (degrees): a slow beat of 22 ± 12, held at 22 with reduced motion.
-     * The right wing turns one way round y and the left the other.
+     * The wing's own turn round its pivot: swept back [sweep] degrees and its tips raised [lift]
+     * degrees (see WingMotion). The right wing turns one way and the left the other.
      */
-    fun angle(m: Motion, t: Double, reduced: Boolean): Float {
-        val a = 22f + if (reduced) 0f else 12f * sin(t * 2.2).toFloat()
-        return if (m == Motion.FLAP_RIGHT) -a else a
-    }
-
-    /** The wing's own swing round its pivot at [t] seconds. */
-    fun motion(p: Piece, t: Double, reduced: Boolean): Mat4 {
+    fun motion(p: Piece, sweep: Float, lift: Float): Mat4 {
         val v = p.pivot
-        return Mat4.translate(v.x, v.y, v.z) * Mat4.rotY(angle(p.motion, t, reduced)) * Mat4.translate(-v.x, -v.y, -v.z)
+        val s = if (p.motion == Motion.FLAP_LEFT) 1f else -1f
+        return Mat4.translate(v.x, v.y, v.z) * Mat4.rotY(s * sweep) * Mat4.rotZ(s * lift) * Mat4.translate(-v.x, -v.y, -v.z)
     }
 }

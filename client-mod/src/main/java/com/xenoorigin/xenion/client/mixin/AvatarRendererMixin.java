@@ -51,7 +51,7 @@ public abstract class AvatarRendererMixin {
             Capes.setPeerCape(state.id, Badges.capeOf(name));
             com.xenoorigin.xenion.client.Gloves.setPeer(state.id, Badges.glovesOf(name));
         }
-        com.xenoorigin.xenion.client.Wings.update(p, state.id);
+        com.xenoorigin.xenion.client.Wings.update(p, state.id, state.walkAnimationPos, state.walkAnimationSpeed, state.bodyRot);
         com.xenoorigin.xenion.client.Emotes.bind(p, state.id, mine);
         if (state.nameTag != null && Badges.on() && (mine || Badges.isPeer(name))) state.nameTag = Badges.mark(state.nameTag);
     }

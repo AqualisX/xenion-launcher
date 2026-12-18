@@ -31,7 +31,7 @@ object WingAura {
         val out = ArrayList<GloveAura.Bit>(BATS + 2 * MIST)
         for (i in 0 until BATS) {
             val a = time * (0.85 + 0.2 * i) + i * PI
-            val r = 1.15f + 0.2f * i
+            val r = 0.95f + 0.2f * i
             // the game's numbers are blocks behind the back (y down): here model px, y up, back -z
             val x = cos(a).toFloat() * r * 16f
             val z = -(0.45f + sin(a).toFloat() * r * 0.75f) * 16f

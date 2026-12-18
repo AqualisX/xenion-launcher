@@ -65,6 +65,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
     /** Whether the wings' mist and bats show. */
     @Volatile var wingAura = true
     private var glowProgram = 0
+    /** How the wings move with the player's moves and turns (WingMotion). */
+    private val wingMotion = WingMotion.State()
+    private var lastLift = 0f
     @Volatile private var glovesBitmap: Bitmap? = null
     @Volatile var aura = true
     /** The glow outline round the player, as ARGB (0 = none); it breathes softly unless motion is reduced. */
@@ -188,12 +191,19 @@ class SkinRenderer : GLSurfaceView.Renderer {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wingTexture)
             val body = model.parts.first { it.name == PartName.BODY }
             val bodyAt = partMatrix(global, body, pose.getValue(PartName.BODY))
-            for (w in wings) draw(w.solid, bodyAt * WingModel.motion(w.piece, t, reducedMotion), uMvp, aPos, aUv, aShade)
-            drawWingGlow(wings, t, bodyAt)
+            if (!reducedMotion) WingMotion.step(wingMotion, WingMotion.launcherMove(t, a, st, root.lift, lastLift, dt, yaw + root.yaw), dt)
+            lastLift = root.lift
+            val swing = wings.associate { w ->
+                val left = w.piece.motion == WingModel.Motion.FLAP_LEFT
+                val (sw, li) = if (reducedMotion) WingMotion.still(left) else WingMotion.pose(wingMotion, left)
+                w.piece to WingModel.motion(w.piece, sw, li)
+            }
+            for (w in wings) draw(w.solid, bodyAt * swing.getValue(w.piece), uMvp, aPos, aUv, aShade)
+            drawWingGlow(wings, t, bodyAt, swing)
             GLES20.glUseProgram(program)
             if (wingAura && hasWingBats) {
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wingBatTexture)
-                val bits = WingAura.at(t, wings.map { it.piece }, reducedMotion) { WingModel.motion(it, t, reducedMotion) }
+                val bits = WingAura.at(t, wings.map { it.piece }, reducedMotion) { swing.getValue(it) }
                 drawBits(bits, lens, mapOf(PartName.BODY to partMatrix(camera, body, pose.getValue(PartName.BODY))), camera)
                 GLES20.glUseProgram(program)
             }
@@ -220,7 +230,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
      * The wings' glowing rim: the glow copy of the skin added as light, breathing with the beat
      * (steady with reduced motion).
      */
-    private fun drawWingGlow(wings: List<WingBuffers>, t: Double, bodyAt: Mat4) {
+    private fun drawWingGlow(wings: List<WingBuffers>, t: Double, bodyAt: Mat4, swing: Map<WingModel.Piece, Mat4>) {
         val strength = if (reducedMotion) 0.7f else 0.55f + 0.25f * kotlin.math.sin(t * 4.4).toFloat()
         GLES20.glUseProgram(glowProgram)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(glowProgram, "uTex"), 0)
@@ -232,7 +242,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
         GLES20.glDepthMask(false)
-        for (w in wings) draw(w.glow, bodyAt * WingModel.motion(w.piece, t, reducedMotion), uMvp, aPos, aUv, aShade)
+        for (w in wings) draw(w.glow, bodyAt * swing.getValue(w.piece), uMvp, aPos, aUv, aShade)
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
     }

@@ -20,7 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * The vampire wings from the Shop: the same shape as the launcher (vampire_wings.txt, made by
  * tools/make-vampire-wings.py) on the same 1024x512 picture. You wear them when the launcher says you own them
  * ("wings" = 1); other Aqualis players show theirs when the player list says they own them.
- * They beat slowly, spread wide while flying or falling, and fold back while sprinting.
+ * They move with the player (WingMotion): beating, flying, gliding, walking, sprinting, sneaking,
+ * swimming, jumping, landing, turning and getting hit.
  * Their aura ("wings_mist"): our own red mist dripping off the skin's edges and two bats circling
  * them (see WingAura), never the game's own particles.
  */
@@ -62,55 +63,52 @@ public final class Wings {
         return in(Badges.wearOf(p.getGameProfile().name()));
     }
 
-    // ---- how open the wings are, per player (entity id), eased so changes look smooth ----
+    // ---- how the wings move, per player (entity id): see WingMotion ----
 
-    /** Spread: flying or falling; fold: sprinting; otherwise resting. */
-    public enum Mode { REST, SPREAD, FOLD }
+    private static final class Track {
+        final WingMotion.State motion = new WingMotion.State();
+        long at = System.nanoTime();
+        boolean flying, gliding, onGround = true, sprinting, sneaking, swimming, hurt;
+        float dy, speed, walkPos, walkAmount, yaw;
+        int lastHurt;
+    }
+    private static final Map<Integer, Track> tracks = new ConcurrentHashMap<>();
 
-    private static final class State { float sweep = 22f, swing = 12f; long at = System.nanoTime(); Mode mode = Mode.REST; boolean on; }
-    private static final Map<Integer, State> states = new ConcurrentHashMap<>();
-
-    /** Called while the player's render state is built (see AvatarRendererMixin). */
-    public static void update(Player p, int id) {
+    /** Called while the player's render state is built (see AvatarRendererMixin): what they're doing now. */
+    public static void update(Player p, int id, float walkPos, float walkAmount, float bodyYaw) {
         boolean on = wears(p) && !p.isInvisible() && !p.isSpectator();
-        if (!on) { states.remove(id); return; }
-        State s = states.computeIfAbsent(id, k -> new State());
-        s.on = true;
-        s.mode = mode(p.isFallFlying() || p.getAbilities().flying, !p.onGround() && p.getDeltaMovement().y < -0.35, p.isSprinting());
-        if (states.size() > 256) states.keySet().removeIf(k -> k != id);
+        if (!on) { tracks.remove(id); return; }
+        Track s = tracks.computeIfAbsent(id, k -> new Track());
+        var v = p.getDeltaMovement();
+        s.flying = p.getAbilities().flying;
+        s.gliding = p.isFallFlying();
+        s.onGround = p.onGround();
+        s.dy = (float) v.y;
+        s.speed = (float) Math.sqrt(v.x * v.x + v.z * v.z);
+        s.sprinting = p.isSprinting();
+        s.sneaking = p.isCrouching();
+        s.swimming = p.isSwimming() || (p.isInWater() && !p.onGround());
+        s.walkPos = walkPos; s.walkAmount = walkAmount; s.yaw = bodyYaw;
+        // a new hit: hurtTime jumps back up
+        if (p.hurtTime > s.lastHurt) s.hurt = true;
+        s.lastHurt = p.hurtTime;
+        if (tracks.size() > 256) tracks.keySet().removeIf(k -> k != id);
     }
 
-    public static Mode mode(boolean flying, boolean falling, boolean sprinting) {
-        if (flying || falling) return Mode.SPREAD;
-        if (sprinting) return Mode.FOLD;
-        return Mode.REST;
-    }
+    public static boolean on(int id) { return tracks.containsKey(id); }
 
-    public static boolean on(int id) { State s = states.get(id); return s != null && s.on; }
-
-    /** Swept back this many degrees (centre) and beating this much either way, for each mode. */
-    static float targetSweep(Mode m) { return m == Mode.SPREAD ? 6f : m == Mode.FOLD ? 62f : 22f; }
-    static float targetSwing(Mode m) { return m == Mode.SPREAD ? 14f : m == Mode.FOLD ? 3f : 12f; }
-
-    /** How far back the wings sweep right now (degrees), eased toward the mode's. */
-    public static float sweep(int id) {
-        State s = states.get(id);
-        if (s == null) return 22f;
+    /** Moves this player's wings on to now; null when they have none. */
+    public static WingMotion.State motion(int id) {
+        Track s = tracks.get(id);
+        if (s == null) return null;
         long now = System.nanoTime();
-        float dt = Math.min(0.1f, (now - s.at) / 1e9f);
+        float dt = (now - s.at) / 1e9f;
         s.at = now;
-        float k = 1f - (float) Math.exp(-dt * 6f);
-        s.sweep += (targetSweep(s.mode) - s.sweep) * k;
-        s.swing += (targetSwing(s.mode) - s.swing) * k;
-        float t = (now - START) / 1e9f;
-        return s.sweep + s.swing * (float) Math.sin(t * BEAT);
+        WingMotion.step(s.motion, s.flying, s.gliding, s.onGround, s.dy, s.speed, s.sprinting, s.sneaking, s.swimming,
+            s.walkPos, s.walkAmount, s.yaw, s.hurt, dt);
+        s.hurt = false;
+        return s.motion;
     }
-
-    /**
-     * The wing's turn round the game's y axis. The launcher turns the right wing by -sweep round y up;
-     * the game's y points down, so here it is +sweep for the right wing and -sweep for the left.
-     */
-    public static float angle(boolean right, float sweep) { return right ? sweep : -sweep; }
 
     public static List<Piece> pieces() {
         if (pieces == null) pieces = load();

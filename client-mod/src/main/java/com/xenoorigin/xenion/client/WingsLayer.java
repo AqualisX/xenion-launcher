@@ -28,7 +28,8 @@ public final class WingsLayer extends RenderLayer<AvatarRenderState, PlayerModel
         var solid = RenderTypes.entityCutoutNoCull(Wings.TEXTURE);
         var glowType = RenderTypes.entityTranslucentEmissive(Wings.TEXTURE);
         float t = (System.nanoTime() - Wings.START) / 1e9f;
-        float sweep = Wings.sweep(state.id);
+        WingMotion.State motion = Wings.motion(state.id);
+        if (motion == null) return;
         float glow = 0.55f + 0.25f * (float) Math.sin(t * Wings.BEAT * 2);
         List<Wings.Piece> pieces = Wings.pieces();
         List<Matrix4f> wingAt = new ArrayList<>();
@@ -38,7 +39,11 @@ public final class WingsLayer extends RenderLayer<AvatarRenderState, PlayerModel
         for (Wings.Piece p : pieces) {
             pose.pushPose();
             pose.translate(p.px(), p.py(), p.pz());
-            pose.mulPose(Axis.YP.rotationDegrees(Wings.angle(p.right(), sweep)));
+            // the launcher's angles with the game's y and z pointing the other way: both turns flip sign
+            boolean left = !p.right();
+            float sweep = WingMotion.sweep(motion, left), lift = WingMotion.lift(motion, left);
+            pose.mulPose(Axis.YP.rotationDegrees(left ? -sweep : sweep));
+            pose.mulPose(Axis.ZP.rotationDegrees(left ? -lift : lift));
             pose.translate(-p.px(), -p.py(), -p.pz());
             wingAt.add(new Matrix4f(pose.last().pose()));
             out.submitCustomGeometry(pose, solid, (pp, v) -> Wings.drawQuads(pp, v, p.quads(), light));

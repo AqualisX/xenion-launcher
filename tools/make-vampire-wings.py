@@ -31,6 +31,8 @@ W = (12.6, 28.3)             # wrist
 TIPS = [(23.4, 27.0), (23.6, 19.2), (19.6, 11.6), (13.0, 8.4)]
 B = (3.2, 12.2)              # where the skin meets the back, low
 BEND = [0.9, 0.7, 0.6, 0.5]  # knuckles sit a little off the straight line (curved fingers)
+SCALE = 0.75                 # the whole wing, shrunk round its pivot on the shoulder
+PIVOT = (1.5, 21.5, -2.8)    # (x for the left wing; mirrored for the right)
 
 
 def lerp(a, b, t): return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
@@ -195,8 +197,16 @@ lines = []
 def f(v): return f"{v:.3f}".rstrip("0").rstrip(".")
 
 
+def shrink(p):
+    """Scales a point round the wing's pivot (on whichever side it is)."""
+    x, y, z = p
+    px = PIVOT[0] if x >= 0 else -PIVOT[0]
+    return (px + (x - px) * SCALE, PIVOT[1] + (y - PIVOT[1]) * SCALE, PIVOT[2] + (z - PIVOT[2]) * SCALE)
+
+
 def quad(kind, ps, uvs, ns=None):
     """ns: optional smooth normals at the 4 corners, so the curved skin and round bones shade smoothly."""
+    ps = [shrink(p) for p in ps]
     tail = "" if ns is None else " " + " ".join(f(c) for n in ns for c in (np.array(n) / np.linalg.norm(n)))
     lines.append(kind + " " + " ".join(f(c) for p in ps for c in p) + " " + " ".join(f(c) for uv in uvs for c in uv) + tail)
 
@@ -269,12 +279,12 @@ def joint(sign, p, r):
 
 
 def wing(sign):
-    lines.append(f"piece vampire_wings BODY {'FLAP_RIGHT' if sign < 0 else 'FLAP_LEFT'} 0 0 {f(sign * 1.5)} 21.5 -2.8")
+    lines.append(f"piece vampire_wings BODY {'FLAP_RIGHT' if sign < 0 else 'FLAP_LEFT'} 0 0 {f(sign * PIVOT[0])} {f(PIVOT[1])} {f(PIVOT[2])}")
     skin(sign)
     # where the aura's mist drips from: points along the skin's free edge
     for k in range(3, len(OUT), 3):
         x, y = OUT[k]
-        lines.append(f"edge {f(sign * x)} {f(y)} {f(skin_z(x, y))}")
+        lines.append("edge " + " ".join(f(c) for c in shrink((sign * x, y, skin_z(x, y)))))
     for a, b, ra, rb in BONES:
         tube(sign, a, b, ra, rb)
     for p, r in [(E, 0.95), (W, 0.85)] + [(k, 0.45) for k in KN]:

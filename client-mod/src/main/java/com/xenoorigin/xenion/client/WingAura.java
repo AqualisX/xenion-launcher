@@ -33,7 +33,7 @@ public final class WingAura {
         List<Spot> out = new ArrayList<>(BATS + SEEDS.length);
         for (int i = 0; i < BATS; i++) {
             double a = t * (0.85 + 0.2 * i) + i * Math.PI;
-            float r = 1.15f + 0.2f * i;
+            float r = 0.95f + 0.2f * i;
             float x = (float) Math.cos(a) * r;
             float z = 0.45f + (float) Math.sin(a) * r * 0.75f;              // centred behind the back
             float y = -0.15f - 0.2f * i + 0.08f * (float) Math.sin(t * 2.6 + i); // around the shoulders

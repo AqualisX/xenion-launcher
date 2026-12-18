@@ -76,7 +76,7 @@ private fun WingsCard(vm: LauncherViewModel, look: GlovesLook) {
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             BasicText("Vampire wings", style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
-            Note("Bat wings with dark bones and blood-red skin. They beat slowly, spread wide when you fly or fall, and fold back when you sprint. Other Aqualis players see them too.")
+            Note("Big bat wings with glossy black bones, claws, a blood gem and blood-red skin that glows at the edge. Red mist drips off them and two bats circle them. They beat slowly, spread wide when you fly or fall, and fold back when you sprint. Other Aqualis players see them too.")
             val offer = vm.wingsOffer
             val balance = vm.wallet?.balance
             when {
@@ -84,7 +84,7 @@ private fun WingsCard(vm: LauncherViewModel, look: GlovesLook) {
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip("Off", !look.wings, "Wings: off") { vm.setWings(false) }
                         Chip("Wear", look.wings, "Wings: wear") { vm.setWings(true) }
-                        if (look.wings) Chip(if (look.wingsMist) "Red mist: on" else "Red mist: off", look.wingsMist, "Red mist as they beat") {
+                        if (look.wings) Chip(if (look.wingsMist) "Mist and bats: on" else "Mist and bats: off", look.wingsMist, "Red mist and bats round the wings") {
                             scope.launch {
                                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                     com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "wings_mist", if (look.wingsMist) "off" else "on")

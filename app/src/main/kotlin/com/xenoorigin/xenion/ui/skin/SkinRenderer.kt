@@ -50,12 +50,21 @@ class SkinRenderer : GLSurfaceView.Renderer {
     /** Vampire gloves: the texture (null = off), whether the aura shows, and the glove boxes for the current arm width. */
     private class GloveSet(val bmp: Bitmap?)
     @Volatile private var pendingGloves: GloveSet? = null
-    /** Vampire wings: their texture and boxes (null = off), kept so they come back with a new GL surface. */
-    private class WingSet(val bmp: Bitmap, val pieces: List<WingModel.Piece>)
+    /**
+     * Vampire wings: their picture, shape and the bats' picture for their aura (the gloves texture)
+     * (null = off), kept so they come back with a new GL surface.
+     */
+    private class WingSet(val bmp: Bitmap, val pieces: List<WingModel.Piece>, val bats: Bitmap?)
     @Volatile private var wingSet: WingSet? = null
     @Volatile private var wingsDirty = false
     private var wingTexture = 0
-    private var wingBuffers: List<Pair<WingModel.Piece, Pair<FloatBuffer, Int>>> = emptyList()
+    private var wingBatTexture = 0
+    private var hasWingBats = false
+    private class WingBuffers(val piece: WingModel.Piece, val solid: Pair<FloatBuffer, Int>, val glow: Pair<FloatBuffer, Int>)
+    private var wingBuffers: List<WingBuffers> = emptyList()
+    /** Whether the wings' mist and bats show. */
+    @Volatile var wingAura = true
+    private var glowProgram = 0
     @Volatile private var glovesBitmap: Bitmap? = null
     @Volatile var aura = true
     /** The glow outline round the player, as ARGB (0 = none); it breathes softly unless motion is reduced. */
@@ -84,7 +93,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
     /** Shows the vampire gloves with this texture (gloves_vampire.png); null takes them off. */
     fun setGloves(bitmap: Bitmap?) { glovesBitmap = bitmap; pendingGloves = GloveSet(bitmap) }
     /** Shows the vampire wings (wings_vampire.png and the pieces from vampire_wings.txt); null takes them off. */
-    fun setWings(bitmap: Bitmap?, pieces: List<WingModel.Piece>) { wingSet = bitmap?.let { WingSet(it, pieces) }; wingsDirty = true }
+    fun setWings(bitmap: Bitmap?, pieces: List<WingModel.Piece>, bats: Bitmap? = null) { wingSet = bitmap?.let { WingSet(it, pieces, bats) }; wingsDirty = true }
     fun wave() = play(Action.WAVE)
     fun play(a: Action) { action = a; actionStart = now(); last = a }
     /** A move other than the last one. */
@@ -95,8 +104,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
         program = link(VERTEX, FRAGMENT)
         auraProgram = link(AURA_VERTEX, AURA_FRAGMENT)
         outlineProgram = link(VERTEX, OUTLINE_FRAGMENT)
+        glowProgram = link(VERTEX, GLOW_FRAGMENT)
         hullParts.forEach { hullBuffers[it.name] = build(it) }
-        val ids = IntArray(4); GLES20.glGenTextures(4, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]; wingTexture = ids[3]
+        val ids = IntArray(5); GLES20.glGenTextures(5, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]; wingTexture = ids[3]; wingBatTexture = ids[4]
         wingBuffers = emptyList(); wingsDirty = true
         model.parts.forEach { buffers[it.name] = build(it) }
         gloveParts.forEach { gloveBuffers[it.name] = build(it, 64f, 32f) }
@@ -128,8 +138,10 @@ class SkinRenderer : GLSurfaceView.Renderer {
         if (wingsDirty) {
             wingsDirty = false
             val w = wingSet
-            wingBuffers = w?.pieces?.map { it to build(it.part, WingModel.TEX_W, WingModel.TEX_H) } ?: emptyList()
-            w?.let { upload(it.bmp, wingTexture) }
+            wingBuffers = w?.pieces?.map { WingBuffers(it, buffer(it.solid, it.solidCount), buffer(it.glow, it.glowCount)) } ?: emptyList()
+            w?.let { upload(it.bmp, wingTexture, smooth = true) }
+            hasWingBats = w?.bats != null
+            w?.bats?.let { upload(it, wingBatTexture) }
         }
         if (!hasSkin) return
         val t = now()
@@ -171,10 +183,20 @@ class SkinRenderer : GLSurfaceView.Renderer {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, capeTexture)
             draw(cb, partMatrix(global, capePart, Pose.cape(t, action, actionStart, reducedMotion)), uMvp, aPos, aUv, aShade)
         }
-        if (wingBuffers.isNotEmpty()) {
+        val wings = wingBuffers
+        if (wings.isNotEmpty()) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wingTexture)
             val body = model.parts.first { it.name == PartName.BODY }
-            for ((piece, buf) in wingBuffers) draw(buf, partMatrix(global, body, pose.getValue(PartName.BODY)) * WingModel.motion(piece, t, reducedMotion), uMvp, aPos, aUv, aShade)
+            val bodyAt = partMatrix(global, body, pose.getValue(PartName.BODY))
+            for (w in wings) draw(w.solid, bodyAt * WingModel.motion(w.piece, t, reducedMotion), uMvp, aPos, aUv, aShade)
+            drawWingGlow(wings, t, bodyAt)
+            GLES20.glUseProgram(program)
+            if (wingAura && hasWingBats) {
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wingBatTexture)
+                val bits = WingAura.at(t, wings.map { it.piece }, reducedMotion) { WingModel.motion(it, t, reducedMotion) }
+                drawBits(bits, lens, mapOf(PartName.BODY to partMatrix(camera, body, pose.getValue(PartName.BODY))), camera)
+                GLES20.glUseProgram(program)
+            }
         }
         if (hasGloves) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, gloveTexture)
@@ -191,6 +213,32 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private fun drawAura(t: Double, lens: Mat4, camera: Mat4, pose: Map<PartName, Rot>) {
         val bits = GloveAura.at(t, if (slim) 3f else 4f, reducedMotion)
         val arms = gloveParts.associate { it.name to partMatrix(camera, it, pose.getValue(it.name)) }
+        drawBits(bits, lens, arms, camera)
+    }
+
+    /**
+     * The wings' glowing rim: the glow copy of the skin added as light, breathing with the beat
+     * (steady with reduced motion).
+     */
+    private fun drawWingGlow(wings: List<WingBuffers>, t: Double, bodyAt: Mat4) {
+        val strength = if (reducedMotion) 0.7f else 0.55f + 0.25f * kotlin.math.sin(t * 4.4).toFloat()
+        GLES20.glUseProgram(glowProgram)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(glowProgram, "uTex"), 0)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(glowProgram, "uStrength"), strength)
+        val uMvp = GLES20.glGetUniformLocation(glowProgram, "uMvp")
+        val aPos = GLES20.glGetAttribLocation(glowProgram, "aPos")
+        val aUv = GLES20.glGetAttribLocation(glowProgram, "aUv")
+        val aShade = GLES20.glGetAttribLocation(glowProgram, "aShade")
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
+        GLES20.glDepthMask(false)
+        for (w in wings) draw(w.glow, bodyAt * WingModel.motion(w.piece, t, reducedMotion), uMvp, aPos, aUv, aShade)
+        GLES20.glDepthMask(true)
+        GLES20.glDisable(GLES20.GL_BLEND)
+    }
+
+    /** Draws aura bits (bats solid, then mist and sparks as light) with the texture that is bound. */
+    private fun drawBits(bits: List<GloveAura.Bit>, lens: Mat4, arms: Map<PartName, Mat4>, camera: Mat4) {
         val need = bits.size * 6 * GloveAura.FLOATS
         if (auraData.size < need) {
             auraData = FloatArray(need)
@@ -249,10 +297,12 @@ class SkinRenderer : GLSurfaceView.Renderer {
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
     }
 
-    private fun upload(bmp: Bitmap, into: Int = texture) {
+    /** [smooth]: a painted, high-resolution picture (the wings), filtered instead of kept pixel-sharp. */
+    private fun upload(bmp: Bitmap, into: Int = texture, smooth: Boolean = false) {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, into)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST)
+        val filter = if (smooth) GLES20.GL_LINEAR else GLES20.GL_NEAREST
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, filter)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, filter)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
@@ -275,6 +325,13 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val fb = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         fb.put(data).position(0)
         return fb to faces.size * 6
+    }
+
+    /** A ready-made vertex array (x y z u v shade) for the GPU. */
+    private fun buffer(data: FloatArray, count: Int): Pair<FloatBuffer, Int> {
+        val fb = ByteBuffer.allocateDirect(maxOf(1, data.size) * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        fb.put(data).position(0)
+        return fb to count
     }
 
     private fun compile(type: Int, src: String) = GLES20.glCreateShader(type).also {
@@ -327,6 +384,16 @@ class SkinRenderer : GLSurfaceView.Renderer {
             attribute vec3 aPos; attribute vec2 aUv; attribute float aShade;
             varying vec2 vUv; varying float vShade;
             void main() { vUv = aUv; vShade = aShade; gl_Position = uMvp * vec4(aPos, 1.0); }
+        """
+        // the wings' glowing rim: the picture's colour times its alpha, added as light
+        const val GLOW_FRAGMENT = """
+            precision mediump float;
+            uniform sampler2D uTex; uniform float uStrength;
+            varying vec2 vUv; varying float vShade;
+            void main() {
+                vec4 c = texture2D(uTex, vUv);
+                gl_FragColor = vec4(c.rgb * c.a * uStrength, 0.0);
+            }
         """
         const val FRAGMENT = """
             precision mediump float;

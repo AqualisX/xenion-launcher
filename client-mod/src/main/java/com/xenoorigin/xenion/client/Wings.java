@@ -1,15 +1,9 @@
 package com.xenoorigin.xenion.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.particles.DustParticleOptions;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
@@ -23,11 +17,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The vampire wings from the Shop: the same boxes as the launcher (vampire_wings.txt, made by
- * tools/make-vampire-wings.py) on the same texture. You wear them when the launcher says you own them
+ * The vampire wings from the Shop: the same shape as the launcher (vampire_wings.txt, made by
+ * tools/make-vampire-wings.py) on the same 1024x512 picture. You wear them when the launcher says you own them
  * ("wings" = 1); other Aqualis players show theirs when the player list says they own them.
  * They beat slowly, spread wide while flying or falling, and fold back while sprinting.
- * A faint red mist drifts off them on each beat ("wings_mist").
+ * Their aura ("wings_mist"): our own red mist dripping off the skin's edges and two bats circling
+ * them (see WingAura), never the game's own particles.
  */
 public final class Wings {
     private Wings() {}
@@ -39,8 +34,14 @@ public final class Wings {
     /** One beat: 2.2 radians a second, about 2.9 seconds. */
     static final float BEAT = 2.2f;
 
-    /** One wing, in the body's own game space; [px,py,pz] (blocks) is the point it swings round. */
-    public record Piece(boolean right, float px, float py, float pz, ModelPart part) {}
+    public static final float TEX_W = 1024f, TEX_H = 512f;
+
+    /**
+     * One wing, in the body's own game space; [px,py,pz] (blocks) is the point it swings round.
+     * quads: STRIDE floats a quad (see quad()); glow the same for the
+     * glowing rim; edge: points (blocks) the mist drips from.
+     */
+    public record Piece(boolean right, float px, float py, float pz, float[] quads, float[] glow, float[] edge) {}
 
     private static List<Piece> pieces;
 
@@ -134,83 +135,95 @@ public final class Wings {
 
     static List<Piece> build(List<String[]> lines) {
         List<Piece> out = new ArrayList<>();
-        MeshDefinition mesh = null;
-        PartDefinition root = null;
-        boolean right = false;
+        boolean open = false, right = false;
         float px = 0, py = 0, pz = 0;
-        int n = 0;
+        Floats quads = new Floats(), glow = new Floats(), edge = new Floats();
         for (String[] p : lines) {
             try {
                 switch (p[0]) {
                     case "piece" -> {
-                        if (p.length < 9 || !ITEM.equals(p[1])) { mesh = null; continue; }
-                        if (mesh != null) out.add(bake(mesh, right, px, py, pz));
-                        mesh = new MeshDefinition();
-                        root = mesh.getRoot().addOrReplaceChild("wing", CubeListBuilder.create(), PartPose.ZERO);
+                        if (open) out.add(new Piece(right, px, py, pz, quads.get(), glow.get(), edge.get()));
+                        open = p.length >= 9 && ITEM.equals(p[1]);
+                        quads = new Floats(); glow = new Floats(); edge = new Floats();
+                        if (!open) continue;
                         right = "FLAP_RIGHT".equals(p[3]);
-                        px = Float.parseFloat(p[6]); py = Float.parseFloat(p[7]); pz = Float.parseFloat(p[8]);
+                        px = f(p[6]) / 16f; py = (24f - f(p[7])) / 16f; pz = -f(p[8]) / 16f;
                     }
-                    case "box" -> {
-                        if (root == null || p.length < 8) continue;
-                        float x = f(p[1]), y = f(p[2]), z = f(p[3]), w = f(p[4]), h = f(p[5]), d = f(p[6]);
-                        int sw = Integer.parseInt(p[7]);
-                        root.addOrReplaceChild("b" + n++, CubeListBuilder.create().texOffs(u(sw), v(sw))
-                            .addBox(x, 24f - y - h, -(z + d), w, h, d, CubeDeformation.NONE), PartPose.ZERO);
+                    case "quad", "glow" -> {
+                        if (!open || p.length < 21) continue;
+                        (("quad".equals(p[0])) ? quads : glow).add(quad(p));
                     }
-                    case "bone" -> {
-                        if (root == null || p.length < 9) continue;
-                        float ox = f(p[1]), oy = f(p[2]), z = f(p[3]), len = f(p[4]), t = f(p[5]), d = f(p[6]), deg = f(p[7]);
-                        int sw = Integer.parseInt(p[8]);
-                        root.addOrReplaceChild("b" + n++, CubeListBuilder.create().texOffs(u(sw), v(sw))
-                                .addBox(0f, -t / 2f, -d, len, t, d, CubeDeformation.NONE),
-                            PartPose.offsetAndRotation(ox, 24f - oy, -z, 0f, 0f, (float) Math.toRadians(-deg)));
+                    case "edge" -> {
+                        if (!open || p.length < 4) continue;
+                        edge.add(new float[]{f(p[1]) / 16f, (24f - f(p[2])) / 16f, -f(p[3]) / 16f});
                     }
                     default -> { }
                 }
             } catch (NumberFormatException ignored) { }
         }
-        if (mesh != null) out.add(bake(mesh, right, px, py, pz));
+        if (open) out.add(new Piece(right, px, py, pz, quads.get(), glow.get(), edge.get()));
         return out;
     }
 
     private static float f(String s) { return Float.parseFloat(s); }
-    private static int u(int swatch) { return (swatch % 4) * 32 + 1; }
-    private static int v(int swatch) { return (swatch / 4) * 32 + 1; }
 
-    private static Piece bake(MeshDefinition mesh, boolean right, float px, float py, float pz) {
-        ModelPart part = LayerDefinition.create(mesh, 128, 64).bakeRoot().getChild("wing");
-        return new Piece(right, px / 16f, (24f - py) / 16f, -pz / 16f, part);
+    /** Per corner: x y z (blocks, game space) u v (0..1) nx ny nz; 32 floats a quad. */
+    static final int STRIDE = 32;
+
+    /** One quad line: launcher model px to the body's game space (x, 24 - y, -z) / 16; normals (x, -y, -z). */
+    static float[] quad(String[] p) {
+        float[] q = new float[STRIDE];
+        for (int k = 0; k < 4; k++) {
+            q[k * 8] = f(p[1 + k * 3]) / 16f;
+            q[k * 8 + 1] = (24f - f(p[2 + k * 3])) / 16f;
+            q[k * 8 + 2] = -f(p[3 + k * 3]) / 16f;
+            q[k * 8 + 3] = f(p[13 + k * 2]) / TEX_W;
+            q[k * 8 + 4] = f(p[14 + k * 2]) / TEX_H;
+        }
+        if (p.length >= 33) {
+            for (int k = 0; k < 4; k++) {
+                q[k * 8 + 5] = f(p[21 + k * 3]);
+                q[k * 8 + 6] = -f(p[22 + k * 3]);
+                q[k * 8 + 7] = -f(p[23 + k * 3]);
+            }
+        } else {
+            // the face's own normal, from its corners
+            float ax = q[16] - q[0], ay = q[17] - q[1], az = q[18] - q[2];
+            float bx = q[24] - q[8], by = q[25] - q[9], bz = q[26] - q[10];
+            float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+            float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (len < 1e-9f) { nx = 0; ny = 0; nz = 1; len = 1; }
+            for (int k = 0; k < 4; k++) { q[k * 8 + 5] = nx / len; q[k * 8 + 6] = ny / len; q[k * 8 + 7] = nz / len; }
+        }
+        return q;
     }
 
-    // ---- the red mist: a few faint drops off each wing tip once a beat (made on your phone only) ----
+    private static final class Floats {
+        private float[] a = new float[256];
+        private int n;
+        void add(float[] v) {
+            if (n + v.length > a.length) a = java.util.Arrays.copyOf(a, Math.max(a.length * 2, n + v.length));
+            System.arraycopy(v, 0, a, n, v.length);
+            n += v.length;
+        }
+        float[] get() { return java.util.Arrays.copyOf(a, n); }
+    }
 
-    private static long lastBeat = -1;
+    /** The wing's skin, bones and claws, lit by the world like the player. */
+    static void drawQuads(PoseStack.Pose p, VertexConsumer v, float[] q, int light) {
+        for (int o = 0; o + 8 <= q.length; o += 8) {
+            v.addVertex(p, q[o], q[o + 1], q[o + 2]).setColor(0xFFFFFFFF).setUv(q[o + 3], q[o + 4])
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(p, q[o + 5], q[o + 6], q[o + 7]);
+        }
+    }
 
-    /** Every frame (see GuiMixin): once a beat, mist off every player near you who wears the wings. */
-    public static void tick() {
-        Minecraft mc = Minecraft.getInstance();
-        ClientLevel l = mc.level;
-        if (l == null || mc.player == null || !mist()) return;
-        float t = (System.nanoTime() - START) / 1e9f;
-        long beat = (long) Math.floor((t * BEAT - Math.PI / 2) / (2 * Math.PI)); // just after the wings sweep furthest forward
-        if (beat == lastBeat) return;
-        lastBeat = beat;
-        java.util.Random rnd = new java.util.Random();
-        for (Player p : l.players()) {
-            if (p.distanceToSqr(mc.player) > 48 * 48 || p.isInvisible() || p.isSpectator() || !wears(p)) continue;
-            if (p == mc.player && mc.options.getCameraType().isFirstPerson()) continue;
-            double yaw = Math.toRadians(p.yBodyRot);
-            double bx = -Math.sin(yaw), bz = Math.cos(yaw);   // forward
-            double sx = Math.cos(yaw), sz = Math.sin(yaw);    // to the left
-            double h = p.getY() + (p.isCrouching() ? 1.0 : 1.3);
-            for (int side = -1; side <= 1; side += 2) {
-                for (int i = 0; i < 2; i++) {
-                    double reach = 0.6 + rnd.nextDouble() * 0.7;
-                    double x = p.getX() + sx * side * reach - bx * 0.35, z = p.getZ() + sz * side * reach - bz * 0.35;
-                    l.addParticle(new DustParticleOptions(0x8E1424, 0.5f + rnd.nextFloat() * 0.25f),
-                        x, h - rnd.nextDouble() * 0.5, z, 0, -0.02, 0);
-                }
-            }
+    /** The glowing rim: full bright, pulsing a little with the beat. */
+    static void drawGlow(PoseStack.Pose p, VertexConsumer v, float[] q, float strength) {
+        int a = Math.max(0, Math.min(255, (int) (255 * strength)));
+        int col = (a << 24) | 0xFFFFFF;
+        for (int o = 0; o + 8 <= q.length; o += 8) {
+            v.addVertex(p, q[o], q[o + 1], q[o + 2]).setColor(col).setUv(q[o + 3], q[o + 4])
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(p, 0f, 0f, 1f);
         }
     }
 }

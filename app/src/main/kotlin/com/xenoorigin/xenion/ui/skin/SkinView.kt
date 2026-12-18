@@ -56,6 +56,8 @@ fun SkinView(
     glovesAura: Boolean = true,
     /** the vampire wings from the Shop on the back, beating slowly */
     wings: Boolean = false,
+    /** the wings' aura: mist dripping off them and bats circling */
+    wingsAura: Boolean = true,
     /** a glowing outline in this colour (ARGB), like the Glowing effect in game; 0 = none */
     outline: Int = 0,
     /** called on a tap (instead of a move), e.g. to change the stand on Home */
@@ -70,12 +72,14 @@ fun SkinView(
     LaunchedEffect(wings) {
         if (!wings) renderer.setWings(null, emptyList())
         else {
-            val (bmp, pieces) = withContext(Dispatchers.IO) {
-                android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.wings_vampire,
-                    android.graphics.BitmapFactory.Options().apply { inScaled = false }) to
-                    WingModel.parse(context.resources.openRawResource(com.xenoorigin.xenion.R.raw.vampire_wings).bufferedReader().use { it.readText() })
+            val raw = android.graphics.BitmapFactory.Options().apply { inScaled = false }
+            val (bmp, pieces, bats) = withContext(Dispatchers.IO) {
+                Triple(android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.wings_vampire, raw),
+                    WingModel.parse(context.resources.openRawResource(com.xenoorigin.xenion.R.raw.vampire_wings).bufferedReader().use { it.readText() }),
+                    // the aura's bats are drawn from the gloves' picture
+                    android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.gloves_vampire, raw))
             }
-            renderer.setWings(bmp, pieces)
+            renderer.setWings(bmp, pieces, bats)
         }
     }
     LaunchedEffect(gloves) {
@@ -86,7 +90,7 @@ fun SkinView(
     }
 
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
-    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura; renderer.outline = outline }
+    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura; renderer.wingAura = wingsAura; renderer.outline = outline }
     LaunchedEffect(skinHash, uuid, refresh) {
         val skin = withContext(Dispatchers.IO) {
             if (gameDir != null) PlayerSkin.load(context, gameDir, skinHash, uuid)

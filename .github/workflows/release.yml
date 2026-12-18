@@ -53,6 +53,8 @@ jobs:
           XENION_KEYSTORE_PASSWORD: ${{ secrets.XENION_KEYSTORE_PASSWORD }}
           XENION_KEY_ALIAS: ${{ secrets.XENION_KEY_ALIAS }}
           XENION_KEY_PASSWORD: ${{ secrets.XENION_KEY_PASSWORD }}
+          # the public Google Web client ID for "Continue with Google"; unset = the button is hidden
+          XENION_GOOGLE_CLIENT_ID: ${{ secrets.XENION_GOOGLE_CLIENT_ID }}
         run: |
           ./gradlew assembleRelease
           tools/check-16kb.sh app/build/outputs/apk/release/app-release.apk

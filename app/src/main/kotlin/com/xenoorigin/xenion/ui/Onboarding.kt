@@ -76,7 +76,7 @@ object Legal {
             "It does not include any game files: each player downloads them from Mojang, and you need to own Minecraft: Java Edition to play.",
         "What stays on this phone" to
             "Your accounts (offline names and Microsoft sign-in tokens), settings, mods, worlds, screenshots and logs are kept on this phone. " +
-            "Aqualis has no analytics, no ads and no tracking. Its only server is the optional Aqualis player list below.",
+            "Aqualis has no analytics, no ads and no tracking. Its own server (Supabase) holds only the optional things below: the player list, your Aqua Coins and items, and an Aqualis account if you make one.",
         "Who Aqualis talks to" to
             "To work, Aqualis connects to: Mojang and Microsoft/Xbox (game files and sign-in), Modrinth (mod search and downloads), " +
             "FabricMC (the Fabric loader) and GitHub (app updates and news). Like any download, these services see your IP address " +
@@ -88,6 +88,15 @@ object Legal {
             "Players not seen for 30 days are not shown. Turning it off removes your entry the next time you play. " +
             "While it is on and you play on a server, the emotes you play are sent live, with your player name, to other Aqualis players " +
             "on that server (the server is identified by a hash, not its address). Emotes are not stored.",
+        "Aqua Coins and the Shop" to
+            "Your coins and the items you own are kept on the Aqualis server so they can't be faked. Without an account they are filed " +
+            "under a random key made on this phone, not your name. \"Delete my Aqualis data\" in Settings removes them.",
+        "Aqualis account, profile and friends (optional)" to
+            "You never need an account to play. If you make one (with Google or an email), the Aqualis server keeps your email, " +
+            "your coins and items, your profile name, banner and friend code, and your friends list. Other players never see your email. " +
+            "While you play, friends see that you're online, the version you play and the server: \"Singleplayer\", the server's name, " +
+            "or \"A private server\" for an IP address or a home network. They never see an IP address. Turn this off with " +
+            "\"Show friends what I play\" in Edit profile. \"Delete my Aqualis data\" deletes the account and everything in it.",
         "Play recap (optional)" to
             "If you turn on Play recap, Aqualis counts how long you play each version so it can show you a year-end recap. " +
             "It is off unless you choose it, it stays on this phone and is never sent anywhere. You can turn it off any time in Settings.",

@@ -116,6 +116,9 @@ object GamePanel {
         watchBoot(activity, state)
         state.favorites = ModFavorites.decode(prefs.getString(ModFavorites.PREF, null))
         state.saveFavorites = { prefs.edit().putString(ModFavorites.PREF, ModFavorites.encode(it)).apply() }
+        state.glovesAllowed = GlovesGate.okNow(prefs)
+        state.pickGloves = { on -> prefs.edit().putString(GlovesGate.CHOICE, if (on) "1" else "0").apply() }
+        state.refuse = { msg -> activity.runOnUiThread { android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_LONG).show() } }
         state.look = DockLook(host.buttonStyle, host.buttonColor, host.buttonOpacity, host.buttonRound)
         // Aqualis Client (the Fabric mod) and the tools the player picked for it
         runCatching {
@@ -357,6 +360,8 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     /** Sets a tool or setting: shown right away, saved for next time, and sent to the running game. */
     fun setValue(key: String, value: String) {
         if (!ClientTools.valid(key, value)) return
+        if (key == "gloves" && value == "1" && !glovesAllowed) { refuse("Redeem the vampire gloves in the Shop first. They're free."); return }
+        if (key == "gloves") pickGloves(value == "1")
         values[key] = value
         val dir = gameDir; val t = token
         io.execute {
@@ -371,6 +376,11 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     }
     /** Asks Android for the sound-listening permission (see MusicBeat). */
     var askMic: () -> Unit = {}
+    /** The vampire gloves may be worn this game (the server said so at launch, or within the last week). */
+    var glovesAllowed = false
+    /** Keeps the gloves pick in the app's settings; shows why something was refused. Set by GamePanel. */
+    var pickGloves: (Boolean) -> Unit = {}
+    var refuse: (String) -> Unit = {}
 
     /** A HUD tool's place from the HUD editor: sent live while dragging, saved when [save]. */
     fun setPlace(key: String, place: String, save: Boolean) {

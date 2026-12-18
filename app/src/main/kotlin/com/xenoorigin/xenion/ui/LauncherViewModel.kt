@@ -456,14 +456,59 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         shopState = ShopState.LOADING
         viewModelScope.launch {
             val w = withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }
-            if (w != null) wallet = w
+            if (w != null) { wallet = w; syncGloves() }
             shopState = if (w != null) ShopState.READY else ShopState.OFFLINE
         }
+    }
+
+    // ---- the vampire gloves: redeemed once (free), owned on the server ----
+    val glovesOwned: Boolean get() = wallet?.owned?.contains(com.xenoorigin.xenion.engine.GlovesGate.ITEM) == true
+    var redeeming by mutableStateOf(false)
+        private set
+
+    fun redeemGloves() {
+        if (redeeming) return
+        redeeming = true
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                if (com.xenoorigin.xenion.engine.AquaCoins.open(files) == null) com.xenoorigin.xenion.engine.AquaCoins.Redeem.OFFLINE
+                else com.xenoorigin.xenion.engine.AquaCoins.redeem(files, com.xenoorigin.xenion.engine.GlovesGate.ITEM)
+            }
+            redeeming = false
+            when (r) {
+                com.xenoorigin.xenion.engine.AquaCoins.Redeem.OK, com.xenoorigin.xenion.engine.AquaCoins.Redeem.OWNED -> {
+                    wallet?.let { if (!glovesOwned) wallet = it.copy(owned = it.owned + com.xenoorigin.xenion.engine.GlovesGate.ITEM) }
+                    if (wallet == null) withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it }
+                    prefs.edit().putString(com.xenoorigin.xenion.engine.GlovesGate.CHOICE, "1").apply()
+                    syncGloves()
+                    notice = "The vampire gloves are yours. You're wearing them now."
+                }
+                com.xenoorigin.xenion.engine.AquaCoins.Redeem.OFFLINE -> notice = "Couldn't reach Aqualis. Check your connection and try again."
+                com.xenoorigin.xenion.engine.AquaCoins.Redeem.REFUSED -> notice = "Aqualis said no. Try again in a minute."
+            }
+        }
+    }
+
+    /** Gloves on or off: the pick is kept here; the game gets them only while you own them. */
+    fun setGloves(on: Boolean) {
+        prefs.edit().putString(com.xenoorigin.xenion.engine.GlovesGate.CHOICE, if (on) "1" else "0").apply()
+        viewModelScope.launch { syncGloves() }
+    }
+
+    /** Writes the game's gloves from the pick and what the server said ([wallet]; unknown = the last yes). */
+    private suspend fun syncGloves() {
+        val owned = wallet?.let { glovesOwned }
+        withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.GlovesGate.sync(prefs, dataDir, owned) }
+        capeRev++
     }
 
     /** After "Delete my data": forget the wallet shown here. */
     fun forgetWallet() {
         wallet = null; shopState = ShopState.IDLE
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.GlovesGate.sync(prefs, dataDir, false) }
+            capeRev++
+        }
     }
 
     /** Fresh balance (after a game, or at start) for players who already have a wallet. */
@@ -471,7 +516,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (shopPreview) return
         if (!com.xenoorigin.xenion.engine.AquaCoins.configured || !com.xenoorigin.xenion.engine.AquaCoins.hasWallet(files)) return
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it }
+            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it; syncGloves() }
         }
     }
 

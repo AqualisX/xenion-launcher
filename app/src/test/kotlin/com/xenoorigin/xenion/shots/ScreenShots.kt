@@ -219,8 +219,8 @@ class ScreenShots {
         rule.runOnUiThread { vm.tab = Tab.COSMETICS }
         rule.mainClock.advanceTimeBy(2_000)
         save("shop")
-        rule.onNodeWithContentDescription("Gloves: vampire").assertExists()
-        rule.onNodeWithContentDescription("Gloves: vampire").performTouchInput { swipeUp(startY = bottom, endY = top - 600f) }
+        rule.onNodeWithContentDescription("Redeem the vampire gloves for free").assertExists()
+        rule.onNodeWithContentDescription("Redeem the vampire gloves for free").performTouchInput { swipeUp(startY = bottom, endY = top - 600f) }
         rule.mainClock.advanceTimeBy(2_000)
         rule.onNodeWithContentDescription("640 Aqua Coins").assertExists()
         rule.mainClock.advanceTimeBy(2_000)

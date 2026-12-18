@@ -18,6 +18,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -81,13 +83,29 @@ private fun GlovesPicker(vm: LauncherViewModel, look: GlovesLook) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicText("Gloves", style = Type.Body.copy(fontSize = 15.sp))
-        BasicText("Vampire gloves: dark leather, red trim, a blood gem and small claws. Red mist curls round your hands and bats fly round you. You see them on Home and in game.", style = Type.Small)
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Off", !look.on, "Gloves: off") { save("gloves", "0") }
-            Chip("Vampire", look.on, "Gloves: vampire") { save("gloves", "1") }
-            if (look.on) Chip(if (look.aura) "Mist and bats: on" else "Mist and bats: off", look.aura, "Mist and bats") {
-                save("gloves_aura", if (look.aura) "off" else "on")
+        BasicText("Vampire gloves", style = Type.Body.copy(fontSize = 15.sp))
+        BasicText("Dark leather, red trim, a blood gem and small claws. Red mist curls round your hands and bats fly round you. You see them on Home and in game.", style = Type.Small)
+        when {
+            vm.glovesOwned -> androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Off", !look.on, "Gloves: off") { vm.setGloves(false) }
+                Chip("Vampire", look.on, "Gloves: vampire") { vm.setGloves(true) }
+                if (look.on) Chip(if (look.aura) "Mist and bats: on" else "Mist and bats: off", look.aura, "Mist and bats") {
+                    save("gloves_aura", if (look.aura) "off" else "on")
+                }
+            }
+            vm.shopState == LauncherViewModel.ShopState.LOADING && vm.wallet == null ->
+                BasicText("Checking what you own…", style = Type.Small.copy(color = Xc.Muted))
+            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BasicText(
+                    if (vm.redeeming) "Redeeming…" else "Redeem free",
+                    style = Type.Body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        color = androidx.compose.ui.graphics.Color(0xFF06121F)),
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(Xc.Accent)
+                        .pressable(enabled = !vm.redeeming && vm.shopState != LauncherViewModel.ShopState.OFF) { vm.redeemGloves() }
+                        .semantics { contentDescription = "Redeem the vampire gloves for free" }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                )
+                BasicText("Free, once. They're kept on the Aqualis server as yours, so you need a connection to redeem.", style = Type.Small.copy(color = Xc.Muted))
             }
         }
     }

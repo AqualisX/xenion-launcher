@@ -67,7 +67,7 @@ object AqualisList {
         }
         if (name == null || !validName(name) || uuid == null || !UUID.matches(uuid)) return "Aqualis player list: no usable player name"
         if (old != null && !old.equals(name, ignoreCase = true)) forget(old, secret)
-        val ok = claim(name, uuid, secret, sharedCape(capeStyle), gloves)
+        val ok = claim(name, uuid, secret, sharedCape(capeStyle), gloves, AquaCoins.existingSecret(filesDir))
         if (ok == true) marker(filesDir).writeText(name)
         return when (ok) {
             true -> "Aqualis player list: on as $name"
@@ -99,14 +99,25 @@ object AqualisList {
     fun claimBody(name: String, uuid: String, secret: String, cape: String?, gloves: String?) =
         """{"p_name":"$name","p_uuid":"$uuid","p_secret":"$secret","p_cape":${cape?.let { "\"$it\"" } ?: "null"},"p_gloves":${gloves?.takeIf { it in GLOVES }?.let { "\"$it\"" } ?: "null"}}"""
 
+    /** claim_look plus the wallet, so the server can check the gloves are yours before others see them. */
+    fun claimWearBody(name: String, uuid: String, secret: String, cape: String?, gloves: String?, wallet: String) =
+        claimBody(name, uuid, secret, cape, gloves).dropLast(1) + ""","p_wallet":"$wallet","p_wear":null}"""
+
     fun lookupBody(names: List<String>) =
         names.filter { validName(it) }.distinctBy { it.lowercase() }.take(100).joinToString(",", """{"p_names":[""", "]}") { "\"$it\"" }
 
     fun forgetBody(name: String, secret: String) = """{"p_name":"$name","p_secret":"$secret"}"""
 
-    /** true/false from the server, or null when it could not be reached. */
-    fun claim(name: String, uuid: String, secret: String, cape: String?, gloves: String? = null): Boolean? =
-        rpc("claim_look", claimBody(name, uuid, secret, sharedCape(cape), gloves))?.trim()?.toBooleanStrictOrNull()
+    /**
+     * true/false from the server, or null when it could not be reached. With a wallet it goes through
+     * claim_wear, which links the wallet: others see your gloves only while that wallet owns them.
+     */
+    fun claim(name: String, uuid: String, secret: String, cape: String?, gloves: String? = null, wallet: String? = null): Boolean? {
+        if (wallet != null && SECRET.matches(wallet)) {
+            rpc("claim_wear", claimWearBody(name, uuid, secret, sharedCape(cape), gloves, wallet))?.trim()?.toBooleanStrictOrNull()?.let { return it }
+        }
+        return rpc("claim_look", claimBody(name, uuid, secret, sharedCape(cape), gloves))?.trim()?.toBooleanStrictOrNull()
+    }
 
     fun forget(name: String, secret: String): Boolean? =
         rpc("forget", forgetBody(name, secret))?.trim()?.toBooleanStrictOrNull()

@@ -19,6 +19,7 @@ object AquaCoins {
     data class Wallet(val balance: Int, val earnedToday: Int, val owned: List<String>)
     data class Offer(val item: String, val kind: String, val title: String, val price: Int, val nextInSeconds: Int)
     enum class Buy { OK, OWNED, NOT_TODAY, TOO_POOR, REFUSED, OFFLINE }
+    enum class Redeem { OK, OWNED, REFUSED, OFFLINE }
 
     /** Coins a day can earn, and how often the game reports play (the server checks both by its own clock). */
     const val DAILY_CAP = 120
@@ -85,6 +86,14 @@ object AquaCoins {
         return r to int(o, "balance")?.takeIf { it >= 0 }
     }
 
+    /** `"ok"` / `"owned"` / `"refused"` (a JSON string) → result; null = offline. */
+    fun parseRedeem(json: String?): Redeem = when (json?.trim()?.trim('"')) {
+        null -> Redeem.OFFLINE
+        "ok" -> Redeem.OK
+        "owned" -> Redeem.OWNED
+        else -> Redeem.REFUSED
+    }
+
     // ---- server calls (null = offline or refused) ----
 
     /** Makes the wallet on first use (with the starting coins) and returns it. */
@@ -109,6 +118,12 @@ object AquaCoins {
         if (!configured || !ITEM.matches(item)) return Buy.REFUSED to null
         val s = existingSecret(filesDir) ?: return Buy.REFUSED to null
         return parseBuy(AqualisList.rpc("coins_buy", buyBody(s, item)))
+    }
+
+    /** Takes a free item (the vampire gloves) once; makes the wallet first if there isn't one. */
+    fun redeem(filesDir: File, item: String): Redeem {
+        if (!configured || !ITEM.matches(item)) return Redeem.REFUSED
+        return parseRedeem(AqualisList.rpc("coins_redeem", buyBody(secret(filesDir), item)))
     }
 
     /**

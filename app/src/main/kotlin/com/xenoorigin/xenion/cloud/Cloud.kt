@@ -39,6 +39,9 @@ object Cloud {
     /** (method, url, headers, body) → (HTTP status, answer), or null when the network is not there. */
     @Volatile internal var transport: (String, String, Map<String, String>, String) -> Pair<Int, String>? = ::http
 
+    /** The same for pictures: (method, url, headers, bytes or null) → (status, bytes), or null offline. */
+    @Volatile internal var bytesTransport: (String, String, Map<String, String>, ByteArray?) -> Pair<Int, ByteArray>? = ::httpBytes
+
     private val lock = Any()
     @Volatile private var session: Session? = null
     @Volatile private var loaded = false
@@ -51,6 +54,7 @@ object Cloud {
     internal fun resetForTest() {
         synchronized(lock) { set(null); loaded = false }
         transport = ::http
+        bytesTransport = ::httpBytes
         clock = System::currentTimeMillis
     }
 
@@ -129,14 +133,20 @@ object Cloud {
         call(filesDir, "POST", "/rest/v1/rpc/$fn", body)?.takeIf { it.first in 200..299 }?.second
 
     /** Any request as the signed-in user, with the same refresh rules; (status, answer) or null. */
-    fun call(filesDir: File, method: String, path: String, body: String, extra: Map<String, String> = emptyMap()): Pair<Int, String>? {
+    fun call(filesDir: File, method: String, path: String, body: String, extra: Map<String, String> = emptyMap()): Pair<Int, String>? =
+        authed(filesDir) { s -> transport(method, URL_BASE + path, headers(s.access) + extra, body) }
+
+    /** A picture up or down as the signed-in user (Storage); (status, bytes) or null. */
+    fun callBytes(filesDir: File, method: String, path: String, body: ByteArray?, extra: Map<String, String> = emptyMap()): Pair<Int, ByteArray>? =
+        authed(filesDir) { s -> bytesTransport(method, URL_BASE + path, headers(s.access) + extra, body) }
+
+    private fun <T> authed(filesDir: File, send: (Session) -> Pair<Int, T>?): Pair<Int, T>? {
         var s = current(filesDir) ?: return null
         if (s.expiresAt - clock() < 60_000L) s = renew(filesDir, s) ?: return null
-        val url = URL_BASE + path
-        val first = transport(method, url, headers(s.access) + extra, body) ?: return null
+        val first = send(s) ?: return null
         if (first.first != 401) return first
         s = renew(filesDir, s) ?: return null
-        return transport(method, url, headers(s.access) + extra, body)
+        return send(s)
     }
 
     /** A public server function with only the publishable key (the player list, the device wallet). */
@@ -244,6 +254,19 @@ object Cloud {
             val stream = if (code in 200..299) c.inputStream else c.errorStream
             val text = stream?.use { it.readBytes().take(262144).toByteArray().toString(Charsets.UTF_8) }.orEmpty()
             code to text
+        } finally { c.disconnect() }
+    }.getOrNull()
+
+    private fun httpBytes(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Pair<Int, ByteArray>? = runCatching {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = method
+            c.connectTimeout = 10000; c.readTimeout = 15000
+            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body) } }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            code to (stream?.use { it.readBytes().take(1_048_576).toByteArray() } ?: ByteArray(0))
         } finally { c.disconnect() }
     }.getOrNull()
 }

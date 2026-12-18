@@ -30,7 +30,7 @@ import com.xenoorigin.xenion.quick.ServerRead
 import com.xenoorigin.xenion.quick.WorldEntry
 import com.xenoorigin.xenion.quick.Worlds
 
-enum class Tab { HOME, PROFILES, MODS, COSMETICS, SKINS, STATS, SETTINGS }
+enum class Tab { HOME, PROFILES, MODS, COSMETICS, SKINS, STATS, SETTINGS, PROFILE }
 
 data class Profile(
     val id: String,
@@ -563,6 +563,97 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!com.xenoorigin.xenion.engine.AquaCoins.configured || !com.xenoorigin.xenion.engine.AquaCoins.hasWallet(files)) return
         viewModelScope.launch {
             withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it; syncGloves() }
+        }
+    }
+
+    // ---- Aqualis account (optional): the coins, items, profile and friends follow it ----
+    /** The signed-in Aqualis account, or null (never in the test app). */
+    var account by mutableStateOf<com.xenoorigin.xenion.cloud.Session?>(null)
+        private set
+    var profile by mutableStateOf<com.xenoorigin.xenion.cloud.MyProfile?>(null)
+        private set
+    /** The sign-in sheet is open. */
+    var signInOpen by mutableStateOf(false)
+    /** Bumped when your profile banner picture changes, so it is fetched again. */
+    var profileBannerRev by mutableStateOf(0)
+    val cloudOn: Boolean get() = com.xenoorigin.xenion.cloud.Cloud.enabled
+
+    init { refreshCloud() }
+
+    /** Reads the account (brought back from this phone's saved session) and its profile. */
+    fun refreshCloud() {
+        if (!cloudOn) return
+        viewModelScope.launch {
+            val s = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.current(files) }
+            account = s
+            profile = if (s != null) withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.me(files) } else null
+        }
+    }
+
+    /**
+     * Just signed in: moves this phone's coins and items into the account, loads the account's wallet
+     * and profile, and gives the profile your Minecraft name if it has none yet (when that name is free).
+     */
+    fun afterSignIn() {
+        signInOpen = false
+        viewModelScope.launch {
+            val linked = withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.linkAfterSignIn(files) }
+            account = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.current(files) }
+            wallet = null; shopState = ShopState.IDLE
+            refreshWallet()
+            var p = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.me(files) }
+            val mc = accounts.activeAccount?.name
+            if (p != null && p.name == null && mc != null && com.xenoorigin.xenion.cloud.Profiles.validName(mc)) {
+                val r = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.update(files, mc, p.banner, p.showActivity) }
+                if (r == "ok") p = p.copy(name = mc)
+            }
+            profile = p
+            notice = when (linked) {
+                "merged" -> "Signed in. This phone's coins and items were added to your account."
+                "linked" -> "Signed in. Your coins and items are saved to your account now."
+                else -> "Signed in."
+            }
+        }
+    }
+
+    fun saveProfile(name: String, banner: String, show: Boolean, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.update(files, name, banner, show) }
+            if (r == "ok") profile = profile?.copy(name = name, banner = banner, showActivity = show)
+            onDone(com.xenoorigin.xenion.cloud.Profiles.message(r))
+        }
+    }
+
+    /** Uploads a picked picture as your banner and switches the banner to it. */
+    fun uploadBanner(uri: android.net.Uri, onDone: (String?) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    app.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+                    val sample = BannerArt.sampleSize(opts.outWidth, opts.outHeight, 2400)
+                    val bmp = app.contentResolver.openInputStream(uri)?.use {
+                        android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+                    } ?: return@runCatching false
+                    com.xenoorigin.xenion.cloud.Profiles.uploadBanner(files, bmp)
+                }.getOrDefault(false)
+            }
+            if (!ok) { onDone("Couldn't upload that picture. Check your connection and try again."); return@launch }
+            account?.let { com.xenoorigin.xenion.cloud.Profiles.forgetCachedBanner(app.cacheDir, it.userId) }
+            profileBannerRev++
+            val p = profile
+            if (p?.name != null) saveProfile(p.name, com.xenoorigin.xenion.cloud.Profiles.CUSTOM, p.showActivity, onDone) else onDone(null)
+        }
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.signOut(files) }
+            account = null; profile = null
+            wallet = null; shopState = ShopState.IDLE
+            refreshWallet()
+            notice = "Signed out. Your coins and items stay in your account."
         }
     }
 

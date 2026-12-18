@@ -25,6 +25,9 @@ android {
         buildConfigField("String", "AQUALIS_URL", "\"$listUrl\"")
         buildConfigField("String", "AQUALIS_KEY", "\"$listKey\"")
         buildConfigField("boolean", "SANDBOX", "false")
+        // Google sign-in: the public *Web* OAuth client ID (not a secret). Empty = the Google button is hidden.
+        val googleClientId = System.getenv("XENION_GOOGLE_CLIENT_ID") ?: ""
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleClientId\"")
         manifestPlaceholders["appLabel"] = "Aqualis"
     }
 
@@ -86,6 +89,10 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("dev.chrisbanes.haze:haze:1.0.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0") // WebSocket for the Aqualis emote channel (Supabase Realtime)
+    // Sign in with Google (Credential Manager); the ID token goes to Supabase Auth
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation(project(":engine")) // เครื่องยนต์เกม (Amethyst, LGPLv3)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // org.json จริงสำหรับเทสต์ (ของ Android ใน unit test เป็นแค่ stub)

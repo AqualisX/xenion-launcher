@@ -203,7 +203,8 @@ object GamePanel {
             val style = state.values["cape_style"] ?: "mark"
             val capeOn = state.isOn("cape")
             val gloves = AqualisList.sharedGloves(state.isOn("gloves"), state.values["gloves_aura"] != "off")
-            list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null, gloves)) }
+            val wear = if (state.isOn("wings")) WingsGate.ITEM else null
+            list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null, gloves, wear)) }
             if (!share) list.execute { emotesOff?.invoke() }
         }
         if (state.clientOn) state.syncList()
@@ -360,6 +361,7 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     /** Sets a tool or setting: shown right away, saved for next time, and sent to the running game. */
     fun setValue(key: String, value: String) {
         if (!ClientTools.valid(key, value)) return
+        if (key == "wings") return // only the launcher's ownership check sets this (WingsGate)
         if (key == "gloves" && value == "1" && !glovesAllowed) { refuse("Redeem the vampire gloves in the Shop first. They're free."); return }
         if (key == "gloves") pickGloves(value == "1")
         values[key] = value

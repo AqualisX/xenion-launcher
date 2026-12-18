@@ -21,6 +21,7 @@ public abstract class AvatarRendererMixin {
         AvatarRenderer<?> self = (AvatarRenderer<?>) (Object) this;
         aqualis$slim = slim;
         ((LivingEntityRendererInvoker) self).aqualis$addLayer(new com.xenoorigin.xenion.client.GlovesLayer(self, slim));
+        ((LivingEntityRendererInvoker) self).aqualis$addLayer(new com.xenoorigin.xenion.client.WingsLayer(self));
     }
 
     /** Your gloves on your own hand in first person too. */
@@ -50,6 +51,7 @@ public abstract class AvatarRendererMixin {
             Capes.setPeerCape(state.id, Badges.capeOf(name));
             com.xenoorigin.xenion.client.Gloves.setPeer(state.id, Badges.glovesOf(name));
         }
+        com.xenoorigin.xenion.client.Wings.update(p, state.id);
         com.xenoorigin.xenion.client.Emotes.bind(p, state.id, mine);
         if (state.nameTag != null && Badges.on() && (mine || Badges.isPeer(name))) state.nameTag = Badges.mark(state.nameTag);
     }

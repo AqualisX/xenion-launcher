@@ -33,10 +33,11 @@ import kotlinx.coroutines.withContext
 internal fun standPin(vm: LauncherViewModel): Int? =
     vm.settings.choice(Setting.HomeStand).removePrefix("Stand ").toIntOrNull()?.minus(1)
 
-/** What the player wears on their hands: gloves on, and their mist and bats on. Same keys the game reads. */
-internal data class GlovesLook(val on: Boolean, val aura: Boolean) {
+/** What the player wears from the Shop: gloves (and their mist and bats), and the wings (and their mist). Same keys the game reads. */
+internal data class GlovesLook(val on: Boolean, val aura: Boolean, val wings: Boolean = false, val wingsMist: Boolean = true) {
     companion object {
-        fun of(values: Map<String, String>) = GlovesLook(values["gloves"] == "1", values["gloves_aura"] != "off")
+        fun of(values: Map<String, String>) =
+            GlovesLook(values["gloves"] == "1", values["gloves_aura"] != "off", values["wings"] == "1", values["wings_mist"] != "off")
     }
 }
 
@@ -60,14 +61,14 @@ fun CosmeticsPage(vm: LauncherViewModel) {
         SkinView(
             Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
             still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid,
-            refresh = vm.skinRev, stand = standPin(vm), gloves = gloves.on, glovesAura = gloves.aura,
+            refresh = vm.skinRev, stand = standPin(vm), gloves = gloves.on, glovesAura = gloves.aura, wings = gloves.wings,
         )
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BasicText("Free", style = Type.Body.copy(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
             BasicText("These cost nothing. Pick something and your player wears it right away.", style = Type.Small)
             GlovesPicker(vm, gloves)
             CapePicker(vm)
-            ShopSection(vm)
+            ShopSection(vm, gloves)
         }
     }
 }
@@ -112,7 +113,7 @@ private fun GlovesPicker(vm: LauncherViewModel, look: GlovesLook) {
 }
 
 @Composable
-private fun Chip(label: String, picked: Boolean, said: String, onClick: () -> Unit) {
+internal fun Chip(label: String, picked: Boolean, said: String, onClick: () -> Unit) {
     BasicText(
         label, style = Type.Body.copy(fontSize = 14.sp, color = if (picked) Xc.Text else Xc.Muted),
         modifier = Modifier.glassChip(10.dp, picked).pressable(onClick = onClick)

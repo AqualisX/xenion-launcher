@@ -212,6 +212,7 @@ class ScreenShots {
 
         vm.previewShop(
             com.xenoorigin.xenion.engine.AquaCoins.Wallet(640, 35, emptyList()),
+            listOf(com.xenoorigin.xenion.engine.AquaCoins.Offer("vampire_wings", "back", "Vampire Wings", 600, 3600)),
         )
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
@@ -223,6 +224,8 @@ class ScreenShots {
         rule.onNodeWithContentDescription("Redeem the vampire gloves for free").performTouchInput { swipeUp(startY = bottom, endY = top - 600f) }
         rule.mainClock.advanceTimeBy(2_000)
         rule.onNodeWithContentDescription("640 Aqua Coins").assertExists()
+        rule.onNodeWithContentDescription("Buy the vampire wings for 600 Aqua Coins").assertExists()
+        rule.onNodeWithContentDescription("Price: 600 Aqua Coins").assertExists()
         rule.mainClock.advanceTimeBy(2_000)
         save("shop_lower")
     }

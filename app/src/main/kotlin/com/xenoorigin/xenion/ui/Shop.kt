@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,11 +30,11 @@ import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.engine.AquaCoins
 
 /**
- * Aqua Coins on the Shop page: how many you've earned. Nothing to spend them on yet; the coins are
- * kept on the Aqualis server for later. Opening this the first time makes your wallet.
+ * Aqua Coins on the Shop page: how many you've earned and what they buy (the vampire wings).
+ * Coins and what you own are kept on the Aqualis server. Opening this the first time makes your wallet.
  */
 @Composable
-internal fun ShopSection(vm: LauncherViewModel) {
+internal fun ShopSection(vm: LauncherViewModel, look: GlovesLook) {
     LaunchedEffect(Unit) { vm.openShop() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -52,9 +53,65 @@ internal fun ShopSection(vm: LauncherViewModel) {
             LauncherViewModel.ShopState.LOADING, LauncherViewModel.ShopState.IDLE -> if (vm.wallet == null) Note("Loading your coins…")
             LauncherViewModel.ShopState.READY -> {}
         }
+        WingsCard(vm, look)
         EarnRow(vm)
-        Note("New items to spend them on are coming later.")
         Note("Your coins are kept on the Aqualis server under a random key made on this phone, not your name or account. \"Delete my Aqualis data\" in Settings removes them.")
+    }
+}
+
+/** The vampire wings: a live 3D look at them, then buy (600 coins), or wear them once they're yours. */
+@Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private fun WingsCard(vm: LauncherViewModel, look: GlovesLook) {
+    val acc = vm.accounts.activeAccount
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Row(
+        Modifier.fillMaxWidth().glassChip(14.dp, false).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.xenoorigin.xenion.ui.skin.SkinView(
+            Modifier.width(120.dp).height(170.dp), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
+            still = vm.settings.bool(Setting.ReduceMotion), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.skinRev,
+            stand = 0, wings = true,
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BasicText("Vampire wings", style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+            Note("Bat wings with dark bones and blood-red skin. They beat slowly, spread wide when you fly or fall, and fold back when you sprint. Other Aqualis players see them too.")
+            val offer = vm.wingsOffer
+            val balance = vm.wallet?.balance
+            when {
+                vm.wingsOwned -> {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip("Off", !look.wings, "Wings: off") { vm.setWings(false) }
+                        Chip("Wear", look.wings, "Wings: wear") { vm.setWings(true) }
+                        if (look.wings) Chip(if (look.wingsMist) "Red mist: on" else "Red mist: off", look.wingsMist, "Red mist as they beat") {
+                            scope.launch {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "wings_mist", if (look.wingsMist) "off" else "on")
+                                }
+                                vm.capeRev++
+                            }
+                        }
+                    }
+                }
+                vm.wallet == null -> {}
+                offer == null -> Note("Not on sale yet. Check back soon.")
+                else -> {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(14.dp))
+                        BasicText("${offer.price}", style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                            modifier = Modifier.semantics { contentDescription = "Price: ${offer.price} Aqua Coins" })
+                    }
+                    val short = (offer.price - (balance ?: 0)).coerceAtLeast(0)
+                    ShopButton(
+                        when { vm.buying -> "Buying…"; short > 0 -> "$short more coins needed"; else -> "Buy for ${offer.price}" },
+                        filled = true, enabled = !vm.buying && short == 0,
+                        said = if (short > 0) "You need $short more Aqua Coins for the vampire wings" else "Buy the vampire wings for ${offer.price} Aqua Coins",
+                        modifier = Modifier.width(210.dp),
+                    ) { vm.buyWings() }
+                }
+            }
+        }
     }
 }
 

@@ -29,7 +29,7 @@ public abstract class GuiMixin {
         p.popPush("kill_fx"); com.xenoorigin.xenion.client.KillFx.tick();
         p.popPush("combat"); com.xenoorigin.xenion.client.Combat.tick();
         p.popPush("music"); com.xenoorigin.xenion.client.Music.frame();
-        p.popPush("aura"); com.xenoorigin.xenion.client.Aura.tick();
+        p.popPush("aura"); com.xenoorigin.xenion.client.Aura.tick(); com.xenoorigin.xenion.client.Wings.tick();
         p.popPush("replay"); com.xenoorigin.xenion.client.Replay.tick();
         p.popPush("low_hp"); com.xenoorigin.xenion.client.LowHp.render(graphics);
         p.popPush("sword_trail"); com.xenoorigin.xenion.client.SwordTrail.render(graphics);

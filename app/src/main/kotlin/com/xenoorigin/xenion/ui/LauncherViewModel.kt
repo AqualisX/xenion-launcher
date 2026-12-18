@@ -445,9 +445,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Screenshots and tests only: show this wallet without asking the server. */
     @androidx.annotation.VisibleForTesting
-    internal fun previewShop(w: com.xenoorigin.xenion.engine.AquaCoins.Wallet) {
-        shopPreview = true; wallet = w; shopState = ShopState.READY
+    internal fun previewShop(w: com.xenoorigin.xenion.engine.AquaCoins.Wallet, offers: List<com.xenoorigin.xenion.engine.AquaCoins.Offer> = emptyList()) {
+        shopPreview = true; wallet = w; shopState = ShopState.READY; this.offers = offers
     }
+
+    /** What the Shop sells today (from the server); empty until loaded or when offline. */
+    var offers by mutableStateOf<List<com.xenoorigin.xenion.engine.AquaCoins.Offer>>(emptyList())
+        private set
 
     /** Opens the coins part of the Shop: makes the wallet the first time, then loads it. */
     fun openShop() {
@@ -457,6 +461,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val w = withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }
             if (w != null) { wallet = w; syncGloves() }
+            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.lineup() }?.let { offers = it }
             shopState = if (w != null) ShopState.READY else ShopState.OFFLINE
         }
     }
@@ -495,10 +500,48 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { syncGloves() }
     }
 
-    /** Writes the game's gloves from the pick and what the server said ([wallet]; unknown = the last yes). */
+    // ---- the vampire wings: bought once with Aqua Coins, owned on the server ----
+    val wingsOwned: Boolean get() = wallet?.owned?.contains(com.xenoorigin.xenion.engine.WingsGate.ITEM) == true
+    /** Today's price, or null when the Shop isn't selling them (or hasn't loaded). */
+    val wingsOffer: com.xenoorigin.xenion.engine.AquaCoins.Offer? get() = offers.firstOrNull { it.item == com.xenoorigin.xenion.engine.WingsGate.ITEM }
+    var buying by mutableStateOf(false)
+        private set
+
+    fun buyWings() {
+        if (buying || wingsOwned) return
+        buying = true
+        viewModelScope.launch {
+            val (r, balance) = withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.buy(files, com.xenoorigin.xenion.engine.WingsGate.ITEM) }
+            buying = false
+            when (r) {
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.OK, com.xenoorigin.xenion.engine.AquaCoins.Buy.OWNED -> {
+                    withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it }
+                        ?: wallet?.let { wallet = it.copy(balance = balance ?: it.balance, owned = it.owned + com.xenoorigin.xenion.engine.WingsGate.ITEM) }
+                    prefs.edit().putString(com.xenoorigin.xenion.engine.WingsGate.CHOICE, "1").apply()
+                    syncGloves()
+                    notice = "The vampire wings are yours. You're wearing them now."
+                }
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.TOO_POOR -> { balance?.let { b -> wallet?.let { wallet = it.copy(balance = b) } }; notice = "Not enough Aqua Coins yet. Play a little more and come back." }
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.NOT_TODAY -> notice = "The vampire wings aren't on sale right now."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.OFFLINE -> notice = "Couldn't reach Aqualis. Check your connection and try again."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.REFUSED -> notice = "Aqualis said no. Try again in a minute."
+            }
+        }
+    }
+
+    /** Wings on or off: the pick is kept here; the game gets them only while you own them. */
+    fun setWings(on: Boolean) {
+        prefs.edit().putString(com.xenoorigin.xenion.engine.WingsGate.CHOICE, if (on) "1" else "0").apply()
+        viewModelScope.launch { syncGloves() }
+    }
+
+    /** Writes the game's gloves and wings from the picks and what the server said ([wallet]; unknown = the last yes). */
     private suspend fun syncGloves() {
-        val owned = wallet?.let { glovesOwned }
-        withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.GlovesGate.sync(prefs, dataDir, owned) }
+        val owned = wallet?.owned
+        withContext(Dispatchers.IO) {
+            com.xenoorigin.xenion.engine.GlovesGate.sync(prefs, dataDir, owned?.contains(com.xenoorigin.xenion.engine.GlovesGate.ITEM))
+            com.xenoorigin.xenion.engine.WingsGate.sync(prefs, dataDir, owned?.contains(com.xenoorigin.xenion.engine.WingsGate.ITEM))
+        }
         capeRev++
     }
 
@@ -506,7 +549,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun forgetWallet() {
         wallet = null; shopState = ShopState.IDLE
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.GlovesGate.sync(prefs, dataDir, false) }
+            withContext(Dispatchers.IO) {
+                com.xenoorigin.xenion.engine.GlovesGate.sync(prefs, dataDir, false)
+                com.xenoorigin.xenion.engine.WingsGate.sync(prefs, dataDir, false)
+            }
             capeRev++
         }
     }

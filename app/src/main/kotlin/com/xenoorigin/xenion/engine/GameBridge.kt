@@ -112,15 +112,19 @@ object GameBridge {
                 com.xenoorigin.xenion.ui.ModSets.activate(dir, com.xenoorigin.xenion.ui.ModSets.activeKey(dir, gv))
                 ClientMod.sync(activity, dir, gv)
                 runCatching { ClientTools.prepare(dir, appVersion = com.xenoorigin.xenion.BuildConfig.VERSION_NAME) }
-                // vampire gloves: on in game only if picked and the server says you own them (editing files gives nothing)
+                // Shop items (vampire gloves, vampire wings): on in game only if picked and the server says
+                // you own them (editing files gives nothing); offline, the last yes counts for a week
                 runCatching {
                     val prefs = activity.getSharedPreferences("xenion", 0)
-                    val owned = when {
-                        !GlovesGate.choice(prefs, ClientTools.read(dir)) -> null // not wanted: no need to ask
-                        !AquaCoins.hasWallet(activity.filesDir) -> false
-                        else -> AquaCoins.open(activity.filesDir)?.owned?.contains(GlovesGate.ITEM)
+                    val config = ClientTools.read(dir)
+                    val gates = listOf(GlovesGate, WingsGate)
+                    val wanted = gates.filter { it.choice(prefs, config) }
+                    val owned: List<String>? = when {
+                        wanted.isEmpty() -> null // nothing wanted: no need to ask
+                        !AquaCoins.hasWallet(activity.filesDir) -> emptyList()
+                        else -> AquaCoins.open(activity.filesDir)?.owned
                     }
-                    GlovesGate.sync(prefs, dir, owned)
+                    for (g in gates) g.sync(prefs, dir, if (g in wanted) owned?.contains(g.item) else null)
                 }
                 // the Aqualis title screen's background, downloaded once (the game shows its own if this fails)
                 if (File(dir, "mods/${ClientMod.FILE}").isFile && ClientTools.isOn(ClientTools.read(dir), "title_screen") && !MenuBackground.installed(dir)) {

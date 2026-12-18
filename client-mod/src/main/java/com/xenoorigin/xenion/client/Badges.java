@@ -96,18 +96,27 @@ public final class Badges {
         return name == null ? null : peerGloves.get(name.toLowerCase(Locale.ROOT));
     }
 
-    /** Adds Aqualis players from the launcher: "peers name[=cape[/gloves]] …" (at most 200 kept). */
+    /** Known Aqualis players' Shop items ("vampire_wings"), by lowercase name; the server checked they own them. */
+    public static final Map<String, String> peerWear = new ConcurrentHashMap<>();
+
+    public static String wearOf(String name) {
+        return name == null ? null : peerWear.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    /** Adds Aqualis players from the launcher: "peers name[=cape[/gloves[/wear]]] …" (at most 200 kept). */
     public static void setPeers(String[] names) {
         for (int i = 0; i < names.length && i < 200; i++) {
             String[] nc = names[i].split("=", 2);
             if (!nc[0].matches("[A-Za-z0-9_]{1,16}")) continue;
-            String[] cg = nc.length == 2 ? nc[1].split("/", 2) : new String[]{""};
+            String[] cg = nc.length == 2 ? nc[1].split("/", 3) : new String[]{""};
             String cape = Capes.PRESETS.contains(cg[0]) ? cg[0] : "";
-            String gloves = cg.length == 2 && Gloves.KINDS.contains(cg[1]) ? cg[1] : null;
+            String gloves = cg.length >= 2 && Gloves.KINDS.contains(cg[1]) ? cg[1] : null;
+            String wear = cg.length == 3 && Wings.in(cg[2]) ? Wings.ITEM : null;
             String key = nc[0].toLowerCase(Locale.ROOT);
-            if (peers.size() >= 200 && !peers.containsKey(key)) { peers.clear(); peerGloves.clear(); }
+            if (peers.size() >= 200 && !peers.containsKey(key)) { peers.clear(); peerGloves.clear(); peerWear.clear(); }
             peers.put(key, cape);
             if (gloves == null) peerGloves.remove(key); else peerGloves.put(key, gloves);
+            if (wear == null) peerWear.remove(key); else peerWear.put(key, wear);
         }
     }
 }

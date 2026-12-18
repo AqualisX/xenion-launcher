@@ -214,7 +214,15 @@ object ClientTools {
     private val TOOL_KEYS = TOOLS.map { it.key }.toSet()
     /** Not shown in the Client menu: the arm shape of your own offline-account skin (set on the Accounts page). */
     private val OWN_SKIN = listOf(Setting("own_skin_slim", "Arms", c("0", "Classic", "1", "Slim"), "0"))
-    private val SETTINGS = (TOOLS.flatMap { it.settings } + HUD_SETTINGS + OWN_SKIN).associateBy { it.key }
+    /**
+     * Not shown in the Client menu: Shop items picked on the Cosmetics page. "wings" is written only
+     * by the launcher's check that you own them (WingsGate); "wings_mist" is the faint red mist as they beat.
+     */
+    private val SHOP_WEAR = listOf(
+        Setting("wings", "Vampire wings", c("0", "Off", "1", "On"), "0"),
+        Setting("wings_mist", "Red mist", ON_OFF, "on"),
+    )
+    private val SETTINGS = (TOOLS.flatMap { it.settings } + HUD_SETTINGS + OWN_SKIN + SHOP_WEAR).associateBy { it.key }
     val HUD_KEYS = TOOLS.filter { it.onHud }.map { it.key }
     private val PLACE = Regex("""^(0(\.\d{1,4})?|1(\.0{1,4})?),(0(\.\d{1,4})?|1(\.0{1,4})?),(\d(\.\d{1,4})?)$""")
 

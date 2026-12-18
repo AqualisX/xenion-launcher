@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -97,6 +101,7 @@ fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier 
     val installing = p.state == InstallState.INSTALLING
     val ready = p.state == InstallState.INSTALLED
     val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
+    var exporting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(
         modifier.clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
             .then(if (compact) Modifier.pressable { vm.tab = Tab.PROFILES } else Modifier)
@@ -128,14 +133,90 @@ fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (ready) GlyphIcon(Glyph.CHECK, TestedGreen, Modifier.size(14.dp))
                 BasicText(status, Modifier.weight(1f), style = Type.Body.copy(color = if (ready) Xc.Text else Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!compact && ready) XenionButton("Export", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false, enabled = vm.exportStatus == null && !vm.launching) { exporting = true }
                 if (!compact) when {
                     ready -> XenionButton("Play", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false) { vm.selectGame(v); vm.tab = Tab.HOME; vm.play() }
                     !installing -> XenionButton("Install", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false, enabled = vm.installingId == null) { vm.selectGame(v); vm.installMain(v) }
                 }
             }
             if (installing) ExpBar(vm.progress?.fraction)
+            if (!compact) vm.exportStatus?.let { BasicText(it, style = Type.Small.copy(color = Xc.Text), modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
         }
     }
+    if (exporting) ExportDialog(vm, v) { exporting = false }
+}
+
+/** Pick which worlds go in, then where the .zip goes. Mods, mod settings and packs always go. */
+@Composable
+private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Unit) {
+    var worlds by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GameExport.World>?>(null) }
+    var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptySet<String>()) }
+    androidx.compose.runtime.LaunchedEffect(v.id) { worlds = vm.exportWorlds(v) }
+    val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) vm.exportGame(uri, v, picked)
+        close()
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = close) {
+        val shape = RoundedCornerShape(18.dp)
+        val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp
+        Column(
+            Modifier.width(460.dp).heightIn(max = maxH).clip(shape).background(Xc.Panel).border(1.dp, Color.White.copy(alpha = 0.12f), shape).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BasicText("Export Minecraft ${v.id}", style = Type.Label.copy(fontSize = 17.sp))
+            BasicText(
+                "Makes a .zip you can import in Aqualis Test or another launcher. Your mods, mod settings, resource packs and shaders go in. " +
+                    "Pick the worlds to bring. Your account, coins and options don't go in.",
+                style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
+            )
+            val list = worlds
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                when {
+                    list == null -> BasicText("Looking for worlds…", style = Type.Small.copy(color = Xc.Muted))
+                    list.isEmpty() -> BasicText("No worlds in this game yet.", style = Type.Small.copy(color = Xc.Muted))
+                    else -> {
+                        val all = picked.size == list.size
+                        WorldRow(if (all) "Clear all" else "Pick all", null, all) { picked = if (all) emptySet() else list.map { it.name }.toSet() }
+                        list.forEach { w ->
+                            val on = w.name in picked
+                            WorldRow(w.name, sizeText(w.bytes), on) { picked = if (on) picked - w.name else picked + w.name }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                XenionButton("Cancel", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
+                XenionButton("Save .zip", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false, enabled = list != null) {
+                    save.launch("Aqualis-${v.id}-${java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())}.zip")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorldRow(name: String, size: String?, on: Boolean, toggle: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = if (on) 0.10f else 0.04f))
+            .border(1.dp, if (on) Xc.Accent else Color.White.copy(alpha = 0.08f), shape)
+            .pressable(role = androidx.compose.ui.semantics.Role.Checkbox) { toggle() }
+            .semantics { stateDescription = if (on) "Picked" else "Not picked" }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)).background(if (on) Xc.Accent else Color.Transparent).border(1.5.dp, if (on) Xc.Accent else Xc.Muted, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+            if (on) GlyphIcon(Glyph.CHECK, Color.Black, Modifier.size(12.dp))
+        }
+        BasicText(name, Modifier.weight(1f), style = Type.Body.copy(color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (size != null) BasicText(size, style = Type.Small.copy(color = Xc.Muted))
+    }
+}
+
+private fun sizeText(b: Long): String = when {
+    b >= 1L shl 30 -> String.format(java.util.Locale.US, "%.1f GB", b / 1073741824.0)
+    b >= 1L shl 20 -> String.format(java.util.Locale.US, "%.0f MB", b / 1048576.0)
+    else -> "${(b / 1024).coerceAtLeast(1)} KB"
 }
 
 /** หน้า Versions: ตอนนี้มีแค่ Fabric 1.21.11 */
@@ -217,7 +298,8 @@ private fun ImportGame(vm: LauncherViewModel) {
         }
         BasicText(
             "Minecraft ${GameVersions.offered(vm.testVersions).joinToString(" or ") { it.id }} with Fabric only. CurseForge packs aren't supported. " +
-                "Android 11 and newer don't let apps open Android/data, so if your launcher keeps the game there, export a .zip from it first.",
+                "Android 11 and newer don't let apps open Android/data, so if your launcher keeps the game there, export a .zip from it first. " +
+                "From Aqualis, use Export on the game's card above.",
             style = Type.Small.copy(fontSize = 11.sp, lineHeight = 16.sp, color = Xc.Muted),
         )
     }

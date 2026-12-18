@@ -746,6 +746,43 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    var exportStatus by mutableStateOf<String?>(null)
+        private set
+
+    /** Worlds in game [v]'s saves folder, for the Export picker. */
+    suspend fun exportWorlds(v: GameVersion): List<GameExport.World> =
+        withContext(Dispatchers.IO) { GameExport.worlds(GameVersions.dataDir(gameHome, v)) }
+
+    /** Writes game [v] (its active mods, settings, packs and the [worlds] picked) to the .zip at [uri]. */
+    fun exportGame(uri: android.net.Uri, v: GameVersion, worlds: Set<String>) {
+        if (exportStatus != null || launching) return
+        exportStatus = "Packing…"
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = GameVersions.dataDir(gameHome, v)
+                    val mods = ModSets.dirFor(dir, ModSets.activeKey(dir, v.id))
+                    val total = GameExport.size(dir, mods, worlds).coerceAtLeast(1)
+                    var shown = -1L
+                    val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                        ?: throw java.io.IOException("can't write there")
+                    GameExport.export(dir, mods, v.id, worlds, out) { done ->
+                        val pct = done * 100 / total
+                        if (pct != shown) { shown = pct; viewModelScope.launch { exportStatus = "Packing… $pct%" } }
+                    }
+                }
+            }
+            exportStatus = null
+            if (r.isFailure) withContext(Dispatchers.IO) {
+                runCatching { android.provider.DocumentsContract.deleteDocument(getApplication<Application>().contentResolver, uri) }
+            }
+            notice = r.fold(
+                { "Exported Minecraft ${v.id}" + if (worlds.isEmpty()) " (no worlds)." else " with ${worlds.size} world" + (if (worlds.size == 1) "." else "s.") },
+                { "Couldn't export: ${it.message ?: "unknown error"}" },
+            )
+        }
+    }
+
     private fun post(s: String) { viewModelScope.launch { importStatus = s } }
 
     private fun doImport(uri: android.net.Uri, tree: Boolean): Pair<GameVersion, String> {

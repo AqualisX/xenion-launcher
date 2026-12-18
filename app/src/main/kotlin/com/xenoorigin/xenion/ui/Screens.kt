@@ -250,12 +250,13 @@ private fun TabStrip(vm: LauncherViewModel, onHint: (String) -> Unit) {
 private fun CoinChip(vm: LauncherViewModel) {
     Row(
         Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(Color.White.copy(alpha = 0.06f))
-            .pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Aqua Coins: 0. Opens the Shop." }
+            .pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Aqua Coins: ${vm.wallet?.balance ?: 0}. Opens the Shop." }
             .padding(start = 8.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(18.dp))
-        BasicText("0", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+        LaunchedEffect(vm.launching) { if (!vm.launching) vm.refreshWallet() }
+        BasicText("${vm.wallet?.balance ?: 0}", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
     }
 }
 

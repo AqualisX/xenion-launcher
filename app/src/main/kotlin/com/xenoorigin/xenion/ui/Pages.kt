@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.ui
 
+import com.xenoorigin.xenion.engine.AqualisList.Deleted
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.togetherWith
 import android.app.ActivityManager
@@ -384,6 +385,18 @@ private fun DiscordRow() {
     }
 }
 
+/** What "Delete my data" did, in one or two sentences. */
+internal fun myDataStatus(list: Deleted, coins: Deleted): String {
+    if (list == Deleted.OFFLINE || coins == Deleted.OFFLINE) return "Couldn't reach Aqualis online. Nothing that needs the internet was deleted. Check your connection and try again."
+    val a = when (list) {
+        Deleted.DONE -> "Your name is off the Aqualis player list."
+        Deleted.REFUSED -> "Your name wasn't on the player list any more."
+        else -> "You never shared your name."
+    }
+    val b = if (coins == Deleted.DONE) " Your Aqua Coins wallet is deleted." else " You had no Aqua Coins wallet."
+    return "Deleted. $a$b Sharing is off."
+}
+
 /**
  * "Delete my Aqualis data": removes the player's name from the Aqualis player list (if they ever shared it),
  * forgets this phone's key and turns sharing off. Two taps, so it isn't done by mistake.
@@ -399,7 +412,7 @@ private fun MyDataRow(vm: LauncherViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f)) {
                 BasicText("My Aqualis data", style = Type.Body.copy(fontSize = 15.sp))
-                BasicText("If you shared your name with other Aqualis players, this removes it from the Aqualis player list and turns sharing off. Your game and settings stay.", style = Type.Small)
+                BasicText("Removes your name from the Aqualis player list (if you shared it) and deletes your Aqua Coins wallet with the coins and items in it. This can't be undone. Your game and settings stay.", style = Type.Small)
             }
             com.xenoorigin.xenion.ui.pixel.XenionButton(
                 if (confirm) "Tap again to delete" else "Delete my data",
@@ -410,15 +423,13 @@ private fun MyDataRow(vm: LauncherViewModel) {
                 scope.launch {
                     val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         runCatching { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "badge_share", "off") }
-                        com.xenoorigin.xenion.engine.AqualisList.deleteMyData(ctx.filesDir)
+                        val list = com.xenoorigin.xenion.engine.AqualisList.deleteMyData(ctx.filesDir)
+                        val coins = com.xenoorigin.xenion.engine.AquaCoins.deleteMyData(ctx.filesDir)
+                        list to coins
                     }
+                    if (r.second != com.xenoorigin.xenion.engine.AqualisList.Deleted.OFFLINE) vm.forgetWallet()
                     busy = false
-                    status = when (r) {
-                        com.xenoorigin.xenion.engine.AqualisList.Deleted.DONE -> "Deleted. Your name is no longer on the Aqualis player list."
-                        com.xenoorigin.xenion.engine.AqualisList.Deleted.NOTHING -> "Nothing to delete: you never shared your name. Sharing is off."
-                        com.xenoorigin.xenion.engine.AqualisList.Deleted.OFFLINE -> "Couldn't reach the Aqualis player list. Check your internet and try again."
-                        com.xenoorigin.xenion.engine.AqualisList.Deleted.REFUSED -> "The Aqualis player list didn't find your entry; it may be gone already. Sharing is off."
-                    }
+                    status = myDataStatus(r.first, r.second)
                 }
             }
         }

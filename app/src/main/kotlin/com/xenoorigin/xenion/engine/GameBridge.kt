@@ -112,6 +112,13 @@ object GameBridge {
                 com.xenoorigin.xenion.ui.ModSets.activate(dir, com.xenoorigin.xenion.ui.ModSets.activeKey(dir, gv))
                 ClientMod.sync(activity, dir, gv)
                 runCatching { ClientTools.prepare(dir, appVersion = com.xenoorigin.xenion.BuildConfig.VERSION_NAME) }
+                // Shop items: worn in game only if the server says you own them (editing the file gives nothing)
+                runCatching {
+                    val rules = com.xenoorigin.xenion.ui.ShopRules
+                    val choice = rules.parse(activity.getSharedPreferences("xenion", 0).getString(rules.PREF, null))
+                    val owned = if (choice.isNotEmpty() && AquaCoins.hasWallet(activity.filesDir)) AquaCoins.open(activity.filesDir)?.owned else null
+                    ClientTools.save(dir, ClientTools.WEAR, rules.format(rules.allowed(choice, owned)))
+                }
                 // the Aqualis title screen's background, downloaded once (the game shows its own if this fails)
                 if (File(dir, "mods/${ClientMod.FILE}").isFile && ClientTools.isOn(ClientTools.read(dir), "title_screen") && !MenuBackground.installed(dir)) {
                     status("Getting the menu background…")

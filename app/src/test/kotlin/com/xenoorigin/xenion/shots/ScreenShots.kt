@@ -204,6 +204,30 @@ class ScreenShots {
         save("versions_test_on_26_3")
     }
 
+    /** The Shop with a wallet, today's three picks (one owned and worn) and the free items. */
+    @Test fun shop() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+
+        vm.previewShop(
+            com.xenoorigin.xenion.engine.AquaCoins.Wallet(640, 35, listOf("angel_halo")),
+            listOf(com.xenoorigin.xenion.engine.AquaCoins.Offer("aqua_crown", "hat", "Aqua Crown", 600, 5 * 3600 + 720), com.xenoorigin.xenion.engine.AquaCoins.Offer("angel_halo", "hat", "Angel Halo", 450, 5 * 3600 + 720), com.xenoorigin.xenion.engine.AquaCoins.Offer("dragon_wings", "back", "Dragon Wings", 900, 5 * 3600 + 720)),
+            setOf(com.xenoorigin.xenion.ui.skin.Cosmetic.ANGEL_HALO),
+        )
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        rule.runOnUiThread { vm.tab = Tab.COSMETICS }
+        rule.mainClock.advanceTimeBy(2_000)
+        save("shop")
+        rule.onNodeWithContentDescription("Buy Aqua Crown for 600 Aqua Coins").assertExists()
+        rule.onNodeWithContentDescription("Take off Angel Halo").assertExists()
+        rule.onNodeWithContentDescription("Buy Aqua Crown for 600 Aqua Coins").performTouchInput { swipeUp(startY = bottom, endY = top - 600f) }
+        rule.mainClock.advanceTimeBy(2_000)
+        save("shop_lower")
+    }
+
     @Test fun app() {
         assumeTrue(out != null)
         val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)

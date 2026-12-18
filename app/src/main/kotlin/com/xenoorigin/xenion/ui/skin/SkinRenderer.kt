@@ -22,6 +22,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var dragging = false
     /** Degrees per second left over from a flick. */
     @Volatile var spin = 0f
+    /** Turn slowly all the time (shop cards); not with Reduce motion or while dragged. */
+    @Volatile var turntable = false
     @Volatile private var releasedAt = 0.0
     private var lastFrame = 0.0
 
@@ -136,7 +138,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val t = now()
         val a = action; val st = actionStart
         val dt = (t - lastFrame).toFloat().coerceIn(0f, 0.1f); lastFrame = t
-        if (!dragging) {
+        if (turntable && !dragging && !reducedMotion) {
+            yaw = (yaw + 35f * dt) % 360f
+        } else if (!dragging) {
             val n = SkinSpin.step(SkinSpin.State(yaw, pitch, spin), dt, (t - releasedAt).toFloat(), t, reducedMotion)
             yaw = n.yaw; pitch = n.pitch; spin = n.spin
         }

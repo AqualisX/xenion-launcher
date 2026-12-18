@@ -433,6 +433,105 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- import a game from another launcher (folder, .zip or .mrpack) ----
     /** "Importing 12 of 340…" while an import runs; Play waits. null = not importing. */
+    // ---- Aqua Coins and the Shop. The server is the authority: balance and items are never kept on the phone.
+    enum class ShopState { IDLE, LOADING, READY, OFFLINE, OFF }
+    var wallet by mutableStateOf<com.xenoorigin.xenion.engine.AquaCoins.Wallet?>(null)
+        private set
+    var lineup by mutableStateOf<List<com.xenoorigin.xenion.engine.AquaCoins.Offer>>(emptyList())
+        private set
+    /** When [lineup] arrived (elapsedRealtime), for the countdown. */
+    var lineupAt by mutableStateOf(0L)
+        private set
+    var shopState by mutableStateOf(ShopState.IDLE)
+        private set
+    var buying by mutableStateOf<String?>(null)
+        private set
+    /** What the player wears, as saved for the game, kept to what they own. */
+    var worn by mutableStateOf<Set<com.xenoorigin.xenion.ui.skin.Cosmetic>>(emptySet())
+        private set
+
+    private var shopPreview = false
+
+    /** Screenshots and tests only: show this wallet and lineup without asking the server. */
+    @androidx.annotation.VisibleForTesting
+    internal fun previewShop(w: com.xenoorigin.xenion.engine.AquaCoins.Wallet, l: List<com.xenoorigin.xenion.engine.AquaCoins.Offer>, wearing: Set<com.xenoorigin.xenion.ui.skin.Cosmetic> = emptySet()) {
+        shopPreview = true; wallet = w; lineup = l; lineupAt = android.os.SystemClock.elapsedRealtime(); worn = wearing; shopState = ShopState.READY
+    }
+
+    /** Opens the Shop: makes the wallet the first time, then loads it and today's lineup. */
+    fun openShop() {
+        if (shopState == ShopState.LOADING || shopPreview) return
+        if (!com.xenoorigin.xenion.engine.AquaCoins.configured) { shopState = ShopState.OFF; return }
+        shopState = ShopState.LOADING
+        viewModelScope.launch {
+            val (w, l) = withContext(Dispatchers.IO) {
+                com.xenoorigin.xenion.engine.AquaCoins.open(files) to com.xenoorigin.xenion.engine.AquaCoins.lineup()
+            }
+            if (w != null) { wallet = w; syncWorn(w.owned) }
+            if (l != null) { lineup = l; lineupAt = android.os.SystemClock.elapsedRealtime() }
+            shopState = if (w != null && l != null) ShopState.READY else ShopState.OFFLINE
+        }
+    }
+
+    /** After "Delete my data": forget the wallet shown here and what was worn. */
+    fun forgetWallet() {
+        wallet = null; lineup = emptyList(); worn = emptySet(); shopState = ShopState.IDLE
+        prefs.edit().remove(ShopRules.PREF).apply()
+        viewModelScope.launch { withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(dataDir, com.xenoorigin.xenion.engine.ClientTools.WEAR, "") } }
+    }
+
+    /** Fresh balance (after a game, or at start) for players who already have a wallet. */
+    fun refreshWallet() {
+        if (shopPreview) return
+        if (!com.xenoorigin.xenion.engine.AquaCoins.configured || !com.xenoorigin.xenion.engine.AquaCoins.hasWallet(files)) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it; syncWorn(it.owned) }
+        }
+    }
+
+    fun buy(offer: com.xenoorigin.xenion.engine.AquaCoins.Offer) {
+        if (buying != null) return
+        buying = offer.item
+        viewModelScope.launch {
+            val (r, balance) = withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.buy(files, offer.item) }
+            buying = null
+            val w = wallet
+            if (balance != null && w != null) wallet = w.copy(balance = balance)
+            notice = when (r) {
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.OK -> {
+                    wallet?.let { wallet = it.copy(owned = it.owned + offer.item) }
+                    com.xenoorigin.xenion.ui.skin.Cosmetic.byId(offer.item)?.let { wear(it, true) }
+                    "${offer.title} is yours. You're wearing it now."
+                }
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.OWNED -> "You already own ${offer.title}."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.TOO_POOR -> "Not enough Aqua Coins yet. Play to earn more."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.NOT_TODAY -> "${offer.title} isn't in today's picks any more."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.OFFLINE -> "Couldn't reach the Shop. Check your connection."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.REFUSED -> "The Shop said no. Try again in a minute."
+            }
+            if (r == com.xenoorigin.xenion.engine.AquaCoins.Buy.NOT_TODAY) openShop()
+        }
+    }
+
+    /** Puts an owned item on or takes it off; saved for the game too. */
+    fun wear(c: com.xenoorigin.xenion.ui.skin.Cosmetic, on: Boolean) {
+        val owned = wallet?.owned ?: return
+        if (on && c.id !in owned) return
+        val choice = ShopRules.toggle(ShopRules.parse(prefs.getString(ShopRules.PREF, null)), c, on)
+        prefs.edit().putString(ShopRules.PREF, ShopRules.format(choice)).apply()
+        viewModelScope.launch { syncWorn(owned); capeRev++ }
+    }
+
+    /** The game's "wear" = what the player chose, kept to items the server says they own (editing files gives nothing). */
+    private suspend fun syncWorn(owned: List<String>) {
+        val ok = ShopRules.allowed(ShopRules.parse(prefs.getString(ShopRules.PREF, null)), owned)
+        worn = ok
+        withContext(Dispatchers.IO) {
+            val saved = ShopRules.parse(com.xenoorigin.xenion.engine.ClientTools.read(dataDir)[com.xenoorigin.xenion.engine.ClientTools.WEAR])
+            if (saved != ok) com.xenoorigin.xenion.engine.ClientTools.save(dataDir, com.xenoorigin.xenion.engine.ClientTools.WEAR, ShopRules.format(ok))
+        }
+    }
+
     var importStatus by mutableStateOf<String?>(null)
         private set
 

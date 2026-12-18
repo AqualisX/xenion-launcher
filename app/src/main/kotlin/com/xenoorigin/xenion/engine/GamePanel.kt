@@ -106,6 +106,7 @@ object GamePanel {
         FpsListener.start()
         EngineLog.line("game version: ${activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION)}")
         PlayTimer.start(activity, activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION))
+        CoinBeat.start(activity)
         val prefs = activity.getSharedPreferences("xenion", 0)
         val state = PanelState(
             statsOn = LauncherPreferences.DEFAULT_PREF?.getBoolean(STATS_PREF, false) ?: false,
@@ -911,6 +912,29 @@ private object PlayTimer {
                 main.postDelayed(this, EVERY_MS)
             }
         }, EVERY_MS)
+    }
+}
+
+/**
+ * Aqua Coins: while the game is on screen, tells the server about every 5 minutes (it pays by its own
+ * clock, see AquaCoins). Only once the player has a wallet (opened the Shop); sends just the wallet secret.
+ */
+private object CoinBeat {
+    fun start(activity: Activity) {
+        val dir = activity.filesDir
+        if (!AquaCoins.configured || !AquaCoins.hasWallet(dir)) return
+        val io = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        io.execute { AquaCoins.beat(dir)?.let { (b, e) -> EngineLog.line("Aqua Coins: $b (today +$e)") } }
+        main.postDelayed(object : Runnable {
+            override fun run() {
+                if (activity.isDestroyed) { io.shutdown(); return }
+                val onScreen = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
+                    ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ?: true
+                if (onScreen) io.execute { AquaCoins.beat(dir)?.let { (b, e) -> EngineLog.line("Aqua Coins: $b (today +$e)") } }
+                main.postDelayed(this, AquaCoins.BEAT_MS)
+            }
+        }, AquaCoins.BEAT_MS)
     }
 }
 

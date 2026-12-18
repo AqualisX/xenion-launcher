@@ -155,7 +155,7 @@ object AqualisList {
         return Near(server, w.drop(3).filter { validName(it) }.take(100))
     }
 
-    private fun rpc(fn: String, body: String): String? = runCatching {
+    internal fun rpc(fn: String, body: String): String? = runCatching {
         val c = URL("$URL_BASE/rest/v1/rpc/$fn").openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"

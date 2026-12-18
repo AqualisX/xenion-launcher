@@ -48,8 +48,8 @@ internal fun rememberGloves(vm: LauncherViewModel): GlovesLook {
 }
 
 /**
- * Cosmetics: everything your player wears or does, in one place, next to a 3D preview.
- * All free; nothing to buy or unlock.
+ * The Shop tab: today's picks for Aqua Coins, what you own, and the free cosmetics, next to a 3D
+ * preview of you wearing it all.
  */
 @Composable
 fun CosmeticsPage(vm: LauncherViewModel) {
@@ -59,10 +59,12 @@ fun CosmeticsPage(vm: LauncherViewModel) {
         SkinView(
             Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
             still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid,
-            refresh = vm.skinRev, stand = standPin(vm), gloves = gloves.on, glovesAura = gloves.aura,
+            refresh = vm.skinRev, stand = standPin(vm), gloves = gloves.on, glovesAura = gloves.aura, cosmetics = vm.worn,
         )
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            BasicText("Everything here is free. Pick something and your player wears it right away.", style = Type.Small)
+            ShopSection(vm)
+            BasicText("Free", style = Type.Body.copy(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+            BasicText("These cost nothing. Pick something and your player wears it right away.", style = Type.Small)
             GlovesPicker(vm, gloves)
             CapePicker(vm)
         }

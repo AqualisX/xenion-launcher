@@ -235,7 +235,6 @@ object ClientTools {
             val v = p.getProperty("hud.$k", "").trim()
             if (valid("hud.$k", v)) out["hud.$k"] = v
         }
-        p.getProperty(WEAR, "").trim().takeIf { it.isNotEmpty() && valid(WEAR, it) }?.let { out[WEAR] = it }
         return out
     }
 
@@ -252,17 +251,12 @@ object ClientTools {
         return token
     }
 
-    /** Shop items the player wears ("aqua_crown,dragon_wings"); the app keeps it to items the server says they own. */
-    const val WEAR = "wear"
-    private val WEAR_VALUE = Regex("""^([a-z0-9_]{1,32}(,[a-z0-9_]{1,32}){0,3})?$""")
-
     private val APP_VERSION = Regex("""^[0-9]{1,3}(\.[0-9]{1,3}){1,3}$""")
 
     /** Is this a value the mod will accept for this key? */
     fun valid(key: String, value: String): Boolean = when {
         key in TOOL_KEYS -> value == "0" || value == "1"
         key in SETTINGS -> SETTINGS.getValue(key).choices.any { it.value == value }
-        key == WEAR -> WEAR_VALUE.matches(value)
         key.startsWith("hud.") -> key.removePrefix("hud.") in HUD_KEYS && PLACE.matches(value) &&
             value.split(',')[2].toFloat() in 0.5f..3f
         else -> false

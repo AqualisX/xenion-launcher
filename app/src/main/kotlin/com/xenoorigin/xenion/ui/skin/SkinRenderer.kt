@@ -22,8 +22,6 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var dragging = false
     /** Degrees per second left over from a flick. */
     @Volatile var spin = 0f
-    /** Turn slowly all the time (shop cards); not with Reduce motion or while dragged. */
-    @Volatile var turntable = false
     @Volatile private var releasedAt = 0.0
     private var lastFrame = 0.0
 
@@ -51,16 +49,6 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var capeBuffer: Pair<FloatBuffer, Int>? = null
     /** Vampire gloves: the texture (null = off), whether the aura shows, and the glove boxes for the current arm width. */
     private class GloveSet(val bmp: Bitmap?)
-    /** Shop wearables: their texture (cosmetics.png) and which ones are on. */
-    @Volatile private var cosmeticsBitmap: Bitmap? = null
-    @Volatile private var pendingCosmeticsTex: Bitmap? = null
-    @Volatile var cosmetics: Set<Cosmetic> = emptySet()
-    private var cosmeticTexture = 0
-    private var hasCosmeticTex = false
-    private val cosmeticPieces: List<Pair<CosmeticModel.Piece, Part>> =
-        Cosmetic.entries.flatMap { c -> CosmeticModel.pieces(c).map { it to CosmeticModel.part(it) } }
-    private val cosmeticOwner: List<Cosmetic> = Cosmetic.entries.flatMap { c -> CosmeticModel.pieces(c).map { c } }
-    private val cosmeticBuffers = ArrayList<Pair<FloatBuffer, Int>>()
     @Volatile private var pendingGloves: GloveSet? = null
     @Volatile private var glovesBitmap: Bitmap? = null
     @Volatile var aura = true
@@ -89,8 +77,6 @@ class SkinRenderer : GLSurfaceView.Renderer {
     fun setCape(bitmap: Bitmap?) { capeBitmap = bitmap; pendingCape = CapeSet(bitmap) }
     /** Shows the vampire gloves with this texture (gloves_vampire.png); null takes them off. */
     fun setGloves(bitmap: Bitmap?) { glovesBitmap = bitmap; pendingGloves = GloveSet(bitmap) }
-    /** The texture for the shop wearables (cosmetics.png); set once, before any is worn. */
-    fun setCosmeticsTexture(bitmap: Bitmap) { cosmeticsBitmap = bitmap; pendingCosmeticsTex = bitmap }
     fun wave() = play(Action.WAVE)
     fun play(a: Action) { action = a; actionStart = now(); last = a }
     /** A move other than the last one. */
@@ -102,10 +88,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         auraProgram = link(AURA_VERTEX, AURA_FRAGMENT)
         outlineProgram = link(VERTEX, OUTLINE_FRAGMENT)
         hullParts.forEach { hullBuffers[it.name] = build(it) }
-        val ids = IntArray(4); GLES20.glGenTextures(4, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]; cosmeticTexture = ids[3]
-        cosmeticBuffers.clear(); cosmeticPieces.forEach { (_, part) -> cosmeticBuffers += build(part, CosmeticModel.TEX_W, CosmeticModel.TEX_H) }
-        hasCosmeticTex = false
-        cosmeticsBitmap?.let { pendingCosmeticsTex = it }
+        val ids = IntArray(3); GLES20.glGenTextures(3, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]
         model.parts.forEach { buffers[it.name] = build(it) }
         gloveParts.forEach { gloveBuffers[it.name] = build(it, 64f, 32f) }
         hasGloves = false
@@ -133,14 +116,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
         pendingGloves?.let { g -> pendingGloves = null; hasGloves = g.bmp != null; g.bmp?.let { upload(it, gloveTexture) } }
         pendingSkin?.let { upload(it); pendingSkin = null; hasSkin = true }
         pendingCape?.let { c -> pendingCape = null; hasCape = c.bmp != null; c.bmp?.let { upload(it, capeTexture) } }
-        pendingCosmeticsTex?.let { b -> pendingCosmeticsTex = null; upload(b, cosmeticTexture); hasCosmeticTex = true }
         if (!hasSkin) return
         val t = now()
         val a = action; val st = actionStart
         val dt = (t - lastFrame).toFloat().coerceIn(0f, 0.1f); lastFrame = t
-        if (turntable && !dragging && !reducedMotion) {
-            yaw = (yaw + 35f * dt) % 360f
-        } else if (!dragging) {
+        if (!dragging) {
             val n = SkinSpin.step(SkinSpin.State(yaw, pitch, spin), dt, (t - releasedAt).toFloat(), t, reducedMotion)
             yaw = n.yaw; pitch = n.pitch; spin = n.spin
         }
@@ -175,14 +155,6 @@ class SkinRenderer : GLSurfaceView.Renderer {
         if (hasCape && cb != null) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, capeTexture)
             draw(cb, partMatrix(global, capePart, Pose.cape(t, action, actionStart, reducedMotion)), uMvp, aPos, aUv, aShade)
-        }
-        val wearing = cosmetics
-        if (hasCosmeticTex && wearing.isNotEmpty()) {
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, cosmeticTexture)
-            cosmeticPieces.forEachIndexed { i, (piece, part) ->
-                if (cosmeticOwner[i] !in wearing) return@forEachIndexed
-                draw(cosmeticBuffers[i], partMatrix(global, part, pose.getValue(part.name)) * CosmeticModel.motion(piece, t, reducedMotion), uMvp, aPos, aUv, aShade)
-            }
         }
         if (hasGloves) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, gloveTexture)

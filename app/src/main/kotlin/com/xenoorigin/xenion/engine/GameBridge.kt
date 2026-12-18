@@ -79,6 +79,44 @@ object GameBridge {
         return r.copy(name = f.name)
     }
 
+    /** The button layout the game uses and the button look, for an exported game. Background thread. */
+    fun exportControls(ctx: Context): Map<String, ByteArray> {
+        ensureConstants(ctx)
+        val out = linkedMapOf<String, ByteArray>()
+        val path = LauncherPreferences.DEFAULT_PREF?.getString("defaultCtrl", null) ?: Tools.CTRLDEF_FILE
+        File(path).takeIf { it.isFile && it.length() < (2 shl 20) }?.let { out[com.xenoorigin.xenion.ui.SettingsBundle.LAYOUT] = it.readBytes() }
+        val p = LauncherPreferences.DEFAULT_PREF
+        if (p != null) {
+            val style = org.json.JSONObject()
+            p.getString(net.kdt.pojavlaunch.customcontrols.AqualisStyle.KEY_STYLE, null)?.let { style.put("style", it) }
+            if (p.contains(net.kdt.pojavlaunch.customcontrols.AqualisStyle.KEY_COLOR)) style.put("color", p.getInt(net.kdt.pojavlaunch.customcontrols.AqualisStyle.KEY_COLOR, 0))
+            if (p.contains(net.kdt.pojavlaunch.customcontrols.AqualisStyle.KEY_OPACITY)) style.put("opacity", p.getInt(net.kdt.pojavlaunch.customcontrols.AqualisStyle.KEY_OPACITY, 85))
+            if (p.contains(net.kdt.pojavlaunch.customcontrols.AqualisStyle.KEY_ROUND)) style.put("round", p.getInt(net.kdt.pojavlaunch.customcontrols.AqualisStyle.KEY_ROUND, -1))
+            if (style.length() > 0) out[com.xenoorigin.xenion.ui.SettingsBundle.STYLE] = style.toString().toByteArray()
+        }
+        return out
+    }
+
+    /**
+     * Puts in a button layout and look from an imported game: the layout is checked like any
+     * imported layout (see [importControls]) and becomes the one the game uses. Background thread.
+     */
+    fun applyControls(ctx: Context, layout: ByteArray?, style: ByteArray?) {
+        ensureConstants(ctx)
+        if (layout != null) importControls(ctx, String(layout), "Imported layout.json")
+        if (style != null) {
+            val o = runCatching { org.json.JSONObject(String(style)) }.getOrNull() ?: return
+            val known = setOf(net.kdt.pojavlaunch.customcontrols.AqualisStyle.GLASS, net.kdt.pojavlaunch.customcontrols.AqualisStyle.SOLID,
+                net.kdt.pojavlaunch.customcontrols.AqualisStyle.OUTLINE, net.kdt.pojavlaunch.customcontrols.AqualisStyle.BLOCKY,
+                net.kdt.pojavlaunch.customcontrols.AqualisStyle.LAYOUT)
+            net.kdt.pojavlaunch.customcontrols.AqualisStyle.load()
+            val st = o.optString("style").takeIf { it in known } ?: net.kdt.pojavlaunch.customcontrols.AqualisStyle.style
+            val color = if (o.has("color")) o.optInt("color") or (0xFF shl 24) else net.kdt.pojavlaunch.customcontrols.AqualisStyle.color
+            net.kdt.pojavlaunch.customcontrols.AqualisStyle.save(st, color,
+                o.optInt("opacity", net.kdt.pojavlaunch.customcontrols.AqualisStyle.opacity), o.optInt("round", net.kdt.pojavlaunch.customcontrols.AqualisStyle.round))
+        }
+    }
+
     private fun ensureConstants(ctx: Context) {
         if (Tools.DIR_GAME_NEW == null || LauncherPreferences.DEFAULT_PREF == null) LauncherPreferences.loadPreferences(ctx.applicationContext)
         Tools.switchDemo(false)

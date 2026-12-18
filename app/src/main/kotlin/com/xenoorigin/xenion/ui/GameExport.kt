@@ -27,13 +27,19 @@ object GameExport {
     fun size(gameDir: File, modsDir: File, worlds: Set<String>): Long =
         files(gameDir, modsDir, worlds).sumOf { it.first.length() }
 
-    fun export(gameDir: File, modsDir: File, gv: String, worlds: Set<String>, out: OutputStream, onBytes: (Long) -> Unit = {}) {
+    fun export(
+        gameDir: File, modsDir: File, gv: String, worlds: Set<String>, out: OutputStream,
+        settings: Map<String, ByteArray> = emptyMap(), onBytes: (Long) -> Unit = {},
+    ) {
         var done = 0L
         ZipOutputStream(out.buffered()).use { z ->
             val id = "fabric-loader-aqualis-$gv"
             val marker = JSONObject().put("id", id).put("inheritsFrom", gv)
                 .put("mainClass", "net.fabricmc.loader.impl.launch.knot.KnotClient").toString()
             z.putNextEntry(ZipEntry("${ROOT}versions/$id/$id.json")); z.write(marker.toByteArray()); z.closeEntry()
+            for ((path, bytes) in settings) {
+                z.putNextEntry(ZipEntry("$ROOT${SettingsBundle.FOLDER}/$path")); z.write(bytes); z.closeEntry()
+            }
             for ((f, path) in files(gameDir, modsDir, worlds)) {
                 z.putNextEntry(ZipEntry(ROOT + path).apply { time = f.lastModified() })
                 f.inputStream().use { i ->
@@ -55,6 +61,8 @@ object GameExport {
             }
         }
         for (name in FOLDERS) File(gameDir, name).takeIf { it.isDirectory }?.let { tree(it, "$name/") }
+        // Aqualis Client settings travel only in aqualis-settings/, when the player picks them
+        out.removeAll { (_, path) -> SettingsBundle.CLIENT_FILES.any { path == "config/$it" } }
         val saves = File(gameDir, "saves")
         for (w in worlds.sorted()) {
             val d = File(saves, w)

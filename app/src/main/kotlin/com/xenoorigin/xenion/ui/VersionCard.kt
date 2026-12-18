@@ -151,9 +151,10 @@ fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier 
 private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Unit) {
     var worlds by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GameExport.World>?>(null) }
     var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptySet<String>()) }
+    var parts by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(SettingsBundle.Part.entries.toSet()) }
     androidx.compose.runtime.LaunchedEffect(v.id) { worlds = vm.exportWorlds(v) }
     val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) vm.exportGame(uri, v, picked)
+        if (uri != null) vm.exportGame(uri, v, picked, parts)
         close()
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = close) {
@@ -166,11 +167,17 @@ private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Uni
             BasicText("Export Minecraft ${v.id}", style = Type.Label.copy(fontSize = 17.sp))
             BasicText(
                 "Makes a .zip you can import in Aqualis Test or another launcher. Your mods, mod settings, resource packs and shaders go in. " +
-                    "Pick the worlds to bring. Your account, coins and options don't go in.",
+                    "Pick the worlds and settings to bring. Your account and coins never go in.",
                 style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
             )
             val list = worlds
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BasicText("SETTINGS", style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted, letterSpacing = 1.sp))
+                SETTING_PARTS.forEach { (part, label) ->
+                    val on = part in parts
+                    WorldRow(label, null, on) { parts = if (on) parts - part else parts + part }
+                }
+                BasicText("WORLDS", Modifier.padding(top = 6.dp), style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted, letterSpacing = 1.sp))
                 when {
                     list == null -> BasicText("Looking for worlds…", style = Type.Small.copy(color = Xc.Muted))
                     list.isEmpty() -> BasicText("No worlds in this game yet.", style = Type.Small.copy(color = Xc.Muted))
@@ -188,6 +195,42 @@ private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Uni
                 XenionButton("Cancel", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
                 XenionButton("Save .zip", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false, enabled = list != null) {
                     save.launch("Aqualis-${v.id}-${java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())}.zip")
+                }
+            }
+        }
+    }
+}
+
+private val SETTING_PARTS = listOf(
+    SettingsBundle.Part.CONTROLS to "Game buttons (layout, keys and look)",
+    SettingsBundle.Part.CLIENT to "Aqualis Client (tools, HUD, waypoints)",
+    SettingsBundle.Part.LAUNCHER to "Launcher settings (theme, memory, graphics)",
+)
+
+/** After importing a game made with Export: pick which of its settings to use here. */
+@Composable
+fun ImportedSettingsDialog(vm: LauncherViewModel) {
+    val p = vm.pendingSettings ?: return
+    var chosen by androidx.compose.runtime.remember(p) { androidx.compose.runtime.mutableStateOf(p.parts) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = { vm.dismissImportedSettings() }) {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            Modifier.width(460.dp).clip(shape).background(Xc.Panel).border(1.dp, Color.White.copy(alpha = 0.12f), shape).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BasicText("Use its settings too?", style = Type.Label.copy(fontSize = 17.sp))
+            BasicText(
+                "This game came with settings. Pick the ones to use on this phone. What they replace is saved in a backup first.",
+                style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
+            )
+            SETTING_PARTS.filter { it.first in p.parts }.forEach { (part, label) ->
+                val on = part in chosen
+                WorldRow(label, null, on) { chosen = if (on) chosen - part else chosen + part }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                XenionButton("Keep mine", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { vm.dismissImportedSettings() }
+                XenionButton("Use picked", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false, enabled = chosen.isNotEmpty()) {
+                    vm.applyImportedSettings(chosen)
                 }
             }
         }
@@ -237,6 +280,7 @@ fun VersionsPage(vm: LauncherViewModel) {
             }
             if (!wide) AboutVersions()
             ImportGame(vm)
+            ImportedSettingsDialog(vm)
         }
     }
 }

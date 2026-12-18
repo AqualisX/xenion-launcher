@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -87,6 +89,8 @@ fun EmoteBar(close: () -> Unit, play: (String) -> Unit, still: Boolean = false, 
     LaunchedEffect(Unit) { if (!still) open.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 520f)) }
     val loop = rememberInfiniteTransition(label = "emote-loop")
     val phase by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "phase")
+    // clouds drift slowly over every little scene; still with Reduce motion
+    val drift by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Restart), label = "drift")
     fun pick(i: Int) { if (i != hot) { hot = i; if (i >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
 
     Box(
@@ -111,8 +115,8 @@ fun EmoteBar(close: () -> Unit, play: (String) -> Unit, still: Boolean = false, 
             Row(
                 Modifier.testTag("emote_bar")
                     .shadow(18.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF18202B), Color(0xFF0C1118))), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xCC1B2633), Color(0xCC0C1118))), RoundedCornerShape(12.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
                     // a tap on the bar between slots keeps it open; only outside closes it
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .pointerInput(Unit) {
@@ -136,15 +140,16 @@ fun EmoteBar(close: () -> Unit, play: (String) -> Unit, still: Boolean = false, 
                             .graphicsLayer { translationY = -7.dp.toPx() * lift }
                             // a slot sits on the bar with a small shadow; the picked one lifts and its shadow grows
                             .shadow(3.dp + 11.dp * lift, RoundedCornerShape(7.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                            .background(Brush.verticalGradient(if (lit) listOf(lerp(Color(0xFF1E2835), Xc.Accent, 0.35f), Color(0xFF16202B))
-                                else listOf(Color(0xFF222B37), Color(0xFF161D27))), RoundedCornerShape(7.dp))
+                            .clip(RoundedCornerShape(7.dp))
+                            .drawBehind { emoteScene(i, if (still) 0.3f else drift, lit) }
                             .border(if (lit) 2.dp else 1.dp, if (lit) Xc.Accent else Color.White.copy(alpha = 0.07f), RoundedCornerShape(7.dp))
                             .semantics { role = Role.Button; contentDescription = "Emote ${i + 1}: $label" }
                             .pressable { play(id); close() },
                     ) {
                         EmoteFigure(id, look, slim, Modifier.align(Alignment.Center).size(SLOT), if (lit && !still) phase else 0.25f)
-                        BasicText("${i + 1}", Modifier.padding(start = 5.dp, top = 3.dp),
-                            style = Type.Body.copy(fontFamily = MonoFont, fontSize = 9.sp, color = Color.White.copy(alpha = if (lit) 0.95f else 0.5f)))
+                        BasicText("${i + 1}", Modifier.padding(start = 4.dp, top = 3.dp)
+                            .background(Color.Black.copy(alpha = if (lit) 0.55f else 0.35f), RoundedCornerShape(4.dp)).padding(horizontal = 3.dp),
+                            style = Type.Body.copy(fontFamily = MonoFont, fontSize = 9.sp, color = Color.White.copy(alpha = if (lit) 1f else 0.8f)))
                     }
                 }
             }
@@ -206,4 +211,48 @@ private fun DrawScope.blocky(id: String, tint: Color, phase: Float) {
         else r(4f + headDx, 6.6f + hy, 8f, 1.4f, lerp(dark, c, 0.82f)) // the top of the head, bowed
         if (handOnFace) armRight()
     }
+}
+
+/**
+ * A tiny daytime scene behind one emote: sky, two blocky clouds drifting by, and the top of a
+ * grass block for the player to stand on. Drawn here from plain shapes (no game textures).
+ * [drift] 0..1 moves the clouds; [seed] varies the clouds and grass from slot to slot.
+ */
+internal fun DrawScope.emoteScene(seed: Int, drift: Float, lit: Boolean) {
+    val w = size.width; val h = size.height
+    val top = if (lit) Color(0xFF4F9BEA) else Color(0xFF3F86D6)
+    drawRect(Brush.verticalGradient(listOf(top, Color(0xFFA9D4F5)), endY = h * 0.82f))
+    // clouds: flat stacks of white blocks, each at its own height and speed
+    val px = h / 29f
+    for (k in 0..1) {
+        val cw = (7 + (seed * 3 + k * 5) % 4) * px
+        val speed = if (k == 0) 1f else 0.6f
+        val start = ((seed * 0.37f + k * 0.5f) % 1f)
+        val x = (((start + drift * speed) % 1f) * (w + cw)) - cw
+        val y = (3 + k * 6 + seed % 3) * px
+        val c = Color.White.copy(alpha = if (k == 0) 0.92f else 0.75f)
+        drawRect(c, Offset(x, y), Size(cw, 2 * px))
+        drawRect(c, Offset(x + 2 * px, y - px), Size(cw - 4 * px, px))
+    }
+    // the grass block: its top seen a little from above, then its side with grass edge and dirt
+    val topY = h * 0.80f; val sideY = h * 0.92f
+    drawRect(Color(0xFF6BB443), Offset(0f, topY), Size(w, sideY - topY))
+    drawRect(Color(0xFF4E8F2F), Offset(0f, sideY), Size(w, px * 1.2f))
+    drawRect(Color(0xFF7A5434), Offset(0f, sideY + px * 1.2f), Size(w, h - sideY))
+    // a few lighter and darker grass pixels so it isn't flat
+    var r = seed * 7919 + 13
+    fun next(): Int { r = (r * 1103515245 + 12345) and 0x7fffffff; return r }
+    val cols = (w / px).toInt() + 1
+    repeat(cols) { cx ->
+        if (next() % 3 == 0) {
+            val light = next() % 2 == 0
+            val row = next() % 3
+            drawRect(if (light) Color(0xFF82C957) else Color(0xFF5A9E37),
+                Offset(cx * px, topY + row * px), Size(px, px))
+        }
+        if (next() % 4 == 0) drawRect(Color(0xFF5E3F26), Offset(cx * px, sideY + px * (2 + next() % 2)), Size(px, px))
+    }
+    // a soft edge between sky and ground
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f)), startY = topY - px * 2, endY = topY),
+        Offset(0f, topY - px * 2), Size(w, px * 2))
 }

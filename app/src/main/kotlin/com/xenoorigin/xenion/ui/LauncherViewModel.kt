@@ -753,8 +753,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun exportWorlds(v: GameVersion): List<GameExport.World> =
         withContext(Dispatchers.IO) { GameExport.worlds(GameVersions.dataDir(gameHome, v)) }
 
-    /** Writes game [v] (its active mods, settings, packs and the [worlds] picked) to the .zip at [uri]. */
-    fun exportGame(uri: android.net.Uri, v: GameVersion, worlds: Set<String>) {
+    /** Writes game [v] (its active mods, settings, packs, the [worlds] picked and the settings [parts]) to the .zip at [uri]. */
+    fun exportGame(uri: android.net.Uri, v: GameVersion, worlds: Set<String>, parts: Set<SettingsBundle.Part> = emptySet()) {
         if (exportStatus != null || launching) return
         exportStatus = "Packing…"
         viewModelScope.launch {
@@ -766,7 +766,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     var shown = -1L
                     val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
                         ?: throw java.io.IOException("can't write there")
-                    GameExport.export(dir, mods, v.id, worlds, out) { done ->
+                    val bundle = settingsBundle(dir, parts)
+                    GameExport.export(dir, mods, v.id, worlds, out, bundle) { done ->
                         val pct = done * 100 / total
                         if (pct != shown) { shown = pct; viewModelScope.launch { exportStatus = "Packing… $pct%" } }
                     }
@@ -780,6 +781,73 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 { "Exported Minecraft ${v.id}" + if (worlds.isEmpty()) " (no worlds)." else " with ${worlds.size} world" + (if (worlds.size == 1) "." else "s.") },
                 { "Couldn't export: ${it.message ?: "unknown error"}" },
             )
+        }
+    }
+
+    /** The settings files for an export of the game in [dir]. Background thread. */
+    private fun settingsBundle(dir: File, parts: Set<SettingsBundle.Part>): Map<String, ByteArray> {
+        val out = linkedMapOf<String, ByteArray>()
+        if (SettingsBundle.Part.CONTROLS in parts) runCatching { out += com.xenoorigin.xenion.engine.GameBridge.exportControls(getApplication()) }
+        if (SettingsBundle.Part.CLIENT in parts) for (n in SettingsBundle.CLIENT_FILES) {
+            File(dir, "config/$n").takeIf { it.isFile && it.length() < (2 shl 20) }?.let { out["client/$n"] = it.readBytes() }
+        }
+        if (SettingsBundle.Part.LAUNCHER in parts) out[SettingsBundle.LAUNCHER] = SettingsBundle.launcherJson(launcherValues()).toByteArray()
+        return out
+    }
+
+    private fun launcherValues(): Map<String, String> = Setting.all.filter { settings.has(it) }.associate { s ->
+        s.key to when (s) {
+            is Setting.Toggle -> settings.bool(s).toString()
+            is Setting.Slider -> settings.int(s).toString()
+            is Setting.Choice -> settings.choice(s)
+        }
+    }
+
+    /** Settings found in a game just imported, waiting for the player to pick which to use. */
+    class PendingSettings(val game: GameVersion, val files: Map<String, ByteArray>) {
+        val parts: Set<SettingsBundle.Part> = SettingsBundle.parts(files)
+    }
+
+    var pendingSettings by mutableStateOf<PendingSettings?>(null)
+        private set
+
+    fun dismissImportedSettings() { pendingSettings = null }
+
+    /** Uses the [chosen] settings from the imported game; what they replace is backed up first. */
+    fun applyImportedSettings(chosen: Set<SettingsBundle.Part>) {
+        val p = pendingSettings ?: return
+        pendingSettings = null
+        if (chosen.isEmpty()) return
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val dir = GameVersions.dataDir(gameHome, p.game)
+                    val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+                    val backup = File(app.filesDir, "settings-backup/$stamp").apply { mkdirs() }
+                    settingsBundle(dir, chosen).forEach { (path, bytes) -> File(backup, path).apply { parentFile?.mkdirs() }.writeBytes(bytes) }
+                    if (SettingsBundle.Part.CONTROLS in chosen)
+                        com.xenoorigin.xenion.engine.GameBridge.applyControls(app, p.files[SettingsBundle.LAYOUT], p.files[SettingsBundle.STYLE])
+                    if (SettingsBundle.Part.CLIENT in chosen) for (n in SettingsBundle.CLIENT_FILES) {
+                        val bytes = p.files["client/$n"] ?: continue
+                        val f = File(dir, "config/$n").apply { parentFile?.mkdirs() }
+                        val tmp = File(f.parentFile, "$n.part")
+                        tmp.writeBytes(bytes)
+                        if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+                    }
+                    SettingsBundle.Part.LAUNCHER in chosen
+                }
+            }
+            r.onSuccess { launcher ->
+                if (launcher) p.files[SettingsBundle.LAUNCHER]?.let { b ->
+                    for ((k, v) in SettingsBundle.parseLauncher(String(b))) when (val s = Setting.all.first { it.key == k }) {
+                        is Setting.Toggle -> settings.set(s, v.toBoolean())
+                        is Setting.Slider -> settings.set(s, v.toInt())
+                        is Setting.Choice -> settings.set(s, v)
+                    }
+                }
+                notice = "Imported settings are in. Your old ones are saved in a backup."
+            }.onFailure { notice = "Couldn't use the imported settings: ${it.message ?: "unknown error"}" }
         }
     }
 
@@ -832,6 +900,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 val title = name.take(40).ifBlank { "Imported game" }
                 Packs.putModpack(dir, Packs.Modpack(key, title, null, "import"))
                 ModSets.setActive(dir, gv, key)
+                // settings from an Aqualis export wait for the player to choose which to use
+                val bundle = SettingsBundle.read(root)
+                if (bundle.isNotEmpty()) viewModelScope.launch { pendingSettings = PendingSettings(game, bundle) }
                 val w = copied.worlds.size
                 return game to "$title is in as its own mod set for $gv: $modCount mod${if (modCount == 1) "" else "s"}" +
                     (if (w > 0) ", $w world${if (w == 1) "" else "s"}" else "") + ". Change it any time from the Mods page."

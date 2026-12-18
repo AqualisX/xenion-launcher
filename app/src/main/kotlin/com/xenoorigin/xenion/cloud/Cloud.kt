@@ -125,16 +125,24 @@ object Cloud {
      * minute left, and once more if the server says it ran out. If the refresh is refused the
      * account is signed out here (quietly). null = not signed in, no network, or the call failed.
      */
-    fun rpc(filesDir: File, fn: String, body: String): String? {
+    fun rpc(filesDir: File, fn: String, body: String): String? =
+        call(filesDir, "POST", "/rest/v1/rpc/$fn", body)?.takeIf { it.first in 200..299 }?.second
+
+    /** Any request as the signed-in user, with the same refresh rules; (status, answer) or null. */
+    fun call(filesDir: File, method: String, path: String, body: String, extra: Map<String, String> = emptyMap()): Pair<Int, String>? {
         var s = current(filesDir) ?: return null
         if (s.expiresAt - clock() < 60_000L) s = renew(filesDir, s) ?: return null
-        val url = "$URL_BASE/rest/v1/rpc/$fn"
-        val (code, text) = transport("POST", url, headers(s.access), body) ?: return null
-        if (code in 200..299) return text
-        if (code != 401) return null
+        val url = URL_BASE + path
+        val first = transport(method, url, headers(s.access) + extra, body) ?: return null
+        if (first.first != 401) return first
         s = renew(filesDir, s) ?: return null
-        val (code2, text2) = transport("POST", url, headers(s.access), body) ?: return null
-        return text2.takeIf { code2 in 200..299 }
+        return transport(method, url, headers(s.access) + extra, body)
+    }
+
+    /** A public server function with only the publishable key (the player list, the device wallet). */
+    fun anonRpc(fn: String, body: String): String? {
+        val (code, text) = transport("POST", "$URL_BASE/rest/v1/rpc/$fn", headers(null), body) ?: return null
+        return text.takeIf { code in 200..299 }
     }
 
     /** A fresh session after [old], or null (signed out when the server refused the refresh token). */
@@ -150,8 +158,27 @@ object Cloud {
 
     private enum class Refresh { OK, REJECTED, OFFLINE }
 
-    /** Must hold [lock]. */
-    private fun refreshWith(filesDir: File, refresh: String): Refresh {
+    /**
+     * Must hold [lock]. The game runs in its own process and uses the same account, and the server
+     * hands out a new refresh token each time (reusing an old one can end the session), so this takes a
+     * file lock both processes share and uses whatever token is saved now: if the other process just
+     * refreshed, its newer token is the one to use.
+     */
+    private fun refreshWith(filesDir: File, given: String): Refresh = withFileLock(filesDir) {
+        val saved = store.load(filesDir)
+        if (saved == null && session != null) { set(null); return@withFileLock Refresh.REJECTED } // signed out in the other process
+        refreshNow(filesDir, saved ?: given)
+    }
+
+    private fun <T> withFileLock(filesDir: File, block: () -> T): T {
+        val ch = runCatching { java.io.RandomAccessFile(File(filesDir, "account.lock"), "rw").channel }.getOrNull() ?: return block()
+        return ch.use { c ->
+            val l = runCatching { c.lock() }.getOrNull()
+            try { block() } finally { runCatching { l?.release() } }
+        }
+    }
+
+    private fun refreshNow(filesDir: File, refresh: String): Refresh {
         val body = JSONObject().put("refresh_token", refresh).toString()
         val (code, text) = transport("POST", "$URL_BASE/auth/v1/token?grant_type=refresh_token", headers(null), body)
             ?: return Refresh.OFFLINE
@@ -165,6 +192,20 @@ object Cloud {
         store.save(filesDir, s.refresh)
         set(s)
         return Refresh.OK
+    }
+
+    /**
+     * "Delete my Aqualis data" while signed in: the profile banner picture, then the account (its
+     * wallet, items, profile and friends go with it), then signs out here. true done, false refused,
+     * null no network.
+     */
+    fun deleteAccount(filesDir: File): Boolean? {
+        val s = current(filesDir) ?: return false
+        call(filesDir, "DELETE", "/storage/v1/object/banners/${s.userId}/banner.webp", "") ?: return null
+        val r = call(filesDir, "POST", "/rest/v1/rpc/account_delete", "{}") ?: return null
+        if (r.first !in 200..299) return false
+        synchronized(lock) { store.clear(filesDir); set(null); loaded = true }
+        return true
     }
 
     // ---- helpers ----

@@ -386,15 +386,20 @@ private fun DiscordRow() {
 }
 
 /** What "Delete my data" did, in one or two sentences. */
-internal fun myDataStatus(list: Deleted, coins: Deleted): String {
-    if (list == Deleted.OFFLINE || coins == Deleted.OFFLINE) return "Couldn't reach Aqualis online. Nothing that needs the internet was deleted. Check your connection and try again."
+internal fun myDataStatus(list: Deleted, coins: Deleted, account: Deleted? = null): String {
+    if (account == Deleted.OFFLINE || list == Deleted.OFFLINE || coins == Deleted.OFFLINE) return "Couldn't reach Aqualis online. Nothing that needs the internet was deleted. Check your connection and try again."
     val a = when (list) {
         Deleted.DONE -> "Your name is off the Aqualis player list."
         Deleted.REFUSED -> "Your name wasn't on the player list any more."
         else -> "You never shared your name."
     }
     val b = if (coins == Deleted.DONE) " Your Aqua Coins wallet is deleted." else " You had no Aqua Coins wallet."
-    return "Deleted. $a$b Sharing is off."
+    val c = when (account) {
+        Deleted.DONE -> " Your Aqualis account, with its coins, items, profile and friends, is deleted and you're signed out."
+        Deleted.REFUSED -> " Your Aqualis account wasn't deleted (the server said no). Try again later."
+        else -> ""
+    }
+    return "Deleted. $a$b$c Sharing is off."
 }
 
 /**
@@ -412,7 +417,7 @@ private fun MyDataRow(vm: LauncherViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f)) {
                 BasicText("My Aqualis data", style = Type.Body.copy(fontSize = 15.sp))
-                BasicText("Removes your name from the Aqualis player list (if you shared it) and deletes your Aqua Coins wallet with the coins and items in it. This can't be undone. Your game and settings stay.", style = Type.Small)
+                BasicText("Removes your name from the Aqualis player list (if you shared it) and deletes your Aqua Coins wallet with the coins and items in it. If you're signed in, your Aqualis account, profile and friends go too. This can't be undone. Your game and settings stay.", style = Type.Small)
             }
             com.xenoorigin.xenion.ui.pixel.XenionButton(
                 if (confirm) "Tap again to delete" else "Delete my data",
@@ -423,13 +428,21 @@ private fun MyDataRow(vm: LauncherViewModel) {
                 scope.launch {
                     val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         runCatching { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "badge_share", "off") }
-                        val list = com.xenoorigin.xenion.engine.AqualisList.deleteMyData(ctx.filesDir)
-                        val coins = com.xenoorigin.xenion.engine.AquaCoins.deleteMyData(ctx.filesDir)
-                        list to coins
+                        // signed in: the account first (it holds the wallet), then what this phone keeps
+                        val account = if (com.xenoorigin.xenion.cloud.Cloud.enabled && com.xenoorigin.xenion.cloud.Cloud.current(ctx.filesDir) != null)
+                            when (com.xenoorigin.xenion.cloud.Cloud.deleteAccount(ctx.filesDir)) {
+                                true -> Deleted.DONE; false -> Deleted.REFUSED; null -> Deleted.OFFLINE
+                            } else null
+                        if (account == Deleted.OFFLINE) Triple(Deleted.NOTHING, Deleted.NOTHING, account)
+                        else Triple(
+                            com.xenoorigin.xenion.engine.AqualisList.deleteMyData(ctx.filesDir),
+                            com.xenoorigin.xenion.engine.AquaCoins.deleteMyData(ctx.filesDir),
+                            account,
+                        )
                     }
-                    if (r.second != com.xenoorigin.xenion.engine.AqualisList.Deleted.OFFLINE) vm.forgetWallet()
+                    if (r.second != Deleted.OFFLINE && r.third != Deleted.OFFLINE) vm.forgetWallet()
                     busy = false
-                    status = myDataStatus(r.first, r.second)
+                    status = myDataStatus(r.first, r.second, r.third)
                 }
             }
         }

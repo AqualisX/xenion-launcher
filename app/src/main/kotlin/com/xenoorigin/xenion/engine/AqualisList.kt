@@ -2,8 +2,6 @@ package com.xenoorigin.xenion.engine
 
 import com.xenoorigin.xenion.BuildConfig
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.SecureRandom
 
 /**
@@ -70,7 +68,8 @@ object AqualisList {
         }
         if (name == null || !validName(name) || uuid == null || !UUID.matches(uuid)) return "Aqualis player list: no usable player name"
         if (old != null && !old.equals(name, ignoreCase = true)) forget(old, secret)
-        val ok = claim(name, uuid, secret, sharedCape(capeStyle), gloves, AquaCoins.existingSecret(filesDir), wear)
+        val ok = if (AquaCoins.signedIn(filesDir)) claimMe(filesDir, name, uuid, secret, capeStyle, gloves, wear)
+            else claim(name, uuid, secret, sharedCape(capeStyle), gloves, AquaCoins.existingSecret(filesDir), wear)
         if (ok == true) marker(filesDir).writeText(name)
         return when (ok) {
             true -> "Aqualis player list: on as $name"
@@ -127,6 +126,14 @@ object AqualisList {
         return rpc("claim_look", claimBody(name, uuid, secret, sharedCape(cape), gloves))?.trim()?.toBooleanStrictOrNull()
     }
 
+    /** Signed in: the same claim, but the gloves and Shop items are checked against the account's wallet. */
+    fun claimMe(filesDir: File, name: String, uuid: String, secret: String, cape: String?, gloves: String?, wear: String?): Boolean? =
+        com.xenoorigin.xenion.cloud.Cloud.rpc(filesDir, "me_claim_wear", claimMeBody(name, uuid, secret, sharedCape(cape), gloves, wear))
+            ?.trim()?.toBooleanStrictOrNull()
+
+    fun claimMeBody(name: String, uuid: String, secret: String, cape: String?, gloves: String?, wear: String?) =
+        claimBody(name, uuid, secret, cape, gloves).dropLast(1) + ""","p_wear":${sharedWear(wear)?.let { "\"$it\"" } ?: "null"}}"""
+
     fun forget(name: String, secret: String): Boolean? =
         rpc("forget", forgetBody(name, secret))?.trim()?.toBooleanStrictOrNull()
 
@@ -176,18 +183,6 @@ object AqualisList {
         return Near(server, w.drop(3).filter { validName(it) }.take(100))
     }
 
-    internal fun rpc(fn: String, body: String): String? = runCatching {
-        val c = URL("$URL_BASE/rest/v1/rpc/$fn").openConnection() as HttpURLConnection
-        try {
-            c.requestMethod = "POST"
-            c.connectTimeout = 8000; c.readTimeout = 8000
-            c.doOutput = true
-            c.setRequestProperty("apikey", KEY)
-            c.setRequestProperty("Content-Type", "application/json")
-            c.setRequestProperty("User-Agent", "AqualisClient (Android)")
-            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            if (c.responseCode !in 200..299) null
-            else c.inputStream.use { it.readBytes().take(65536).toByteArray().toString(Charsets.UTF_8) }
-        } finally { c.disconnect() }
-    }.getOrNull()
+    /** Calls a public server function with the publishable key only (no account). */
+    internal fun rpc(fn: String, body: String): String? = com.xenoorigin.xenion.cloud.Cloud.anonRpc(fn, body)
 }

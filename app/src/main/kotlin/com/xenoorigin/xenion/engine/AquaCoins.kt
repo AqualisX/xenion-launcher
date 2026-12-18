@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.cloud.Cloud
 import java.io.File
 import java.security.SecureRandom
 
@@ -49,7 +50,10 @@ object AquaCoins {
     val configured: Boolean get() = sandbox || AqualisList.configured
 
     fun keyFile(filesDir: File) = File(filesDir, KEY_FILE)
-    fun hasWallet(filesDir: File): Boolean = sandbox || existingSecret(filesDir) != null
+    fun hasWallet(filesDir: File): Boolean = sandbox || signedIn(filesDir) || existingSecret(filesDir) != null
+
+    /** Signed in to an Aqualis account: the coins and items are the account's (the me_* functions). */
+    fun signedIn(filesDir: File): Boolean = !sandbox && Cloud.enabled && Cloud.current(filesDir) != null
 
     fun existingSecret(filesDir: File): String? = if (sandbox) null else
         keyFile(filesDir).takeIf { it.isFile }?.readText()?.trim()?.takeIf { SECRET.matches(it) }
@@ -66,6 +70,7 @@ object AquaCoins {
 
     fun secretBody(secret: String) = """{"p_secret":"$secret"}"""
     fun buyBody(secret: String, item: String) = """{"p_secret":"$secret","p_item":"$item"}"""
+    fun itemBody(item: String) = """{"p_item":"$item"}"""
 
     private fun int(o: String, k: String) = Regex(""""$k"\s*:\s*(-?\d{1,9})""").find(o)?.groupValues?.get(1)?.toIntOrNull()
     private fun str(o: String, k: String) = Regex(""""$k"\s*:\s*"([^"\\]{0,64})"""").find(o)?.groupValues?.get(1)
@@ -121,6 +126,7 @@ object AquaCoins {
     fun open(filesDir: File): Wallet? {
         if (sandbox) return Wallet(SANDBOX_BALANCE, 0, sandboxOwned(filesDir))
         if (!configured) return null
+        if (signedIn(filesDir)) return Cloud.rpc(filesDir, "me_coins_open", "{}")?.let(::parseWallet)
         return AqualisList.rpc("coins_open", secretBody(secret(filesDir)))?.let(::parseWallet)
     }
 
@@ -128,6 +134,7 @@ object AquaCoins {
     fun beat(filesDir: File): Pair<Int, Int>? {
         if (sandbox) return SANDBOX_BALANCE to 0
         if (!configured) return null
+        if (signedIn(filesDir)) return Cloud.rpc(filesDir, "me_coins_beat", "{}")?.let(::parseBeat)
         val s = existingSecret(filesDir) ?: return null
         return AqualisList.rpc("coins_beat", secretBody(s))?.let(::parseBeat)
     }
@@ -141,6 +148,7 @@ object AquaCoins {
     fun buy(filesDir: File, item: String): Pair<Buy, Int?> {
         if (!configured || !ITEM.matches(item)) return Buy.REFUSED to null
         if (sandbox) return (if (sandboxTake(filesDir, item)) Buy.OK else Buy.OWNED) to SANDBOX_BALANCE
+        if (signedIn(filesDir)) return parseBuy(Cloud.rpc(filesDir, "me_coins_buy", itemBody(item)))
         val s = existingSecret(filesDir) ?: return Buy.REFUSED to null
         return parseBuy(AqualisList.rpc("coins_buy", buyBody(s, item)))
     }
@@ -149,7 +157,23 @@ object AquaCoins {
     fun redeem(filesDir: File, item: String): Redeem {
         if (!configured || !ITEM.matches(item)) return Redeem.REFUSED
         if (sandbox) return if (sandboxTake(filesDir, item)) Redeem.OK else Redeem.OWNED
+        if (signedIn(filesDir)) return parseRedeem(Cloud.rpc(filesDir, "me_coins_redeem", itemBody(item)))
         return parseRedeem(AqualisList.rpc("coins_redeem", buyBody(secret(filesDir), item)))
+    }
+
+    /**
+     * Right after signing in: moves this phone's wallet (if it has one) into the account, merging it
+     * with the account's own. Returns "linked" or "merged" (the phone's key is then deleted), or null
+     * (nothing to move, or no network: the key stays and this is tried again next time).
+     */
+    fun linkAfterSignIn(filesDir: File): String? {
+        if (sandbox) return null
+        val s = existingSecret(filesDir) ?: return null
+        val r = Cloud.rpc(filesDir, "account_link_wallet", secretBody(s)) ?: return null
+        val result = Regex(""""result"\s*:\s*"([a-z]{1,10})"""").find(r)?.groupValues?.get(1)
+        if (result != "linked" && result != "merged") return null
+        keyFile(filesDir).delete()
+        return result
     }
 
     /**

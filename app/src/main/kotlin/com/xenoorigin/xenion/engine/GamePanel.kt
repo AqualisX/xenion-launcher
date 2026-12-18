@@ -130,6 +130,7 @@ object GamePanel {
             state.gameVersion = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION) ?: "")
             state.clientOn = File(dir, "mods/${ClientMod.FILE}").isFile
             state.token = ClientTools.token(dir)
+            FriendBeat.start(activity, state.gameVersion.ifBlank { null }, state.token)
             state.values.putAll(ClientTools.read(dir))
             // the player's own skin, off the main thread (a Microsoft skin may need fetching once)
             Thread {
@@ -947,6 +948,54 @@ private object CoinBeat {
                 main.postDelayed(this, AquaCoins.BEAT_MS)
             }
         }, AquaCoins.BEAT_MS)
+    }
+}
+
+/**
+ * Friends (signed in to an Aqualis account only): while the game is on screen, tells the server every
+ * minute that you're playing, which version, and where ("Singleplayer", a server's host name, or "A
+ * private server": the address the game reports is turned into that on the phone, so no IP is sent),
+ * unless you turned that off in your profile. Also checks your friends and has the game show a small
+ * "Kim is online" note when one comes online (once per friend every 10 minutes).
+ */
+private object FriendBeat {
+    private const val EVERY_MS = 60_000L
+
+    fun start(activity: Activity, version: String?, token: String) {
+        if (!com.xenoorigin.xenion.cloud.Cloud.enabled) return
+        val dir = activity.filesDir
+        val io = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val gate = com.xenoorigin.xenion.cloud.Friends.ToastGate()
+        var where: String? = null
+        var known: Set<String>? = null
+        FpsListener.onWhere = { packet -> com.xenoorigin.xenion.cloud.Friends.parseWhere(packet, token)?.let { where = it } }
+        fun tick() = io.execute {
+            runCatching {
+                if (com.xenoorigin.xenion.cloud.Cloud.current(dir) == null) return@runCatching
+                com.xenoorigin.xenion.cloud.Friends.beat(dir, version, com.xenoorigin.xenion.cloud.ActivityText.server(where))
+                val list = com.xenoorigin.xenion.cloud.Friends.list(dir) ?: return@runCatching
+                val before = known
+                known = list.filter { it.state == "friend" && it.online }.map { it.id }.toSet()
+                // the first look only learns who is on already; after that, newcomers get a note in the game
+                if (before != null && token.isNotEmpty()) com.xenoorigin.xenion.cloud.Friends.newlyOnline(before, list)
+                    .filter { com.xenoorigin.xenion.cloud.Profiles.validName(it) && gate.allow(it, System.currentTimeMillis()) }
+                    .take(3).forEach { ClientTools.send("$token friend $it") }
+            }
+        }
+        main.postDelayed(object : Runnable {
+            override fun run() {
+                if (activity.isDestroyed) {
+                    io.execute { runCatching { com.xenoorigin.xenion.cloud.Friends.leave(dir) } }
+                    io.shutdown(); FpsListener.onWhere = null
+                    return
+                }
+                val onScreen = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
+                    ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ?: true
+                if (onScreen) tick()
+                main.postDelayed(this, EVERY_MS)
+            }
+        }, 8_000) // after the game has said where it is
     }
 }
 

@@ -1,0 +1,90 @@
+package com.xenoorigin.xenion.ui
+
+import android.app.Application
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.xenoorigin.xenion.cloud.Cloud
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
+class FriendsPageTest {
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private val calls = mutableListOf<String>()
+
+    private class MemStore : Cloud.Store {
+        var saved: String? = null
+        override fun save(filesDir: File, refresh: String) { saved = refresh }
+        override fun load(filesDir: File): String? = saved
+        override fun clear(filesDir: File) { saved = null }
+    }
+
+    private val list = """[
+        {"id":"11111111-1111-1111-1111-111111111111","name":"Kim","banner":"aurora","state":"friend","online":true,"version":"1.21.11","server":"play.example.net"},
+        {"id":"44444444-4444-4444-4444-444444444444","name":"Ray","banner":"storm","state":"friend","online":false,"version":null,"server":null},
+        {"id":"22222222-2222-2222-2222-222222222222","name":"Lee","banner":"tide","state":"incoming","online":false,"version":null,"server":null}
+    ]"""
+
+    @Before fun setUp() {
+        Cloud.store = MemStore()
+        Cloud.resetForTest()
+        Cloud.transport = { _, url, _, body ->
+            calls += url.substringAfterLast('/') + " " + body
+            when {
+                url.contains("grant_type=password") -> 200 to """{"access_token":"a","expires_in":3600,"refresh_token":"r","user":{"id":"55555555-5555-5555-5555-555555555555"}}"""
+                url.endsWith("/rpc/friends_list") -> 200 to list
+                url.endsWith("/rpc/profile_me") -> 200 to """{"name":"Me_1","friend_code":"ABCD2345","banner":"tide","show_activity":true}"""
+                url.endsWith("/rpc/friend_respond") -> 200 to "true"
+                else -> 200 to "[]"
+            }
+        }
+    }
+
+    @After fun tearDown() = Cloud.resetForTest()
+
+    private fun settle(until: () -> Boolean) {
+        repeat(200) {
+            if (until()) return
+            Thread.sleep(40); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100)
+        }
+    }
+
+    private fun open(): LauncherViewModel {
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { FriendsPage(vm) }
+        rule.mainClock.advanceTimeBy(500)
+        return vm
+    }
+
+    @Test fun signedOutShowsTheSignInCard() {
+        open()
+        settle { false }
+        rule.onNodeWithText("Sign in or create account").assertExists()
+    }
+
+    @Test fun showsOnlineOfflineAndRequests() {
+        Cloud.signInEmail(RuntimeEnvironment.getApplication().filesDir, "a@b.co", "secret123")
+        open()
+        settle { rule.onAllNodesWithText("Online · 1").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Online · 1").assertExists()
+        rule.onNodeWithText("Offline · 1").assertExists()
+        rule.onNodeWithText("Requests · 1").assertExists()
+        rule.onNodeWithText("Playing 1.21.11 on play.example.net").assertExists()
+        rule.onNodeWithContentDescription("Accept Lee").performClick()
+        settle { calls.any { it.startsWith("friend_respond") } }
+        assertTrue(calls.toString(), calls.any { it.startsWith("friend_respond") && it.contains("\"p_accept\":true") && it.contains("22222222") })
+    }
+}

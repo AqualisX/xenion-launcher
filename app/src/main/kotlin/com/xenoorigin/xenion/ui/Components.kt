@@ -90,7 +90,7 @@ fun PixelProgress(fraction: Float?, modifier: Modifier = Modifier, @Suppress("UN
     com.xenoorigin.xenion.ui.pixel.ExpBar(fraction, modifier)
 }
 
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, STATS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN }
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, STATS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN, PEOPLE }
 
 /** ไอคอนเส้นเรียบของ Aqualis */
 @Composable
@@ -138,6 +138,12 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
         Glyph.ACCOUNTS -> {
             ring(12f, 8.5f, 3.8f)
             drawArc(c, 180f, 180f, false, Offset(ox + 5f * u, oy + 14.5f * u), Size(14f * u, 11f * u), style = st)
+        }
+        Glyph.PEOPLE -> {
+            ring(9f, 8.5f, 3.3f)
+            drawArc(c, 180f, 180f, false, Offset(ox + 3f * u, oy + 14.5f * u), Size(12f * u, 10f * u), style = st)
+            line(15f, 5.6f, 15.6f, 5.4f); ring(16.5f, 8.8f, 2.7f)
+            drawArc(c, 200f, 160f, false, Offset(ox + 13.5f * u, oy + 14.8f * u), Size(8.5f * u, 8f * u), style = st)
         }
         Glyph.DOWNLOAD -> { line(12f, 3.5f, 12f, 15f); line(7f, 10.5f, 12f, 15.5f, 17f, 10.5f); line(4.5f, 20f, 19.5f, 20f) }
         Glyph.RIGHT -> line(9f, 5f, 16f, 12f, 9f, 19f)

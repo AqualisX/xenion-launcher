@@ -59,6 +59,7 @@ public final class CommandLink {
             case "emote": { String id = w[2]; job = () -> Emotes.playMine(id); break; }
             case "pemote": { if (w.length != 4) return; String n = w[2], id = w[3]; job = () -> Emotes.playFor(n, id); break; }
             case "killfx": { String id = w[2]; job = () -> KillFx.preview(id); break; }
+            case "friend": { String n = w[2]; if (!n.matches("[A-Za-z0-9_]{3,16}")) return; job = () -> FriendToast.show(n); break; }
             case "lyric": case "song": {
                 // the rest of the message is the text (it has spaces)
                 String text = msg.substring(w[0].length() + 1 + w[1].length() + 1);

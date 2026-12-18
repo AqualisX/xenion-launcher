@@ -30,7 +30,7 @@ import com.xenoorigin.xenion.quick.ServerRead
 import com.xenoorigin.xenion.quick.WorldEntry
 import com.xenoorigin.xenion.quick.Worlds
 
-enum class Tab { HOME, PROFILES, MODS, COSMETICS, SKINS, STATS, SETTINGS, PROFILE }
+enum class Tab { HOME, PROFILES, MODS, COSMETICS, FRIENDS, SKINS, STATS, SETTINGS, PROFILE }
 
 data class Profile(
     val id: String,
@@ -647,10 +647,51 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- friends (signed in only) ----
+    /** The friends list with requests; null until loaded. */
+    var friends by mutableStateOf<List<com.xenoorigin.xenion.cloud.Friend>?>(null)
+        private set
+    /** The last load failed (no network). */
+    var friendsOffline by mutableStateOf(false)
+        private set
+
+    fun loadFriends() {
+        if (account == null) return
+        viewModelScope.launch {
+            val l = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Friends.list(files) }
+            if (l != null) friends = l
+            friendsOffline = l == null
+        }
+    }
+
+    fun addFriend(who: String, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Friends.request(files, who) }
+            onDone(com.xenoorigin.xenion.cloud.Friends.requestMessage(r))
+            loadFriends()
+        }
+    }
+
+    /** accept / decline a request, remove a friend (or cancel your request), or block. */
+    fun friendAction(f: com.xenoorigin.xenion.cloud.Friend, action: String) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                when (action) {
+                    "accept" -> com.xenoorigin.xenion.cloud.Friends.respond(files, f.id, true)
+                    "decline" -> com.xenoorigin.xenion.cloud.Friends.respond(files, f.id, false)
+                    "block" -> com.xenoorigin.xenion.cloud.Friends.block(files, f.id)
+                    else -> com.xenoorigin.xenion.cloud.Friends.remove(files, f.id)
+                }
+            }
+            if (ok == null) notice = "Couldn't reach Aqualis. Check your connection."
+            loadFriends()
+        }
+    }
+
     fun signOut() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.signOut(files) }
-            account = null; profile = null
+            account = null; profile = null; friends = null
             wallet = null; shopState = ShopState.IDLE
             refreshWallet()
             notice = "Signed out. Your coins and items stay in your account."

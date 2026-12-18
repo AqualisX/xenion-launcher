@@ -143,6 +143,7 @@ fun XenionApp(vm: LauncherViewModel) {
                 Tab.STATS -> Page(haze, "stats") { StatsPage(vm) }
                 Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
                 Tab.PROFILE -> Page(haze, "profile") { ProfilePage(vm) }
+                Tab.FRIENDS -> Page(haze, "friends") { FriendsPage(vm) }
             }
         }
         TopBar(vm, haze)
@@ -164,7 +165,7 @@ internal val BarH = 46.dp
 private data class TabItem(val tab: Tab, val label: String, val glyph: Glyph)
 private val TABS = listOf(
     TabItem(Tab.HOME, "Home", Glyph.HOME), TabItem(Tab.PROFILES, "Versions", Glyph.PROFILES), TabItem(Tab.MODS, "Mods", Glyph.MODS),
-    TabItem(Tab.COSMETICS, "Shop", Glyph.STORE), TabItem(Tab.SKINS, "Accounts", Glyph.ACCOUNTS), TabItem(Tab.STATS, "Stats", Glyph.STATS),
+    TabItem(Tab.COSMETICS, "Shop", Glyph.STORE), TabItem(Tab.FRIENDS, "Friends", Glyph.PEOPLE), TabItem(Tab.SKINS, "Accounts", Glyph.ACCOUNTS), TabItem(Tab.STATS, "Stats", Glyph.STATS),
     TabItem(Tab.SETTINGS, "Settings", Glyph.SETTINGS),
 )
 

@@ -24,6 +24,7 @@ public abstract class GuiMixin {
         p.push("aqualis");
         p.push("fps_meter"); FpsMeter.tick();
         p.popPush("badges"); com.xenoorigin.xenion.client.Badges.tick();
+        p.popPush("friends"); com.xenoorigin.xenion.client.FriendToast.tick();
         p.popPush("emotes"); com.xenoorigin.xenion.client.Emotes.tick();
         p.popPush("steady_fps"); com.xenoorigin.xenion.client.SteadyFps.tick();
         p.popPush("kill_fx"); com.xenoorigin.xenion.client.KillFx.tick();
@@ -36,6 +37,7 @@ public abstract class GuiMixin {
         p.popPush("waypoints"); com.xenoorigin.xenion.client.Waypoints.render(graphics);
         p.popPush("hud"); Hud.render(graphics);
         p.popPush("kill_hud"); com.xenoorigin.xenion.client.KillFx.renderHud(graphics);
+        p.popPush("friend_toast"); com.xenoorigin.xenion.client.FriendToast.render(graphics);
         p.pop();
         p.pop();
     }

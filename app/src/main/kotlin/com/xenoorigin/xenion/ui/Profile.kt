@@ -122,7 +122,7 @@ fun ProfilePage(vm: LauncherViewModel) {
 }
 
 @Composable
-private fun SignedOutCard(vm: LauncherViewModel) {
+internal fun SignedOutCard(vm: LauncherViewModel) {
     Column(Modifier.fillMaxWidth().glassChip(14.dp, false).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ProfileBanner("tide", null, Modifier.fillMaxWidth().height(90.dp), RoundedCornerShape(12.dp))
         BasicText("Make it yours", style = Type.Label.copy(fontSize = 16.sp))
@@ -139,7 +139,7 @@ private fun SignedOutCard(vm: LauncherViewModel) {
 }
 
 @Composable
-private fun FriendCodeChip(code: String) {
+internal fun FriendCodeChip(code: String) {
     val clip = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     Row(
@@ -204,7 +204,7 @@ private fun EditProfileSheet(vm: LauncherViewModel, onClose: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     BasicText("Show friends what I play", style = Type.Body.copy(fontSize = 14.sp))
-                    AqNote("Off: friends only see if you're online.")
+                    AqNote("Off: friends don't see when you're online or what you play.")
                 }
                 XSwitch(show) { show = it }
             }

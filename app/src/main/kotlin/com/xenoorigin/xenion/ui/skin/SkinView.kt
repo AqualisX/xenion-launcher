@@ -1,8 +1,6 @@
 package com.xenoorigin.xenion.ui.skin
 
 import android.annotation.SuppressLint
-import android.graphics.PixelFormat
-import android.opengl.GLSurfaceView
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,19 +64,20 @@ fun SkinView(
     val context = LocalContext.current
     val tap = androidx.compose.runtime.rememberUpdatedState(onTap)
     val renderer = remember { SkinRenderer() }
-    var loaded by remember { mutableStateOf(false) }
+    val memoKey = listOf(skinHash, uuid, refresh, gameDir?.path)
+    var loaded by remember { mutableStateOf(SkinMemo.skin(memoKey)?.also { renderer.setSkin(it.bitmap, it.slim) } != null) }
     LaunchedEffect(request) { request?.let { renderer.play(it.action) } }
     LaunchedEffect(cape) { renderer.setCape(cape) }
     LaunchedEffect(wings) {
         if (!wings) renderer.setWings(null, emptyList())
         else {
             val raw = android.graphics.BitmapFactory.Options().apply { inScaled = false }
-            val (bmp, pieces, bats) = withContext(Dispatchers.IO) {
+            val (bmp, pieces, bats) = SkinMemo.wings ?: withContext(Dispatchers.IO) {
                 Triple(android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.wings_vampire, raw),
                     WingModel.parse(context.resources.openRawResource(com.xenoorigin.xenion.R.raw.vampire_wings).bufferedReader().use { it.readText() }),
                     // the aura's bats are drawn from the gloves' picture
                     android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.gloves_vampire, raw))
-            }
+            }.also { SkinMemo.wings = it }
             renderer.setWings(bmp, pieces, bats)
         }
     }
@@ -92,11 +91,11 @@ fun SkinView(
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
     androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura; renderer.wingAura = wingsAura; renderer.outline = outline }
     LaunchedEffect(skinHash, uuid, refresh) {
-        val skin = withContext(Dispatchers.IO) {
+        val skin = SkinMemo.skin(memoKey) ?: withContext(Dispatchers.IO) {
             if (gameDir != null) PlayerSkin.load(context, gameDir, skinHash, uuid)
             else (skinHash?.let { SkinRepository.load(context, it) } ?: SkinRepository.steve(context))?.let { PlayerSkin.Skin(it, false) }
         }
-        if (skin != null) { renderer.setSkin(skin.bitmap, skin.slim); loaded = true }
+        if (skin != null) { SkinMemo.keep(memoKey, skin); renderer.setSkin(skin.bitmap, skin.slim); loaded = true }
     }
 
     Box(modifier.semantics {
@@ -105,7 +104,7 @@ fun SkinView(
     }) {
         if (!loaded) PlayerSilhouette(Modifier.fillMaxSize())
         val lifecycle = LocalLifecycleOwner.current.lifecycle
-        var view by remember { mutableStateOf<GLSurfaceView?>(null) }
+        var view by remember { mutableStateOf<GLTextureView?>(null) }
         DisposableEffect(lifecycle, view) {
             val obs = LifecycleEventObserver { _, e ->
                 when (e) { Lifecycle.Event.ON_PAUSE -> view?.onPause(); Lifecycle.Event.ON_RESUME -> view?.onResume(); else -> {} }
@@ -116,13 +115,8 @@ fun SkinView(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                GLSurfaceView(ctx).apply {
-                    setEGLContextClientVersion(2)
-                    setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-                    holder.setFormat(PixelFormat.TRANSLUCENT)
-                    setZOrderOnTop(true)
-                    setRenderer(renderer)
-                    renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+                // a TextureView, not a SurfaceView on top: it stays inside its box, under the UI around it
+                GLTextureView(ctx, renderer).apply {
                     var lastX = 0f; var lastY = 0f; var moved = 0f
                     var lastT = 0L; var speed = 0f
                     setOnTouchListener { v, ev ->
@@ -157,4 +151,14 @@ fun SkinView(
             },
         )
     }
+}
+
+/** The last skins and the wing files, kept in memory so a page with the player opens without a wait. */
+internal object SkinMemo {
+    private val skins = object : LinkedHashMap<List<Any?>, PlayerSkin.Skin>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<Any?>, PlayerSkin.Skin>?) = size > 4
+    }
+    @Volatile var wings: Triple<android.graphics.Bitmap?, List<WingModel.Piece>, android.graphics.Bitmap?>? = null
+    @Synchronized fun skin(key: List<Any?>): PlayerSkin.Skin? = skins[key]
+    @Synchronized fun keep(key: List<Any?>, s: PlayerSkin.Skin) { skins[key] = s }
 }

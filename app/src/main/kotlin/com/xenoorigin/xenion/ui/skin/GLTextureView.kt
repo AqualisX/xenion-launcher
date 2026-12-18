@@ -1,0 +1,123 @@
+package com.xenoorigin.xenion.ui.skin
+
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLSurface
+import android.opengl.GLSurfaceView
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.Choreographer
+import android.view.TextureView
+
+/**
+ * A see-through GL view that is a normal part of the screen: unlike a GLSurfaceView on top, it is
+ * clipped, scrolled and covered by the views around it like any other, and it follows size changes.
+ * It draws [renderer] on its own thread once per screen frame, from when it is shown until it is gone
+ * (or [onPause]).
+ */
+class GLTextureView(context: Context, private val renderer: GLSurfaceView.Renderer) : TextureView(context), TextureView.SurfaceTextureListener {
+    private var thread: HandlerThread? = null
+    private var handler: Handler? = null
+    private var display: EGLDisplay? = null
+    private var eglContext: EGLContext? = null
+    private var surface: EGLSurface? = null
+    @Volatile private var running = false
+    private var width = 0
+    private var height = 0
+    private var sizeDirty = false
+
+    init {
+        isOpaque = false
+        surfaceTextureListener = this
+    }
+
+    private val frame = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!running || surface == null) return
+            if (sizeDirty) { sizeDirty = false; renderer.onSurfaceChanged(null, width, height) }
+            renderer.onDrawFrame(null)
+            EGL14.eglSwapBuffers(display ?: return, surface ?: return)
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+        val t = HandlerThread("skin-gl").also { it.start() }
+        thread = t
+        val h0 = Handler(t.looper).also { handler = it }
+        h0.post {
+            if (!startGl(st)) return@post
+            renderer.onSurfaceCreated(null, null)
+            width = w; height = h; sizeDirty = true
+            running = true
+            Choreographer.getInstance().postFrameCallback(frame)
+        }
+    }
+
+    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+        handler?.post { width = w; height = h; sizeDirty = true }
+    }
+
+    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+        val h = handler
+        val t = thread
+        handler = null; thread = null
+        if (h != null && t != null) {
+            // finish GL on its own thread before the texture goes away
+            val done = java.util.concurrent.CountDownLatch(1)
+            h.post {
+                running = false
+                Choreographer.getInstance().removeFrameCallback(frame)
+                stopGl()
+                done.countDown()
+            }
+            done.await(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+            t.quitSafely()
+        }
+        return true
+    }
+
+    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+
+    /** Stops drawing while the app is in the background. */
+    fun onPause() { handler?.post { running = false; Choreographer.getInstance().removeFrameCallback(frame) } }
+
+    fun onResume() {
+        handler?.post {
+            if (!running && surface != null) { running = true; Choreographer.getInstance().postFrameCallback(frame) }
+        }
+    }
+
+    private fun startGl(st: SurfaceTexture): Boolean {
+        val d = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY) ?: return false
+        display = d
+        val v = IntArray(2)
+        if (!EGL14.eglInitialize(d, v, 0, v, 1)) return false
+        val attrs = intArrayOf(
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_DEPTH_SIZE, 16, EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_NONE,
+        )
+        val configs = arrayOfNulls<EGLConfig>(1)
+        val n = IntArray(1)
+        if (!EGL14.eglChooseConfig(d, attrs, 0, configs, 0, 1, n, 0) || n[0] == 0) return false
+        val config = configs[0] ?: return false
+        eglContext = EGL14.eglCreateContext(d, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
+        if (eglContext == null || eglContext == EGL14.EGL_NO_CONTEXT) { eglContext = null; return false }
+        surface = EGL14.eglCreateWindowSurface(d, config, st, intArrayOf(EGL14.EGL_NONE), 0)
+        if (surface == null || surface == EGL14.EGL_NO_SURFACE) { surface = null; return false }
+        return EGL14.eglMakeCurrent(d, surface, surface, eglContext)
+    }
+
+    private fun stopGl() {
+        val d = display ?: return
+        EGL14.eglMakeCurrent(d, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        surface?.let { EGL14.eglDestroySurface(d, it) }
+        eglContext?.let { EGL14.eglDestroyContext(d, it) }
+        EGL14.eglTerminate(d)
+        surface = null; eglContext = null; display = null
+    }
+}

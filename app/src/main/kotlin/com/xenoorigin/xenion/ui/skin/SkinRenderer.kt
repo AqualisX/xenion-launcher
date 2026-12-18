@@ -90,7 +90,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var aspect = 1f
     private val buffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
 
-    fun setSkin(bitmap: Bitmap, slim: Boolean = false) { pendingSlim = slim; pendingSkin = bitmap }
+    fun setSkin(bitmap: Bitmap, slim: Boolean = false) { skinBitmap = bitmap; pendingSlim = slim; pendingSkin = bitmap }
+    /** Kept so the skin comes back when the GL surface is made again. */
+    @Volatile private var skinBitmap: Bitmap? = null
     /** Shows this cape texture (2:1, cape layout) on the player's back; null takes it off. */
     fun setCape(bitmap: Bitmap?) { capeBitmap = bitmap; pendingCape = CapeSet(bitmap) }
     /** Shows the vampire gloves with this texture (gloves_vampire.png); null takes them off. */
@@ -121,6 +123,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         GLES20.glClearColor(0f, 0f, 0f, 0f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         hasSkin = false
+        skinBitmap?.let { pendingSkin = it }
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {

@@ -137,7 +137,7 @@ fun XenionApp(vm: LauncherViewModel) {
                     showSkin = introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && !vm.launching && !(vm.updatePrompt && vm.update != null),
                 )
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
-                Tab.COSMETICS -> Page(haze, "shop") { CosmeticsPage(vm) }
+                Tab.COSMETICS -> Page(haze, "shop") { ShopPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
                 Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }
                 Tab.STATS -> Page(haze, "stats") { StatsPage(vm) }

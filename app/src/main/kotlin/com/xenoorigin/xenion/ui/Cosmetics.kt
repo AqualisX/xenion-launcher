@@ -50,68 +50,6 @@ internal fun rememberGloves(vm: LauncherViewModel): GlovesLook {
     return look
 }
 
-/**
- * The Shop tab: the free gloves and capes next to a 3D preview of you wearing them, and your Aqua Coins.
- */
-@Composable
-fun CosmeticsPage(vm: LauncherViewModel) {
-    val acc = vm.accounts.activeAccount
-    val gloves = rememberGloves(vm)
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        SkinView(
-            Modifier.width(if (gloves.wings) 290.dp else 190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
-            still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid,
-            refresh = vm.skinRev, stand = standPin(vm), gloves = gloves.on, glovesAura = gloves.aura, wings = gloves.wings, wingsAura = gloves.wingsMist,
-        )
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            BasicText("Free", style = Type.Body.copy(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
-            BasicText("These cost nothing. Pick something and your player wears it right away.", style = Type.Small)
-            GlovesPicker(vm, gloves)
-            CapePicker(vm)
-            ShopSection(vm, gloves)
-        }
-    }
-}
-
-@Composable
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-private fun GlovesPicker(vm: LauncherViewModel, look: GlovesLook) {
-    val scope = rememberCoroutineScope()
-    fun save(key: String, value: String) {
-        scope.launch {
-            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, key, value) }
-            vm.capeRev++
-        }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicText("Vampire gloves", style = Type.Body.copy(fontSize = 15.sp))
-        BasicText("Dark leather, red trim, a blood gem and small claws. Red mist curls round your hands and bats fly round you. You see them on Home and in game.", style = Type.Small)
-        when {
-            vm.glovesOwned -> androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Off", !look.on, "Gloves: off") { vm.setGloves(false) }
-                Chip("Vampire", look.on, "Gloves: vampire") { vm.setGloves(true) }
-                if (look.on) Chip(if (look.aura) "Mist and bats: on" else "Mist and bats: off", look.aura, "Mist and bats") {
-                    save("gloves_aura", if (look.aura) "off" else "on")
-                }
-            }
-            vm.shopState == LauncherViewModel.ShopState.LOADING && vm.wallet == null ->
-                BasicText("Checking what you own…", style = Type.Small.copy(color = Xc.Muted))
-            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BasicText(
-                    if (vm.redeeming) "Redeeming…" else "Redeem free",
-                    style = Type.Body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        color = androidx.compose.ui.graphics.Color(0xFF06121F)),
-                    modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(Xc.Accent)
-                        .pressable(enabled = !vm.redeeming && vm.shopState != LauncherViewModel.ShopState.OFF) { vm.redeemGloves() }
-                        .semantics { contentDescription = "Redeem the vampire gloves for free" }
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                )
-                BasicText("Free, once. They're kept on the Aqualis server as yours, so you need a connection to redeem.", style = Type.Small.copy(color = Xc.Muted))
-            }
-        }
-    }
-}
-
 @Composable
 internal fun Chip(label: String, picked: Boolean, said: String, onClick: () -> Unit) {
     BasicText(

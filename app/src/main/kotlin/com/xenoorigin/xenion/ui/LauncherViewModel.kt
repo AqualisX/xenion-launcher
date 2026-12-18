@@ -445,8 +445,38 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Screenshots and tests only: show this wallet without asking the server. */
     @androidx.annotation.VisibleForTesting
-    internal fun previewShop(w: com.xenoorigin.xenion.engine.AquaCoins.Wallet, offers: List<com.xenoorigin.xenion.engine.AquaCoins.Offer> = emptyList()) {
-        shopPreview = true; wallet = w; shopState = ShopState.READY; this.offers = offers
+    internal fun previewShop(w: com.xenoorigin.xenion.engine.AquaCoins.Wallet, offers: List<com.xenoorigin.xenion.engine.AquaCoins.Offer> = emptyList(), state: ShopState = ShopState.READY) {
+        shopPreview = true; wallet = w; shopState = state; this.offers = offers
+    }
+
+    /** What you own: from the server when it answered, else the last list it gave (so the Shop still shows it offline). */
+    val ownedItems: List<String>
+        get() = wallet?.owned ?: prefs.getString(OWNED_CACHE, null)?.split(',')?.filter { Regex("[a-z0-9_]{1,32}").matches(it) }.orEmpty()
+
+    private fun rememberOwned(w: com.xenoorigin.xenion.engine.AquaCoins.Wallet) {
+        prefs.edit().putString(OWNED_CACHE, w.owned.joinToString(",")).apply()
+    }
+
+    /** Buy an item from today's lineup. The wings also go on right away. */
+    fun buyItem(id: String) {
+        if (id == com.xenoorigin.xenion.engine.WingsGate.ITEM) { buyWings(); return }
+        if (buying || id in ownedItems) return
+        buying = true
+        viewModelScope.launch {
+            val (r, balance) = withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.buy(files, id) }
+            buying = false
+            when (r) {
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.OK, com.xenoorigin.xenion.engine.AquaCoins.Buy.OWNED -> {
+                    withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it; rememberOwned(it) }
+                        ?: wallet?.let { wallet = it.copy(balance = balance ?: it.balance, owned = it.owned + id) }
+                    notice = "It's yours."
+                }
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.TOO_POOR -> { balance?.let { b -> wallet?.let { wallet = it.copy(balance = b) } }; notice = "Not enough Aqua Coins yet. Play a little more and come back." }
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.NOT_TODAY -> notice = "That isn't on sale right now."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.OFFLINE -> notice = "Couldn't reach Aqualis. Check your connection and try again."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.REFUSED -> notice = "Aqualis said no. Try again in a minute."
+            }
+        }
     }
 
     /** What the Shop sells today (from the server); empty until loaded or when offline. */
@@ -460,7 +490,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         shopState = ShopState.LOADING
         viewModelScope.launch {
             val w = withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }
-            if (w != null) { wallet = w; syncGloves() }
+            if (w != null) { wallet = w; rememberOwned(w); syncGloves() }
             withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.lineup() }?.let { offers = it }
             shopState = if (w != null) ShopState.READY else ShopState.OFFLINE
         }
@@ -515,7 +545,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             buying = false
             when (r) {
                 com.xenoorigin.xenion.engine.AquaCoins.Buy.OK, com.xenoorigin.xenion.engine.AquaCoins.Buy.OWNED -> {
-                    withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it }
+                    withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it; rememberOwned(it) }
                         ?: wallet?.let { wallet = it.copy(balance = balance ?: it.balance, owned = it.owned + com.xenoorigin.xenion.engine.WingsGate.ITEM) }
                     prefs.edit().putString(com.xenoorigin.xenion.engine.WingsGate.CHOICE, "1").apply()
                     syncGloves()
@@ -548,6 +578,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** After "Delete my data": forget the wallet shown here. */
     fun forgetWallet() {
         wallet = null; shopState = ShopState.IDLE
+        prefs.edit().remove(OWNED_CACHE).apply()
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 com.xenoorigin.xenion.engine.GlovesGate.sync(prefs, dataDir, false)
@@ -693,6 +724,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.signOut(files) }
             account = null; profile = null; friends = null
             wallet = null; shopState = ShopState.IDLE
+            prefs.edit().remove(OWNED_CACHE).apply()
             refreshWallet()
             notice = "Signed out. Your coins and items stay in your account."
         }
@@ -1211,6 +1243,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** The owned item ids the server gave last, comma-separated (shown while offline). */
+        private const val OWNED_CACHE = "shop_owned_cache"
         /** เวอร์ชันที่ผู้ใช้ยืนยันว่าเล่นได้บนเครื่อง (ผ่าน launcher อื่น): Java 21, LWJGL 3.3.3 */
         /** The default version (1.21.11); see GameVersions for the others. */
         val M1_VERSION = GameVersions.DEFAULT.id

@@ -6,6 +6,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import com.xenoorigin.xenion.cloud.Cloud
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -55,9 +57,10 @@ class FriendsPageTest {
     @After fun tearDown() = Cloud.resetForTest()
 
     private fun settle(until: () -> Boolean) {
-        repeat(200) {
-            if (until()) return
-            Thread.sleep(40); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100)
+        // Real time, not a count: under a busy full-suite run the IO work behind the page can take a while.
+        val end = System.currentTimeMillis() + 30_000
+        while (!until() && System.currentTimeMillis() < end) {
+            Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100)
         }
     }
 
@@ -71,15 +74,16 @@ class FriendsPageTest {
 
     @Test fun signedOutShowsTheSignInCard() {
         open()
-        settle { false }
+        settle { rule.onAllNodesWithText("Sign in or create account").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Sign in or create account").assertExists()
     }
 
     @Test fun showsOnlineOfflineAndRequests() {
         Cloud.signInEmail(RuntimeEnvironment.getApplication().filesDir, "a@b.co", "secret123")
-        open()
+        val vm = open()
         settle { rule.onAllNodesWithText("Online · 1").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Online · 1").assertExists()
+        assertTrue("account=${vm.account} friends=${vm.friends?.size} offline=${vm.friendsOffline} cloudOn=${vm.cloudOn} calls=$calls tree=${rule.onRoot().printToString(maxDepth = 6)}",
+            rule.onAllNodesWithText("Online · 1").fetchSemanticsNodes().isNotEmpty())
         rule.onNodeWithText("Offline · 1").assertExists()
         rule.onNodeWithText("Requests · 1").assertExists()
         rule.onNodeWithText("Playing 1.21.11 on play.example.net").assertExists()

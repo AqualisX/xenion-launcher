@@ -1,0 +1,77 @@
+package com.xenoorigin.xenion.ui
+
+import android.app.Application
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import com.xenoorigin.xenion.engine.AquaCoins
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
+class ShopPageTest {
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private val wings = AquaCoins.Offer("vampire_wings", "back", "Vampire Wings", 600, 3600)
+
+    private fun settle(until: () -> Boolean) {
+        // Real time, not a count: under a busy full-suite run the IO work behind the page can take a while.
+        val end = System.currentTimeMillis() + 30_000
+        while (!until() && System.currentTimeMillis() < end) {
+            Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100)
+        }
+    }
+
+    private fun show(balance: Int, state: LauncherViewModel.ShopState = LauncherViewModel.ShopState.READY): LauncherViewModel {
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.previewShop(AquaCoins.Wallet(balance, 0, emptyList()), listOf(wings), state)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { ShopPage(vm) }
+        settle { rule.onAllNodesWithText("Today").fetchSemanticsNodes().isNotEmpty() }
+        return vm
+    }
+
+    @Test fun shopItemsMarksOwnedAndWorn() {
+        val items = shopItems(listOf(wings), listOf("vampire_gloves", "vampire_wings"), setOf("vampire_gloves"))
+        assertEquals(
+            listOf(
+                ShopItem("vampire_wings", "back", "Vampire wings", 600, owned = true, worn = false),
+                ShopItem("vampire_gloves", "hands", "Vampire gloves", null, owned = true, worn = true),
+            ),
+            items,
+        )
+        assertEquals(ShopItem("vampire_wings", "back", "Vampire wings", 600, false, false), shopItems(listOf(wings), emptyList(), emptySet()).single())
+    }
+
+    @Test fun tappingCardPreviewsIt() {
+        show(640)
+        rule.onNodeWithContentDescription("Try on Vampire wings").performClick()
+        settle { rule.onAllNodesWithText("Trying on: Vampire wings").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithText("Trying on: Vampire wings").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun offlineDisablesBuy() {
+        show(640, LauncherViewModel.ShopState.OFFLINE)
+        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Aqua Coins").assertIsNotEnabled()
+    }
+
+    @Test fun tooPoorDisablesBuy() {
+        show(100)
+        rule.onNodeWithContentDescription("You need 500 more Aqua Coins for Vampire wings").assertIsNotEnabled()
+    }
+
+    @Test fun enoughCoinsEnablesBuy() {
+        show(640)
+        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Aqua Coins").assertIsEnabled()
+    }
+}

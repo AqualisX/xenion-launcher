@@ -24,6 +24,8 @@ android {
         val listKey = System.getenv("XENION_AQUALIS_KEY") ?: "sb_publishable_j2VdeZcP8dcyltFBSZ0neQ_iW2XPVw9"
         buildConfigField("String", "AQUALIS_URL", "\"$listUrl\"")
         buildConfigField("String", "AQUALIS_KEY", "\"$listKey\"")
+        buildConfigField("boolean", "SANDBOX", "false")
+        manifestPlaceholders["appLabel"] = "Aqualis"
     }
 
     // กุญแจเซ็นถาวร: อ่านจากตัวแปรแวดล้อม (ในเครื่อง build หรือ GitHub Actions secrets) ไม่เก็บใน repo
@@ -41,12 +43,24 @@ android {
             isMinifyEnabled = false
             if (ks != null) signingConfig = signingConfigs.getByName("release")
         }
+        // "Aqualis Test": a separate app (its own id and game folder, installs next to Aqualis) for trying
+        // the Shop: unlimited Aqua Coins and free buys, kept on the phone only. It never touches the
+        // server wallet, so nothing bought here is real or shown to other players.
+        create("sandbox") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".sandbox"
+            versionNameSuffix = "-test"
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "SANDBOX", "true")
+            manifestPlaceholders["appLabel"] = "Aqualis Test"
+            resValue("string", "storageProviderAuthorities", "com.xenoorigin.xenion.sandbox.scoped.gamefolder")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { compose = true; buildConfig = true; resValues = true }
     // The app runs on arm64 phones only (abiFilters above), so leave out the engine's LWJGL natives
     // for other CPUs (x86, x86_64, 32-bit arm): about 25 MB of the APK. The engine unpacks only the
     // folder for the phone's own CPU. The first part is the build tools' default list.

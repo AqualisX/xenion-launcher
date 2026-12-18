@@ -13,7 +13,7 @@
         android:allowNativeHeapPointerTagging="false"
         android:isGame="true"
         android:appCategory="game"
-        android:label="Aqualis"
+        android:label="${appLabel}"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Xenion"
         android:allowBackup="false">

@@ -44,6 +44,7 @@ internal fun ShopSection(vm: LauncherViewModel, look: GlovesLook) {
                 BasicText("${it.balance}", style = Type.Body.copy(fontSize = 14.sp), modifier = Modifier.semantics { contentDescription = "${it.balance} Aqua Coins" })
             }
         }
+        if (com.xenoorigin.xenion.engine.AquaCoins.sandbox) Note("Test app: coins never run out and everything you buy stays on this phone. Other players don't see it, and it isn't in your real Aqualis app.")
         when (vm.shopState) {
             LauncherViewModel.ShopState.OFF -> Note("Coins aren't set up in this build.")
             LauncherViewModel.ShopState.OFFLINE -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

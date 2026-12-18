@@ -25,12 +25,33 @@ object AquaCoins {
     const val DAILY_CAP = 120
     const val BEAT_MS = 5 * 60_000L
 
-    val configured: Boolean get() = AqualisList.configured
+    /**
+     * The "Aqualis Test" app (the sandbox build): unlimited coins and free buys, kept in a file on the
+     * phone. It never sends a wallet secret or calls the coin functions, so nothing here is real on the
+     * server or shown to other players.
+     */
+    var sandbox: Boolean = com.xenoorigin.xenion.BuildConfig.SANDBOX
+    const val SANDBOX_BALANCE = 999_999
+    private const val SANDBOX_FILE = "sandbox-owned.txt"
+    /** What the test app offers when the server's lineup can't be read. */
+    val SANDBOX_OFFERS = listOf(Offer("vampire_wings", "back", "Vampire Wings", 600, 86_400))
+
+    fun sandboxOwned(filesDir: File): List<String> =
+        runCatching { File(filesDir, SANDBOX_FILE).readLines() }.getOrDefault(emptyList()).map { it.trim() }.filter { ITEM.matches(it) }.distinct()
+
+    private fun sandboxTake(filesDir: File, item: String): Boolean {
+        val owned = sandboxOwned(filesDir)
+        if (item in owned) return false
+        File(filesDir, SANDBOX_FILE).writeText((owned + item).joinToString("\n"))
+        return true
+    }
+
+    val configured: Boolean get() = sandbox || AqualisList.configured
 
     fun keyFile(filesDir: File) = File(filesDir, KEY_FILE)
-    fun hasWallet(filesDir: File): Boolean = existingSecret(filesDir) != null
+    fun hasWallet(filesDir: File): Boolean = sandbox || existingSecret(filesDir) != null
 
-    fun existingSecret(filesDir: File): String? =
+    fun existingSecret(filesDir: File): String? = if (sandbox) null else
         keyFile(filesDir).takeIf { it.isFile }?.readText()?.trim()?.takeIf { SECRET.matches(it) }
 
     /** This install's wallet secret: 64 hex chars made once; only its SHA-256 is kept on the server. */
@@ -98,24 +119,28 @@ object AquaCoins {
 
     /** Makes the wallet on first use (with the starting coins) and returns it. */
     fun open(filesDir: File): Wallet? {
+        if (sandbox) return Wallet(SANDBOX_BALANCE, 0, sandboxOwned(filesDir))
         if (!configured) return null
         return AqualisList.rpc("coins_open", secretBody(secret(filesDir)))?.let(::parseWallet)
     }
 
     /** Reports that the game is being played; only for an existing wallet. */
     fun beat(filesDir: File): Pair<Int, Int>? {
+        if (sandbox) return SANDBOX_BALANCE to 0
         if (!configured) return null
         val s = existingSecret(filesDir) ?: return null
         return AqualisList.rpc("coins_beat", secretBody(s))?.let(::parseBeat)
     }
 
     fun lineup(): List<Offer>? {
+        if (sandbox) return (if (AqualisList.configured) AqualisList.rpc("coins_lineup", "{}")?.let(::parseLineup) else null)?.takeIf { it.isNotEmpty() } ?: SANDBOX_OFFERS
         if (!configured) return null
         return AqualisList.rpc("coins_lineup", "{}")?.let(::parseLineup)
     }
 
     fun buy(filesDir: File, item: String): Pair<Buy, Int?> {
         if (!configured || !ITEM.matches(item)) return Buy.REFUSED to null
+        if (sandbox) return (if (sandboxTake(filesDir, item)) Buy.OK else Buy.OWNED) to SANDBOX_BALANCE
         val s = existingSecret(filesDir) ?: return Buy.REFUSED to null
         return parseBuy(AqualisList.rpc("coins_buy", buyBody(s, item)))
     }
@@ -123,6 +148,7 @@ object AquaCoins {
     /** Takes a free item (the vampire gloves) once; makes the wallet first if there isn't one. */
     fun redeem(filesDir: File, item: String): Redeem {
         if (!configured || !ITEM.matches(item)) return Redeem.REFUSED
+        if (sandbox) return if (sandboxTake(filesDir, item)) Redeem.OK else Redeem.OWNED
         return parseRedeem(AqualisList.rpc("coins_redeem", buyBody(secret(filesDir), item)))
     }
 
@@ -131,6 +157,7 @@ object AquaCoins {
      * key on the phone. [forgetFn] is the server call: true deleted, false none there, null offline.
      */
     fun deleteMyData(filesDir: File, forgetFn: (String) -> Boolean? = { s -> AqualisList.rpc("coins_forget", secretBody(s))?.trim()?.toBooleanStrictOrNull() }): AqualisList.Deleted {
+        if (sandbox) return if (File(filesDir, SANDBOX_FILE).delete()) AqualisList.Deleted.DONE else AqualisList.Deleted.NOTHING
         val s = existingSecret(filesDir) ?: run { keyFile(filesDir).delete(); return AqualisList.Deleted.NOTHING }
         return when (forgetFn(s)) {
             null -> AqualisList.Deleted.OFFLINE

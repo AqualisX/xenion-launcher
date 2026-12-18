@@ -65,4 +65,15 @@ class AqualisListTest {
         assertTrue(Regex("[0-9a-f]{64}").matches(a))
         assertEquals(a, AqualisList.secret(dir))
     }
+
+    @Test fun wearIsSharedOnlyAsKnownItemsWithTheWallet() {
+        val w = "b".repeat(64)
+        val body = AqualisList.claimWearBody("Steve", "00000000-0000-0000-0000-000000000001", "a".repeat(64), "mark", null, w, "angel_halo,evil,dragon_wings,angel_halo")
+        assertTrue(body, body.endsWith(""""p_gloves":null,"p_wallet":"$w","p_wear":"angel_halo,dragon_wings"}"""))
+        assertTrue(AqualisList.claimWearBody("S", "00000000-0000-0000-0000-000000000001", "a".repeat(64), null, null, w, "").endsWith(""""p_wear":null}"""))
+        val m = AqualisList.parseLookup("""[{"name":"Kim","cape":null,"gloves":null,"wear":"angel_halo,hacked_item"},{"name":"Bo","cape":"mark","gloves":"vampire","wear":null}]""")
+        assertEquals(AqualisList.Look(null, null, "angel_halo"), m["Kim"])
+        assertEquals(AqualisList.Look("mark", "vampire", null), m["Bo"])
+        assertEquals("$token peers Kim=//angel_halo Bo=mark/vampire", AqualisList.peersMessage(token, m))
+    }
 }

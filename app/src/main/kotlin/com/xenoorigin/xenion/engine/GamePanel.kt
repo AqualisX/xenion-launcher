@@ -200,7 +200,8 @@ object GamePanel {
             val style = state.values["cape_style"] ?: "mark"
             val capeOn = state.isOn("cape")
             val gloves = AqualisList.sharedGloves(state.isOn("gloves"), state.values["gloves_aura"] != "off")
-            list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null, gloves)) }
+            val wear = state.values[ClientTools.WEAR]
+            list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null, gloves, wear)) }
             if (!share) list.execute { emotesOff?.invoke() }
         }
         if (state.clientOn) state.syncList()

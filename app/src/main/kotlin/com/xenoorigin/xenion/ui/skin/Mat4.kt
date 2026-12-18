@@ -60,3 +60,6 @@ fun cameraMatrix(yaw: Float, pitch: Float, distance: Float = 80f): Mat4 =
 
 /** Camera distance that keeps arms flung out to the sides (±21 model px) inside a narrow view. */
 fun fitDistance(aspect: Float): Float = maxOf(80f, 21f / (0.2679f * aspect.coerceAtLeast(0.3f)))
+
+/** Camera distance that keeps worn wings (and the bats round them) inside the view. */
+fun wingsDistance(aspect: Float): Float = maxOf(80f, 25f / (0.2679f * aspect.coerceAtLeast(0.3f)))

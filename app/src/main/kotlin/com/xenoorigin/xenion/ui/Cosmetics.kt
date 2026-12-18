@@ -59,7 +59,7 @@ fun CosmeticsPage(vm: LauncherViewModel) {
     val gloves = rememberGloves(vm)
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         SkinView(
-            Modifier.width(190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
+            Modifier.width(if (gloves.wings) 290.dp else 190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
             still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid,
             refresh = vm.skinRev, stand = standPin(vm), gloves = gloves.on, glovesAura = gloves.aura, wings = gloves.wings, wingsAura = gloves.wingsMist,
         )

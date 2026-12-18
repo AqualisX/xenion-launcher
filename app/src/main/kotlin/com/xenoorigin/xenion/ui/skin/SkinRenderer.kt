@@ -159,7 +159,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val pose = Pose.at(t, action, actionStart, reducedMotion, stand)
         val root = Pose.root(t, action, actionStart, stand)
         val lens = projection(aspect)
-        val camera = cameraMatrix(yaw, pitch, if (fitMoves) fitDistance(aspect) else 80f) * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
+        val far = maxOf(if (fitMoves) fitDistance(aspect) else 80f, if (wingBuffers.isNotEmpty()) wingsDistance(aspect) else 80f)
+        val camera = cameraMatrix(yaw, pitch, far) * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
         val global = lens * camera
 
         val glow = outline

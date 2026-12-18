@@ -71,7 +71,7 @@ private fun WingsCard(vm: LauncherViewModel, look: GlovesLook) {
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         com.xenoorigin.xenion.ui.skin.SkinView(
-            Modifier.width(120.dp).height(170.dp), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
+            Modifier.width(170.dp).height(170.dp), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
             still = vm.settings.bool(Setting.ReduceMotion), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.skinRev,
             stand = 0, wings = true,
         )

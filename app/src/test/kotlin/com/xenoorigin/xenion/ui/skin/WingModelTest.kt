@@ -87,4 +87,25 @@ class WingModelTest {
         assertEquals(6, p[0].glowCount)
         assertEquals(listOf(Vec3(1f, 2f, -3f)), p[0].edges)
     }
+
+    /** Seen in a narrow box (Home, Shop, Cosmetics), the wings must not be cut off by its edges. */
+    @Test fun wingsFitInsideTheView() {
+        val poses = listOf(WingMotion.still(true), 0f to 0f, 4f to 10f, 12f to 36f, 22f to -10f)
+        for (aspect in listOf(0.62f, 0.7f, 1f, 1.4f)) {
+            val d = wingsDistance(aspect)
+            for (yaw in -60..60 step 10) {
+                val view = projection(aspect) * cameraMatrix(25f + yaw, 8f, d)
+                for (p in pieces) for ((sw, li) in poses) {
+                    val at = view * WingModel.motion(p, sw, li)
+                    for (k in 0 until p.solidCount) {
+                        val o = k * WingModel.FLOATS
+                        val c = at.transform(Vec3(p.solid[o], p.solid[o + 1], p.solid[o + 2]))
+                        assertTrue("aspect $aspect yaw $yaw: x inside", abs(c[0] / c[3]) <= 0.97f)
+                        assertTrue("aspect $aspect yaw $yaw: y inside", abs(c[1] / c[3]) <= 0.97f)
+                    }
+                }
+            }
+        }
+        assertEquals("a wide box keeps the usual size", 80f, wingsDistance(1.4f))
+    }
 }

@@ -258,8 +258,9 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
         ) {
             val acc = vm.accounts.activeAccount
             NameTag(acc?.name ?: "Player")
-            val body = Modifier.weight(1f).aspectRatio(0.62f, matchHeightConstraintsFirst = true)
             val gl = rememberGloves(vm)
+            // wider with wings on, so they and the bats fit without the player getting smaller
+            val body = Modifier.weight(1f).aspectRatio(if (gl.wings) 1.15f else 0.62f, matchHeightConstraintsFirst = true)
             var standShown by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(standShown) { if (standShown != null) { kotlinx.coroutines.delay(1400); standShown = null } }
             if (showSkin) Box(body, contentAlignment = Alignment.BottomCenter) {

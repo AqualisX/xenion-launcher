@@ -31,6 +31,16 @@ jobs:
       - name: Fetch the game engine (private aqualis-engine submodule, shallow)
         env: { ENGINE_READ_TOKEN: "${{ secrets.ENGINE_READ_TOKEN }}" }
         run: tools/fetch-engine.sh
+      # LGPL-3.0: whoever gets the APK can also get the engine's source (Amethyst + Aqualis's changes).
+      # Built from the exact engine commit in this APK; the keystores Amethyst keeps in its repo are left out.
+      - name: Engine source (LGPL-3.0)
+        run: |
+          ec=$(git -C third_party/amethyst rev-parse HEAD)
+          SRC="aqualis-engine-source-${ec:0:12}.zip"
+          git -C third_party/amethyst archive --format=zip --prefix=aqualis-engine/ -o "$GITHUB_WORKSPACE/$SRC" HEAD -- . \
+            ':(exclude)app_pojavlauncher/aamc_upload.jks' ':(exclude)app_pojavlauncher/debug.keystore'
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
+          echo "ENGINE_COMMIT=$ec" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       - uses: android-actions/setup-android@v3
@@ -70,7 +80,7 @@ jobs:
           rm -f "$RUNNER_TEMP/xenion.jks"
           # the app and the website read these two lines to tell an official APK from any other
           sha=$(sha256sum "$APK" | cut -d' ' -f1)
-          sha256sum "$APK" > SHA256SUMS.txt
+          sha256sum "$APK" "$SRC" > SHA256SUMS.txt
           {
             echo
             echo "### Check your download"
@@ -79,6 +89,10 @@ jobs:
             echo "Signing certificate SHA-256: $got"
             echo
             echo "Built by GitHub Actions from commit $GITHUB_SHA. To check it yourself: \`gh attestation verify $APK --repo $GITHUB_REPOSITORY\`"
+            echo
+            echo "### Source of the game engine"
+            echo
+            echo "The game engine is based on Amethyst and licensed under LGPL-3.0. Its full source for this build (engine commit $ENGINE_COMMIT) is attached as \`$SRC\`. Its third-party parts are fetched from their public repositories listed in the zip's \`.gitmodules\`."
           } >> "$RUNNER_TEMP/notes.md"
       - name: Attest build provenance
         if: steps.key.outputs.ok == 'true'
@@ -91,8 +105,8 @@ jobs:
         run: |
           APK="aqualis-${{ steps.ver.outputs.name }}-build-${{ steps.ver.outputs.code }}.apk"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$APK" SHA256SUMS.txt --clobber
+            gh release upload "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --clobber
             gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$GITHUB_REF_NAME" "$APK" SHA256SUMS.txt --title "Aqualis ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
+            gh release create "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --title "Aqualis ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi

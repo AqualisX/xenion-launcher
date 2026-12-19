@@ -147,7 +147,7 @@ fun XenionApp(vm: LauncherViewModel) {
             }
         }
         TopBar(vm, haze)
-        if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && (vm.tab == Tab.HOME || vm.tab == Tab.COSMETICS)) AccountReminder(vm)
+        if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && vm.tab == Tab.HOME) AccountReminder(vm) // the Shop has its own Sign in button
         if (vm.signInOpen) SignInSheet(vm) { vm.signInOpen = false }
         LaunchOverlay(vm, haze)
         ModCheckDialog(vm)
@@ -342,8 +342,8 @@ private fun AccountReminder(vm: LauncherViewModel) {
 private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
         Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Mods and Settings carry their own headers; other pages get a small title
-            if (name != "mods" && name != "settings") BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 20.sp))
+            // Mods, Settings and the Shop carry their own headers; other pages get a small title
+            if (name != "mods" && name != "settings" && name != "shop") BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 20.sp))
             content()
         }
     }

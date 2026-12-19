@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,70 +88,63 @@ internal fun untilText(seconds: Long): String = when {
     else -> "under a minute"
 }
 
+/** How long a Shop card shows the item on its own before showing it on you (and back). */
+const val SHOWCASE_SWAP_MS = 3_500L
+
+/** false = the item on its own, true = the item on your player; they take turns every [SHOWCASE_SWAP_MS]. */
+fun showcaseOnPlayer(elapsedMs: Long): Boolean = (elapsedMs / SHOWCASE_SWAP_MS) % 2 == 1L
+
 /**
- * The Shop tab, in two parts. Shop: only what's for sale (today's lineup and the free gloves), by kind.
- * My stuff: the cape and the things you own, to wear or take off. A big 3D you on the left for both.
+ * The Shop tab, in two parts. Shop: a row of tall cards, one per thing you can get, each with a 3D
+ * look that takes turns between the item on its own and the item on you. My stuff: a big 3D you,
+ * the cape, and the things you own to wear or take off.
  */
 @Composable
 fun ShopPage(vm: LauncherViewModel) {
     LaunchedEffect(Unit) { vm.openShop() }
-    val acc = vm.accounts.activeAccount
     val look = rememberGloves(vm)
     var mine by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<ShopItem?>(null) }
-    var previewAura by remember { mutableStateOf(true) }
     val worn = buildSet { if (look.on) add(GlovesGate.ITEM); if (look.wings) add(WingsGate.ITEM) }
     val freeOpen = !vm.glovesOwned && vm.shopState != LauncherViewModel.ShopState.OFF
     val cards = shopCards(vm.offers, vm.ownedItems, worn, freeGloves = freeOpen)
-    val owned = shopItems(vm.offers, vm.ownedItems, worn).filter { it.owned }
-    val tryWings = preview?.id == WingsGate.ITEM
-    val tryGloves = preview?.id == GlovesGate.ITEM
-    val onTry: (ShopItem) -> Unit = { preview = if (preview?.id == it.id) null else it }
-
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column(Modifier.weight(0.4f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                SkinView(
-                    Modifier.fillMaxSize(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
-                    still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid,
-                    refresh = vm.skinRev, stand = standPin(vm),
-                    gloves = look.on || tryGloves, glovesAura = if (tryGloves) previewAura else look.aura,
-                    wings = look.wings || tryWings, wingsAura = if (tryWings) previewAura else look.wingsMist,
-                )
-            }
-            preview?.let { p ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                    BasicText("Trying on: ${p.title}", style = Type.Small.copy(color = Xc.Text), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    if (p.id == WingsGate.ITEM || p.id == GlovesGate.ITEM)
-                        Chip(if (previewAura) "Mist and bats: on" else "Mist and bats: off", previewAura, "Mist and bats on the preview") { previewAura = !previewAura }
-                    Chip("Stop", false, "Stop trying on ${p.title}") { preview = null }
-                }
-            }
-        }
-        Column(Modifier.weight(0.6f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            BalanceHeader(vm, mine) { mine = it; preview = null }
-            if (!mine) {
-                if (vm.cloudOn && vm.account == null) SignInCard(vm)
-                Today(vm, cards, preview, onTry) { mine = true }
-                EarnRow(vm)
-                Note(
-                    if (vm.account != null) "Your coins and items are kept in your Aqualis account."
-                    else "Your coins are kept on the Aqualis server under a random key made on this phone, not your name. \"Delete my Aqualis data\" in Settings removes them."
-                )
-            } else {
-                CapePicker(vm)
-                Owned(vm, look, owned, onTry) { mine = false }
-            }
-        }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val kinds = shopCategories(cards)
+        var kind by remember { mutableStateOf("all") }
+        if (kind !in kinds) kind = "all"
+        ShopHeader(vm, mine, onMine = { mine = it }, kinds = if (mine) emptyList() else kinds, kind = kind) { kind = it }
+        if (!mine) ShopFloor(vm, cards.filter { inCategory(it, kind) }) { mine = true }
+        else MyStuff(vm, look) { mine = false }
     }
 }
 
+/** Shop / My stuff, the kind filters, the countdown and Sign in, all on one line. */
 @Composable
-private fun BalanceHeader(vm: LauncherViewModel, mine: Boolean, onMine: (Boolean) -> Unit) {
+private fun ShopHeader(
+    vm: LauncherViewModel, mine: Boolean, onMine: (Boolean) -> Unit,
+    kinds: List<String>, kind: String, onKind: (String) -> Unit,
+) {
+    val loadedAt = remember(vm.offers) { System.currentTimeMillis() }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(vm.offers) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
+    val next = vm.offers.minOfOrNull { it.nextInSeconds }?.let { (it - (now - loadedAt) / 1000).coerceAtLeast(0) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Shop", !mine, "Show the shop") { onMine(false) }
-            Chip("My stuff", mine, "Show my stuff") { onMine(true) }
+            Tab2("Shop", !mine, "Show the shop") { onMine(false) }
+            Tab2("My stuff", mine, "Show my stuff") { onMine(true) }
+            if (kinds.size > 2) {
+                Box(Modifier.width(1.dp).height(22.dp).background(Color.White.copy(alpha = 0.12f)))
+                kinds.forEach { k -> Chip(kindLabel(k), kind == k, "Show ${kindLabel(k).lowercase()} items") { onKind(k) } }
+            }
+            Box(Modifier.weight(1f))
+            if (!mine && next != null && next > 0) Row(
+                Modifier.glassChip(12.dp, false).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                GlyphIcon(Glyph.CLOCK, Xc.Accent, Modifier.size(13.dp))
+                BasicText("New items in ${untilText(next)}", style = Type.Small.copy(color = Xc.Text))
+            }
+            if (vm.cloudOn && vm.account == null)
+                ShopButton("Sign in", filled = true, said = "Sign in or create an Aqualis account", modifier = Modifier.width(96.dp)) { vm.signInOpen = true }
         }
         if (AquaCoins.sandbox) Note("Test app: coins never run out and everything you buy stays on this phone. Other players don't see it, and it isn't in your real Aqualis app.")
         when (vm.shopState) {
@@ -165,100 +159,140 @@ private fun BalanceHeader(vm: LauncherViewModel, mine: Boolean, onMine: (Boolean
     }
 }
 
+/** A big tab: the two parts of the Shop. */
 @Composable
-private fun SignInCard(vm: LauncherViewModel) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Xc.Panel)
-            .border(1.dp, Xc.Accent.copy(alpha = 0.3f), RoundedCornerShape(14.dp)).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+private fun Tab2(label: String, picked: Boolean, said: String, onClick: () -> Unit) {
+    Box(
+        Modifier.height(36.dp).clip(RoundedCornerShape(12.dp))
+            .then(if (picked) Modifier.background(Xc.Accent.copy(alpha = 0.18f)).border(1.dp, Xc.Accent.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                  else Modifier.glassChip(12.dp, false))
+            .pressable(onClick = onClick).semantics { contentDescription = said }.padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        GlyphIcon(Glyph.SHIELD, Xc.Accent, Modifier.size(18.dp))
-        Note("Sign in to keep your coins and items if you change phones.", Modifier.weight(1f))
-        ShopButton("Sign in", filled = true, said = "Sign in or create an Aqualis account", modifier = Modifier.width(110.dp)) { vm.signInOpen = true }
+        BasicText(label, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (picked) Xc.Text else Xc.Muted))
     }
 }
 
+/** The cards in a row across the page, then how you earn coins. */
 @Composable
-private fun Title(text: String) = BasicText(text, style = Type.Body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
-
-/** Today's lineup and the free gloves, as cards you can filter by kind. Tapping a card tries it on. */
-@Composable
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-private fun Today(vm: LauncherViewModel, cards: List<ShopItem>, preview: ShopItem?, onTry: (ShopItem) -> Unit, onMine: () -> Unit) {
-    // Seconds left until the lineup changes, counted from when it was loaded.
-    val loadedAt = remember(vm.offers) { System.currentTimeMillis() }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(vm.offers) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
-    val next = vm.offers.minOfOrNull { it.nextInSeconds }?.let { (it - (now - loadedAt) / 1000).coerceAtLeast(0) }
-    val kinds = shopCategories(cards)
-    var kind by remember { mutableStateOf("all") }
-    if (kind !in kinds) kind = "all"
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Title("Today")
-            if (next != null && next > 0) Note("New items in ${untilText(next)}")
-        }
-        if (kinds.size > 2) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            kinds.forEach { k -> Chip(kindLabel(k), kind == k, "Show ${kindLabel(k).lowercase()} items") { kind = k } }
-        }
+private fun androidx.compose.foundation.layout.ColumnScope.ShopFloor(vm: LauncherViewModel, cards: List<ShopItem>, onMine: () -> Unit) {
+    var picked by remember { mutableStateOf<String?>(null) }
+    val pick = picked?.takeIf { id -> cards.any { it.id == id } } ?: cards.firstOrNull()?.id
+    Box(Modifier.weight(1f).fillMaxWidth()) {
         when {
-            cards.isNotEmpty() -> FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                cards.filter { inCategory(it, kind) }.forEach { SaleCard(vm, it, picked = preview?.id == it.id, onTry = { onTry(it) }, onMine = onMine) }
+            cards.isNotEmpty() -> Row(
+                Modifier.fillMaxSize().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                cards.forEach { item -> ShowCard(vm, item, picked = item.id == pick, onPick = { picked = item.id }, onMine = onMine) }
             }
             vm.wallet == null && vm.shopState != LauncherViewModel.ShopState.OFFLINE -> {}
             else -> Note("Nothing on sale right now. Check back soon.")
         }
     }
+    EarnRow(vm)
+}
+
+/**
+ * One tall card: a 3D look on top (the item on its own, then on you, taking turns), then its kind,
+ * name, price and button. The picked card moves; the others stand still to spare the phone.
+ */
+@Composable
+private fun ShowCard(vm: LauncherViewModel, item: ShopItem, picked: Boolean, onPick: () -> Unit, onMine: () -> Unit) {
+    val price = item.price ?: return
+    val acc = vm.accounts.activeAccount
+    val lift by animateFloatAsState(if (picked) 1f else 0f, label = "pick")
+    var onYou by remember { mutableStateOf(false) }
+    LaunchedEffect(item.id) {
+        var shown = 0L
+        while (true) { delay(SHOWCASE_SWAP_MS); shown += SHOWCASE_SWAP_MS; onYou = showcaseOnPlayer(shown) }
+    }
+    Column(
+        Modifier.width(220.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.02f))))
+            .border(1.dp, Xc.Accent.copy(alpha = 0.12f + 0.5f * lift), RoundedCornerShape(18.dp))
+            .pressable(onClick = onPick).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Xc.Accent.copy(alpha = 0.16f + 0.1f * lift), Color.Transparent)))
+                .semantics { contentDescription = "${item.title}, ${if (onYou) "on you" else "on its own"}" },
+        ) {
+            SkinView(
+                Modifier.fillMaxSize(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
+                still = !picked || vm.settings.bool(Setting.ReduceMotion), gameDir = vm.gameDir, uuid = acc?.uuid,
+                refresh = vm.skinRev, stand = standPin(vm),
+                gloves = item.id == GlovesGate.ITEM, wings = item.id == WingsGate.ITEM, itemOnly = !onYou,
+            )
+            BasicText(
+                if (onYou) "ON YOU" else "ITEM",
+                style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Xc.Muted),
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BasicText(item.title, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+            if (item.kind.isNotEmpty()) BasicText(kindLabel(item.kind).uppercase(), style = Type.Small.copy(fontSize = 10.sp, color = Xc.Accent, fontWeight = FontWeight.SemiBold))
+        }
+        when {
+            item.owned -> ShopButton("Owned · wear it", filled = false, said = "You own ${item.title}. Open My stuff to wear it", onClick = onMine)
+            price == 0 -> {
+                if (vm.shopState == LauncherViewModel.ShopState.LOADING && vm.wallet == null) Note("Checking what you own…")
+                else ShopButton(
+                    if (vm.redeeming) "Getting it…" else "Free · Get it", filled = true,
+                    enabled = !vm.redeeming && vm.shopState != LauncherViewModel.ShopState.OFFLINE,
+                    said = "Get ${item.title} for free",
+                ) { vm.redeemGloves() }
+            }
+            else -> {
+                val online = vm.shopState == LauncherViewModel.ShopState.READY
+                val short = (price - (vm.wallet?.balance ?: 0)).coerceAtLeast(0)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(14.dp))
+                    BasicText("$price", style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.semantics { contentDescription = "Price: $price Aqua Coins" })
+                    ShopButton(
+                        when { vm.buying -> "Buying…"; !online -> "Offline"; short > 0 -> "$short more"; else -> "Buy" },
+                        filled = true, enabled = online && !vm.buying && short == 0,
+                        said = if (online && short > 0) "You need $short more Aqua Coins for ${item.title}" else "Buy ${item.title} for $price Aqua Coins",
+                        modifier = Modifier.weight(1f),
+                    ) { vm.buyItem(item.id) }
+                }
+            }
+        }
+    }
+}
+
+/** A big 3D you wearing what you have on; beside it the cape and your things. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.MyStuff(vm: LauncherViewModel, look: GlovesLook, onShop: () -> Unit) {
+    val acc = vm.accounts.activeAccount
+    val worn = buildSet { if (look.on) add(GlovesGate.ITEM); if (look.wings) add(WingsGate.ITEM) }
+    val owned = shopItems(vm.offers, vm.ownedItems, worn).filter { it.owned }
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        Box(Modifier.weight(0.38f).fillMaxHeight()) {
+            SkinView(
+                Modifier.fillMaxSize(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
+                still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid,
+                refresh = vm.skinRev, stand = standPin(vm),
+                gloves = look.on, glovesAura = look.aura, wings = look.wings, wingsAura = look.wingsMist,
+            )
+        }
+        Column(Modifier.weight(0.62f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            CapePicker(vm)
+            Owned(vm, look, owned, onTry = {}, onShop = onShop)
+            Note(
+                if (vm.account != null) "Your coins and items are kept in your Aqualis account."
+                else "Your coins are kept on the Aqualis server under a random key made on this phone, not your name. \"Delete my Aqualis data\" in Settings removes them."
+            )
+        }
+    }
 }
 
 @Composable
-private fun SaleCard(vm: LauncherViewModel, item: ShopItem, picked: Boolean, onTry: () -> Unit, onMine: () -> Unit) {
-    val price = item.price ?: return
-    val lift by animateFloatAsState(if (picked) 1f else 0f, label = "pick")
-    Column(
-        Modifier.width(220.dp).clip(RoundedCornerShape(14.dp))
-            .glassChip(14.dp, picked)
-            .border(1.dp, Xc.Accent.copy(alpha = 0.15f + 0.45f * lift), RoundedCornerShape(14.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).pressable(onClick = onTry)
-                .semantics { contentDescription = "Try on ${item.title}" },
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (item.kind.isNotEmpty()) BasicText(kindLabel(item.kind).uppercase(), style = Type.Small.copy(color = Xc.Accent, fontWeight = FontWeight.SemiBold))
-            BasicText(item.title, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
-            Note(if (picked) "On your player now. Tap again to stop." else "Tap to try it on")
-        }
-        if (item.owned) {
-            ShopButton("Owned · wear it", filled = false, said = "You own ${item.title}. Open My stuff to wear it", onClick = onMine)
-            return@Column
-        }
-        if (price == 0) {
-            BasicText("Free", style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Xc.Accent))
-            if (vm.shopState == LauncherViewModel.ShopState.LOADING && vm.wallet == null) Note("Checking what you own…")
-            else ShopButton(
-                if (vm.redeeming) "Getting it…" else "Get free", filled = true,
-                enabled = !vm.redeeming && vm.shopState != LauncherViewModel.ShopState.OFFLINE,
-                said = "Get ${item.title} for free",
-            ) { vm.redeemGloves() }
-            return@Column
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(14.dp))
-            BasicText("$price", style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.semantics { contentDescription = "Price: $price Aqua Coins" })
-        }
-        val online = vm.shopState == LauncherViewModel.ShopState.READY
-        val short = (price - (vm.wallet?.balance ?: 0)).coerceAtLeast(0)
-        ShopButton(
-            when { vm.buying -> "Buying…"; !online -> "Offline"; short > 0 -> "$short more coins"; else -> "Buy for $price" },
-            filled = true, enabled = online && !vm.buying && short == 0,
-            said = if (online && short > 0) "You need $short more Aqua Coins for ${item.title}" else "Buy ${item.title} for $price Aqua Coins",
-        ) { vm.buyItem(item.id) }
-    }
-}
+private fun Title(text: String) = BasicText(text, style = Type.Body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
 
 /** What you own, each with Off / Wear and its mist and bats. Tapping the name tries it on. */
 @Composable
@@ -312,10 +346,9 @@ private fun Owned(vm: LauncherViewModel, look: GlovesLook, owned: List<ShopItem>
 @Composable
 private fun EarnRow(vm: LauncherViewModel) {
     val today = vm.wallet?.earnedToday ?: 0
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Title("Earn coins")
-        Note("Play to earn 1 coin a minute, up to ${AquaCoins.DAILY_CAP} a day. Earned today: $today of ${AquaCoins.DAILY_CAP}.")
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.08f))) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Note("Play to earn 1 coin a minute · today $today of ${AquaCoins.DAILY_CAP}")
+        Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.08f))) {
             Box(Modifier.fillMaxWidth(today / AquaCoins.DAILY_CAP.toFloat()).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Xc.Accent))
         }
     }

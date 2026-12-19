@@ -58,6 +58,8 @@ fun SkinView(
     wingsAura: Boolean = true,
     /** a glowing outline in this colour (ARGB), like the Glowing effect in game; 0 = none */
     outline: Int = 0,
+    /** only what's worn (wings, gloves), without the player: the Shop card's "on its own" look */
+    itemOnly: Boolean = false,
     /** called on a tap (instead of a move), e.g. to change the stand on Home */
     onTap: (() -> Unit)? = null,
 ) {
@@ -89,7 +91,7 @@ fun SkinView(
     }
 
     // ขยับตามสวิตช์ "Reduce motion" ของแอปเท่านั้น: หลายเครื่องปิดแอนิเมชันของระบบไว้เพื่อความเร็ว แล้ว Steve จะยืนนิ่งสนิท
-    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura; renderer.wingAura = wingsAura; renderer.outline = outline }
+    androidx.compose.runtime.SideEffect { renderer.reducedMotion = still; renderer.fitMoves = fitMoves; renderer.standPin = stand; renderer.aura = glovesAura; renderer.wingAura = wingsAura; renderer.outline = outline; renderer.itemOnly = itemOnly }
     LaunchedEffect(skinHash, uuid, refresh) {
         val skin = SkinMemo.skin(memoKey) ?: withContext(Dispatchers.IO) {
             if (gameDir != null) PlayerSkin.load(context, gameDir, skinHash, uuid)

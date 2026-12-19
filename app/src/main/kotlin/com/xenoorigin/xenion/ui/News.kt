@@ -16,6 +16,7 @@ object News {
 
     /** ข่าวที่ติดมากับแอป ใช้เมื่อยังดึงจาก GitHub ไม่ได้ (เช่น ไม่มีเน็ต หรือ repo ยังเป็น private) */
     val BUILT_IN = listOf(
+        NewsItem(127, "2.30.4", "A new look for the Shop", "Today's items now stand in tall cards side by side. Each card turns its item in 3D and switches every few seconds between the item on its own and the item on you, with the price and Buy button right under it. A clock shows when new items arrive. My stuff shows a big 3D you next to your cape and the things you own.", "Dec 2026"),
         NewsItem(126, "2.30.3", "A real Shop, and My stuff", "The Shop tab now has two parts. Shop only shows what you can get: today's items as cards you can sort by kind (Back, Hands), with the price or Free right on each card. Tap a card to try it on your player. My stuff is where you pick your Aqualis cape and wear or take off what you own.", "Dec 2026"),
         NewsItem(125, "2.30.2", "Clearer account sign-up", "The Sign in and Create account buttons in the Aqualis account window can always be tapped now. If something is missing, like the email or the password, the window tells you what to fix instead of the button just going dim.", "Dec 2026"),
         NewsItem(124, "2.30.1", "A new look for Aqualis", "Aqualis has a new logo. You'll see it on your home screen, inside the app, on the pause and title screens in game, and on the website, on a black background that matches the app.", "Dec 2026"),

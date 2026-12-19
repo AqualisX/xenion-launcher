@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.xenoorigin.xenion.engine.AquaCoins
@@ -37,7 +38,7 @@ class ShopPageTest {
         vm.previewShop(AquaCoins.Wallet(balance, 0, emptyList()), listOf(wings), state)
         rule.mainClock.autoAdvance = false
         rule.setContent { ShopPage(vm) }
-        settle { rule.onAllNodesWithText("Today").fetchSemanticsNodes().isNotEmpty() }
+        settle { rule.onAllNodesWithContentDescription("Show the shop").fetchSemanticsNodes().isNotEmpty() }
         return vm
     }
 
@@ -53,11 +54,18 @@ class ShopPageTest {
         assertEquals(ShopItem("vampire_wings", "back", "Vampire wings", 600, false, false), shopItems(listOf(wings), emptyList(), emptySet()).single())
     }
 
-    @Test fun tappingCardPreviewsIt() {
+    @Test fun cardSwapsBetweenItemAndPlayer() {
         show(640)
-        rule.onNodeWithContentDescription("Try on Vampire wings").performClick()
-        settle { rule.onAllNodesWithText("Trying on: Vampire wings").fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(rule.onAllNodesWithText("Trying on: Vampire wings").fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithContentDescription("Vampire wings, on its own").assertExists()
+        rule.mainClock.advanceTimeBy(SHOWCASE_SWAP_MS + 100)
+        settle { rule.onAllNodesWithContentDescription("Vampire wings, on you").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Vampire wings, on you").assertExists()
+    }
+
+    @Test fun showcaseAlternates() {
+        assertEquals(false, showcaseOnPlayer(0))
+        assertEquals(true, showcaseOnPlayer(SHOWCASE_SWAP_MS))
+        assertEquals(false, showcaseOnPlayer(2 * SHOWCASE_SWAP_MS))
     }
 
     @Test fun offlineDisablesBuy() {

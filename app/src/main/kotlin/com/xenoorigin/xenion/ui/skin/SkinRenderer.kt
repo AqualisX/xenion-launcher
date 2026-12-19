@@ -13,6 +13,9 @@ import javax.microedition.khronos.opengles.GL10
 
 /** ตัววาดผู้เล่น 3D ด้วย OpenGL ES 2.0: พิกเซลคม (NEAREST), แสงตามด้านแบบในเกม, ชั้นนอกโปร่งใสได้ */
 class SkinRenderer : GLSurfaceView.Renderer {
+    /** Draw only what's worn (wings, gloves), not the player or the cape: the Shop's "on its own" look. */
+    @Volatile var itemOnly = false
+
     @Volatile var yaw = 25f
     @Volatile var pitch = 8f
     @Volatile var reducedMotion = false
@@ -177,7 +180,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val aPos = GLES20.glGetAttribLocation(program, "aPos")
         val aUv = GLES20.glGetAttribLocation(program, "aUv")
         val aShade = GLES20.glGetAttribLocation(program, "aShade")
-        for (part in model.parts) {
+        if (!itemOnly) for (part in model.parts) {
             val (buf, count) = buffers.getValue(part.name)
             GLES20.glUniformMatrix4fv(uMvp, 1, false, partMatrix(global, part, pose.getValue(part.name)).m, 0)
             buf.position(0); GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aPos)
@@ -186,7 +189,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
         }
         val cb = capeBuffer
-        if (hasCape && cb != null) {
+        if (hasCape && cb != null && !itemOnly) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, capeTexture)
             draw(cb, partMatrix(global, capePart, Pose.cape(t, action, actionStart, reducedMotion)), uMvp, aPos, aUv, aShade)
         }

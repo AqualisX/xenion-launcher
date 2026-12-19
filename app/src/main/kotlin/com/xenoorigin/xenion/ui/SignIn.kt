@@ -118,11 +118,18 @@ fun SignInSheet(vm: LauncherViewModel, googleClientId: String = BuildConfig.GOOG
             AqField(password, { password = it }, "Password", password = true, max = 72)
             message?.let { AqNote(it, color = Xc.Accent) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val ready = !busy && email.contains('@') && password.isNotEmpty()
-                AqButton(if (busy) "Please wait…" else "Sign in", filled = true, enabled = ready, modifier = Modifier.weight(1f)) {
+                // The buttons stay tappable: a button that only goes dim doesn't say what's missing.
+                fun missing(): String? = when {
+                    email.isBlank() || password.isEmpty() -> "Type your email and a password first."
+                    !email.contains('@') -> "That doesn't look like an email address. It needs an @, like name@gmail.com."
+                    else -> null
+                }
+                AqButton(if (busy) "Please wait…" else "Sign in", filled = true, enabled = !busy, modifier = Modifier.weight(1f)) {
+                    missing()?.let { message = it; return@AqButton }
                     run { withContext(Dispatchers.IO) { Cloud.signInEmail(ctx.filesDir, email, password) } }
                 }
-                AqButton("Create account", filled = false, enabled = ready, modifier = Modifier.weight(1f)) {
+                AqButton("Create account", filled = false, enabled = !busy, modifier = Modifier.weight(1f)) {
+                    missing()?.let { message = it; return@AqButton }
                     if (password.length < 8 || password.none { it.isDigit() } || password.none { it.isLetter() }) {
                         message = signInMessage(Cloud.Result.WEAK); return@AqButton
                     }

@@ -69,4 +69,39 @@ class SignInSheetTest {
         }
         rule.onNodeWithText("Wrong email or password.").assertExists()
     }
+
+    @Test fun createAccountSendsSignUp() {
+        val calls = mutableListOf<String>()
+        Cloud.transport = { _, url, _, _ ->
+            calls += url
+            if (url.endsWith("/auth/v1/signup")) 200 to """{"id":"x","email":"a@b.co"}""" else 404 to ""
+        }
+        open("")
+        rule.onNodeWithContentDescription("Email").performTextInput("a@b.co")
+        rule.onNodeWithContentDescription("Password").performTextInput("goodpass12")
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Create account").performClick()
+        repeat(50) {
+            if (calls.any { it.endsWith("/auth/v1/signup") }) return
+            Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100)
+        }
+        throw AssertionError("Create account never called sign-up; calls=$calls")
+    }
+
+    @Test fun createAccountWithEmptyBoxesSaysWhatsMissing() {
+        open("")
+        rule.onNodeWithText("Create account").performClick()
+        rule.mainClock.advanceTimeBy(300)
+        rule.onNodeWithText("Type your email and a password first.").assertExists()
+    }
+
+    @Test fun createAccountWithoutAtSaysEmailLooksWrong() {
+        open("")
+        rule.onNodeWithContentDescription("Email").performTextInput("myname")
+        rule.onNodeWithContentDescription("Password").performTextInput("goodpass12")
+        rule.mainClock.advanceTimeBy(300)
+        rule.onNodeWithText("Create account").performClick()
+        rule.mainClock.advanceTimeBy(300)
+        rule.onNodeWithText("That doesn't look like an email address. It needs an @, like name@gmail.com.").assertExists()
+    }
 }

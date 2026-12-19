@@ -154,6 +154,8 @@ private fun InstalledMods(vm: LauncherViewModel, onBrowse: () -> Unit) {
     var mods by remember { mutableStateOf<List<Pair<ModFile, Triple<String?, String?, String?>>>>(emptyList()) }
     var status by remember { mutableStateOf("") }
     var confirmRemove by remember { mutableStateOf<File?>(null) }
+    // file name → what the mod check says (Modrinth + ModScan); filled in after the list shows
+    var verdicts by remember { mutableStateOf<Map<String, com.xenoorigin.xenion.mods.ModGuard.Verdict>>(emptyMap()) }
     LaunchedEffect(rev, vm.modsRev) {
         mods = withContext(Dispatchers.IO) {
             val dir = vm.modsDir() ?: return@withContext emptyList()
@@ -162,6 +164,20 @@ private fun InstalledMods(vm: LauncherViewModel, onBrowse: () -> Unit) {
                 val pid = index.projectOf(m.file.name)
                 m to Triple(pid, pid?.let { index.titleOf(it) }, pid?.let { index.iconOf(it) })
             }
+        }
+        val moved = withContext(Dispatchers.IO) {
+            val dir = vm.modsDir() ?: return@withContext emptyList()
+            val game = vm.dataDir
+            runCatching {
+                val all = com.xenoorigin.xenion.mods.ModGuard.check(game, dir)
+                val out = com.xenoorigin.xenion.mods.ModGuard.quarantineDangerous(game, all)
+                verdicts = all.associate { it.file.name to com.xenoorigin.xenion.mods.ModGuard.verdictOf(game, it) }
+                out
+            }.getOrDefault(emptyList())
+        }
+        if (moved.isNotEmpty()) {
+            status = "Moved ${moved.joinToString { it.file.name }} to quarantine: it matched known malware."
+            rev++
         }
     }
 
@@ -234,6 +250,7 @@ private fun InstalledMods(vm: LauncherViewModel, onBrowse: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     BasicText(title ?: m.name, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (m.enabled) Xc.Text else Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BasicText((if (m.enabled) "On" else "Off") + when { builtIn -> "  ·  Built in: ${com.xenoorigin.xenion.engine.ClientTools.TOOLS.size} in-game mods"; title != null -> "  ·  ${m.name}"; else -> "" }, style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!builtIn) verdicts[m.file.name]?.let { ModVerdictBadge(it) }
                 }
                 if (pid != null) IconButton(Glyph.INFO, "About ${title ?: m.name}") { vm.openInstalledMod(pid, title ?: m.name, icon) }
                 val confirming = confirmRemove == m.file
@@ -526,4 +543,17 @@ private fun TargetSheet(vm: LauncherViewModel, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** One small line under a mod: what the mod check found. */
+@Composable
+private fun ModVerdictBadge(v: com.xenoorigin.xenion.mods.ModGuard.Verdict) {
+    val (text, color) = when (v) {
+        com.xenoorigin.xenion.mods.ModGuard.Verdict.VERIFIED -> "✓ Same file as on Modrinth, no malware signs" to Xc.Accent
+        com.xenoorigin.xenion.mods.ModGuard.Verdict.CLEAN -> "Not on Modrinth · no malware signs found" to Xc.Muted
+        com.xenoorigin.xenion.mods.ModGuard.Verdict.ALLOWED -> "Not on Modrinth · you chose to keep it" to Xc.Muted
+        com.xenoorigin.xenion.mods.ModGuard.Verdict.SUSPICIOUS -> "Not on Modrinth · does unusual things, check where it came from" to Color(0xFFFFD166)
+        com.xenoorigin.xenion.mods.ModGuard.Verdict.DANGEROUS -> "Matches known malware" to Color(0xFFFF6B6B)
+    }
+    BasicText(text, style = Type.Small.copy(fontSize = 11.sp, color = color), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

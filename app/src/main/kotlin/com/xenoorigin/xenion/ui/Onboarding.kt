@@ -78,7 +78,7 @@ object Legal {
             "Your accounts (offline names and Microsoft sign-in tokens), settings, mods, worlds, screenshots and logs are kept on this phone. " +
             "Aqualis has no analytics, no ads and no tracking. Its own server (Supabase) holds only the optional things below: the player list, your Aqua Coins and items, and an Aqualis account if you make one.",
         "Who Aqualis talks to" to
-            "To work, Aqualis connects to: Mojang and Microsoft/Xbox (game files and sign-in), Modrinth (mod search and downloads), " +
+            "To work, Aqualis connects to: Mojang and Microsoft/Xbox (game files and sign-in), Modrinth (mod search, downloads, and checking mods by their file fingerprint), " +
             "FabricMC (the Fabric loader) and GitHub (app updates and news). Like any download, these services see your IP address " +
             "and handle it under their own privacy policies. If you turn on the Aqualis player list, it also talks to Supabase (supabase.com), which hosts that list.",
         "Aqualis player list (optional)" to

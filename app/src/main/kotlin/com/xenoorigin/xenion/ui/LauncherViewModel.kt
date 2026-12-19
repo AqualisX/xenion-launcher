@@ -1314,12 +1314,67 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun play(p: Profile = selected) {
         if (importStatus != null) { notice = "Importing a game — Play is back when it's done."; return }
         notice = when (p.state) {
-            InstallState.INSTALLED -> { launching = true; return }
+            InstallState.INSTALLED -> { checkModsThenLaunch(); return }
             InstallState.INSTALLING -> "Still installing — hang on."
             InstallState.UNAVAILABLE -> "${p.loader} profiles are coming with the mods update."
             InstallState.NOT_INSTALLED -> { installMain(); return }
         }
     }
+
+    /** What the mod check found before Play: [moved] went to quarantine, [ask] waits for the player. */
+    data class ModCheck(val moved: List<com.xenoorigin.xenion.mods.ModGuard.Checked>, val ask: List<com.xenoorigin.xenion.mods.ModGuard.Checked>)
+    var modCheck by mutableStateOf<ModCheck?>(null)
+        private set
+    var checkingMods by mutableStateOf(false)
+        private set
+
+    /** Looks at the mods (Modrinth + ModScan) before the game starts; files matching known malware are moved out. */
+    private fun checkModsThenLaunch() {
+        if (checkingMods || launching) return
+        checkingMods = true
+        val dir = dataDir
+        val md = Mods.dir(dir, version.id)
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val all = com.xenoorigin.xenion.mods.ModGuard.check(dir, md)
+                    val moved = com.xenoorigin.xenion.mods.ModGuard.quarantineDangerous(dir, all)
+                    ModCheck(moved, com.xenoorigin.xenion.mods.ModGuard.attention(dir, all) - moved.toSet())
+                }.getOrNull()
+            }
+            checkingMods = false
+            when {
+                r == null -> { notice = "Couldn't check the mods this time."; launching = true }
+                r.moved.isEmpty() && r.ask.isEmpty() -> launching = true
+                else -> { if (r.moved.isNotEmpty()) modsRev++; modCheck = r }
+            }
+        }
+    }
+
+    /** The player keeps the flagged mods and plays (they're remembered and not asked about again). */
+    fun modCheckKeep() {
+        val c = modCheck ?: return
+        val dir = dataDir
+        modCheck = null
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { c.ask.forEach { com.xenoorigin.xenion.mods.ModGuard.allow(dir, it.sha256) } }
+            launching = true
+        }
+    }
+
+    /** The player moves the flagged mods out (to quarantine) and plays without them. */
+    fun modCheckMoveOut(play: Boolean) {
+        val c = modCheck ?: return
+        val dir = dataDir
+        modCheck = null
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { c.ask.forEach { com.xenoorigin.xenion.mods.ModGuard.quarantine(dir, it) } }
+            modsRev++
+            if (play) launching = true
+        }
+    }
+
+    fun modCheckCancel() { modCheck = null }
 
     fun install(p: Profile) {
         if (installing || p.state != InstallState.NOT_INSTALLED) return

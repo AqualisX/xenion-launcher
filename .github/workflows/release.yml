@@ -8,6 +8,9 @@ on:
 
 permissions:
   contents: write
+  # for the build provenance attestation: anyone can check the APK was built here, from this commit
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -62,14 +65,34 @@ jobs:
           want=5d5c4f8d647596d104e6d968d814287b353b1c3700f78eaec233b336f2d1794d
           got=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
           if [ "$got" != "$want" ]; then echo "::error::The APK is signed with a different key ($got); check the XENION_KEYSTORE_B64 secret"; exit 1; fi
-          cp app/build/outputs/apk/release/app-release.apk "aqualis-${{ steps.ver.outputs.name }}-build-${{ steps.ver.outputs.code }}.apk"
+          APK="aqualis-${{ steps.ver.outputs.name }}-build-${{ steps.ver.outputs.code }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          rm -f "$RUNNER_TEMP/xenion.jks"
+          # the app and the website read these two lines to tell an official APK from any other
+          sha=$(sha256sum "$APK" | cut -d' ' -f1)
+          sha256sum "$APK" > SHA256SUMS.txt
+          {
+            echo
+            echo "### Check your download"
+            echo
+            echo "SHA-256: $sha"
+            echo "Signing certificate SHA-256: $got"
+            echo
+            echo "Built by GitHub Actions from commit $GITHUB_SHA. To check it yourself: \`gh attestation verify $APK --repo $GITHUB_REPOSITORY\`"
+          } >> "$RUNNER_TEMP/notes.md"
+      - name: Attest build provenance
+        if: steps.key.outputs.ok == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'aqualis-*-build-*.apk'
       - name: Publish release
         if: steps.key.outputs.ok == 'true'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           APK="aqualis-${{ steps.ver.outputs.name }}-build-${{ steps.ver.outputs.code }}.apk"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
+            gh release upload "$GITHUB_REF_NAME" "$APK" SHA256SUMS.txt --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$GITHUB_REF_NAME" "$APK" --title "Aqualis ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
+            gh release create "$GITHUB_REF_NAME" "$APK" SHA256SUMS.txt --title "Aqualis ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi

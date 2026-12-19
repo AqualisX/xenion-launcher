@@ -46,7 +46,7 @@ data class UpdateInfo(
             if (!url.startsWith(DOWNLOAD_PREFIX)) return null
             val sha = SHA.find(apk.optString("digest"))?.groupValues?.get(1)
             val title = o.optString("name").takeIf { it.isNotBlank() } ?: "Aqualis build $code"
-            return UpdateInfo(code, title, o.optString("body", "").trim(), url, apk.optLong("size", 0), sha, o.optString("published_at", ""))
+            return UpdateInfo(code, title, AppIntegrity.notesOnly(o.optString("body", "")), url, apk.optLong("size", 0), sha, o.optString("published_at", ""))
         }
     }
 }

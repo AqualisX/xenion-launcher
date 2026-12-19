@@ -443,11 +443,12 @@ private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier, onWhere: () -> 
         PlayButton(
             when {
                 vm.launching && vm.launchStatus != null -> "Starting…"
+                vm.checkingMods -> "Checking mods…"
                 vm.importStatus != null -> "Importing…"
                 enabled -> ServerModes.playLabel(vm.serverMode, place); p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install"
             },
             Modifier.fillMaxWidth().playGlow(enabled && !vm.launching, still = PixelFx.reducedMotion),
-            enabled = p.state != InstallState.INSTALLING && !vm.launching && vm.importStatus == null,
+            enabled = p.state != InstallState.INSTALLING && !vm.launching && !vm.checkingMods && vm.importStatus == null,
             showIcon = enabled,
         ) { onPlay() }
     }

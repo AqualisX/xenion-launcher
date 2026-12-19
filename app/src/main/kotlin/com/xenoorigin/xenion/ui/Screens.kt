@@ -150,6 +150,7 @@ fun XenionApp(vm: LauncherViewModel) {
         if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && (vm.tab == Tab.HOME || vm.tab == Tab.COSMETICS)) AccountReminder(vm)
         if (vm.signInOpen) SignInSheet(vm) { vm.signInOpen = false }
         LaunchOverlay(vm, haze)
+        ModCheckDialog(vm)
         NoticeBar(vm, haze)
         if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) UpdateCard(vm, haze)
         if (introDone && vm.settings.int(Setting.AcceptedTerms) < Legal.TERMS_VERSION)

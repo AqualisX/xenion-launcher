@@ -111,6 +111,7 @@ fun SettingsPage(vm: LauncherViewModel) {
         ExtraRow(SettingsSection.PRIVACY, "delete my data privacy") { MyDataRow(vm) },
         ExtraRow(SettingsSection.PRIVACY, "terms privacy guide") { TermsRow(vm) },
         ExtraRow(SettingsSection.ABOUT, "update version check") { UpdateRow(vm) },
+        ExtraRow(SettingsSection.ABOUT, "check this copy real official safe virus signed hash") { IntegrityRow() },
         ExtraRow(SettingsSection.ABOUT, "discord community help") { DiscordRow() },
         ExtraRow(SettingsSection.ABOUT, "game log") { GameLogRow("latestlog.txt", "Last game log", "No log yet. It appears after you play once.", names) },
         ExtraRow(SettingsSection.ABOUT, "crash report") { GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news.", names) },
@@ -274,6 +275,50 @@ private fun UpdateRow(vm: LauncherViewModel) {
             ) { if (u != null) vm.installUpdate() else vm.checkForUpdate(silent = false) }
         }
         UpdateBar(vm)
+    }
+}
+
+/** "Check this copy": is this APK signed by Aqualis and the same file as the GitHub release? */
+@Composable
+private fun IntegrityRow() {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var res by remember { mutableStateOf<com.xenoorigin.xenion.update.AppIntegrity.Result?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                BasicText("Check this copy", style = Type.Body.copy(fontSize = 15.sp))
+                BasicText(
+                    "Checks who signed this app and compares it with the official build on GitHub.",
+                    style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            com.xenoorigin.xenion.ui.pixel.XenionButton(
+                "Check", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
+                size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = !busy, isLoading = busy,
+            ) {
+                busy = true; failed = false
+                scope.launch {
+                    val r = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.xenoorigin.xenion.update.AppIntegrity.check(ctx) } }
+                    res = r.getOrNull(); failed = r.isFailure; busy = false
+                }
+            }
+        }
+        if (failed) BasicText("Couldn't read this app's file. Try again.", style = Type.Small.copy(color = Color(0xFFFF6B6B)))
+        res?.let { r ->
+            val (line, color) = when (r.verdict) {
+                com.xenoorigin.xenion.update.AppIntegrity.Verdict.OFFICIAL ->
+                    "Official Aqualis build ${r.versionCode}: signed by Aqualis and the same file as the GitHub release." to Xc.Accent
+                com.xenoorigin.xenion.update.AppIntegrity.Verdict.OUR_KEY_NOT_PUBLISHED ->
+                    "Signed by Aqualis, but not a published build (a test build, or GitHub couldn't be reached)." to Xc.Text
+                com.xenoorigin.xenion.update.AppIntegrity.Verdict.NOT_OURS ->
+                    "Not signed by Aqualis. Uninstall it and download Aqualis from the official site." to Color(0xFFFF6B6B)
+            }
+            BasicText(line, style = Type.Body.copy(fontSize = 13.sp, color = color))
+            BasicText("App SHA-256: ${r.apkSha.take(16)}…\nSigner SHA-256: ${r.certSha.take(16)}…", style = Type.Small.copy(fontFamily = MonoFont))
+        }
     }
 }
 
@@ -806,6 +851,69 @@ private fun Dialog(onDismiss: () -> Unit, content: @Composable androidx.compose.
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
+    }
+}
+
+// ------------------------------------------------------------------ Mod check before Play
+
+/** Shown when the mod check moved files out or found something the player should decide on. */
+@Composable
+fun ModCheckDialog(vm: LauncherViewModel) {
+    val c = vm.modCheck ?: return
+    val danger = c.ask.any { it.level == com.xenoorigin.xenion.mods.ModScan.Level.DANGEROUS }
+    androidx.compose.ui.window.Dialog(onDismissRequest = { vm.modCheckCancel() }) {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            Modifier.width(500.dp).heightIn(max = 520.dp).clip(shape).background(Xc.Panel).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+                .verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BasicText(if (c.moved.isNotEmpty() || danger) "Harmful mod found" else "Check these mods", style = Type.Label.copy(fontSize = 17.sp))
+            if (c.moved.isNotEmpty()) {
+                BasicText(
+                    "These matched known malware, so Aqualis moved them out of your mods into xenion-mods/quarantine. They won't load.",
+                    style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
+                )
+                c.moved.forEach { ModCheckLine(it, Color(0xFFFF6B6B)) }
+            }
+            if (c.ask.isNotEmpty()) {
+                BasicText(
+                    if (danger) "These also matched known malware but couldn't be moved. Delete them from the mods folder before playing."
+                    else "These aren't on Modrinth and do things most mods don't. They may be fine. Keep them only if you trust where you got them.",
+                    style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
+                )
+                c.ask.forEach { ModCheckLine(it, if (it.level == com.xenoorigin.xenion.mods.ModScan.Level.DANGEROUS) Color(0xFFFF6B6B) else Color(0xFFFFD166)) }
+            }
+            BasicText(
+                "Checked: Modrinth's list of hosted files, and known malware signs inside each mod. This lowers the risk but can't promise a mod is safe.",
+                style = Type.Small.copy(fontSize = 11.sp, lineHeight = 16.sp, color = Xc.Muted),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                val btn = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM
+                val slate = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE
+                val go = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD
+                when {
+                    danger -> com.xenoorigin.xenion.ui.pixel.XenionButton("Close", variant = slate, size = btn, enableParticles = false) { vm.modCheckCancel() }
+                    c.ask.isEmpty() -> {
+                        com.xenoorigin.xenion.ui.pixel.XenionButton("Close", variant = slate, size = btn, enableParticles = false) { vm.modCheckCancel() }
+                        com.xenoorigin.xenion.ui.pixel.XenionButton("Play", variant = go, size = btn, enableParticles = false) { vm.modCheckCancel(); vm.play() }
+                    }
+                    else -> {
+                        com.xenoorigin.xenion.ui.pixel.XenionButton("Keep & play", variant = slate, size = btn, enableParticles = false) { vm.modCheckKeep() }
+                        com.xenoorigin.xenion.ui.pixel.XenionButton("Move out & play", variant = go, size = btn, enableParticles = false) { vm.modCheckMoveOut(play = true) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModCheckLine(c: com.xenoorigin.xenion.mods.ModGuard.Checked, color: Color) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, color.copy(alpha = 0.5f), shape).padding(horizontal = 14.dp, vertical = 10.dp)) {
+        BasicText(c.file.name, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (c.note.isNotEmpty()) BasicText(c.note, style = Type.Small.copy(fontSize = 11.sp, color = color), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

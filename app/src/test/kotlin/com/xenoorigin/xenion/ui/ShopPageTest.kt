@@ -74,4 +74,35 @@ class ShopPageTest {
         show(640)
         rule.onNodeWithContentDescription("Buy Vampire wings for 600 Aqua Coins").assertIsEnabled()
     }
+
+    private val gloves = AquaCoins.Offer("vampire_gloves", "hands", "Vampire Gloves", 300, 3600)
+
+    @Test fun shopCardsAddFreeGlovesUntilOwned() {
+        val cards = shopCards(listOf(wings), owned = emptyList(), worn = emptySet(), freeGloves = true)
+        assertEquals(listOf("vampire_wings", "vampire_gloves"), cards.map { it.id })
+        assertEquals(0, cards.last().price)
+        assertEquals(listOf("vampire_wings"), shopCards(listOf(wings), listOf("vampire_gloves"), emptySet(), freeGloves = true).map { it.id })
+        assertEquals(listOf("vampire_wings"), shopCards(listOf(wings), emptyList(), emptySet(), freeGloves = false).map { it.id })
+    }
+
+    @Test fun categoriesComeFromWhatIsOnSale() {
+        val cards = shopCards(listOf(wings, gloves), emptyList(), emptySet(), freeGloves = false)
+        assertEquals(listOf("all", "back", "hands"), shopCategories(cards))
+        assertEquals(listOf("vampire_gloves"), cards.filter { inCategory(it, "hands") }.map { it.id })
+        assertTrue(cards.all { inCategory(it, "all") })
+    }
+
+    @Test fun capeIsInMyStuffNotTheShop() {
+        show(640)
+        assertTrue(rule.onAllNodesWithText("Aqualis cape").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithContentDescription("Show my stuff").performClick()
+        settle { rule.onAllNodesWithText("Aqualis cape").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithText("Aqualis cape").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun freeGlovesAreAShopCard() {
+        show(640)
+        settle { rule.onAllNodesWithText("Free").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Get Vampire gloves for free").assertExists()
+    }
 }

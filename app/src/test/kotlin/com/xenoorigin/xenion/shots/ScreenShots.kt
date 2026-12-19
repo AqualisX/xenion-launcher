@@ -42,6 +42,12 @@ class ScreenShots {
     private fun save(name: String) {
         rule.runOnUiThread {
             val v = rule.activity.window.decorView
+            // the 3D player is a GL TextureView, which Robolectric can't draw: leave it out of the picture
+            fun hideGl(x: android.view.View) {
+                if (x is android.view.TextureView) x.visibility = android.view.View.INVISIBLE
+                if (x is android.view.ViewGroup) for (i in 0 until x.childCount) hideGl(x.getChildAt(i))
+            }
+            hideGl(v)
             val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             v.draw(android.graphics.Canvas(bmp))
             File(out).mkdirs()
@@ -204,7 +210,7 @@ class ScreenShots {
         save("versions_test_on_26_3")
     }
 
-    /** The Shop with a wallet and the free gloves and capes. */
+    /** The Shop (wings on sale, free gloves) and My stuff (the cape). */
     @Test fun shop() {
         assumeTrue(out != null)
         val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
@@ -220,14 +226,11 @@ class ScreenShots {
         rule.runOnUiThread { vm.tab = Tab.COSMETICS }
         rule.mainClock.advanceTimeBy(2_000)
         save("shop")
-        rule.onNodeWithContentDescription("Redeem the vampire gloves for free").assertExists()
-        rule.onNodeWithContentDescription("Redeem the vampire gloves for free").performTouchInput { swipeUp(startY = bottom, endY = top - 600f) }
-        rule.mainClock.advanceTimeBy(2_000)
-        rule.onNodeWithContentDescription("640 Aqua Coins").assertExists()
-        rule.onNodeWithContentDescription("Buy the vampire wings for 600 Aqua Coins").assertExists()
+        rule.onNodeWithContentDescription("Get Vampire gloves for free").assertExists()
         rule.onNodeWithContentDescription("Price: 600 Aqua Coins").assertExists()
+        rule.onNodeWithContentDescription("Show my stuff").performClick()
         rule.mainClock.advanceTimeBy(2_000)
-        save("shop_lower")
+        save("shop_mine")
     }
 
     @Test fun app() {

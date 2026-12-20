@@ -105,6 +105,12 @@ public final class Demo {
                 case "hidegui": if (mc.gui.hud.isHidden() != w[1].equals("1")) mc.gui.hud.toggle(); break;
                 case "inv": mc.gui.setScreen(new InventoryScreen(mc.player)); break;
                 case "close": mc.gui.setScreen(null); break;
+                case "press": {
+                    var sc = mc.gui.screen();
+                    if (sc != null) for (var c : sc.children())
+                        if (c instanceof net.minecraft.client.gui.components.Button b && b.visible && b.getMessage().getString().equals(rest)) { b.onPress(null); break; }
+                    break;
+                }
                 case "pause": mc.pauseGame(false); break;
                 case "cursor": {
                     double s = mc.getWindow().getGuiScale();

@@ -2,6 +2,7 @@ package com.xenoorigin.xenion.client.mixin;
 
 import com.xenoorigin.xenion.client.AqualisPause;
 import com.xenoorigin.xenion.client.FlatButton;
+import com.xenoorigin.xenion.client.Glass;
 import com.xenoorigin.xenion.client.FlatButton.Kind;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -26,20 +27,25 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Swaps the game menu's buttons for the Aqualis pause menu: a panel on the left with the logo
- * and Back to Game, Aqualis Settings, Waypoints, Advancements, Statistics, Options,
- * Open to LAN / Player Reporting, Discord and Disconnect. The buttons do what the game's own do.
- * Turned off in the Client menu, the game's own menu shows instead.
+ * Swaps the game menu's buttons for the Aqualis pause menu: the player on the left and a glass
+ * panel on the right with Back to Game, Options, Host World (or Player Reporting
+ * on a server), Advancements, Statistics, More (Aqualis Settings, Waypoints, Discord) and
+ * Save &amp; Quit. The buttons do what the game's own do. With "Classic pause menu" in the Client
+ * menu the game's own menu shows instead.
  */
 @Mixin(PauseScreen.class)
 public abstract class PauseScreenMixin extends Screen {
     @Shadow @Final private boolean showPauseMenu;
     @Shadow private Button disconnectButton;
     @Unique private boolean aqualis$active;
-    @Unique private int aqualis$top;
+    @Unique private int aqualis$top, aqualis$bottom;
+    @Unique private final List<Button> aqualis$moreButtons = new ArrayList<>();
+    @Unique private int[] aqualis$moreBox;
+    @Unique private boolean aqualis$moreOpen;
 
     protected PauseScreenMixin(Component title) { super(title); }
 
@@ -60,59 +66,82 @@ public abstract class PauseScreenMixin extends Screen {
 
     @Inject(method = "render", at = @At("HEAD"))
     private void aqualis$panel(GuiGraphics g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        if (showPauseMenu && aqualis$active) AqualisPause.render(g, font, width, height, aqualis$top);
+        if (showPauseMenu && aqualis$active) {
+            AqualisPause.render(g, font, width, height, mouseX, mouseY, aqualis$top, aqualis$bottom, aqualis$moreOpen ? aqualis$moreBox : null);
+        }
     }
 
     @Unique
     private void aqualis$build() {
+        aqualis$moreButtons.clear();
+        aqualis$moreOpen = false;
         int pw = AqualisPause.panelWidth(width);
-        int x = 14, bw = pw - 28, half = (bw - 4) / 2, h = 20, gap = 5;
+        int x = AqualisPause.panelX(width) + 12, bw = pw - 24, half = (bw - 4) / 2;
+        int h = 20, gap = 5;
         boolean linked = AqualisPause.linked();
-        boolean lan = minecraft.hasSingleplayerServer() && minecraft.getSingleplayerServer() != null
-            && !minecraft.getSingleplayerServer().isPublished();
         boolean local = minecraft.isLocalServer();
+        boolean host = minecraft.hasSingleplayerServer() && minecraft.getSingleplayerServer() != null
+            && !minecraft.getSingleplayerServer().isPublished();
 
-        // back, advancements+stats, options(+LAN/reporting), disconnect; with the launcher: settings, waypoints, Discord
-        // a pair goes on two rows when either label would be cut short at half width (small screens, long words)
         Component adv = Component.translatable("gui.advancements"), stats = Component.translatable("gui.stats");
-        Component opts = Component.translatable("menu.options");
-        Component second = lan ? Component.translatable("menu.shareToLan") : !local ? Component.translatable("menu.playerReporting") : null;
-        boolean splitTop = !aqualis$fits(adv, half) || !aqualis$fits(stats, bw - half - 4);
-        boolean splitOpts = second != null && (!aqualis$fits(opts, half) || !aqualis$fits(second, bw - half - 4));
-        int count = 4 + (linked ? 3 : 0) + (splitTop ? 1 : 0) + (splitOpts ? 1 : 0);
-        int total = count * (h + gap) + 6;
-        int head = AqualisPause.header(height);
-        int top = Math.max(head + 8, (height - total) / 2 + head / 3);
-        if (top + total > height - 16) top = Math.max(head, height - 16 - total);
+        Component worldOpts = Component.translatable("options.worldOptions.button");
+        boolean splitStats = !aqualis$fits(adv, half) || !aqualis$fits(stats, bw - half - 4);
+        boolean splitHost = !aqualis$fits(worldOpts, half) || !aqualis$fits(Component.literal("Host World"), bw - half - 4);
+        int rows = 4 + (linked ? 1 : 0) + 1;
+        int room = height - 20 - (8 + AqualisPause.HEAD);
+        // a pair goes on two rows only when a label would be cut and the panel still has room
+        if (splitStats && (rows + 1) * (h + gap) + 6 > room) splitStats = false; else if (splitStats) rows++;
+        boolean hostPair = host && aqualis$pairedHost();
+        if (hostPair && splitHost && (rows + 1) * (h + gap) + 6 > room) splitHost = false; else if (hostPair && splitHost) rows++;
+        if (rows * (h + gap) + 6 > room) { h = 16; gap = 3; }
+        int total = rows * (h + gap) + 6;
+        int top = Math.max(8 + AqualisPause.HEAD, (height - total) / 2 + AqualisPause.HEAD / 2);
+        if (top + total > height - 20) top = Math.max(8 + AqualisPause.HEAD, height - 20 - total);
         aqualis$top = top;
 
         int[] y = {top};
-        Runnable next = () -> y[0] += h + gap;
+        final int step = h + gap;
+        Runnable next = () -> y[0] += step;
 
         aqualis$add(new FlatButton(x, y[0], bw, h, Component.translatable("menu.returnToGame"), b -> {
             minecraft.setScreen(null);
             minecraft.mouseHandler.grabMouse();
         }, Kind.PRIMARY));
         next.run();
-        if (linked) {
-            aqualis$add(new FlatButton(x, y[0], bw, h, Component.literal("Aqualis Settings"), b -> AqualisPause.ask("menu"), Kind.NORMAL));
-            next.run();
-            aqualis$add(new FlatButton(x, y[0], bw, h, Component.literal("Waypoints"), b -> AqualisPause.ask("waypoints"), Kind.NORMAL));
-            next.run();
-        }
-        aqualis$pair(adv, () -> new AdvancementsScreen(minecraft.player.connection.getAdvancements(), this),
-            stats, () -> new StatsScreen(this, minecraft.player.getStats()), x, y, bw, half, h, splitTop, next);
+        aqualis$add(aqualis$open(Component.translatable("menu.options"), () -> new OptionsScreen(this, minecraft.options), x, y[0], bw, h));
         next.run();
-        if (second == null) {
-            aqualis$add(aqualis$open(opts, () -> new OptionsScreen(this, minecraft.options), x, y[0], bw, h));
+        if (host) {
+            // Host World opens the game's Open to LAN screen (same Wi-Fi only)
+            aqualis$add(aqualis$open(Component.literal("Host World"), () -> new ShareToLanScreen(this), x, y[0], bw, h));
+        } else if (!local) {
+            aqualis$add(aqualis$open(Component.translatable("menu.playerReporting"), () -> new SocialInteractionsScreen(this), x, y[0], bw, h));
         } else {
-            Supplier<Screen> other = lan ? () -> new ShareToLanScreen(this) : () -> new SocialInteractionsScreen(this);
-            aqualis$pair(opts, () -> new OptionsScreen(this, minecraft.options), second, other, x, y, bw, half, h, splitOpts, next);
+            y[0] -= h + gap;
         }
         next.run();
+        aqualis$pair(adv, () -> new AdvancementsScreen(minecraft.player.connection.getAdvancements(), this),
+            stats, () -> new StatsScreen(this, minecraft.player.getStats()), x, y, bw, half, h, splitStats, next);
+        next.run();
         if (linked) {
-            aqualis$add(new FlatButton(x, y[0], bw, h, Component.literal("Discord"), b -> AqualisPause.ask("discord"), Kind.NORMAL));
+            int moreY = y[0];
+            aqualis$add(new FlatButton(x, moreY, bw, h, Component.literal("More…"), b -> aqualis$toggleMore(), Kind.NORMAL));
             next.run();
+            // the More panel opens to the left of the button, its last row level with it
+            String[][] items = {{"Aqualis Settings", "menu"}, {"Waypoints", "waypoints"}, {"Discord", "discord"}};
+            int mw = 130, mx = AqualisPause.panelX(width) - mw - 8;
+            int mh = items.length * (h + gap) - gap + 16;
+            int my = Math.max(8, Math.min(height - 8 - mh, moreY + h + 8 - mh));
+            aqualis$moreBox = new int[]{mx, my, mw, mh};
+            for (int i = 0; i < items.length; i++) {
+                String action = items[i][1];
+                Button b = new FlatButton(mx + 8, my + 8 + i * (h + gap), mw - 16, h, Component.literal(items[i][0]), btn -> {
+                    aqualis$toggleMore();
+                    AqualisPause.ask(action);
+                }, Kind.NORMAL);
+                b.visible = false;
+                aqualis$moreButtons.add(b);
+                aqualis$add(b);
+            }
         }
         y[0] += 6;
         Button quit = new FlatButton(x, y[0], bw, h, CommonComponents.disconnectButtonLabel(local), b -> {
@@ -122,10 +151,21 @@ public abstract class PauseScreenMixin extends Screen {
         }, Kind.DANGER);
         disconnectButton = quit;
         aqualis$add(quit);
+        aqualis$bottom = y[0] + h;
+    }
+
+    /** 1.21.11 has no World Options: Host World has its own row. */
+    @Unique
+    private boolean aqualis$pairedHost() { return false; }
+
+    @Unique
+    private void aqualis$toggleMore() {
+        aqualis$moreOpen = !aqualis$moreOpen;
+        for (Button b : aqualis$moreButtons) b.visible = aqualis$moreOpen;
     }
 
     @Unique
-    private boolean aqualis$fits(Component label, int w) { return font.width(label) + 8 <= w; }
+    private boolean aqualis$fits(Component label, int w) { return Glass.width(label.getString(), Glass.Weight.MEDIUM) + 8 <= w; }
 
     /** Two buttons side by side, or one under the other when {@code split}. */
     @Unique

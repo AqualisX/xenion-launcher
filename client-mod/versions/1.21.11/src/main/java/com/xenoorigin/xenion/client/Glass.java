@@ -141,7 +141,7 @@ public final class Glass {
         if (!active) fg = GlassTheme.textFaint();
         Weight wt = kind == Kind.PRIMARY ? Weight.SEMIBOLD : Weight.MEDIUM;
         int iconW = icon == null || icon.isEmpty() ? 0 : Minecraft.getInstance().font.width(Component.literal(icon)) + 4;
-        String s = fit(label, w - 10 - iconW, wt);
+        String s = fit(label, w - 8 - iconW, wt);
         int total = iconW + width(s, wt);
         int tx = x + (w - total) / 2, ty = y + (h - 8) / 2;
         if (iconW > 0) g.drawString(Minecraft.getInstance().font, Component.literal(icon), tx, ty, fg, false);

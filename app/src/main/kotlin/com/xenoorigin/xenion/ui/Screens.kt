@@ -149,7 +149,6 @@ fun XenionApp(vm: LauncherViewModel) {
             }
         }
         TopBar(vm, haze)
-        if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && vm.tab == Tab.HOME) AccountReminder(vm) // the Shop has its own Sign in button
         if (vm.signInOpen) SignInSheet(vm) { vm.signInOpen = false }
         LaunchOverlay(vm, haze)
         ModCheckDialog(vm)
@@ -292,48 +291,6 @@ private fun AccountButton(vm: LauncherViewModel) {
             val f = face
             if (f != null) Image(f, null, Modifier.fillMaxSize(), filterQuality = FilterQuality.None, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
             else BasicText(name.take(1).uppercase(), style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp))
-        }
-    }
-}
-
-/**
- * Now and then (at most once every 3 days, only while signed out): a small note under the bar that an
- * account keeps your coins safe. "Not now" hides it until next time.
- */
-@Composable
-private fun AccountReminder(vm: LauncherViewModel) {
-    val ctx = LocalContext.current
-    var show by remember { mutableStateOf(false) }
-    LaunchedEffect(vm.account, vm.cloudOn) {
-        if (!vm.cloudOn || vm.account != null) { show = false; return@LaunchedEffect }
-        delay(2500) // after the account is read back
-        val due = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.xenoorigin.xenion.cloud.Reminder.due(com.xenoorigin.xenion.cloud.Reminder.lastShown(ctx.filesDir), System.currentTimeMillis(), vm.account != null)
-        }
-        if (due && vm.account == null) {
-            show = true
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.xenoorigin.xenion.cloud.Reminder.shown(ctx.filesDir, System.currentTimeMillis()) }
-        }
-    }
-    Box(Modifier.fillMaxWidth().padding(top = BarH + 18.dp), contentAlignment = Alignment.TopCenter) {
-        AnimatedVisibility(show && vm.account == null, enter = fadeIn(tween(220)) + slideInVertically { -it / 2 }, exit = fadeOut(tween(160))) {
-            Row(
-                Modifier.clip(RoundedCornerShape(20.dp)).background(Xc.Panel).border(1.dp, Xc.Accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                    .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                GlyphIcon(Glyph.SHIELD, Xc.Accent, Modifier.size(16.dp))
-                BasicText("Keep your coins and items safe with an Aqualis account", style = Type.Body.copy(fontSize = 13.sp))
-                BasicText(
-                    "Sign in", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF06121F)),
-                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Xc.Accent).pressable { show = false; vm.signInOpen = true }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-                BasicText(
-                    "Not now", style = Type.Small.copy(fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).pressable { show = false }.padding(horizontal = 8.dp, vertical = 6.dp),
-                )
-            }
         }
     }
 }

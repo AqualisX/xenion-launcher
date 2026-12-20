@@ -129,6 +129,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Little chips over the player card: dark glass in dark mode, white glass in light mode. */
+private object OnStage {
+    val bg get() = if (Xc.light) Color.White.copy(alpha = 0.72f) else Color.Black.copy(alpha = 0.45f)
+    val rim get() = if (Xc.light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
+    val text get() = if (Xc.light) Color(0xFF14161B) else Color.White
+}
+
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 8f)
 private val OnArt = Color(0xFFDCE7FA)
 internal val SectionLabel get() = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Xc.Text)
@@ -136,7 +143,7 @@ internal val SectionLabel get() = Type.Body.copy(fontSize = 14.sp, fontWeight = 
 /**
  * Home (landscape):
  * left = the stage: your player standing full-body in 3D with a name tag (drag to turn, tap for a move),
- * the mode switch top-left, shortcuts to Client mods and Stats top-right, and Wave / Dance at the bottom;
+ * the mode switch top-left, shortcuts to Client mods and Stats top-right;
  * right = the two newest notes and the Play box.
  * Cards rise in one after another; Reduce motion shows them at once.
  */
@@ -160,12 +167,13 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Entrance(0, still, Modifier.weight(1f).fillMaxHeight()) {
                     // the 3D player draws above everything on the screen, so it steps out while a sheet is open
-                    HeroStage(vm, showSkin && !choosingArt && !allNews && !clientMods && !places && oldWorld == null, still, onClientMods = { clientMods = true }) { choosingArt = true }
+                    HeroStage(vm, haze, showSkin && !choosingArt && !allNews && !clientMods && !places && oldWorld == null, still, onClientMods = { clientMods = true }) { choosingArt = true }
                 }
                 Entrance(1, still, Modifier.width(side).fillMaxHeight()) {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NewsCard(news, Modifier.fillMaxWidth().weight(1f)) { allNews = true }
-                        PlayBlock(vm, Modifier.fillMaxWidth(), onWhere = { places = true }) {
+                        if (showSkin) AccountReminder(vm, haze, Modifier.fillMaxWidth())
+                        NewsCard(news, haze, Modifier.fillMaxWidth().weight(1f)) { allNews = true }
+                        PlayBlock(vm, haze, Modifier.fillMaxWidth(), onWhere = { places = true }) {
                             val r = vm.quickResolved
                             // a world last played in another version can be damaged by this one: ask first
                             if (ServerModes.joinAddress(vm.serverMode) == null && r.target is QuickTarget.World &&
@@ -223,15 +231,14 @@ private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () 
  * middle with the cape you picked. Changing mode fades the background over 300 ms (at once with Reduce motion).
  */
 @Composable
-private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, onClientMods: () -> Unit, onArt: () -> Unit) {
+private fun HeroStage(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean, onClientMods: () -> Unit, onArt: () -> Unit) {
     val ctx = LocalContext.current
     val art by produceState<Pair<ImageBitmap, Boolean>?>(null, vm.bannerRev) {
         value = withContext(Dispatchers.IO) { BannerArt.load(ctx)?.let { (b, own) -> b.asImageBitmap() to own } }
     }
     var pose by remember { mutableStateOf<com.xenoorigin.xenion.ui.skin.PoseRequest?>(null) }
-    fun play(a: com.xenoorigin.xenion.ui.skin.Action) { pose = com.xenoorigin.xenion.ui.skin.PoseRequest(a, (pose?.id ?: 0) + 1) }
     val shape = RoundedCornerShape(18.dp)
-    Box(Modifier.fillMaxSize().clip(shape).background(Surf.Panel)) {
+    Box(Modifier.fillMaxSize().glass(haze, 10.dp)) {
         Crossfade(vm.serverMode, animationSpec = tween(if (still) 0 else 300), label = "stage") { m ->
             val g = m.gradient
             if (m.art != null) Image(
@@ -248,12 +255,11 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
             } ?: DarkStage(Modifier.fillMaxSize())
         }
         // a little darker at the top and the bottom so the chips and the name read well
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Surf.App.copy(alpha = 0.5f), 0.25f to Color.Transparent, 0.7f to Color.Transparent, 1f to Surf.App.copy(alpha = 0.75f))))
-        Box(Modifier.fillMaxSize().glassLight().border(1.dp, Xc.faint(0.08f), shape))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Surf.App.copy(alpha = 0.35f), 0.25f to Color.Transparent, 0.7f to Color.Transparent, 1f to Surf.App.copy(alpha = 0.45f))))
 
         // your player, standing in the middle
         Column(
-            Modifier.fillMaxSize().padding(top = 54.dp, bottom = 58.dp),
+            Modifier.fillMaxSize().padding(top = 54.dp, bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
             val acc = vm.accounts.activeAccount
@@ -273,8 +279,8 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
                 val label = standShown ?: if (!vm.standHintSeen) "Tap to change how you stand" else null
                 androidx.compose.animation.AnimatedVisibility(label != null, enter = fadeIn(tween(140)), exit = fadeOut(tween(260))) {
                     BasicText(
-                        label ?: "", style = Type.Small.copy(fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f))
+                        label ?: "", style = Type.Small.copy(fontSize = 12.sp, color = OnStage.text, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(50)).background(OnStage.bg)
                             .padding(horizontal = 12.dp, vertical = 5.dp)
                             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                     )
@@ -287,10 +293,6 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
             IconChip(Glyph.MODS, "Client mods", onClick = onClientMods)
             IconChip(Glyph.STATS, "Stats") { vm.tab = Tab.STATS }
             IconChip(Glyph.IMAGE, "Change the player card picture", onClick = onArt)
-        }
-        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassChip("Wave", description = "Wave") { play(com.xenoorigin.xenion.ui.skin.Action.WAVE) }
-            GlassChip("Dance", description = "Dance") { play(com.xenoorigin.xenion.ui.skin.Action.DANCE) }
         }
     }
 }
@@ -318,17 +320,17 @@ private fun ModeSwitch(vm: LauncherViewModel, modifier: Modifier) {
 @Composable
 private fun GlassChip(label: String, selected: Boolean = false, description: String = label, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    val fill by animateColorAsState(if (selected) Xc.Accent.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.38f), tween(200), label = "chip")
+    val fill by animateColorAsState(if (selected) Xc.Accent.copy(alpha = 0.9f) else OnStage.bg, tween(200), label = "chip")
     Box(
         Modifier.heightIn(min = 48.dp).pressable(onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier.height(32.dp).clip(shape).background(fill)
-                .border(1.dp, Color.White.copy(alpha = if (selected) 0.4f else 0.16f), shape).padding(horizontal = 14.dp),
+                .border(1.dp, if (selected) Color.White.copy(alpha = 0.4f) else OnStage.rim, shape).padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
-            BasicText(label, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White), maxLines = 1)
+            BasicText(label, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Color.White else OnStage.text), maxLines = 1)
         }
     }
 }
@@ -340,7 +342,7 @@ internal fun DarkStage(modifier: Modifier) {
     val wall = Xc.theme.wall
     // a theme with a picture (Aqua, Crimson) shows it here, behind the player; it fades when the theme changes
     androidx.compose.animation.Crossfade(wall, modifier, tween(if (PixelFx.reducedMotion) 0 else 600), label = "stage") { w ->
-        if (w == 0) Box(Modifier.fillMaxSize().background(Color(0xFF0B0C0F)))
+        if (w == 0) Box(Modifier.fillMaxSize()) // plain glass: the backdrop shows through
         else Image(androidx.compose.ui.res.painterResource(w), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
     androidx.compose.foundation.Canvas(modifier) {
@@ -364,10 +366,10 @@ private fun IconChip(glyph: Glyph, description: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+            Modifier.size(38.dp).clip(CircleShape).background(OnStage.bg)
+                .border(1.dp, OnStage.rim, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { GlyphIcon(glyph, Color.White, Modifier.size(18.dp)) }
+        ) { GlyphIcon(glyph, OnStage.text, Modifier.size(18.dp)) }
     }
 }
 
@@ -375,15 +377,15 @@ private fun IconChip(glyph: Glyph, description: String, onClick: () -> Unit) {
 @Composable
 private fun NameTag(name: String) {
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.55f))
-            .border(1.dp, Xc.faint(0.12f), RoundedCornerShape(8.dp))
+        Modifier.clip(RoundedCornerShape(8.dp)).background(OnStage.bg)
+            .border(1.dp, OnStage.rim, RoundedCornerShape(8.dp))
             .padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        BasicText(name, style = Type.Body.copy(fontSize = 12.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+        BasicText(name, style = Type.Body.copy(fontSize = 12.sp, color = OnStage.text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
         BasicText(
             "You", style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
-            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Xc.Accent.copy(alpha = 0.45f)).padding(horizontal = 5.dp, vertical = 1.dp),
+            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Xc.aBase).padding(horizontal = 5.dp, vertical = 1.dp),
         )
     }
 }
@@ -392,26 +394,28 @@ private fun NameTag(name: String) {
 
 /** The version you will play (tap for versions) and the Play button, which names the mode's server when it has one. */
 @Composable
-private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier, onWhere: () -> Unit, onPlay: () -> Unit) {
+private fun PlayBlock(vm: LauncherViewModel, haze: HazeState, modifier: Modifier, onWhere: () -> Unit, onPlay: () -> Unit) {
     val p = vm.selected
     val enabled = HomeRules.playEnabled(p.state)
     val game = VersionLabel.gameVersion(p.versionId)
-    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.dashCard(haze), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
                 .semantics { contentDescription = "Minecraft $game. Tap for versions." },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.weight(1f)) {
-                BasicText("Minecraft $game", style = Type.Title.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                BasicText("Minecraft $game", style = Type.Title.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val line = when (p.state) {
                     InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
                     InstallState.NOT_INSTALLED -> "Not installed yet"
-                    else -> vm.serverMode.name + if (p.loader == "Fabric") "  ·  Fabric" else ""
+                    else -> vm.serverMode.name
                 }
-                BasicText(line, style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (p.loader == "Fabric") FabricPill()
+                    BasicText(line, style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            if (p.loader == "Fabric") FabricPill()
         }
         if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.fillMaxWidth())
         val place = vm.quickResolved.name
@@ -419,7 +423,7 @@ private fun PlayBlock(vm: LauncherViewModel, modifier: Modifier, onWhere: () -> 
         if (ServerModes.joinAddress(vm.serverMode) == null) {
             val shown = place ?: "Main menu"
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.22f))
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(if (Xc.light) Xc.faint(0.06f) else Color.Black.copy(alpha = 0.22f))
                     .pressable(role = Role.Button) { onWhere() }.padding(horizontal = 12.dp)
                     .semantics(mergeDescendants = true) { contentDescription = "Where to play: $shown. Tap to change." },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -467,19 +471,19 @@ private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed 
         for (i in 1..3) {
             val o = (i * 3f + k * 3f).dp.toPx()
             // the same cut corners as the Play button, a bit bigger each ring
-            drawPath(chamfer(size, r * 0.75f, -o), glow.copy(alpha = (0.16f - i * 0.035f) * (0.6f + 0.4f * k)))
+            drawRoundRect(glow.copy(alpha = (0.16f - i * 0.035f) * (0.6f + 0.4f * k)), Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), androidx.compose.ui.geometry.CornerRadius(r + o))
         }
     }
 }
 
 // ------------------------------------------------------------------------------------------------ bottom cards
 
-private fun Modifier.dashCard(): Modifier = this.glassPanel(16.dp, 0.8f).padding(12.dp)
+private fun Modifier.dashCard(haze: HazeState): Modifier = this.glass(haze, 8.dp).padding(12.dp)
 
 /** The two newest notes, in plain words; See all opens the whole list. */
 @Composable
-private fun NewsCard(news: List<NewsItem>, modifier: Modifier, onAll: () -> Unit) {
-    Column(modifier.dashCard(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun NewsCard(news: List<NewsItem>, haze: HazeState, modifier: Modifier, onAll: () -> Unit) {
+    Column(modifier.dashCard(haze), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BasicText("What's new", style = SectionLabel, modifier = Modifier.weight(1f))
             if (news.size > 2) BasicText(
@@ -584,4 +588,44 @@ internal fun lastPlayedRows(stats: PlayStats, installed: List<String>, limit: In
     val played = stats.recent().filter { it.first in installed }
     val rest = installed.filter { id -> played.none { it.first == id } }.map { it to null }
     return (played + rest).take(limit)
+}
+
+/**
+ * Now and then (at most once every 3 days, only while signed out): a small card at the top of the
+ * side column saying an account keeps your coins safe. "Not now" hides it until next time.
+ */
+@Composable
+private fun AccountReminder(vm: LauncherViewModel, haze: HazeState, modifier: Modifier) {
+    val ctx = LocalContext.current
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(vm.account, vm.cloudOn) {
+        if (!vm.cloudOn || vm.account != null) { show = false; return@LaunchedEffect }
+        delay(2500) // after the account is read back
+        val due = withContext(Dispatchers.IO) {
+            com.xenoorigin.xenion.cloud.Reminder.due(com.xenoorigin.xenion.cloud.Reminder.lastShown(ctx.filesDir), System.currentTimeMillis(), vm.account != null)
+        }
+        if (due && vm.account == null) {
+            show = true
+            withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Reminder.shown(ctx.filesDir, System.currentTimeMillis()) }
+        }
+    }
+    AnimatedVisibility(show && vm.account == null, modifier, enter = fadeIn(tween(220)), exit = fadeOut(tween(160))) {
+        Column(Modifier.fillMaxWidth().dashCard(haze), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlyphIcon(Glyph.SHIELD, Xc.Accent, Modifier.size(16.dp))
+                BasicText("Keep your coins and items safe with an Aqualis account", style = Type.Body.copy(fontSize = 12.sp, lineHeight = 16.sp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BasicText(
+                    "Sign in", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Xc.aBase).pressable { show = false; vm.signInOpen = true }
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+                BasicText(
+                    "Not now", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Xc.Muted),
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable { show = false }.padding(horizontal = 10.dp, vertical = 7.dp),
+                )
+            }
+        }
+    }
 }

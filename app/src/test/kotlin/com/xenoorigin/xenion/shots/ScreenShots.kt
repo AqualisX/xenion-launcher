@@ -74,6 +74,24 @@ class ScreenShots {
         }
     }
 
+    /** Home and Versions in dark and light, over the world backdrop. */
+    @Test fun pagesLook() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        for (mode in listOf("Dark", "Light")) for (tab in listOf(Tab.HOME, Tab.PROFILES)) {
+            rule.runOnUiThread {
+                vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, mode)
+                vm.tab = tab
+            }
+            rule.mainClock.advanceTimeBy(2_000)
+            save("page_${tab.name.lowercase()}_${mode.lowercase()}")
+        }
+    }
+
     /** An offline account on the Accounts page, and its skin window (must fit this short landscape screen). */
     @Test fun ownSkin() {
         assumeTrue(out != null)

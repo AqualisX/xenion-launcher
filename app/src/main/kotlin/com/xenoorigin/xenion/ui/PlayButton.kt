@@ -47,9 +47,9 @@ internal fun chamfer(size: Size, cut: Float, inset: Float = 0f): Path = Path().a
 }
 
 /**
- * The big Play button on Home: cut corners, a darker rim, a thin line inside and a bold display font
- * (Russo One). It takes the highlight colour, so it is blue in Aqualis blue, red in Crimson or Demo,
- * and glides to a new colour with the theme. Screen readers hear [label] as it is written.
+ * The big Play button on Home: one clean rounded slab of the highlight colour, a little lighter at
+ * the top, with a thin bright line along the top edge (like the glass). It glides to a new colour
+ * with the theme. Screen readers hear [label] as it is written.
  */
 @Composable
 fun PlayButton(
@@ -59,46 +59,41 @@ fun PlayButton(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val push by animateFloatAsState(if (pressed && enabled) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 900f), label = "push")
-    val base = Xc.aBase; val top = Xc.aTop; val lip = Xc.aLip
-    val long = label.length > 10
+    val base = Xc.aBase; val top = Xc.aTop
+    val long = label.length > 12
     Box(
-        modifier.height(64.dp)
+        modifier.height(56.dp)
             .graphicsLayer { val s = 1f - 0.03f * push; scaleX = s; scaleY = s; alpha = if (enabled) 1f else 0.5f }
             .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { text = AnnotatedString(label) },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val cut = 12.dp.toPx()
-            // rim: the darker edge all round, a little deeper at the bottom
-            drawPath(chamfer(size, cut), Brush.verticalGradient(listOf(lerp(base, lip, 0.35f), lip)))
-            // face: lighter at the top, pressed in a little when held
-            val face = chamfer(Size(size.width, size.height - 3.dp.toPx() + push * 2.dp.toPx()), cut, 3.dp.toPx())
-            drawPath(face, Brush.verticalGradient(listOf(lerp(base, top, 0.35f + 0.15f * (1f - push)), base, lerp(base, lip, 0.15f))))
-            // a soft shine across the top half
-            drawPath(face, Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.5f to Color.Transparent))
-            // the thin line inside, following the cut corners
-            drawPath(chamfer(Size(size.width, size.height - 3.dp.toPx()), cut, 8.dp.toPx()), Color.White.copy(alpha = 0.22f), style = Stroke(1.2.dp.toPx()))
+            val r = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
+            drawRoundRect(Brush.verticalGradient(listOf(lerp(base, top, 0.45f - 0.25f * push), base)), cornerRadius = r)
+            drawRoundRect(
+                Brush.verticalGradient(0f to Color.White.copy(alpha = 0.45f), 0.5f to Color.White.copy(alpha = 0.08f)),
+                cornerRadius = r, style = Stroke(1.dp.toPx()),
+            )
         }
         Row(
-            Modifier.padding(horizontal = 22.dp).padding(bottom = 3.dp).clearAndSetSemantics { },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(horizontal = 20.dp).clearAndSetSemantics { },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (showIcon) Canvas(Modifier.size(if (long) 16.dp else 20.dp)) {
+            if (showIcon) Canvas(Modifier.size(if (long) 14.dp else 17.dp)) {
                 val p = Path().apply {
                     moveTo(size.width * 0.12f, 0f); lineTo(size.width, size.height / 2f); lineTo(size.width * 0.12f, size.height); close()
                 }
-                drawPath(Path().apply { addPath(p, Offset(0f, 2f)) }, Color.Black.copy(alpha = 0.3f))
-                drawPath(p, Brush.verticalGradient(listOf(Color.White, Color(0xFFDDE3EC))))
+                drawPath(p, Color.White)
             }
             BasicText(
-                label.uppercase(),
+                label,
                 style = TextStyle(
-                    fontFamily = PlayFont, fontSize = if (long) 18.sp else 28.sp, letterSpacing = if (long) 0.5.sp else 2.sp,
-                    brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFDDE3EC))),
-                    shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 3f), 4f),
+                    fontFamily = BodyFont, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    fontSize = if (long) 16.sp else 20.sp, letterSpacing = 0.sp, color = Color.White,
                 ),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics { }, // the button itself reads the label
             )
         }
     }

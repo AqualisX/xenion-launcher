@@ -60,10 +60,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var settingsRev by mutableStateOf(0)
         private set
 
-    // ---- which Minecraft: 1.21.11, or 26.3 while "Test versions" is on (see GameVersions) ----
+    // ---- which Minecraft: 1.21.11, or 26.3 (marked Testing; see GameVersions) ----
     var testVersions by mutableStateOf(prefs.getString("test_versions", null) == "true")
         private set
-    var version by mutableStateOf(GameVersions.pick(prefs.getString("selected_version", null), testVersions))
+    var version by mutableStateOf(GameVersions.pick(prefs.getString("selected_version", null)))
         private set
     /** The chosen version's game folder: worlds, options, mods, Aqualis settings. 1.21.11 keeps .minecraft. */
     val dataDir: File get() = GameVersions.dataDir(gameDir.parentFile ?: gameDir, version)
@@ -71,7 +71,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun switchTestVersions(on: Boolean) {
         testVersions = on
         prefs.edit().putString("test_versions", on.toString()).apply()
-        if (!on && version.test) selectGame(GameVersions.DEFAULT)
         serverMode = ServerModes.pick(serverMode.id, on)
     }
 
@@ -407,7 +406,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Every Fabric game the player has, each with "My mods" and its modpacks. */
     fun modTargets(): List<ModTarget> {
         modsRev.let { }
-        val games = GameVersions.offered(testVersions).filter { mainFabric(it) != null }.map { it.id to GameVersions.dataDir(gameHome, it) }
+        val games = GameVersions.offered().filter { mainFabric(it) != null }.map { it.id to GameVersions.dataDir(gameHome, it) }
         return ModTargets.list(games)
     }
 
@@ -420,7 +419,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Switches the Mods page, and the game Play opens, to [t]. Not while the game is starting or installing. */
     fun pickModTarget(t: ModTarget) {
         if (launching || installingId != null) { notice = "Wait until the game has started or finished installing."; return }
-        val game = GameVersions.offered(testVersions).firstOrNull { it.id == t.gameVersion } ?: return
+        val game = GameVersions.offered().firstOrNull { it.id == t.gameVersion } ?: return
         val switchingGame = game != version
         if (switchingGame) selectGame(game)
         viewModelScope.launch {
@@ -738,7 +737,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (importStatus != null || launching || installingId != null) return
         importStatus = "Reading…"
         viewModelScope.launch {
-            val importer = GameImporter(getApplication(), gameHome, GameVersions.offered(testVersions), { mainFabric(it) }, ::post) { g, files ->
+            val importer = GameImporter(getApplication(), gameHome, GameVersions.offered(), { mainFabric(it) }, ::post) { g, files ->
                 viewModelScope.launch { pendingSettings = PendingSettings(g, files) }
             }
             val r = withContext(Dispatchers.IO) { runCatching { importer.run(uri, tree) } }

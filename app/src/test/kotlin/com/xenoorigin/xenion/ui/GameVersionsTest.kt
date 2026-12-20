@@ -21,9 +21,9 @@ class GameVersionsTest {
         assertEquals("Wilderness Bound", v.name)
     }
 
-    @Test fun testVersionsOnlyWhenTheSwitchIsOn() {
-        assertEquals(listOf("1.21.11"), GameVersions.offered(false).map { it.id })
-        assertEquals(listOf("1.21.11", "26.3"), GameVersions.offered(true).map { it.id })
+    @Test fun bothVersionsAreAlwaysOfferedAndTwentySixThreeIsMarkedTesting() {
+        assertEquals(listOf("1.21.11", "26.3"), GameVersions.offered().map { it.id })
+        assertEquals(listOf("26.3"), GameVersions.offered().filter { it.test }.map { it.id })
     }
 
     @Test fun fabricIdsFindTheirGame() {
@@ -38,10 +38,9 @@ class GameVersionsTest {
         assertEquals(File(home, "aqualis-26.3"), GameVersions.dataDir(home, GameVersions.byId("26.3")!!))
     }
 
-    @Test fun savedTestVersionFallsBackWhenTheSwitchIsOff() {
-        assertEquals("1.21.11", GameVersions.pick("fabric-loader-0.20.1-26.3", testVersions = false).id)
-        assertEquals("26.3", GameVersions.pick("fabric-loader-0.20.1-26.3", testVersions = true).id)
-        assertEquals("1.21.11", GameVersions.pick(null, testVersions = true).id)
-        assertEquals("1.21.11", GameVersions.pick("1.8.9", testVersions = true).id)
+    @Test fun savedVersionIsKeptAndUnknownFallsBack() {
+        assertEquals("26.3", GameVersions.pick("fabric-loader-0.20.1-26.3").id)
+        assertEquals("1.21.11", GameVersions.pick(null).id)
+        assertEquals("1.21.11", GameVersions.pick("1.8.9").id)
     }
 }

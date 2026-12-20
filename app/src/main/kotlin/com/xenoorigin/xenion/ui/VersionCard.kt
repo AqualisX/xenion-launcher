@@ -86,10 +86,10 @@ fun FabricPill(modifier: Modifier = Modifier) =
 fun TestedPill(modifier: Modifier = Modifier) =
     Pill("Tested", TestedGreen, modifier) { GlyphIcon(Glyph.CHECK, TestedGreen, Modifier.size(12.dp)) }
 
-/** A version still being tested (only shown with Test versions on). */
+/** A version still being tested. */
 @Composable
 fun TestPill(modifier: Modifier = Modifier) =
-    Pill("Test", Color(0xFFFFB26B), modifier) { GlyphIcon(Glyph.INFO, Color(0xFFFFB26B), Modifier.size(12.dp)) }
+    Pill("Testing", Color(0xFFFFB26B), modifier) { GlyphIcon(Glyph.INFO, Color(0xFFFFB26B), Modifier.size(12.dp)) }
 
 /**
  * การ์ดเวอร์ชันหลัก: ภาพอัปเดต + ชื่อ + ป้าย Tested/Fabric; แบบเต็มมีปุ่มติดตั้งและแถบความคืบหน้า
@@ -269,10 +269,9 @@ fun VersionsPage(vm: LauncherViewModel) {
         val wide = maxWidth > 620.dp
         val cardW = if (wide) (maxWidth * 0.48f).coerceAtMost(440.dp) else maxWidth * 0.86f
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            vm.testVersions.let { } // re-draw when Test versions is switched
             // the games side by side; slide sideways for more
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                val games = GameVersions.offered(vm.testVersions)
+                val games = GameVersions.offered()
                 games.forEachIndexed { i, gv ->
                     Box(Modifier.width(cardW).staggerIn(i)) { MainVersionCard(vm, compact = false, Modifier.fillMaxWidth(), v = gv) }
                 }
@@ -341,7 +340,7 @@ private fun ImportGame(vm: LauncherViewModel) {
             }
         }
         BasicText(
-            "Minecraft ${GameVersions.offered(vm.testVersions).joinToString(" or ") { it.id }} with Fabric only. CurseForge packs aren't supported. " +
+            "Minecraft ${GameVersions.offered().joinToString(" or ") { it.id }} with Fabric only. CurseForge packs aren't supported. " +
                 "Android 11 and newer don't let apps open Android/data, so if your launcher keeps the game there, export a .zip from it first. " +
                 "From Aqualis, use Export on the game's card above.",
             style = Type.Small.copy(fontSize = 11.sp, lineHeight = 16.sp, color = Xc.Muted),

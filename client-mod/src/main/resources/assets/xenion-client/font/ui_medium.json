@@ -1,0 +1,6 @@
+{
+  "providers": [
+    { "type": "ttf", "file": "xenion-client:poppins_medium.ttf", "shift": [0, 0.5], "size": 8.0, "oversample": 6.0 },
+    { "type": "reference", "id": "minecraft:default" }
+  ]
+}

@@ -254,7 +254,7 @@ private fun UpdateRow(vm: LauncherViewModel) {
             var taps by remember { mutableStateOf(0) }
             Column(Modifier.weight(1f).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
                 taps++
-                if (taps >= 7) { taps = 0; vm.switchTestVersions(!vm.testVersions); vm.notice = if (vm.testVersions) "Test versions on: 26.3 is in Versions." else "Test versions off." }
+                if (taps >= 7) { taps = 0; vm.switchTestVersions(!vm.testVersions); vm.notice = if (vm.testVersions) "Test versions on." else "Test versions off." }
             }) {
                 BasicText(if (u != null) "Update ready: ${u.title}" else "Updates", style = Type.Body.copy(fontSize = 15.sp))
                 BasicText(

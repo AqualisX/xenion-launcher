@@ -5,7 +5,7 @@ import java.io.File
 /**
  * A Minecraft version Aqualis can install and play. Each has its own game folder (worlds, options, mods),
  * because Minecraft upgrades a world when a newer version opens it and the older one can't open it again.
- * [test] versions are only listed while the hidden "Test versions" switch is on.
+ * [test] versions are still being tested: they are listed with a "Testing" badge.
  */
 data class GameVersion(val id: String, val java: Int, val folder: String, val name: String, val released: String, val test: Boolean)
 
@@ -16,14 +16,13 @@ object GameVersions {
     )
     val DEFAULT = ALL.first()
 
-    fun offered(testVersions: Boolean): List<GameVersion> = ALL.filter { testVersions || !it.test }
+    fun offered(): List<GameVersion> = ALL
 
     /** The version for a game id or a Fabric id (fabric-loader-X-<game>); null when Aqualis doesn't support it. */
     fun byId(id: String?): GameVersion? = id?.let { VersionLabel.gameVersion(it) }?.let { g -> ALL.firstOrNull { it.id == g } }
 
-    /** The version to use: the saved one when it is offered, otherwise the default. */
-    fun pick(savedId: String?, testVersions: Boolean): GameVersion =
-        byId(savedId)?.takeIf { testVersions || !it.test } ?: DEFAULT
+    /** The version to use: the saved one when Aqualis supports it, otherwise the default. */
+    fun pick(savedId: String?): GameVersion = byId(savedId) ?: DEFAULT
 
     /** The version's game folder under the engine's game home. */
     fun dataDir(gameHome: File, v: GameVersion): File = File(gameHome, v.folder)

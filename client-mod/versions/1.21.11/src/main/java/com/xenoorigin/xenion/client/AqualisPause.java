@@ -1,7 +1,6 @@
 package com.xenoorigin.xenion.client;
 
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -50,8 +49,7 @@ public final class AqualisPause {
     /** Draws the panel behind the buttons, the logo and the name. Called before the buttons draw. */
     public static void render(GuiGraphics g, Font font, int width, int height, int buttonsTop) {
         int pw = panelWidth(width);
-        g.fill(0, 0, pw, height, 0xF00B0B0D);
-        g.fill(pw, 0, pw + 1, height, 0x1FFFFFFF);
+        Glass.panel(g, 6, 6, pw - 12, height - 12);
 
         int x = 14;
         int head = header(height);
@@ -59,13 +57,13 @@ public final class AqualisPause {
             int lw = 22, lh = lw * LOGO_H / LOGO_W;
             int top = Math.max(8, buttonsTop - 30);
             g.blit(RenderPipelines.GUI_TEXTURED, LOGO, x, top, 0f, 0f, lw, lh, LOGO_W, LOGO_H, LOGO_W, LOGO_H);
-            g.drawString(font, Component.literal("Aqualis").withStyle(ChatFormatting.BOLD), x + lw + 6, top + (lh - 8) / 2 + 1, 0xFFF2F3F5, false);
+            g.drawString(font, Glass.text("Aqualis", Glass.Weight.SEMIBOLD), x + lw + 6, top + (lh - 8) / 2 + 1, GlassTheme.text(), false);
         } else {
-            g.drawString(font, Component.literal("Aqualis").withStyle(ChatFormatting.BOLD), x, Math.max(4, buttonsTop - 14), 0xFFF2F3F5, false);
+            g.drawString(font, Glass.text("Aqualis", Glass.Weight.SEMIBOLD), x, Math.max(4, buttonsTop - 14), GlassTheme.text(), false);
         }
         String v = version();
         if (height >= 220) {
-            g.drawString(font, "Aqualis Client" + (v.isEmpty() ? "" : " " + v), x, height - 14, 0xFF6B6E75, false);
+            g.drawString(font, Glass.text("Aqualis Client" + (v.isEmpty() ? "" : " " + v), Glass.Weight.REGULAR), x, height - 14, GlassTheme.textFaint(), false);
         }
     }
 }

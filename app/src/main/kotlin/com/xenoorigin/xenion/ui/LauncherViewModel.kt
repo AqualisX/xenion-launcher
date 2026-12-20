@@ -978,6 +978,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     settings.set(Setting.PerfTuned, DeviceProfile.VERSION)
                 }
                 if (low) runCatching { LowMemory.apply(dataDir) }
+                // 26.3: OpenGL, or Vulkan as a test that turns itself off if it doesn't start (VulkanTrial)
+                if (version.id == "26.3") runCatching { VulkanTrial.prepare(dataDir, settings.bool(Setting.Vulkan263)) }.getOrNull()?.let { plan ->
+                    if (plan.turnOff) settings.set(Setting.Vulkan263, false)
+                    plan.note?.let { n -> withContext(Dispatchers.Main) { notice = n } }
+                }
                 // lighter phones get the FPS pack (from Modrinth) before their first Fabric start
                 val gv = modGameVersion()
                 if (gv != null && Modrinth.autoAddFpsPack(tier, settings.int(Setting.FpsPackAdded), VersionLabel.isFabric(p.versionId))) {

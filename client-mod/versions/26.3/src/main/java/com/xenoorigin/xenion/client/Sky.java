@@ -155,26 +155,53 @@ public final class Sky {
     private static float fade;
     private static long lastFrame;
 
-    /** Draws the skybox over the sky dome (overworld only). Render thread. */
-    public static void drawSkybox() {
+    private static boolean prepared;
+
+    /**
+     * 26.3: textures and buffers may only be made while no render pass is open, so this runs just
+     * before the game opens its sky pass. drawSkybox then only draws.
+     */
+    public static void prepare() {
+        prepared = false;
+        try {
+            if (Minecraft.getInstance().level == null) return;
+            if (dome == null) buildDome();
+            if (white == null) {
+                NativeImage img = new NativeImage(1, 1, false);
+                img.setPixel(0, 0, 0xFFFFFFFF);
+                white = new DynamicTexture(() -> "aqualis sky tint", img);
+            }
+            if (AqualisConfig.on("skybox")) ready(AqualisConfig.str("skybox_style", "aurora"));
+            prepared = true;
+        } catch (Throwable e) {
+            com.mojang.logging.LogUtils.getLogger().warn("[Aqualis sky] prepare failed", e);
+        }
+    }
+
+    /**
+     * Draws the skybox over the sky dome (overworld only). Render thread.
+     * 26.3: runs inside the game's own sky pass, so it draws into [pass] instead of opening a second one.
+     */
+    public static void drawSkybox(RenderPass pass) {
         seenDisc++;
+        if (!prepared) return;
         if (AqualisConfig.on("sky_colors")) {
-            try { drawTint(); } catch (Throwable e) { com.mojang.logging.LogUtils.getLogger().warn("[Aqualis sky] tint failed", e); }
+            try { drawTint(pass); } catch (Throwable e) { com.mojang.logging.LogUtils.getLogger().warn("[Aqualis sky] tint failed", e); }
         }
         if (!AqualisConfig.on("skybox")) { fade = 0; return; }
         try {
-            drawSkyboxNow();
+            drawSkyboxNow(pass);
         } catch (Throwable e) {
             boxProblem = "error " + e.getClass().getSimpleName();
             com.mojang.logging.LogUtils.getLogger().warn("[Aqualis sky] skybox failed", e);
         }
     }
 
-    private static void drawSkyboxNow() {
+    private static void drawSkyboxNow(RenderPass pass) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         String style = AqualisConfig.str("skybox_style", "aurora");
-        if (!ready(style)) { if (boxProblem.isEmpty() || boxProblem.startsWith("making")) boxProblem = "making the picture"; return; }
+        if (texture == null || !style.equals(textureStyle)) { /* made in prepare(), outside the pass */ if (boxProblem.isEmpty() || boxProblem.startsWith("making")) boxProblem = "making the picture"; return; }
 
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 0f : Math.min(0.1f, (now - lastFrame) / 1e9f);
@@ -191,18 +218,14 @@ public final class Sky {
                 .writeTransform(view, new Vector4f(1f, 1f, 1f, fade), new Vector3f(), new Matrix4f());
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS);
         GpuBuffer indices = quads.getBuffer(domeQuads * 6);
-        var target = mc.gameRenderer.mainRenderTarget();
-        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Aqualis skybox", target.getColorTextureView(), java.util.Optional.empty(),
-                target.getDepthTextureView(), OptionalDouble.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.END_SKY)); // textured, see-through, no depth: what a sky needs
-            RenderSystem.bindDefaultUniforms(pass);
-            pass.setUniform("DynamicTransforms", transform);
-            pass.setUniform("Sampler0", texture.getTextureView(), texture.getSampler());
-            pass.setVertexBuffer(0, dome.slice());
-            pass.setIndexBuffer(indices, quads.type());
-            pass.drawIndexed(domeQuads * 6, 1, 0, 0, 0);
-        }
+        pass.pushDebugGroup(() -> "Aqualis skybox");
+        pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.END_SKY)); // textured, see-through, no depth: what a sky needs
+        pass.setUniform("DynamicTransforms", transform);
+        pass.setUniform("Sampler0", texture.getTextureView(), texture.getSampler());
+        pass.setVertexBuffer(0, dome.slice());
+        pass.setIndexBuffer(indices, quads.type());
+        pass.drawIndexed(domeQuads * 6, 1, 0, 0, 0);
+        pass.popDebugGroup();
         drawnBox++;
         boxProblem = "";
     }
@@ -210,16 +233,12 @@ public final class Sky {
     private static DynamicTexture white;
 
     /** A soft layer of the chosen sky colour over the pale haze above the horizon. */
-    private static void drawTint() {
+    private static void drawTint(RenderPass pass) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || lastSky == 0) return;
         if (mc.level.dimensionType().skybox() != net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD) return;
         if (dome == null) buildDome();
-        if (white == null) {
-            NativeImage img = new NativeImage(1, 1, false);
-            img.setPixel(0, 0, 0xFFFFFFFF);
-            white = new DynamicTexture(() -> "aqualis sky tint", img);
-        }
+        if (white == null) return;
         int c = mix(lastSky, 0xFFFFFFFF, 0.12f);
         float rain = mc.level.getRainLevel(1f);
         GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(
@@ -228,18 +247,14 @@ public final class Sky {
                 new Vector3f(), new Matrix4f());
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS);
         GpuBuffer indices = quads.getBuffer(domeQuads * 6);
-        var target = mc.gameRenderer.mainRenderTarget();
-        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Aqualis sky tint", target.getColorTextureView(), java.util.Optional.empty(),
-                target.getDepthTextureView(), OptionalDouble.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.END_SKY));
-            RenderSystem.bindDefaultUniforms(pass);
-            pass.setUniform("DynamicTransforms", transform);
-            pass.setUniform("Sampler0", white.getTextureView(), white.getSampler());
-            pass.setVertexBuffer(0, dome.slice());
-            pass.setIndexBuffer(indices, quads.type());
-            pass.drawIndexed(domeQuads * 6, 1, 0, 0, 0);
-        }
+        pass.pushDebugGroup(() -> "Aqualis sky tint");
+        pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.END_SKY)); // textured, see-through, no depth: what a sky needs
+        pass.setUniform("DynamicTransforms", transform);
+        pass.setUniform("Sampler0", white.getTextureView(), white.getSampler());
+        pass.setVertexBuffer(0, dome.slice());
+        pass.setIndexBuffer(indices, quads.type());
+        pass.drawIndexed(domeQuads * 6, 1, 0, 0, 0);
+        pass.popDebugGroup();
     }
 
     /** How much of the skybox shows now: 0..1. "night" fades it out by day and in rain. */

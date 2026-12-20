@@ -15,7 +15,7 @@ import java.time.LocalTime;
 /** Chat time: puts the phone's clock time in front of each new chat line. */
 @Mixin(ChatComponent.class)
 public abstract class ChatComponentMixin {
-    @ModifyVariable(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
+    @ModifyVariable(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageSource;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
             at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private Component aqualis$time(Component message) {
         if (!AqualisConfig.on("chat_time")) return message;

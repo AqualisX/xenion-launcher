@@ -18,10 +18,16 @@ public abstract class SkyRendererMixin {
         Sky.adjust(state);
     }
 
+    /** 26.3: make textures before the sky pass opens (nothing may be uploaded while it is open). */
+    @Inject(method = "render", at = @At("HEAD"))
+    private void aqualis$prepare(com.mojang.renderpearl.api.buffers.GpuBufferSlice skyFog, SkyRenderState state, CallbackInfo ci) {
+        Sky.prepare();
+    }
+
     @Inject(method = "renderSkyDisc", at = @At("TAIL"))
-    private void aqualis$skybox(int color, CallbackInfo ci) {
+    private void aqualis$skybox(com.mojang.renderpearl.api.commands.RenderPass pass, org.joml.Vector3fc skyColor, CallbackInfo ci) {
         net.minecraft.util.profiling.Profiler.get().push("aqualis_skybox");
-        Sky.drawSkybox();
+        Sky.drawSkybox(pass);
         net.minecraft.util.profiling.Profiler.get().pop();
     }
 }

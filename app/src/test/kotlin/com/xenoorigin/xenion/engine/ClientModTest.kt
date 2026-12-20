@@ -30,7 +30,8 @@ class ClientModTest {
 
     @Test fun onlyVersionsWithABuildGetTheMod() {
         org.junit.Assert.assertEquals(ClientMod.FILE, ClientMod.assetFor("1.21.11"))
-        org.junit.Assert.assertNull(ClientMod.assetFor("26.3"))
+        org.junit.Assert.assertEquals("xenion-client-26.3.jar", ClientMod.assetFor("26.3"))
+        org.junit.Assert.assertNull(ClientMod.assetFor("1.21.10"))
     }
 
     @Test fun aVersionWithoutABuildHasNoAqualisClientInItsMods() {

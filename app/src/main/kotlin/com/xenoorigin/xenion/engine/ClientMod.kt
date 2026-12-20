@@ -15,6 +15,8 @@ object ClientMod {
     /** The app asset with Aqualis Client for this game version, or null while it isn't ready for that version. */
     fun assetFor(gameVersion: String): String? = when (gameVersion) {
         "1.21.11" -> FILE
+        // 26.3 has its own build; 26.3 itself only shows in Versions with test versions on
+        "26.3" -> "xenion-client-26.3.jar"
         else -> null
     }
 

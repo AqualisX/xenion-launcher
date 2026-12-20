@@ -149,46 +149,40 @@ internal val SectionLabel get() = Type.Body.copy(fontSize = 14.sp, fontWeight = 
  */
 @Composable
 fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean) {
-    val ctx = LocalContext.current
-    var choosingArt by remember { mutableStateOf(false) }
-    var allNews by remember { mutableStateOf(false) }
     var clientMods by remember { mutableStateOf(false) }
     var places by remember { mutableStateOf(false) }
     var oldWorld by remember { mutableStateOf<Resolved?>(null) }
     // the game changes saves/ and servers.dat, so read them again for each version and after each game
     LaunchedEffect(vm.version.id, vm.launching) { withContext(Dispatchers.IO) { runCatching { vm.refreshPlaces() } } }
-    val news by produceState(News.BUILT_IN) {
-        value = withContext(Dispatchers.IO) { News.load(ctx.cacheDir) }
-    }
 
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
-            val side = (maxWidth * 0.3f).coerceIn(200.dp, 300.dp)
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Entrance(0, still, Modifier.weight(1f).fillMaxHeight()) {
-                    // the 3D player draws above everything on the screen, so it steps out while a sheet is open
-                    HeroStage(vm, haze, showSkin && !choosingArt && !allNews && !clientMods && !places && oldWorld == null, still, onClientMods = { clientMods = true }) { choosingArt = true }
-                }
-                Entrance(1, still, Modifier.width(side).fillMaxHeight()) {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (showSkin) AccountReminder(vm, haze, Modifier.fillMaxWidth())
-                        NewsCard(news, haze, Modifier.fillMaxWidth().weight(1f)) { allNews = true }
-                        PlayBlock(vm, haze, Modifier.fillMaxWidth(), onWhere = { places = true }) {
-                            val r = vm.quickResolved
-                            // a world last played in another version can be damaged by this one: ask first
-                            if (ServerModes.joinAddress(vm.serverMode) == null && r.target is QuickTarget.World &&
-                                r.worldVersion != null && r.worldVersion != vm.version.id && vm.selected.state == InstallState.INSTALLED) oldWorld = r
-                            else vm.play()
-                        }
-                    }
+            val side = (maxWidth * 0.32f).coerceIn(230.dp, 300.dp)
+            // you, standing in the world
+            Entrance(0, still, Modifier.fillMaxSize()) {
+                LobbyPlayer(vm, showSkin && !clientMods && !places && oldWorld == null, still)
+            }
+            Entrance(1, still, Modifier.align(Alignment.TopStart).width(side)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ModeSwitch(vm, Modifier)
+                    if (showSkin) AccountReminder(vm, haze, Modifier.fillMaxWidth())
                 }
             }
-        }
-        AnimatedVisibility(choosingArt, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-            ArtSheet(vm, haze) { choosingArt = false }
-        }
-        AnimatedVisibility(allNews, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-            NewsSheet(news, haze) { allNews = false }
+            Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                IconChip(Glyph.MODS, "Client mods") { clientMods = true }
+                IconChip(Glyph.STATS, "Stats") { vm.tab = Tab.STATS }
+            }
+            // the full list of places covers these, so they step out while it is open
+            if (!places) Entrance(2, still, Modifier.align(Alignment.BottomStart)) { SocialBar(vm, haze) }
+            if (!places) Entrance(3, still, Modifier.align(Alignment.BottomEnd).width(side)) {
+                PlayPanel(vm, haze, Modifier.fillMaxWidth(), onAll = { places = true }) {
+                    val r = vm.quickResolved
+                    // a world last played in another version can be damaged by this one: ask first
+                    if (ServerModes.joinAddress(vm.serverMode) == null && r.target is QuickTarget.World &&
+                        r.worldVersion != null && r.worldVersion != vm.version.id && vm.selected.state == InstallState.INSTALLED) oldWorld = r
+                    else vm.play()
+                }
+            }
         }
         AnimatedVisibility(clientMods, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
             ClientModsSheet(vm, haze) { clientMods = false }
@@ -224,75 +218,76 @@ private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () 
     ) { content() }
 }
 
-// ------------------------------------------------------------------------------------------------ the stage
+// ------------------------------------------------------------------------------------------------ the lobby
 
 /**
- * The big card: the mode's colours (or your banner picture) behind your player, who stands in the
- * middle with the cape you picked. Changing mode fades the background over 300 ms (at once with Reduce motion).
+ * You, standing in the middle of the lobby world with your name over your head and a soft shadow at
+ * your feet. Tap to change how you stand.
  */
 @Composable
-private fun HeroStage(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean, onClientMods: () -> Unit, onArt: () -> Unit) {
-    val ctx = LocalContext.current
-    val art by produceState<Pair<ImageBitmap, Boolean>?>(null, vm.bannerRev) {
-        value = withContext(Dispatchers.IO) { BannerArt.load(ctx)?.let { (b, own) -> b.asImageBitmap() to own } }
-    }
-    var pose by remember { mutableStateOf<com.xenoorigin.xenion.ui.skin.PoseRequest?>(null) }
-    val shape = RoundedCornerShape(18.dp)
-    Box(Modifier.fillMaxSize().glass(haze, 10.dp)) {
-        Crossfade(vm.serverMode, animationSpec = tween(if (still) 0 else 300), label = "stage") { m ->
-            val g = m.gradient
-            if (m.art != null) Image(
-                ImageBitmap.imageResource(m.art), contentDescription = null, contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium, modifier = Modifier.fillMaxSize(),
+private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean) {
+    Column(
+        Modifier.fillMaxSize().padding(top = 30.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom),
+    ) {
+        val acc = vm.accounts.activeAccount
+        NameTag(acc?.name ?: "Player")
+        val gl = rememberGloves(vm)
+        val body = Modifier.weight(1f).aspectRatio(if (gl.wings) 1.15f else 0.62f, matchHeightConstraintsFirst = true)
+        var standShown by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(standShown) { if (standShown != null) { delay(1400); standShown = null } }
+        Box(body, contentAlignment = Alignment.BottomCenter) {
+            // the shadow on the grass
+            Canvas(Modifier.fillMaxWidth(0.9f).height(22.dp)) {
+                drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Transparent), center, size.width / 2f))
+            }
+            if (showSkin) SkinView(
+                Modifier.fillMaxSize().padding(bottom = 6.dp), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still,
+                cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = standPin(vm), gloves = gl.on, glovesAura = gl.aura, wings = gl.wings, wingsAura = gl.wingsMist,
+                outline = if (vm.settings.bool(Setting.PlayerGlow)) Xc.Accent.toArgb() else 0,
+                onTap = { standShown = vm.nextStand() },
             )
-            else if (g != null) Box(Modifier.fillMaxSize().background(Brush.linearGradient(g)))
-            else art?.takeIf { it.second }?.let { a ->
-                Image(
-                    a.first, contentDescription = null, contentScale = ContentScale.Crop,
-                    filterQuality = FilterQuality.Medium,
-                    modifier = Modifier.fillMaxSize(),
+            val label = standShown ?: if (!vm.standHintSeen && showSkin) "Tap to change how you stand" else null
+            androidx.compose.animation.AnimatedVisibility(label != null, Modifier.align(Alignment.Center), enter = fadeIn(tween(140)), exit = fadeOut(tween(260))) {
+                var last by remember { mutableStateOf("") }
+                label?.let { last = it }
+                BasicText(
+                    last, style = Type.Small.copy(fontSize = 12.sp, color = OnStage.text, fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(OnStage.bg).padding(horizontal = 12.dp, vertical = 5.dp)
+                        .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                 )
-            } ?: DarkStage(Modifier.fillMaxSize())
+            }
         }
-        // a little darker at the top and the bottom so the chips and the name read well
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Surf.App.copy(alpha = 0.35f), 0.25f to Color.Transparent, 0.7f to Color.Transparent, 1f to Surf.App.copy(alpha = 0.45f))))
+    }
+}
 
-        // your player, standing in the middle
-        Column(
-            Modifier.fillMaxSize().padding(top = 54.dp, bottom = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+/** Bottom left: open Friends, and your own chip (head, name, "You") that opens Accounts. */
+@Composable
+private fun SocialBar(vm: LauncherViewModel, haze: HazeState) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.height(48.dp).glass(haze, 8.dp).pressable(role = Role.Button) { vm.tab = Tab.FRIENDS }
+                .semantics(mergeDescendants = true) { contentDescription = "Friends. Opens Friends." }.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val acc = vm.accounts.activeAccount
-            NameTag(acc?.name ?: "Player")
-            val gl = rememberGloves(vm)
-            // wider with wings on, so they and the bats fit without the player getting smaller
-            val body = Modifier.weight(1f).aspectRatio(if (gl.wings) 1.15f else 0.62f, matchHeightConstraintsFirst = true)
-            var standShown by remember { mutableStateOf<String?>(null) }
-            LaunchedEffect(standShown) { if (standShown != null) { kotlinx.coroutines.delay(1400); standShown = null } }
-            if (showSkin) Box(body, contentAlignment = Alignment.BottomCenter) {
-                SkinView(
-                    Modifier.fillMaxSize(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still, request = pose,
-                    cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = standPin(vm), gloves = gl.on, glovesAura = gl.aura, wings = gl.wings, wingsAura = gl.wingsMist,
-                    outline = if (vm.settings.bool(Setting.PlayerGlow)) Xc.Accent.toArgb() else 0,
-                    onTap = { standShown = vm.nextStand() },
-                )
-                val label = standShown ?: if (!vm.standHintSeen) "Tap to change how you stand" else null
-                androidx.compose.animation.AnimatedVisibility(label != null, enter = fadeIn(tween(140)), exit = fadeOut(tween(260))) {
-                    BasicText(
-                        label ?: "", style = Type.Small.copy(fontSize = 12.sp, color = OnStage.text, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(50)).background(OnStage.bg)
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                            .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
-                    )
-                }
-            } else Spacer(body)
+            GlyphIcon(Glyph.PEOPLE, Xc.Muted, Modifier.size(18.dp))
+            BasicText("Friends", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
         }
-
-        ModeSwitch(vm, Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 2.dp))
-        Row(Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconChip(Glyph.MODS, "Client mods", onClick = onClientMods)
-            IconChip(Glyph.STATS, "Stats") { vm.tab = Tab.STATS }
-            IconChip(Glyph.IMAGE, "Change the player card picture", onClick = onArt)
+        val acc = vm.accounts.activeAccount
+        val name = acc?.name ?: "Add account"
+        Row(
+            Modifier.height(48.dp).glass(haze, 8.dp).pressable(role = Role.Button) { vm.tab = Tab.SKINS }
+                .semantics(mergeDescendants = true) { contentDescription = "$name, you. Opens Accounts." }.padding(start = 7.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            com.xenoorigin.xenion.ui.skin.SkinFaceImage(
+                com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), acc?.uuid, vm.gameDir,
+                Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)), refresh = vm.installedRev to vm.skinRev,
+            )
+            Column {
+                BasicText(name, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
+                BasicText("You", style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted))
+            }
         }
     }
 }
@@ -392,58 +387,52 @@ private fun NameTag(name: String) {
 
 // ------------------------------------------------------------------------------------------------ the side column
 
-/** The version you will play (tap for versions) and the Play button, which names the mode's server when it has one. */
+private enum class Side { SOLO, MULTI }
+
+/**
+ * Bottom right: Singleplayer / Multiplayer, your worlds or servers (the two most recent; All opens the
+ * full list), the big Play button and, in small print, the version you will play (tap for Versions).
+ * A mode with its own server always goes there, so it shows just its name.
+ */
 @Composable
-private fun PlayBlock(vm: LauncherViewModel, haze: HazeState, modifier: Modifier, onWhere: () -> Unit, onPlay: () -> Unit) {
+private fun PlayPanel(vm: LauncherViewModel, haze: HazeState, modifier: Modifier, onAll: () -> Unit, onPlay: () -> Unit) {
     val p = vm.selected
     val enabled = HomeRules.playEnabled(p.state)
     val game = VersionLabel.gameVersion(p.versionId)
+    val fixed = ServerModes.joinAddress(vm.serverMode) != null
+    val target = vm.quickResolved.target
+    var side by remember { mutableStateOf(if (target is QuickTarget.Server) Side.MULTI else Side.SOLO) }
     Column(modifier.dashCard(haze), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
-                .semantics { contentDescription = "Minecraft $game. Tap for versions." },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                BasicText("Minecraft $game", style = Type.Title.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val line = when (p.state) {
-                    InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
-                    InstallState.NOT_INSTALLED -> "Not installed yet"
-                    else -> vm.serverMode.name
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (p.loader == "Fabric") FabricPill()
-                    BasicText(line, style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (fixed) {
+            BasicText(vm.serverMode.name, style = Type.Title.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
+            BasicText(vm.serverMode.tagline, style = Type.Small.copy(fontSize = 12.sp), maxLines = 2)
+        } else {
+            LobbyTabs(side) { side = it }
+            val servers = (vm.quickServers as? ServerRead.Ok)?.servers.orEmpty()
+            Column(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (side == Side.SOLO) {
+                    val worlds = vm.quickWorlds.sortedByDescending { it.lastPlayed }.take(2)
+                    if (worlds.isEmpty()) EmptyPlace(Glyph.FOLDER, "No worlds yet", "Play once and make one in the game")
+                    worlds.forEach { w ->
+                        val t = QuickTarget.World(w.folder)
+                        LobbyPlace(w.name, "Last played ${playedAgo(w.lastPlayed)}", target == t, { PlaceThumb(w.name, w.icon, emptyList(), 34.dp, describe = false) }) {
+                            vm.selectQuickTarget(if (target == t) QuickTarget.MainMenu else t)
+                        }
+                    }
+                } else {
+                    val list = servers.take(2)
+                    if (list.isEmpty()) EmptyPlace(Glyph.PEOPLE, "No servers yet", "Add one to start playing")
+                    list.forEach { sv ->
+                        val t = QuickTarget.Server(sv.address)
+                        LobbyPlace(sv.name, sv.address, target == t, { PlaceThumb(sv.name, null, listOf(sv.icon), 34.dp, describe = false) }) {
+                            vm.selectQuickTarget(if (target == t) QuickTarget.MainMenu else t)
+                        }
+                    }
                 }
             }
         }
         if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.fillMaxWidth())
         val place = vm.quickResolved.name
-        // a mode with its own server always goes there, so there is nothing to pick
-        if (ServerModes.joinAddress(vm.serverMode) == null) {
-            val shown = place ?: "Main menu"
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(if (Xc.light) Xc.faint(0.06f) else Color.Black.copy(alpha = 0.22f))
-                    .pressable(role = Role.Button) { onWhere() }.padding(horizontal = 12.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "Where to play: $shown. Tap to change." },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (place != null) {
-                    val t = vm.quickResolved.target
-                    val world = (t as? QuickTarget.World)?.let { w -> vm.quickWorlds.firstOrNull { it.folder == w.folder } }
-                    val server = (t as? QuickTarget.Server)?.let { sv -> (vm.quickServers as? ServerRead.Ok)?.servers?.firstOrNull { it.address == sv.address } }
-                    PlaceThumb(place, world?.icon, listOf(server?.icon), 24.dp, describe = false)
-                }
-                BasicText(
-                    androidx.compose.ui.text.buildAnnotatedString {
-                        withStyle(androidx.compose.ui.text.SpanStyle(color = Xc.Muted, fontSize = 12.sp)) { append("Where: ") }
-                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(shown) }
-                    },
-                    style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                )
-                BasicText("▾", style = Type.Body.copy(fontSize = 13.sp, color = Xc.Muted))
-            }
-        }
         PlayButton(
             when {
                 vm.launching && vm.launchStatus != null -> "Starting…"
@@ -453,8 +442,80 @@ private fun PlayBlock(vm: LauncherViewModel, haze: HazeState, modifier: Modifier
             },
             Modifier.fillMaxWidth().playGlow(enabled && !vm.launching, still = PixelFx.reducedMotion),
             enabled = p.state != InstallState.INSTALLING && !vm.launching && !vm.checkingMods && vm.importStatus == null,
-            showIcon = enabled,
+            showIcon = enabled, height = 48.dp,
         ) { onPlay() }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val line = when (p.state) {
+                InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
+                InstallState.NOT_INSTALLED -> "Not installed"
+                else -> null
+            }
+            BasicText(
+                "Minecraft $game" + (if (p.loader == "Fabric") " · Fabric" else "") + (line?.let { " · $it" } ?: ""),
+                style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
+                    .semantics { contentDescription = "Minecraft $game. Tap for versions." }.padding(vertical = 6.dp),
+            )
+            if (!fixed) BasicText(
+                "All  ›", style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Xc.Text),
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { onAll() }
+                    .semantics { contentDescription = "All worlds and servers" }.padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+/** Singleplayer | Multiplayer: two equal halves in a pill; the picked half slides across, filled with the accent. */
+@Composable
+private fun LobbyTabs(side: Side, onPick: (Side) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(17.dp)).background(Xc.faint(0.06f)).padding(3.dp)) {
+        val half = maxWidth / 2
+        val x by animateDpAsState(if (side == Side.SOLO) 0.dp else half, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "tab")
+        Box(Modifier.offset(x = x).width(half).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Xc.aBase))
+        Row(Modifier.fillMaxSize()) {
+            listOf(Side.SOLO to "Singleplayer", Side.MULTI to "Multiplayer").forEach { (k, label) ->
+                val on = side == k
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).pressable(role = Role.Tab) { onPick(k) }
+                        .semantics { contentDescription = label + if (on) ", selected" else "" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(label, style = Type.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Xc.Muted), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** A world or server in the play panel; the picked one is lit with the accent. Tap again to unpick. */
+@Composable
+private fun LobbyPlace(title: String, subtitle: String, selected: Boolean, thumb: @Composable () -> Unit, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Xc.Accent.copy(alpha = 0.18f) else Xc.faint(0.05f))
+            .border(1.dp, if (selected) Xc.Accent.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(12.dp))
+            .pressable(role = Role.Button) { onClick() }.padding(6.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$title, $subtitle" + if (selected) ", picked" else "" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        thumb()
+        Column(Modifier.weight(1f)) {
+            BasicText(title, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(subtitle, style = Type.Small.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun EmptyPlace(glyph: Glyph, title: String, hint: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Xc.faint(0.06f)).border(1.dp, Xc.faint(0.08f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            GlyphIcon(glyph, Xc.Muted, Modifier.size(20.dp))
+        }
+        Column {
+            BasicText(title, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+            BasicText(hint, style = Type.Small.copy(fontSize = 11.sp, lineHeight = 13.sp), maxLines = 2)
+        }
     }
 }
 
@@ -480,41 +541,6 @@ private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed 
 
 private fun Modifier.dashCard(haze: HazeState): Modifier = this.glass(haze, 8.dp).padding(12.dp)
 
-/** The two newest notes, in plain words; See all opens the whole list. */
-@Composable
-private fun NewsCard(news: List<NewsItem>, haze: HazeState, modifier: Modifier, onAll: () -> Unit) {
-    Column(modifier.dashCard(haze), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("What's new", style = SectionLabel, modifier = Modifier.weight(1f))
-            if (news.size > 2) BasicText(
-                "See all", style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Xc.Accent),
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).heightIn(min = 40.dp).pressable(onClick = onAll)
-                    .semantics { contentDescription = "See all news" }.padding(horizontal = 8.dp, vertical = 12.dp),
-            )
-        }
-        // on a short screen the two notes keep their titles and drop the summaries
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val lines = if (maxHeight >= 150.dp) 2 else 0
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                news.take(2).forEach { n -> NewsEntry(n, summaryLines = lines) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NewsEntry(n: NewsItem, summaryLines: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        BasicText(n.title, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText("${n.version}${if (n.date.isNotEmpty()) "  ·  ${n.date}" else ""}", style = Type.Small.copy(fontSize = 11.sp), maxLines = 1)
-        if (n.summary.isNotEmpty() && summaryLines > 0) BasicText(n.summary, style = Type.Small.copy(fontSize = 12.sp, lineHeight = 16.sp), maxLines = summaryLines, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/**
- * Client mods: the in-game mods that are on, each with a switch to turn it off before you play.
- * The rest are turned on from the Client menu in game.
- */
 @Composable
 private fun ClientModsSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -558,28 +584,6 @@ private fun ClientModsSheet(vm: LauncherViewModel, haze: HazeState, close: () ->
 }
 
 /** Every note, newest first. */
-@Composable
-private fun NewsSheet(news: List<NewsItem>, haze: HazeState, close: () -> Unit) {
-    Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { close() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth(0.86f).fillMaxHeight(0.9f).glass(haze, 14.dp)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { }.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BasicText("What's new", style = SectionLabel, modifier = Modifier.weight(1f))
-                XenionButton("Done", Modifier.width(120.dp), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
-            }
-            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(news, key = { it.build }) { n -> NewsEntry(n, summaryLines = 8) }
-            }
-        }
-    }
-}
 
 // ------------------------------------------------------------------------------------------------ เล่นล่าสุด
 

@@ -54,6 +54,7 @@ internal fun chamfer(size: Size, cut: Float, inset: Float = 0f): Path = Path().a
 @Composable
 fun PlayButton(
     label: String, modifier: Modifier = Modifier, enabled: Boolean = true, showIcon: Boolean = true,
+    height: androidx.compose.ui.unit.Dp = 56.dp,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -62,7 +63,7 @@ fun PlayButton(
     val base = Xc.aBase; val top = Xc.aTop
     val long = label.length > 12
     Box(
-        modifier.height(56.dp)
+        modifier.height(height)
             .graphicsLayer { val s = 1f - 0.03f * push; scaleX = s; scaleY = s; alpha = if (enabled) 1f else 0.5f }
             .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { text = AnnotatedString(label) },

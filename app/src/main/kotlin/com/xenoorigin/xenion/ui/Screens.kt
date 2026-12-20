@@ -112,7 +112,7 @@ fun XenionApp(vm: LauncherViewModel) {
         // behind the glass: the player card picture, blurred, dark and drifting slowly (+ the ASCII world if it is on)
         // the ground: black, with a very faint glow of the highlight colour at the top
         Box(Modifier.fillMaxSize().haze(haze)) {
-            AppBackdrop(Modifier.fillMaxSize(), reduced)
+            if (vm.tab == Tab.HOME) LobbyBackdrop(reduced, Modifier.fillMaxSize()) else AppBackdrop(Modifier.fillMaxSize(), reduced)
             if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.25f }, reduced)
         }
         AnimatedContent(

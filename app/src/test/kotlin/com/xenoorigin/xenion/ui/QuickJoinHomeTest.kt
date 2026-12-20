@@ -72,11 +72,11 @@ class QuickJoinHomeTest {
     }
 
     private fun openSheet() {
-        rule.onNodeWithContentDescription("Where to play: Main menu. Tap to change.").performClick()
+        rule.onNodeWithContentDescription("All worlds and servers").performClick()
         rule.mainClock.advanceTimeBy(1_000)
     }
 
-    @Test fun whereLineOpensTheSheet() {
+    @Test fun allLinkOpensTheSheet() {
         open()
         openSheet()
         rule.onNodeWithText("Main menu").assertExists()
@@ -90,8 +90,10 @@ class QuickJoinHomeTest {
         rule.onNodeWithText("My World").performClick()
         rule.mainClock.advanceTimeBy(1_000)
         assertEquals(QuickTarget.World("My World"), vm.quickTarget)
-        rule.onNodeWithContentDescription("Where to play: My World. Tap to change.").assertExists()
-        rule.onAllNodesWithContentDescription("Where to play", substring = true).assertCountEquals(1)
+        // back on Home, the play panel shows the world, picked
+        rule.onAllNodesWithContentDescription("My World, ", substring = true).assertCountEquals(1)
+        rule.onNodeWithContentDescription("My World, ", substring = true).assertExists()
+        rule.onAllNodesWithContentDescription(", picked", substring = true).assertCountEquals(1)
     }
 
     @Test fun addServerWritesTheGamesList() {

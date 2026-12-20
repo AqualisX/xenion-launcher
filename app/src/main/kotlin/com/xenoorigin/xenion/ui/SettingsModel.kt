@@ -49,6 +49,9 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         /** DeviceProfile.VERSION the phone was tuned for (0 = not yet) — not shown in Settings */
         val PerfTuned = Slider("perf_tuned", Tab2.GAME, "Tuned for phone", "", 0, 99, 0, "", 1, live = false)
 
+        /** Modrinth.FPS_PACK_VERSION added by itself on this phone (0 = never) — not shown in Settings */
+        val FpsPackAdded = Slider("fps_pack_added", Tab2.GAME, "FPS pack added", "", 0, 99, 0, "", 1, live = false)
+
         val AcceptedTerms = Slider("terms_accepted", Tab2.GAME, "Accepted terms", "", 0, 99, 0, "", 1, live = false)
 
         val all: List<Setting> by lazy {

@@ -10,6 +10,19 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 class ModrinthTest {
+    @Test fun fpsPackIsAddedOnceOnLighterPhonesForFabric() {
+        assertTrue(Modrinth.autoAddFpsPack(Tier.LOW, 0, fabric = true))
+        assertTrue(Modrinth.autoAddFpsPack(Tier.MID, 1, fabric = true))
+        assertFalse(Modrinth.autoAddFpsPack(Tier.LOW, Modrinth.FPS_PACK_VERSION, fabric = true))
+        assertFalse(Modrinth.autoAddFpsPack(Tier.HIGH, 0, fabric = true))
+        assertFalse(Modrinth.autoAddFpsPack(Tier.LOW, 0, fabric = false))
+    }
+
+    @Test fun fpsPackHasTheCullingModsAndNoHeavyExtras() {
+        assertTrue(Modrinth.FPS_PACK.containsAll(listOf("sodium", "lithium", "entityculling", "moreculling", "immediatelyfast")))
+        assertFalse("Particle Core pulls in Kotlin and a config library", "particle-core" in Modrinth.FPS_PACK)
+    }
+
     @get:Rule val tmp = TemporaryFolder()
 
     private val h = "a".repeat(128)

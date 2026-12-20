@@ -1073,6 +1073,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     settings.set(Setting.PerfTuned, DeviceProfile.VERSION)
                 }
                 if (low) runCatching { LowMemory.apply(dataDir) }
+                // lighter phones get the FPS pack (from Modrinth) before their first Fabric start
+                val gv = modGameVersion()
+                if (gv != null && Modrinth.autoAddFpsPack(tier, settings.int(Setting.FpsPackAdded), VersionLabel.isFabric(p.versionId))) {
+                    withContext(Dispatchers.Main) { launchStatus = "Adding the FPS pack…" }
+                    val ok = runCatching { ModInstaller.install(Modrinth.FPS_PACK, gv, Mods.dir(dataDir, gv), onStep = { }) }.isSuccess
+                    if (ok) { settings.set(Setting.FpsPackAdded, Modrinth.FPS_PACK_VERSION); withContext(Dispatchers.Main) { modsRev++ } }
+                }
                 // where to go: the pick, checked against the folder as it is right now (a deleted world = main menu)
                 val picked = if (quickTarget == QuickTarget.MainMenu) QuickTarget.MainMenu else runCatching {
                     QuickTargets.resolve(quickTarget, Worlds.list(dataDir), (ServerList.read(dataDir) as? ServerRead.Ok)?.servers.orEmpty()).target

@@ -289,7 +289,7 @@ private fun GetMods(vm: LauncherViewModel) {
             ) {
                 Column(Modifier.weight(1f)) {
                     BasicText("FPS pack", style = Type.Label.copy(fontSize = 16.sp))
-                    BasicText("Sodium, Lithium, FerriteCore, ImmediatelyFast + Fabric API", style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    BasicText("Sodium, Lithium, Entity Culling, More Culling, ImmediatelyFast and 3 more, from Modrinth", style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 XenionButton(if (vm.modBusy == "pack") "Installing…" else "Install", size = ButtonSize.SM, enableParticles = false, enabled = !busy) {
                     vm.installMods(Modrinth.FPS_PACK, "pack", "FPS pack")

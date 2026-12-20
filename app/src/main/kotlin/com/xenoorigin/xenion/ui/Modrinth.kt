@@ -50,7 +50,23 @@ object Modrinth {
     private const val USER_AGENT = "AqualisClient/2.15.2 (Android)"
 
     /** ชุดเพิ่ม FPS: Fabric API + ม็อดที่ช่วยเรื่องเฟรมเรตและ RAM */
-    val FPS_PACK = listOf("fabric-api", "sodium", "lithium", "ferrite-core", "immediatelyfast")
+    /**
+     * The FPS pack, fetched from Modrinth when the player installs it (nothing is shipped inside the app).
+     * Sodium draws the world faster, Lithium speeds up game logic, FerriteCore saves memory,
+     * ImmediatelyFast draws the HUD and text faster, Entity Culling and More Culling skip what can't be seen,
+     * BadOptimizations trims small per-frame work, Krypton lightens networking.
+     */
+    val FPS_PACK = listOf(
+        "fabric-api", "sodium", "lithium", "ferrite-core", "immediatelyfast",
+        "entityculling", "moreculling", "badoptimizations", "krypton",
+    )
+
+    /** Raise when [FPS_PACK] gains mods, so lighter phones get the new ones added once. */
+    const val FPS_PACK_VERSION = 2
+
+    /** Add the FPS pack by itself before a start? Only on Light/Balanced phones, only for Fabric, once per pack version. */
+    fun autoAddFpsPack(tier: Tier, addedVersion: Int, fabric: Boolean): Boolean =
+        fabric && tier != Tier.HIGH && addedVersion < FPS_PACK_VERSION
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 

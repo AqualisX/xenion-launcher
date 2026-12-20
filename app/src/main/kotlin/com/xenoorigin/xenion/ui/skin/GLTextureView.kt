@@ -42,7 +42,8 @@ class GLTextureView(context: Context, private val renderer: GLSurfaceView.Render
         override fun doFrame(frameTimeNanos: Long) {
             if (!running || surface == null) return
             val gap = minFrameMs * 1_000_000L
-            if (gap > 0 && frameTimeNanos - lastDrawNanos < gap - 4_000_000L) { Choreographer.getInstance().postFrameCallback(this); return }
+            val busy = (renderer as? SkinRenderer)?.busy() == true
+            if (gap > 0 && !busy && frameTimeNanos - lastDrawNanos < gap - 4_000_000L) { Choreographer.getInstance().postFrameCallback(this); return }
             lastDrawNanos = frameTimeNanos
             if (sizeDirty) { sizeDirty = false; renderer.onSurfaceChanged(null, width, height) }
             renderer.onDrawFrame(null)

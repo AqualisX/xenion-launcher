@@ -29,10 +29,10 @@ class GroveDump {
         save(GroveTextures.atlas(found), "atlas.png"); save(GroveTextures.water(found), "water.png")
         val m = Grove.meshes()
         fun arr(d: FloatArray) = d.joinToString(",", "[", "]") { "%.3f".format(it) }
-        val s = LobbyCamera.HOME
+        val s = LobbyCamera.HOME; val c = LobbyCamera.CLOSE
         File(dir, "mesh.js").writeText(
             "var SOLID=${arr(m.solid.data)};var WATER=${arr(m.water.data)};var CANOPY=${arr(m.canopy.flatMap { it.toList() }.toFloatArray())};" +
-                "var SHOT={tx:${s.tx},ty:${s.ty},tz:${s.tz},yaw:${s.yaw},pitch:${s.pitch},dist:${s.dist}};var FOV=${LobbyCamera.FOV};",
+                "var SHOT={tx:${s.tx},ty:${s.ty},tz:${s.tz},yaw:${s.yaw},pitch:${s.pitch},dist:${s.dist}};var CLOSE={tx:${c.tx},ty:${c.ty},tz:${c.tz},yaw:${c.yaw},pitch:${c.pitch},dist:${c.dist},shift:${c.shift}};var FOV=${LobbyCamera.FOV};",
         )
     }
 }

@@ -93,7 +93,7 @@ fun ProfilePage(vm: LauncherViewModel) {
                 }
                 // the 3D player stands in front of the bottom of the banner, in its own box
                 Box(Modifier.align(Alignment.BottomStart).padding(start = 18.dp).size(width = 104.dp, height = 150.dp)) {
-                    com.xenoorigin.xenion.ui.skin.SkinView(
+                    if (com.xenoorigin.xenion.ui.world.LocalLobby.current == null) com.xenoorigin.xenion.ui.skin.SkinView(
                         Modifier.fillMaxSize(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
                         still = vm.settings.bool(Setting.ReduceMotion), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.skinRev, stand = 0,
                     )

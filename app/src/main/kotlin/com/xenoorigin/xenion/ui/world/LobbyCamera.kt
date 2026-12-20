@@ -13,12 +13,31 @@ object LobbyCamera {
     const val FAR = 1800f
 
     /** A camera place: looking at (tx, ty, tz) from [dist] away, turned [yaw] round and [pitch] down. */
-    data class Shot(val tx: Float, val ty: Float, val tz: Float, val yaw: Float, val pitch: Float, val dist: Float)
+    /** [shift]: moves the whole picture sideways (-0.4 puts the middle at 30% of the width), for room beside you. */
+    data class Shot(val tx: Float, val ty: Float, val tz: Float, val yaw: Float, val pitch: Float, val dist: Float, val shift: Float = 0f)
 
     /** Home: high up in front of you and a little to the side, the island and its trees all round. */
     val HOME = Shot(Grove.FEET[0], Grove.FEET_Y + 20f, Grove.FEET[2], yaw = -22f, pitch = 28f, dist = 330f)
 
-    fun lens(aspect: Float): Mat4 = Mat4.perspective(FOV, aspect, NEAR, FAR)
+    /** Up close, for the pages about you: at eye level, you on the left third, the page on the right. */
+    val CLOSE = Shot(Grove.FEET[0], Grove.FEET_Y + 17f, Grove.FEET[2], yaw = -30f, pitch = 7f, dist = 100f, shift = -0.42f)
+
+    /** How long the camera takes to fly between shots. */
+    const val FLY_SECONDS = 0.9
+
+    fun lens(aspect: Float, shift: Float = 0f): Mat4 = Mat4.translate(shift, 0f, 0f) * Mat4.perspective(FOV, aspect, NEAR, FAR)
+
+    /** Eases in and out (slow start, slow stop), 0..1 to 0..1. */
+    fun ease(p: Float): Float { val x = p.coerceIn(0f, 1f); return x * x * x * (x * (x * 6f - 15f) + 10f) }
+
+    /** The camera part way from [a] to [b] ([e] 0..1). The distance moves in steps that feel even. */
+    fun between(a: Shot, b: Shot, e: Float): Shot {
+        if (e <= 0f) return a
+        if (e >= 1f) return b
+        fun mix(x: Float, y: Float) = x + (y - x) * e
+        val dist = (kotlin.math.ln(a.dist) + (kotlin.math.ln(b.dist) - kotlin.math.ln(a.dist)) * e).let { kotlin.math.exp(it) }
+        return Shot(mix(a.tx, b.tx), mix(a.ty, b.ty), mix(a.tz, b.tz), mix(a.yaw, b.yaw), mix(a.pitch, b.pitch), dist, mix(a.shift, b.shift))
+    }
 
     fun view(s: Shot): Mat4 =
         Mat4.translate(0f, 0f, -s.dist) * Mat4.rotX(s.pitch) * Mat4.rotY(s.yaw) * Mat4.translate(-s.tx, -s.ty, -s.tz)
@@ -31,7 +50,7 @@ object LobbyCamera {
      * null when it is behind the camera.
      */
     fun onScreen(s: Shot, aspect: Float, x: Float, y: Float, z: Float): Pair<Float, Float>? {
-        val c = (lens(aspect) * view(s)).transform(Vec3(x, y, z))
+        val c = (lens(aspect, s.shift) * view(s)).transform(Vec3(x, y, z))
         if (c[3] <= 0f) return null
         return (c[0] / c[3] + 1f) / 2f to (1f - c[1] / c[3]) / 2f
     }

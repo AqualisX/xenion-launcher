@@ -17,7 +17,14 @@ import kotlin.math.sin
  * The camera stays where [shot] says; nothing pans by itself.
  */
 class WorldRenderer : SkinRenderer.Backdrop {
-    @Volatile var shot: LobbyCamera.Shot = LobbyCamera.HOME
+    /** Where the camera should be; it flies there (or cuts, with reduced motion). */
+    @Volatile var target: LobbyCamera.Shot = LobbyCamera.HOME
+    private var shot = LobbyCamera.HOME
+    private var from = LobbyCamera.HOME
+    private var going = LobbyCamera.HOME
+    private var flyStart = 0.0
+    /** Whether the camera is flying right now (for drawing every frame while it moves). */
+    @Volatile var flying = false
     /** Dark mode: the grove at dusk. */
     @Volatile var night = false
     @Volatile var reducedMotion = false
@@ -54,11 +61,18 @@ class WorldRenderer : SkinRenderer.Backdrop {
         if (pics == null) pics = GroveTextures.atlas(emptyMap()) to GroveTextures.water(emptyMap())
     }
 
+    override fun busy() = flying || target != going
+
     override fun sized(w: Int, h: Int) { aspect = w.toFloat() / h.coerceAtLeast(1) }
 
     override fun draw(t: Double): SkinRenderer.Stage {
         upload()
-        val lens = LobbyCamera.lens(aspect)
+        val aim = target
+        if (aim != going) { from = shot; going = aim; flyStart = t }
+        val p = if (reducedMotion) 1f else ((t - flyStart) / LobbyCamera.FLY_SECONDS).toFloat()
+        shot = if (p >= 1f) going else LobbyCamera.between(from, going, LobbyCamera.ease(p))
+        flying = p < 1f
+        val lens = LobbyCamera.lens(aspect, shot.shift)
         val view = LobbyCamera.view(shot)
         val time = if (reducedMotion) 0f else (t % 3600.0).toFloat()
         drawSky()
@@ -75,7 +89,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
 
     override fun drawAfter(t: Double) {
         val m = meshesUp ?: return
-        val lens = LobbyCamera.lens(aspect)
+        val lens = LobbyCamera.lens(aspect, shot.shift)
         val view = LobbyCamera.view(shot)
         val time = if (reducedMotion) 0f else (t % 3600.0).toFloat()
         GLES20.glEnable(GLES20.GL_BLEND)

@@ -63,11 +63,14 @@ internal object GroveMemo {
         return (GroveTextures.atlas(found) to GroveTextures.water(found)).also { pictures = it; picturesFrom = key }
     }
 
-    /** The newest game jar that has block pictures in it. */
-    private fun gameJar(gameDir: File): File? =
-        File(gameDir, "versions").listFiles()?.mapNotNull { d -> File(d, d.name + ".jar").takeIf { it.isFile } }
-            ?.sortedByDescending { it.lastModified() }
-            ?.firstOrNull { j -> runCatching { ZipFile(j).use { it.getEntry(GroveTextures.path("dirt")) != null } }.getOrDefault(false) }
+    /** The game jar of the newest version (by number) that has block pictures in it. */
+    private fun gameJar(gameDir: File): File? {
+        val jars = File(gameDir, "versions").listFiles()?.mapNotNull { d -> File(d, d.name + ".jar").takeIf { it.isFile } }
+            ?.filter { j -> runCatching { ZipFile(j).use { it.getEntry(GroveTextures.path("dirt")) != null } }.getOrDefault(false) }
+            .orEmpty()
+        val best = GroveTextures.newest(jars.map { it.nameWithoutExtension }) ?: return null
+        return jars.first { it.nameWithoutExtension == best }
+    }
 }
 
 /**

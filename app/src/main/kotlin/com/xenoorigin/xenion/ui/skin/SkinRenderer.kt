@@ -21,7 +21,10 @@ class SkinRenderer : GLSurfaceView.Renderer {
         fun draw(t: Double): Stage
         /** Draws what goes over the player (water, falling petals). */
         fun drawAfter(t: Double)
+        /** True while something moves fast (the camera flying) and wants every screen frame. */
+        fun busy(): Boolean = false
     }
+    fun busy(): Boolean = backdrop?.busy() == true
     class Stage(val lens: Mat4, val base: Mat4)
 
     @Volatile var backdrop: Backdrop? = null

@@ -21,6 +21,22 @@ object GroveTextures {
 
     fun path(name: String) = "assets/minecraft/textures/block/$name.png"
 
+    /**
+     * The newest game version among [ids] by its number (26.3 is newer than 1.21.11), so the
+     * lobby shows the newest block pictures the phone has. Names without a number come last.
+     */
+    fun newest(ids: List<String>): String? = ids.maxWithOrNull { a, b -> compareVersions(a, b) }
+
+    fun compareVersions(a: String, b: String): Int {
+        fun parts(s: String) = Regex("\\d+(?:\\.\\d+)*").find(s)?.value?.split('.')?.map { it.toIntOrNull() ?: 0 } ?: emptyList()
+        val x = parts(a); val y = parts(b)
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val c = (x.getOrElse(i) { -1 }).compareTo(y.getOrElse(i) { -1 })
+            if (c != 0) return c
+        }
+        return 0
+    }
+
     /** Every picture to look for in the game's files. */
     val FILES: List<String> = Tile.entries.map { it.file } + "grass_block_side_overlay"
 

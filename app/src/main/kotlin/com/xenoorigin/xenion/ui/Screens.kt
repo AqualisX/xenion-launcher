@@ -49,6 +49,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -116,8 +118,13 @@ fun XenionApp(vm: LauncherViewModel) {
         // behind the glass: the player card picture, blurred, dark and drifting slowly (+ the ASCII world if it is on)
         // the ground: black, with a very faint glow of the highlight colour at the top
         Box(Modifier.fillMaxSize().haze(haze)) {
-            if (vm.tab == Tab.HOME) LobbyBackdrop(vm, lobby, reduced, showPlayer = homePlayer, modifier = Modifier.fillMaxSize()) else AppBackdrop(Modifier.fillMaxSize(), reduced)
-            if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.25f }, reduced)
+            // Home and the pages about you share one world; the camera flies close to you on those pages
+            val inLobby = vm.tab in LOBBY_TABS
+            if (inLobby) LobbyBackdrop(vm, lobby, reduced, showPlayer = homePlayer, modifier = Modifier.fillMaxSize()) else AppBackdrop(Modifier.fillMaxSize(), reduced)
+            androidx.compose.runtime.SideEffect {
+                lobby.world.target = if (vm.tab == Tab.HOME) com.xenoorigin.xenion.ui.world.LobbyCamera.HOME else com.xenoorigin.xenion.ui.world.LobbyCamera.CLOSE
+            }
+            if (!inLobby && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.25f }, reduced)
         }
         AnimatedContent(
             modifier = Modifier.fillMaxSize().padding(top = BarH + 14.dp),
@@ -140,12 +147,12 @@ fun XenionApp(vm: LauncherViewModel) {
                 // Home's 3D player draws above every layer, so it steps out while the launch panel or the update card is up
                 Tab.HOME -> HomeScreen(vm, haze, still = reduced, showSkin = homePlayer)
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
-                Tab.COSMETICS -> Page(haze, "shop") { ShopPage(vm) }
-                Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }
+                Tab.COSMETICS -> Page(haze, "shop", beside = true) { ShopPage(vm) }
+                Tab.SKINS -> Page(haze, "accounts", beside = true) { AccountsPage(vm) }
                 Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }
                 Tab.STATS -> Page(haze, "stats") { StatsPage(vm) }
                 Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
-                Tab.PROFILE -> Page(haze, "profile") { ProfilePage(vm) }
+                Tab.PROFILE -> Page(haze, "profile", beside = true) { ProfilePage(vm) }
                 Tab.FRIENDS -> Page(haze, "friends") { FriendsPage(vm) }
             }
         }
@@ -298,14 +305,41 @@ private fun AccountButton(vm: LauncherViewModel) {
 
 /** หน้าย่อย: กระจกใหญ่ใต้แถบบน หัวข้อเป็นตัว monospace แบบ ~/ชื่อหน้า */
 @Composable
-private fun Page(haze: HazeState, name: String, content: @Composable () -> Unit) {
+private fun Page(haze: HazeState, name: String, beside: Boolean = false, content: @Composable () -> Unit) {
+    // [beside]: a page about you sits on the right, leaving the left for you up close in the world
+    val lobby = com.xenoorigin.xenion.ui.world.LocalLobby.current
+    val side = beside && lobby != null
     Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
-        Column(Modifier.fillMaxSize().glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (side) LobbyTurnSpot(lobby!!, Modifier.align(Alignment.CenterStart).fillMaxWidth(0.4f).fillMaxHeight())
+        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(if (side) 0.58f else 1f).glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Mods, Settings and the Shop carry their own headers; other pages get a small title
             if (name != "mods" && name != "settings" && name != "shop") BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 20.sp))
             content()
         }
     }
+}
+
+/** Pages that show you in the lobby world. */
+internal val LOBBY_TABS = setOf(Tab.HOME, Tab.SKINS, Tab.PROFILE, Tab.COSMETICS)
+
+/** The empty side beside a page about you: drag there to turn yourself round. */
+@Composable
+private fun LobbyTurnSpot(lobby: com.xenoorigin.xenion.ui.world.LobbyStage, modifier: Modifier) {
+    Box(
+        modifier.semantics { contentDescription = "Your player. Drag to turn." }
+            .pointerInput(lobby) {
+                var speed = 0f; var last = 0L
+                detectHorizontalDragGestures(
+                    onDragStart = { lobby.grab(); speed = 0f; last = System.currentTimeMillis() },
+                    onDragEnd = { lobby.letGo(if (System.currentTimeMillis() - last > 80L) 0f else speed) },
+                    onDragCancel = { lobby.letGo(0f) },
+                ) { _, dx ->
+                    lobby.turn(dx)
+                    val now = System.currentTimeMillis(); val dt = (now - last).coerceAtLeast(1L)
+                    speed = speed * 0.4f + (dx * 0.5f * 1000f / dt) * 0.6f; last = now
+                }
+            },
+    )
 }
 
 @Composable

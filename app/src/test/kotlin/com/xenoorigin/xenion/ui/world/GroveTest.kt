@@ -90,4 +90,60 @@ class GroveTest {
         assertEquals(0.5f, x, 0.03f)
         assertTrue("feet in the lower half", y in 0.5f..0.85f)
     }
+
+    @Test fun theNewestGameByNumberGivesThePictures() {
+        assertEquals("26.3", GroveTextures.newest(listOf("1.21.11", "26.3", "1.21.4")))
+        assertEquals("1.21.11", GroveTextures.newest(listOf("1.21.4", "1.21.11")))
+        assertEquals("1.21.11", GroveTextures.newest(listOf("custom", "1.21.11")))
+        assertNull(GroveTextures.newest(emptyList()))
+    }
+
+    @Test fun lightLevelsLookLikeTheGame() {
+        assertEquals(1f, Grove.brightness(15), 0.001f)
+        assertTrue(Grove.brightness(12) < Grove.brightness(15))
+        assertTrue(Grove.brightness(0) in 0.03f..0.1f)
+    }
+
+    @Test fun itIsDarkerUnderTheTrees() {
+        val w = Grove.build(); val light = Grove.Light(w)
+        val t = Grove.TREES[0]
+        val h = w.heights[Grove.key2(t.x + 1, t.z)]!!
+        assertEquals(15, light.sky(0, 1, 0))
+        assertTrue(light.sky(t.x + 1, h + 1, t.z) < 15)
+    }
+
+    @Test fun cornersByAWallAreShaded() {
+        // grass next to a log: the corner touching the trunk is darker than one in the open
+        val w = Grove.build(); val light = Grove.Light(w)
+        val t = Grove.TREES[0]
+        val h = w.heights[Grove.key2(t.x + 1, t.z)]!!
+        val up = intArrayOf(0, 1, 0)
+        val byTrunk = light.smooth(t.x + 1, h, t.z, up, intArrayOf(0, 1, 0))
+        val open = light.smooth(0, 0, 0, up, intArrayOf(1, 1, 1))
+        assertTrue(byTrunk < open)
+    }
+
+    @Test fun theCameraFliesSmoothlyFromHomeToCloseUp() {
+        val a = LobbyCamera.HOME; val b = LobbyCamera.CLOSE
+        assertEquals(a, LobbyCamera.between(a, b, 0f))
+        assertEquals(b.dist, LobbyCamera.between(a, b, 1f).dist, 0.01f)
+        assertEquals(0f, LobbyCamera.ease(0f), 0f); assertEquals(1f, LobbyCamera.ease(1f), 0f)
+        assertTrue(LobbyCamera.ease(0.1f) < 0.1f)
+        val mid = LobbyCamera.between(a, b, 0.5f).dist
+        assertTrue(mid < a.dist && mid > b.dist)
+    }
+
+    @Test fun upCloseYouStandOnTheLeftWithRoomForThePage() {
+        val f = Grove.FEET
+        val (x, _) = LobbyCamera.onScreen(LobbyCamera.CLOSE, 2f, f[0], f[1] + 16f, f[2])!!
+        assertTrue("left third: $x", x in 0.2f..0.4f)
+        val (_, top) = LobbyCamera.onScreen(LobbyCamera.CLOSE, 2f, f[0], f[1] + 34f, f[2])!!
+        val (_, foot) = LobbyCamera.onScreen(LobbyCamera.CLOSE, 2f, f[0], f[1], f[2])!!
+        assertTrue("whole body in view", top > 0.02f && foot < 0.98f)
+    }
+
+    @Test fun nothingTallStandsBetweenYouAndTheCloseUpCamera() {
+        assertTrue(Grove.inCloseView(1, 2))
+        assertFalse(Grove.inCloseView(-6, -6))
+    }
 }

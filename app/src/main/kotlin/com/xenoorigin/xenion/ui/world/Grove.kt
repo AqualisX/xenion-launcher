@@ -161,13 +161,14 @@ object Grove {
         val dirs = arrayOf(
             intArrayOf(0, 1, 0), intArrayOf(0, -1, 0), intArrayOf(0, 0, 1), intArrayOf(0, 0, -1), intArrayOf(1, 0, 0), intArrayOf(-1, 0, 0),
         )
+        val light = Light(w)
         for ((k, b) in w.blocks) {
             val x = ((k ushr 40) - 512).toInt(); val y = (((k ushr 20) and 0xFFFFF) - 512).toInt(); val z = ((k and 0xFFFFF) - 512).toInt()
             for ((i, d) in dirs.withIndex()) {
                 val n = w.blocks[key(x + d[0], y + d[1], z + d[2])]
                 if (!visible(b, n)) continue
                 val tile = when (i) { 0 -> b.top; 1 -> b.bottom; else -> b.side }
-                out.face(x, y, z, i, tile, if (b == Block.LEAVES) 0.5f else 0f, if (i == 0 && b.opaque) ao(w, x, y, z) else null)
+                out.face(x, y, z, i, tile, if (b == Block.LEAVES) 0.5f else 0f, FloatArray(4) { c -> light.smooth(x, y, z, d, CORNERS[i][c]) })
             }
         }
         // plants and petals on the grass
@@ -181,11 +182,12 @@ object Grove {
             val pick = r.nextInt(4)
             val stand = abs(x) <= 1 && abs(z) <= 1
             val petals = if (nearTree < 18) 0.5f else 0.14f
-            if (r.nextFloat() < petals) out.petals(x, h, z, pick)
-            if (stand || abs(x) + abs(z) > RADIUS - 1) continue
+            val lit = FloatArray(4) { c -> light.smooth(x, h, z, dirs[0], CORNERS[0][c]) }
+            if (r.nextFloat() < petals) out.petals(x, h, z, pick, lit)
+            if (stand || abs(x) + abs(z) > RADIUS - 1 || inCloseView(x, z)) continue
             when {
-                roll < 0.14f -> out.cross(x, h + 1, z, Tile.SHORT_GRASS, r.nextFloat())
-                roll < 0.19f -> out.cross(x, h + 1, z, Tile.FLOWERS[pick], r.nextFloat())
+                roll < 0.14f -> out.cross(x, h + 1, z, Tile.SHORT_GRASS, r.nextFloat(), light.flat(x, h + 1, z))
+                roll < 0.19f -> out.cross(x, h + 1, z, Tile.FLOWERS[pick], r.nextFloat(), light.flat(x, h + 1, z))
             }
         }
         val water = Builder()
@@ -196,6 +198,16 @@ object Grove {
         return Meshes(out.mesh(), water.mesh(), w.canopy)
     }
 
+    /** Between you and the close-up camera: kept clear of tall plants so nothing hides you. */
+    fun inCloseView(x: Int, z: Int): Boolean {
+        val a = Math.toRadians(-LobbyCamera.CLOSE.yaw.toDouble())
+        val dx = kotlin.math.sin(a).toFloat(); val dz = kotlin.math.cos(a).toFloat()
+        val px = x + 0.5f - FEET[0] / 16f; val pz = z + 0.5f - FEET[2] / 16f
+        val along = px * dx + pz * dz
+        val across = abs(px * dz - pz * dx)
+        return along > -0.5f && along < 8f && across < 2.2f
+    }
+
     /** A face shows unless a solid block covers it; leaves hide the leaves behind them too. */
     fun visible(self: Block, next: Block?): Boolean = when {
         next == null -> true
@@ -203,16 +215,124 @@ object Grove {
         else -> self != Block.LEAVES
     }
 
-    /** Soft shadow in the corners of a top face where blocks rise round it (like smooth lighting). */
-    private fun ao(w: World, x: Int, y: Int, z: Int): FloatArray {
-        fun solid(dx: Int, dz: Int) = w.blocks[key(x + dx, y + 1, z + dz)]?.opaque == true
-        // corners in face order: (0,0) (1,0) (1,1) (0,1) of x,z
-        val c = arrayOf(intArrayOf(-1, -1), intArrayOf(1, -1), intArrayOf(1, 1), intArrayOf(-1, 1))
-        return FloatArray(4) { i ->
-            val (sx, sz) = c[i][0] to c[i][1]
-            val a = solid(sx, 0); val b = solid(0, sz); val cc = solid(sx, sz)
-            val n = if (a && b) 3 else listOf(a, b, cc).count { it }
-            floatArrayOf(1f, 0.82f, 0.68f, 0.55f)[n]
+    /**
+     * The corners of each face, in the order [Builder.face] draws them, as 0/1 along x y z
+     * (faces: up, down, south, north, east, west).
+     */
+    private val CORNERS: Array<Array<IntArray>> = arrayOf(
+        arrayOf(intArrayOf(0, 1, 0), intArrayOf(1, 1, 0), intArrayOf(1, 1, 1), intArrayOf(0, 1, 1)),
+        arrayOf(intArrayOf(0, 0, 0), intArrayOf(1, 0, 0), intArrayOf(1, 0, 1), intArrayOf(0, 0, 1)),
+        arrayOf(intArrayOf(0, 1, 1), intArrayOf(1, 1, 1), intArrayOf(1, 0, 1), intArrayOf(0, 0, 1)),
+        arrayOf(intArrayOf(1, 1, 0), intArrayOf(0, 1, 0), intArrayOf(0, 0, 0), intArrayOf(1, 0, 0)),
+        arrayOf(intArrayOf(1, 1, 1), intArrayOf(1, 1, 0), intArrayOf(1, 0, 0), intArrayOf(1, 0, 1)),
+        arrayOf(intArrayOf(0, 1, 0), intArrayOf(0, 1, 1), intArrayOf(0, 0, 1), intArrayOf(0, 0, 0)),
+    )
+
+    /**
+     * Brightness of a light level the way the game shows it (its light curve at the default
+     * brightness): 15 is full daylight, each step down darker, faster near the bottom.
+     */
+    fun brightness(level: Int): Float {
+        val f = level.coerceIn(0, 15) / 15f
+        val b = f / (4f - 3f * f)
+        val lifted = 1f - (1f - b).let { it * it * it * it }
+        val v = b + (lifted - b) * 0.5f
+        return 0.04f + 0.96f * v
+    }
+
+    /**
+     * Sky light like the game's: full (15) wherever the sky is straight above, losing one a block
+     * as it spreads sideways or under things, and one for each leaf block it comes down through.
+     * Faces get Smooth Lighting: each corner averages the light of the four cells round it and is
+     * darkened by the blocks there (ambient occlusion), just as the game does.
+     */
+    class Light(private val w: World) {
+        private val x0: Int; private val y0: Int; private val z0: Int
+        private val sx: Int; private val sy: Int; private val sz: Int
+        private val level: ByteArray
+
+        init {
+            var minX = 0; var maxX = 0; var minY = 0; var maxY = 0; var minZ = 0; var maxZ = 0
+            for (k in w.blocks.keys) {
+                val x = ((k ushr 40) - 512).toInt(); val y = (((k ushr 20) and 0xFFFFF) - 512).toInt(); val z = ((k and 0xFFFFF) - 512).toInt()
+                minX = minOf(minX, x); maxX = maxOf(maxX, x); minY = minOf(minY, y); maxY = maxOf(maxY, y); minZ = minOf(minZ, z); maxZ = maxOf(maxZ, z)
+            }
+            x0 = minX - 2; y0 = minY - 2; z0 = minZ - 2
+            sx = maxX - minX + 5; sy = maxY - minY + 5; sz = maxZ - minZ + 5
+            level = ByteArray(sx * sy * sz)
+            val queue = ArrayDeque<Int>()
+            // straight down from the sky
+            for (i in 0 until sx) for (k in 0 until sz) {
+                var l = 15
+                for (j in sy - 1 downTo 0) {
+                    val b = w.blocks[key(i + x0, j + y0, k + z0)]
+                    if (b != null && b.opaque) l = 0 else if (b == Block.LEAVES) l = maxOf(0, l - 1)
+                    level[idx(i, j, k)] = l.toByte()
+                    if (l > 0) queue.add(idx(i, j, k))
+                }
+            }
+            // then out to the sides and under things
+            while (queue.isNotEmpty()) {
+                val c = queue.removeFirst()
+                val l = level[c] - 1
+                if (l <= 0) continue
+                val i = c / (sy * sz); val j = (c / sz) % sy; val k = c % sz
+                for (d in NEIGHBOURS) {
+                    val ni = i + d[0]; val nj = j + d[1]; val nk = k + d[2]
+                    if (ni !in 0 until sx || nj !in 0 until sy || nk !in 0 until sz) continue
+                    val b = w.blocks[key(ni + x0, nj + y0, nk + z0)]
+                    if (b != null && b.opaque) continue
+                    val n = idx(ni, nj, nk)
+                    if (level[n] < l) { level[n] = l.toByte(); queue.add(n) }
+                }
+            }
+        }
+
+        private fun idx(i: Int, j: Int, k: Int) = (i * sy + j) * sz + k
+
+        /** Sky light in a cell (15 outside the island's box: open sky). */
+        fun sky(x: Int, y: Int, z: Int): Int {
+            val i = x - x0; val j = y - y0; val k = z - z0
+            if (i !in 0 until sx || j !in 0 until sy || k !in 0 until sz) return 15
+            return level[idx(i, j, k)].toInt()
+        }
+
+        private fun opaque(x: Int, y: Int, z: Int) = w.blocks[key(x, y, z)]?.opaque == true
+        /** Every block here is a full cube, leaves too, so each one shades a corner. */
+        private fun cube(x: Int, y: Int, z: Int) = w.blocks[key(x, y, z)] != null
+
+        /** One face corner's brightness: block (x,y,z), face direction [d], corner [c] (0/1 along x y z). */
+        fun smooth(x: Int, y: Int, z: Int, d: IntArray, c: IntArray): Float {
+            val nx = x + d[0]; val ny = y + d[1]; val nz = z + d[2]
+            // the two directions along the face towards this corner
+            val t = ArrayList<IntArray>(2)
+            for (axis in 0..2) if (d[axis] == 0) t.add(IntArray(3).also { it[axis] = if (c[axis] == 1) 1 else -1 })
+            val a = t[0]; val b = t[1]
+            val s1 = intArrayOf(nx + a[0], ny + a[1], nz + a[2])
+            val s2 = intArrayOf(nx + b[0], ny + b[1], nz + b[2])
+            val cc = intArrayOf(nx + a[0] + b[0], ny + a[1] + b[1], nz + a[2] + b[2])
+            val blocked = opaque(s1[0], s1[1], s1[2]) && opaque(s2[0], s2[1], s2[2])
+            val corner = if (blocked) s1 else cc
+            val cells = arrayOf(intArrayOf(nx, ny, nz), s1, s2, corner)
+            var lightSum = 0f; var lit = 0; var shade = 0f
+            for (p in cells) {
+                if (!opaque(p[0], p[1], p[2])) { lightSum += sky(p[0], p[1], p[2]); lit++ }
+                shade += if (cube(p[0], p[1], p[2]) && p !== cells[0]) 0.2f else 1f
+            }
+            val l = if (lit == 0) sky(nx, ny, nz).toFloat() else lightSum / lit
+            return brightnessOf(l) * (shade / 4f)
+        }
+
+        /** A plant's brightness: the light in its own cell. */
+        fun flat(x: Int, y: Int, z: Int): Float = brightness(sky(x, y, z))
+
+        private fun brightnessOf(l: Float): Float {
+            val lo = l.toInt().coerceIn(0, 15); val hi = (lo + 1).coerceAtMost(15)
+            return brightness(lo) + (brightness(hi) - brightness(lo)) * (l - lo)
+        }
+
+        private companion object {
+            val NEIGHBOURS = arrayOf(intArrayOf(1, 0, 0), intArrayOf(-1, 0, 0), intArrayOf(0, 1, 0), intArrayOf(0, -1, 0), intArrayOf(0, 0, 1), intArrayOf(0, 0, -1))
         }
     }
 
@@ -229,7 +349,7 @@ object Grove {
             for (i in intArrayOf(0, 1, 2, 0, 2, 3)) put(p[i][0], p[i][1], p[i][2], uv[i][0], uv[i][1], shade[i], sway[i])
         }
 
-        fun face(x: Int, y: Int, z: Int, dir: Int, tile: Tile, sway: Float, ao: FloatArray?) {
+        fun face(x: Int, y: Int, z: Int, dir: Int, tile: Tile, sway: Float, lit: FloatArray) {
             val x0 = x * 16f; val y0 = y * 16f; val z0 = z * 16f; val x1 = x0 + 16; val y1 = y0 + 16; val z1 = z0 + 16
             val t = Atlas.uv(tile)
             val shade = when (dir) { 0 -> 1f; 1 -> 0.5f; 2, 3 -> 0.8f; else -> 0.62f }
@@ -242,30 +362,30 @@ object Grove {
                 else -> arrayOf(floatArrayOf(x0, y1, z0), floatArrayOf(x0, y1, z1), floatArrayOf(x0, y0, z1), floatArrayOf(x0, y0, z0))
             }
             val uv = arrayOf(floatArrayOf(t[0], t[1]), floatArrayOf(t[2], t[1]), floatArrayOf(t[2], t[3]), floatArrayOf(t[0], t[3]))
-            val s = FloatArray(4) { shade * (ao?.get(it) ?: 1f) }
+            val s = FloatArray(4) { shade * lit[it] }
             quad(p, uv, s, FloatArray(4) { sway })
         }
 
         /** Short grass or a flower: two crossed pictures; the tops sway in the wind. */
-        fun cross(x: Int, y: Int, z: Int, tile: Tile, jitter: Float) {
+        fun cross(x: Int, y: Int, z: Int, tile: Tile, jitter: Float, lit: Float) {
             val cx = x * 16f + 8 + (jitter - 0.5f) * 5; val cz = z * 16f + 8 + (jitter - 0.5f) * 4
             val y0 = y * 16f; val y1 = y0 + 16
             val t = Atlas.uv(tile)
             val r = 5.66f
             val uv = arrayOf(floatArrayOf(t[0], t[1]), floatArrayOf(t[2], t[1]), floatArrayOf(t[2], t[3]), floatArrayOf(t[0], t[3]))
             val sway = floatArrayOf(1.6f, 1.6f, 0f, 0f)
-            val shade = floatArrayOf(0.95f, 0.95f, 0.8f, 0.8f)
+            val shade = floatArrayOf(lit, lit, lit * 0.85f, lit * 0.85f)
             quad(arrayOf(floatArrayOf(cx - r, y1, cz - r), floatArrayOf(cx + r, y1, cz + r), floatArrayOf(cx + r, y0, cz + r), floatArrayOf(cx - r, y0, cz - r)), uv, shade, sway)
             quad(arrayOf(floatArrayOf(cx - r, y1, cz + r), floatArrayOf(cx + r, y1, cz - r), floatArrayOf(cx + r, y0, cz - r), floatArrayOf(cx - r, y0, cz + r)), uv, shade, sway)
         }
 
         /** Fallen petals lying flat on the grass, turned one of four ways. */
-        fun petals(x: Int, h: Int, z: Int, turn: Int) {
+        fun petals(x: Int, h: Int, z: Int, turn: Int, lit: FloatArray) {
             val x0 = x * 16f; val z0 = z * 16f; val y = (h + 1) * 16f + 0.15f
             val t = Atlas.uv(Tile.PETALS)
             val c = arrayOf(floatArrayOf(t[0], t[1]), floatArrayOf(t[2], t[1]), floatArrayOf(t[2], t[3]), floatArrayOf(t[0], t[3]))
             val uv = Array(4) { c[(it + turn) % 4] }
-            quad(arrayOf(floatArrayOf(x0, y, z0), floatArrayOf(x0 + 16, y, z0), floatArrayOf(x0 + 16, y, z0 + 16), floatArrayOf(x0, y, z0 + 16)), uv, FloatArray(4) { 1f }, FloatArray(4))
+            quad(arrayOf(floatArrayOf(x0, y, z0), floatArrayOf(x0 + 16, y, z0), floatArrayOf(x0 + 16, y, z0 + 16), floatArrayOf(x0, y, z0 + 16)), uv, lit, FloatArray(4))
         }
 
         /** The pond's surface, a little under the grass; uv 0..1 a block (the water picture moves on its own). */

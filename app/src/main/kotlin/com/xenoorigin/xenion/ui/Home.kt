@@ -77,6 +77,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
@@ -265,11 +266,12 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
                 Modifier.offset { androidx.compose.ui.unit.IntOffset((feet.x - tall * 0.45f).toInt(), (feet.y - tall).toInt()) }
                     .size((tall * 0.9f).toDp(), (tall + 8.dp.toPx()).toDp())
                     .semantics {
-                        contentDescription = "Player model. Drag to turn, tap to change how you stand."
-                        onClick(label = "Change stand") { standShown = vm.nextStand(); true }
+                        contentDescription = "Player model. Tap to see your look up close, hold to change how you stand, drag to turn."
+                        onClick(label = "See up close") { vm.tab = Tab.SKINS; true }
+                        onLongClick(label = "Change stand") { standShown = vm.nextStand(); true }
                     }
                     .pointerInput(lobby) {
-                        detectTapGestures { standShown = vm.nextStand() }
+                        detectTapGestures(onLongPress = { standShown = vm.nextStand() }) { vm.tab = Tab.SKINS }
                     }
                     .pointerInput(lobby) {
                         var speed = 0f; var last = 0L
@@ -284,7 +286,7 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
                         }
                     },
             )
-            val label = standShown ?: if (!vm.standHintSeen && showSkin) "Tap to change how you stand" else null
+            val label = standShown ?: if (!vm.standHintSeen && showSkin) "Hold to change how you stand" else null
             androidx.compose.animation.AnimatedVisibility(
                 label != null,
                 Modifier.offset { androidx.compose.ui.unit.IntOffset((feet.x - 110.dp.toPx()).toInt(), (feet.y + 10.dp.toPx()).toInt()) }.width(220.dp),

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "xenion-client",
+  "version": "${version}",
+  "name": "Aqualis Client",
+  "description": "The in-game part of Aqualis: a movable HUD, zoom, freelook, waypoints, a pause menu, capes, emotes, kill effects, lyrics, crosshair, visuals and performance tools.",
+  "authors": ["Aqualis"],
+  "environment": "client",
+  "entrypoints": { "client": ["com.xenoorigin.xenion.client.XenionClient"] },
+  "mixins": ["xenion-client.mixins.json", "xenion-client-26.3.mixins.json"],
+  "depends": { "fabricloader": ">=0.16", "minecraft": "~26.3", "java": ">=25" }
+}

@@ -1,28 +1,17 @@
-plugins {
-    id 'fabric-loom' version '1.17.21'
-}
-
-// Xenion Client: the in-game part of Xenion (HUD and options), a Fabric mod.
+// Aqualis Client: the in-game part of Aqualis (HUD, menus, cosmetics), a Fabric mod.
 // No Fabric API dependency on purpose: it must run even when the player has no other mods.
-version = project.mod_version
-group = 'com.xenoorigin.xenion'
-base { archivesName = 'xenion-client' }
-
-repositories { mavenCentral() }
-
-dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+// Each game version is a subproject (versions/<v>) that compiles the shared src/main plus its own src/main.
+subprojects {
+    version = rootProject.property('mod_version')
+    group = 'com.xenoorigin.xenion'
+    repositories { mavenCentral() }
+    afterEvaluate {
+        sourceSets.main.java.srcDirs += rootProject.file('src/main/java')
+        sourceSets.main.resources.srcDirs += rootProject.file('src/main/resources')
+        processResources {
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+            inputs.property 'version', project.version
+            filesMatching('fabric.mod.json') { expand 'version': project.version }
+        }
+    }
 }
-
-processResources {
-    inputs.property 'version', project.version
-    filesMatching('fabric.mod.json') { expand 'version': project.version }
-}
-
-java {
-    toolchain { languageVersion = JavaLanguageVersion.of(21) }
-}
-
-tasks.withType(JavaCompile).configureEach { it.options.release = 21 }

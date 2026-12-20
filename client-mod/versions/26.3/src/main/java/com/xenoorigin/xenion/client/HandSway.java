@@ -1,0 +1,42 @@
+package com.xenoorigin.xenion.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+
+/**
+ * Dynamic Hand Sway: your hand and held item trail a little behind when you turn and look up or
+ * down, then settle, like they have weight. Only how your own first-person hand is drawn changes.
+ */
+public final class HandSway {
+    private HandSway() {}
+
+    private static float yaw, pitch;
+    private static long last;
+    private static boolean started;
+
+    public static void apply(PoseStack pose, LocalPlayer p, float partialTick) {
+        if (!AqualisConfig.on("hand_sway")) { started = false; return; }
+        float y = p.getViewYRot(partialTick), x = p.getViewXRot(partialTick);
+        long now = System.nanoTime();
+        float dt = !started ? 0f : Math.min(0.1f, (now - last) / 1e9f);
+        last = now;
+        if (!started) { yaw = y; pitch = x; started = true; }
+        float k = 1f - (float) Math.exp(-dt * 9f);
+        yaw += Mth.wrapDegrees(y - yaw) * k;
+        pitch += (x - pitch) * k;
+        float dy = Mth.clamp(Mth.wrapDegrees(y - yaw), -40f, 40f);
+        float dp = Mth.clamp(x - pitch, -40f, 40f);
+        float s;
+        switch (AqualisConfig.str("sway_amount", "normal")) {
+            case "subtle": s = 0.18f; break;
+            case "strong": s = 0.55f; break;
+            default: s = 0.32f; break;
+        }
+        pose.translate(-dy * 0.0035f * s * 3f, dp * 0.0035f * s * 3f, 0f);
+        pose.rotate(Axis.YP.rotationDegrees(dy * s));
+        pose.rotate(Axis.XP.rotationDegrees(dp * s));
+        pose.rotate(Axis.ZP.rotationDegrees(-dy * s * 0.5f));
+    }
+}

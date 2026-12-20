@@ -17,7 +17,10 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          # 25 builds the 26.3 client mod; 21 (listed last) stays the default for everything else
+          java-version: |
+            25
+            21
       - uses: android-actions/setup-android@v3
         with:
           # The default list asks for the old 'tools' package, which newer SDK tools no longer have

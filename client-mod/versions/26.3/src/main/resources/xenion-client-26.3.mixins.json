@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.xenoorigin.xenion.client.mixin.v26",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GuiScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

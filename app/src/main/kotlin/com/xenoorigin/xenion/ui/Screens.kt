@@ -97,6 +97,8 @@ fun XenionApp(vm: LauncherViewModel) {
     com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)
     val particles = remember { com.xenoorigin.xenion.ui.pixel.ParticleField() }
     val haze = remember { HazeState() }
+    // the lobby world and the player in it, the same for every page that shows them
+    val lobby = remember { com.xenoorigin.xenion.ui.world.LobbyStage() }
     val glassClock = rememberGlassClock(still = reduced)
     var introDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // ขนาด UI ตามจอ: ปรับ density ของทั้งแอป (จอเตี้ยย่อลง แท็บเล็ตขยายขึ้น)
@@ -107,12 +109,14 @@ fun XenionApp(vm: LauncherViewModel) {
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale),
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
         LocalGlassTime provides glassClock,
+        com.xenoorigin.xenion.ui.world.LocalLobby provides lobby,
     ) {
+    val homePlayer = introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && !vm.launching && !(vm.updatePrompt && vm.update != null)
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
         // behind the glass: the player card picture, blurred, dark and drifting slowly (+ the ASCII world if it is on)
         // the ground: black, with a very faint glow of the highlight colour at the top
         Box(Modifier.fillMaxSize().haze(haze)) {
-            if (vm.tab == Tab.HOME) LobbyBackdrop(reduced, Modifier.fillMaxSize()) else AppBackdrop(Modifier.fillMaxSize(), reduced)
+            if (vm.tab == Tab.HOME) LobbyBackdrop(vm, lobby, reduced, showPlayer = homePlayer, modifier = Modifier.fillMaxSize()) else AppBackdrop(Modifier.fillMaxSize(), reduced)
             if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.25f }, reduced)
         }
         AnimatedContent(
@@ -134,10 +138,7 @@ fun XenionApp(vm: LauncherViewModel) {
         ) { tab ->
             when (tab) {
                 // Home's 3D player draws above every layer, so it steps out while the launch panel or the update card is up
-                Tab.HOME -> HomeScreen(
-                    vm, haze, still = reduced,
-                    showSkin = introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && !vm.launching && !(vm.updatePrompt && vm.update != null),
-                )
+                Tab.HOME -> HomeScreen(vm, haze, still = reduced, showSkin = homePlayer)
                 Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
                 Tab.COSMETICS -> Page(haze, "shop") { ShopPage(vm) }
                 Tab.SKINS -> Page(haze, "accounts") { AccountsPage(vm) }

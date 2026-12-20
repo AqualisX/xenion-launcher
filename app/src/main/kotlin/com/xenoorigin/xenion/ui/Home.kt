@@ -72,6 +72,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
@@ -156,12 +161,10 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
     LaunchedEffect(vm.version.id, vm.launching) { withContext(Dispatchers.IO) { runCatching { vm.refreshPlaces() } } }
 
     Box(Modifier.fillMaxSize()) {
+        // you, standing in the world
+        LobbyPlayer(vm, showSkin && !clientMods && !places && oldWorld == null, still)
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
             val side = (maxWidth * 0.32f).coerceIn(230.dp, 300.dp)
-            // you, standing in the world
-            Entrance(0, still, Modifier.fillMaxSize()) {
-                LobbyPlayer(vm, showSkin && !clientMods && !places && oldWorld == null, still)
-            }
             Entrance(1, still, Modifier.align(Alignment.TopStart).width(side)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ModeSwitch(vm, Modifier)
@@ -221,41 +224,81 @@ private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () 
 // ------------------------------------------------------------------------------------------------ the lobby
 
 /**
- * You, standing in the middle of the lobby world with your name over your head and a soft shadow at
- * your feet. Tap to change how you stand.
+ * You, standing in the lobby world (drawn behind the page by [com.xenoorigin.xenion.ui.world.LobbyWorld]):
+ * your name over your head, and a spot round you that takes the finger: drag to turn, tap to change
+ * how you stand. The spot follows where the camera shows you.
  */
 @Composable
 private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean) {
-    Column(
-        Modifier.fillMaxSize().padding(top = 30.dp, bottom = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom),
+    val lobby = com.xenoorigin.xenion.ui.world.LocalLobby.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var root by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    BoxWithConstraints(
+        Modifier.fillMaxSize().onGloballyPositioned { c ->
+            origin = c.positionInRoot()
+            val r = c.findRootCoordinates().size
+            root = androidx.compose.ui.geometry.Size(r.width.toFloat(), r.height.toFloat())
+        },
     ) {
+        // where the camera shows your feet and the top of your head, in this box
+        val shot = com.xenoorigin.xenion.ui.world.LobbyCamera.HOME
+        val f = com.xenoorigin.xenion.ui.world.Grove.FEET
+        val aspect = if (root.height > 0f) root.width / root.height else 2f
+        fun at(y: Float): Offset? = com.xenoorigin.xenion.ui.world.LobbyCamera.onScreen(shot, aspect, f[0], y, f[2])
+            ?.let { (x, yy) -> if (root.width > 0f) Offset(x * root.width - origin.x, yy * root.height - origin.y) else null }
+        val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
+        val feet = at(f[1]) ?: Offset(w / 2f, h * 0.7f)
+        val head = at(f[1] + 36f) ?: Offset(w / 2f, h * 0.35f)
+        val tall = (feet.y - head.y).coerceAtLeast(with(density) { 90.dp.toPx() })
         val acc = vm.accounts.activeAccount
-        NameTag(acc?.name ?: "Player")
-        val gl = rememberGloves(vm)
-        val body = Modifier.weight(1f).aspectRatio(if (gl.wings) 1.15f else 0.62f, matchHeightConstraintsFirst = true)
         var standShown by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(standShown) { if (standShown != null) { delay(1400); standShown = null } }
-        Box(body, contentAlignment = Alignment.BottomCenter) {
-            // the shadow on the grass
-            Canvas(Modifier.fillMaxWidth(0.9f).height(22.dp)) {
-                drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Transparent), center, size.width / 2f))
-            }
-            if (showSkin) SkinView(
-                Modifier.fillMaxSize().padding(bottom = 6.dp), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still,
-                cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = standPin(vm), gloves = gl.on, glovesAura = gl.aura, wings = gl.wings, wingsAura = gl.wingsMist,
-                outline = if (vm.settings.bool(Setting.PlayerGlow)) Xc.Accent.toArgb() else 0,
-                onTap = { standShown = vm.nextStand() },
+        with(density) {
+            if (showSkin) Box(
+                Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - 30.dp.toPx()).toInt()) }
+                    .width(120.dp),
+                contentAlignment = Alignment.Center,
+            ) { NameTag(acc?.name ?: "Player") }
+            // the spot that takes the finger, round where you stand
+            if (showSkin) Box(
+                Modifier.offset { androidx.compose.ui.unit.IntOffset((feet.x - tall * 0.45f).toInt(), (feet.y - tall).toInt()) }
+                    .size((tall * 0.9f).toDp(), (tall + 8.dp.toPx()).toDp())
+                    .semantics {
+                        contentDescription = "Player model. Drag to turn, tap to change how you stand."
+                        onClick(label = "Change stand") { standShown = vm.nextStand(); true }
+                    }
+                    .pointerInput(lobby) {
+                        detectTapGestures { standShown = vm.nextStand() }
+                    }
+                    .pointerInput(lobby) {
+                        var speed = 0f; var last = 0L
+                        detectHorizontalDragGestures(
+                            onDragStart = { lobby?.grab(); speed = 0f; last = System.currentTimeMillis() },
+                            onDragEnd = { lobby?.letGo(if (System.currentTimeMillis() - last > 80L) 0f else speed) },
+                            onDragCancel = { lobby?.letGo(0f) },
+                        ) { _, dx ->
+                            lobby?.turn(dx)
+                            val now = System.currentTimeMillis(); val dt = (now - last).coerceAtLeast(1L)
+                            speed = speed * 0.4f + (dx * 0.5f * 1000f / dt) * 0.6f; last = now
+                        }
+                    },
             )
             val label = standShown ?: if (!vm.standHintSeen && showSkin) "Tap to change how you stand" else null
-            androidx.compose.animation.AnimatedVisibility(label != null, Modifier.align(Alignment.Center), enter = fadeIn(tween(140)), exit = fadeOut(tween(260))) {
+            androidx.compose.animation.AnimatedVisibility(
+                label != null,
+                Modifier.offset { androidx.compose.ui.unit.IntOffset((feet.x - 110.dp.toPx()).toInt(), (feet.y + 10.dp.toPx()).toInt()) }.width(220.dp),
+                enter = fadeIn(tween(140)), exit = fadeOut(tween(260)),
+            ) {
                 var last by remember { mutableStateOf("") }
                 label?.let { last = it }
-                BasicText(
-                    last, style = Type.Small.copy(fontSize = 12.sp, color = OnStage.text, fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(OnStage.bg).padding(horizontal = 12.dp, vertical = 5.dp)
-                        .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    BasicText(
+                        last, style = Type.Small.copy(fontSize = 12.sp, color = OnStage.text, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(OnStage.bg).padding(horizontal = 12.dp, vertical = 5.dp)
+                            .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                    )
+                }
             }
         }
     }

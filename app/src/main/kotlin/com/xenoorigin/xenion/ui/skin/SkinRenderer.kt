@@ -13,6 +13,20 @@ import javax.microedition.khronos.opengles.GL10
 
 /** ตัววาดผู้เล่น 3D ด้วย OpenGL ES 2.0: พิกเซลคม (NEAREST), แสงตามด้านแบบในเกม, ชั้นนอกโปร่งใสได้ */
 class SkinRenderer : GLSurfaceView.Renderer {
+    /** A scene the player stands in (the lobby world): drawn first, and it says where the player stands. */
+    interface Backdrop {
+        fun created()
+        fun sized(w: Int, h: Int)
+        /** Draws what is behind and round the player; returns the lens and the player's place, facing them as they should face. */
+        fun draw(t: Double): Stage
+        /** Draws what goes over the player (water, falling petals). */
+        fun drawAfter(t: Double)
+    }
+    class Stage(val lens: Mat4, val base: Mat4)
+
+    @Volatile var backdrop: Backdrop? = null
+    /** With a [backdrop]: draw only the world, not the player (e.g. while a sheet covers them). */
+    @Volatile var hidePlayer = false
     /** Draw only what's worn (wings, gloves), not the player or the cape: the Shop's "on its own" look. */
     @Volatile var itemOnly = false
 
@@ -127,11 +141,13 @@ class SkinRenderer : GLSurfaceView.Renderer {
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         hasSkin = false
         skinBitmap?.let { pendingSkin = it }
+        backdrop?.created()
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
         aspect = width.toFloat() / height.coerceAtLeast(1)
+        backdrop?.sized(width, height)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -152,8 +168,10 @@ class SkinRenderer : GLSurfaceView.Renderer {
             hasWingBats = w?.bats != null
             w?.bats?.let { upload(it, wingBatTexture) }
         }
-        if (!hasSkin) return
         val t = now()
+        val bd = backdrop
+        val stage = bd?.draw(t)
+        if (!hasSkin || (bd != null && hidePlayer)) { bd?.drawAfter(t); return }
         val a = action; val st = actionStart
         val dt = (t - lastFrame).toFloat().coerceIn(0f, 0.1f); lastFrame = t
         if (!dragging) {
@@ -164,9 +182,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val stand = stands.at(t, busy, reducedMotion, standPin)
         val pose = Pose.at(t, action, actionStart, reducedMotion, stand)
         val root = Pose.root(t, action, actionStart, stand)
-        val lens = projection(aspect)
+        val lens = stage?.lens ?: projection(aspect)
         val far = maxOf(if (fitMoves) fitDistance(aspect) else 80f, if (wingBuffers.isNotEmpty()) wingsDistance(aspect) else 80f)
-        val camera = cameraMatrix(yaw, pitch, far) * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
+        // in a world the finger turns the player where they stand, a little to the side when at rest
+        val place = stage?.base?.let { it * Mat4.rotY(yaw - SkinSpin.REST_YAW + 18f) } ?: cameraMatrix(yaw, pitch, far)
+        val camera = place * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
         val global = lens * camera
 
         val glow = outline
@@ -220,6 +240,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
             for (g in gloveParts) gloveBuffers[g.name]?.let { draw(it, partMatrix(global, g, pose.getValue(g.name)), uMvp, aPos, aUv, aShade) }
             if (aura) drawAura(t, lens, camera, pose)
         }
+        bd?.drawAfter(t)
     }
 
     /**

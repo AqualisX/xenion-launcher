@@ -29,6 +29,9 @@ class GLTextureView(context: Context, private val renderer: GLSurfaceView.Render
     private var width = 0
     private var height = 0
     private var sizeDirty = false
+    /** Draw at most once every this many ms (0 = every screen frame); e.g. 33 for about 30 a second. */
+    @Volatile var minFrameMs = 0L
+    private var lastDrawNanos = 0L
 
     init {
         isOpaque = false
@@ -38,6 +41,9 @@ class GLTextureView(context: Context, private val renderer: GLSurfaceView.Render
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!running || surface == null) return
+            val gap = minFrameMs * 1_000_000L
+            if (gap > 0 && frameTimeNanos - lastDrawNanos < gap - 4_000_000L) { Choreographer.getInstance().postFrameCallback(this); return }
+            lastDrawNanos = frameTimeNanos
             if (sizeDirty) { sizeDirty = false; renderer.onSurfaceChanged(null, width, height) }
             renderer.onDrawFrame(null)
             EGL14.eglSwapBuffers(display ?: return, surface ?: return)

@@ -62,10 +62,17 @@ fun SkinView(
     itemOnly: Boolean = false,
     /** called on a tap (instead of a move), e.g. to change the stand on Home */
     onTap: (() -> Unit)? = null,
+    /** a renderer from outside (the lobby world keeps one); null = this view's own */
+    renderer: SkinRenderer? = null,
+    /** false: only draws (no touch, no screen reader node, no stand-in while loading); the page handles those */
+    interactive: Boolean = true,
+    /** draw at most once every this many ms (0 = every screen frame) */
+    minFrameMs: Long = 0L,
 ) {
     val context = LocalContext.current
     val tap = androidx.compose.runtime.rememberUpdatedState(onTap)
-    val renderer = remember { SkinRenderer() }
+    val own = remember { SkinRenderer() }
+    val renderer = renderer ?: own
     val memoKey = listOf(skinHash, uuid, refresh, gameDir?.path)
     var loaded by remember { mutableStateOf(SkinMemo.skin(memoKey)?.also { renderer.setSkin(it.bitmap, it.slim) } != null) }
     LaunchedEffect(request) { request?.let { renderer.play(it.action) } }
@@ -100,11 +107,11 @@ fun SkinView(
         if (skin != null) { SkinMemo.keep(memoKey, skin); renderer.setSkin(skin.bitmap, skin.slim); loaded = true }
     }
 
-    Box(modifier.semantics {
+    Box(if (!interactive) modifier else modifier.semantics {
         contentDescription = when { onTap != null -> "Player model. Drag to turn, tap to change how you stand."; tapRandom -> "Player model. Drag to turn, tap for a move."; else -> "Player model. Drag to turn, tap to wave." }
         if (onTap != null) onClick(label = "Change stand") { onTap(); true }
     }) {
-        if (!loaded) PlayerSilhouette(Modifier.fillMaxSize())
+        if (!loaded && interactive) PlayerSilhouette(Modifier.fillMaxSize())
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         var view by remember { mutableStateOf<GLTextureView?>(null) }
         DisposableEffect(lifecycle, view) {
@@ -119,6 +126,8 @@ fun SkinView(
             factory = { ctx ->
                 // a TextureView, not a SurfaceView on top: it stays inside its box, under the UI around it
                 GLTextureView(ctx, renderer).apply {
+                    this.minFrameMs = minFrameMs
+                    if (!interactive) { view = this; return@apply }
                     var lastX = 0f; var lastY = 0f; var moved = 0f
                     var lastT = 0L; var speed = 0f
                     setOnTouchListener { v, ev ->

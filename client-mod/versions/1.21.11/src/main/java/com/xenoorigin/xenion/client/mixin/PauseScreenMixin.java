@@ -73,7 +73,13 @@ public abstract class PauseScreenMixin extends Screen {
         boolean local = minecraft.isLocalServer();
 
         // back, advancements+stats, options(+LAN/reporting), disconnect; with the launcher: settings, waypoints, Discord
-        int count = 4 + (linked ? 3 : 0);
+        // a pair goes on two rows when either label would be cut short at half width (small screens, long words)
+        Component adv = Component.translatable("gui.advancements"), stats = Component.translatable("gui.stats");
+        Component opts = Component.translatable("menu.options");
+        Component second = lan ? Component.translatable("menu.shareToLan") : !local ? Component.translatable("menu.playerReporting") : null;
+        boolean splitTop = !aqualis$fits(adv, half) || !aqualis$fits(stats, bw - half - 4);
+        boolean splitOpts = second != null && (!aqualis$fits(opts, half) || !aqualis$fits(second, bw - half - 4));
+        int count = 4 + (linked ? 3 : 0) + (splitTop ? 1 : 0) + (splitOpts ? 1 : 0);
         int total = count * (h + gap) + 6;
         int head = AqualisPause.header(height);
         int top = Math.max(head + 8, (height - total) / 2 + head / 3);
@@ -94,19 +100,14 @@ public abstract class PauseScreenMixin extends Screen {
             aqualis$add(new FlatButton(x, y[0], bw, h, Component.literal("Waypoints"), b -> AqualisPause.ask("waypoints"), Kind.NORMAL));
             next.run();
         }
-        aqualis$add(aqualis$open(Component.translatable("gui.advancements"),
-            () -> new AdvancementsScreen(minecraft.player.connection.getAdvancements(), this), x, y[0], half, h));
-        aqualis$add(aqualis$open(Component.translatable("gui.stats"),
-            () -> new StatsScreen(this, minecraft.player.getStats()), x + half + 4, y[0], bw - half - 4, h));
+        aqualis$pair(adv, () -> new AdvancementsScreen(minecraft.player.connection.getAdvancements(), this),
+            stats, () -> new StatsScreen(this, minecraft.player.getStats()), x, y, bw, half, h, splitTop, next);
         next.run();
-        if (lan) {
-            aqualis$add(aqualis$open(Component.translatable("menu.options"), () -> new OptionsScreen(this, minecraft.options), x, y[0], half, h));
-            aqualis$add(aqualis$open(Component.translatable("menu.shareToLan"), () -> new ShareToLanScreen(this), x + half + 4, y[0], bw - half - 4, h));
-        } else if (!local) {
-            aqualis$add(aqualis$open(Component.translatable("menu.options"), () -> new OptionsScreen(this, minecraft.options), x, y[0], half, h));
-            aqualis$add(aqualis$open(Component.translatable("menu.playerReporting"), () -> new SocialInteractionsScreen(this), x + half + 4, y[0], bw - half - 4, h));
+        if (second == null) {
+            aqualis$add(aqualis$open(opts, () -> new OptionsScreen(this, minecraft.options), x, y[0], bw, h));
         } else {
-            aqualis$add(aqualis$open(Component.translatable("menu.options"), () -> new OptionsScreen(this, minecraft.options), x, y[0], bw, h));
+            Supplier<Screen> other = lan ? () -> new ShareToLanScreen(this) : () -> new SocialInteractionsScreen(this);
+            aqualis$pair(opts, () -> new OptionsScreen(this, minecraft.options), second, other, x, y, bw, half, h, splitOpts, next);
         }
         next.run();
         if (linked) {
@@ -121,6 +122,23 @@ public abstract class PauseScreenMixin extends Screen {
         }, Kind.DANGER);
         disconnectButton = quit;
         aqualis$add(quit);
+    }
+
+    @Unique
+    private boolean aqualis$fits(Component label, int w) { return font.width(label) + 8 <= w; }
+
+    /** Two buttons side by side, or one under the other when {@code split}. */
+    @Unique
+    private void aqualis$pair(Component a, Supplier<Screen> sa, Component b, Supplier<Screen> sb,
+                              int x, int[] y, int bw, int half, int h, boolean split, Runnable next) {
+        if (split) {
+            aqualis$add(aqualis$open(a, sa, x, y[0], bw, h));
+            next.run();
+            aqualis$add(aqualis$open(b, sb, x, y[0], bw, h));
+        } else {
+            aqualis$add(aqualis$open(a, sa, x, y[0], half, h));
+            aqualis$add(aqualis$open(b, sb, x + half + 4, y[0], bw - half - 4, h));
+        }
     }
 
     @Unique

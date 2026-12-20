@@ -17,7 +17,7 @@ fun PlayerSilhouette(modifier: Modifier = Modifier) {
         val ox = (size.width - 16 * s) / 2f
         val oy = size.height - 26 * s
         val fill = Brush.verticalGradient(
-            listOf(Xc.Accent.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f)),
+            listOf(Xc.Accent.copy(alpha = 0.22f), Xc.faint(0.06f)),
             startY = oy, endY = oy + 26 * s,
         )
         fun r(x: Float, y: Float, w: Float, h: Float, round: Float = 1.2f) =

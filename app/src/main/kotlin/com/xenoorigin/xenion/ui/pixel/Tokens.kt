@@ -8,13 +8,14 @@ import com.xenoorigin.xenion.R
 
 /** พื้นผิวของ Aqualis: น้ำเงินเข้มเกือบดำ + กระจกใส (Liquid Glass) */
 object Surf {
-    val App = Color(0xFF050506)      // พื้นหลังทั้งแอป: ดำ
-    val Panel = Color(0xFF111215)    // แผงหลัก: เทาเข้ม
-    val Card = Color(0x0DFFFFFF)     // การ์ดข้างใน: ขาวโปร่ง 5%
-    val Border = Color(0x1AFFFFFF)   // เส้นขอบ
+    private val light get() = com.xenoorigin.xenion.ui.Xc.light
+    val App get() = com.xenoorigin.xenion.ui.Ground0       // พื้นหลังทั้งแอป
+    val Panel get() = com.xenoorigin.xenion.ui.Panel0      // แผงหลัก (กระจก)
+    val Card get() = if (light) Color(0x0D000000) else Color(0x0DFFFFFF)   // การ์ดข้างใน
+    val Border get() = com.xenoorigin.xenion.ui.Line0      // เส้นขอบ
     val Outline = Color(0xFF000000)  // ขอบมืด (ใช้น้อยมาก)
-    val Text = Color(0xFFF2F4F7)
-    val Muted = Color(0xFF8F96A1)
+    val Text get() = com.xenoorigin.xenion.ui.Text0
+    val Muted get() = com.xenoorigin.xenion.ui.Muted0
 }
 
 /**
@@ -52,8 +53,8 @@ enum class CornerStyle { ROUNDED, EXTRA_ROUND, STEPPED }
 
 /** ชื่อเดิม Silkscreen คงไว้ แต่ตอนนี้เป็นตัวอักษรเรียบ (Inter) ทั้งแอป */
 val Silkscreen = FontFamily(
-    Font(R.font.inter_medium, FontWeight.Normal),
-    Font(R.font.inter_semibold, FontWeight.Bold),
+    Font(R.font.poppins_medium, FontWeight.Normal),
+    Font(R.font.poppins_semibold, FontWeight.Bold),
 )
 
 /** สวิตช์เอฟเฟกต์ทั้งแอป (ตั้งจากหน้า Settings + ระบบลดการเคลื่อนไหว) */

@@ -132,7 +132,7 @@ private fun ShopHeader(
             Tab2("Shop", !mine, "Show the shop") { onMine(false) }
             Tab2("My stuff", mine, "Show my stuff") { onMine(true) }
             if (kinds.size > 2) {
-                Box(Modifier.width(1.dp).height(22.dp).background(Color.White.copy(alpha = 0.12f)))
+                Box(Modifier.width(1.dp).height(22.dp).background(Xc.faint(0.12f)))
                 kinds.forEach { k -> Chip(kindLabel(k), kind == k, "Show ${kindLabel(k).lowercase()} items") { onKind(k) } }
             }
             Box(Modifier.weight(1f))
@@ -209,7 +209,7 @@ private fun ShowCard(vm: LauncherViewModel, item: ShopItem, picked: Boolean, onP
     }
     Column(
         Modifier.width(220.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp))
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.02f))))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Xc.faint(0.07f), Xc.faint(0.02f))))
             .border(1.dp, Xc.Accent.copy(alpha = 0.12f + 0.5f * lift), RoundedCornerShape(18.dp))
             .pressable(onClick = onPick).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -348,7 +348,7 @@ private fun EarnRow(vm: LauncherViewModel) {
     val today = vm.wallet?.earnedToday ?: 0
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Note("Play to earn 1 coin a minute · today $today of ${AquaCoins.DAILY_CAP}")
-        Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.08f))) {
+        Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Xc.faint(0.08f))) {
             Box(Modifier.fillMaxWidth(today / AquaCoins.DAILY_CAP.toFloat()).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Xc.Accent))
         }
     }

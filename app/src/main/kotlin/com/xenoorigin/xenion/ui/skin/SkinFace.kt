@@ -59,7 +59,7 @@ fun SkinFaceImage(skinHash: String?, uuid: String?, gameDir: java.io.File, modif
             }.getOrNull()
         }
     }
-    Box(modifier.background(Color.White.copy(alpha = 0.06f))) {
+    Box(modifier.background(com.xenoorigin.xenion.ui.Xc.faint(0.06f))) {
         face?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize()) }
     }
 }

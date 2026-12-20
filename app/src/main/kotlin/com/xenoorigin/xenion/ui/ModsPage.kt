@@ -101,7 +101,7 @@ fun ModsPage(vm: LauncherViewModel) {
 @Composable
 fun SegTabs(options: List<String>, selected: String, onSelect: (String) -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.06f)).border(1.dp, Surf.Border, RoundedCornerShape(50)).padding(3.dp),
+        Modifier.clip(RoundedCornerShape(50)).background(Xc.faint(0.06f)).border(1.dp, Surf.Border, RoundedCornerShape(50)).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEach { o ->
@@ -125,7 +125,7 @@ fun IconButton(glyph: Glyph, label: String, onClick: () -> Unit) {
         Modifier.size(44.dp).pressable(onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.07f)).border(1.dp, Surf.Border, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(Xc.faint(0.07f)).border(1.dp, Surf.Border, CircleShape), contentAlignment = Alignment.Center) {
             GlyphIcon(glyph, Xc.Text, Modifier.size(17.dp))
         }
     }
@@ -459,7 +459,7 @@ private fun ModSheet(vm: LauncherViewModel, h: ModHit) {
 
 @Composable
 private fun Stat(text: String) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+    Box(Modifier.clip(RoundedCornerShape(50)).background(Xc.faint(0.07f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
         BasicText(text, style = Type.Small.copy(fontSize = 11.sp, color = Xc.Text.copy(alpha = 0.85f)))
     }
 }
@@ -490,7 +490,7 @@ internal fun shortCount(n: Long): String = when {
 private fun TargetChip(vm: LauncherViewModel, onClick: () -> Unit) {
     val t = vm.currentModTarget()
     Row(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.06f))
+        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(Xc.faint(0.06f))
             .border(1.dp, Surf.Border, RoundedCornerShape(50))
             .pressable(onClick = onClick)
             .semantics { contentDescription = "Mods for ${t?.label ?: vm.version.id}. Change game" }
@@ -515,7 +515,7 @@ private fun TargetSheet(vm: LauncherViewModel, onClose: () -> Unit) {
     ) {
         Column(
             Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(16.dp)
-                .background(Xc.Panel, RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+                .background(Xc.Panel, RoundedCornerShape(16.dp)).border(1.dp, Xc.faint(0.07f), RoundedCornerShape(16.dp))
                 .clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

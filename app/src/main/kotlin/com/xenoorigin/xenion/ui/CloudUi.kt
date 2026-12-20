@@ -50,8 +50,8 @@ internal fun AqField(
     password: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, max: Int = 120,
 ) {
     Box(
-        modifier.height(44.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(11.dp)).padding(horizontal = 14.dp),
+        modifier.height(44.dp).clip(RoundedCornerShape(11.dp)).background(Xc.faint(0.05f))
+            .border(1.dp, Xc.faint(0.08f), RoundedCornerShape(11.dp)).padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) BasicText(label, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Muted))

@@ -103,7 +103,7 @@ fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier 
     val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
     var exporting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(
-        modifier.clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+        modifier.clip(shape).background(Xc.faint(0.05f)).border(1.dp, Xc.faint(0.12f), shape)
             .then(if (compact) Modifier.pressable { vm.tab = Tab.PROFILES } else Modifier)
             .semantics { contentDescription = "Minecraft ${v.id}, ${v.name}, Fabric, " + if (v.test) "test version" else "tested" },
     ) {
@@ -161,7 +161,7 @@ private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Uni
         val shape = RoundedCornerShape(18.dp)
         val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp
         Column(
-            Modifier.width(460.dp).heightIn(max = maxH).clip(shape).background(Xc.Panel).border(1.dp, Color.White.copy(alpha = 0.12f), shape).padding(20.dp),
+            Modifier.width(460.dp).heightIn(max = maxH).clip(shape).background(Xc.Panel).border(1.dp, Xc.faint(0.12f), shape).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             BasicText("Export Minecraft ${v.id}", style = Type.Label.copy(fontSize = 17.sp))
@@ -215,7 +215,7 @@ fun ImportedSettingsDialog(vm: LauncherViewModel) {
     androidx.compose.ui.window.Dialog(onDismissRequest = { vm.dismissImportedSettings() }) {
         val shape = RoundedCornerShape(18.dp)
         Column(
-            Modifier.width(460.dp).clip(shape).background(Xc.Panel).border(1.dp, Color.White.copy(alpha = 0.12f), shape).padding(20.dp),
+            Modifier.width(460.dp).clip(shape).background(Xc.Panel).border(1.dp, Xc.faint(0.12f), shape).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             BasicText("Use its settings too?", style = Type.Label.copy(fontSize = 17.sp))
@@ -242,7 +242,7 @@ private fun WorldRow(name: String, size: String?, on: Boolean, toggle: () -> Uni
     val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = if (on) 0.10f else 0.04f))
-            .border(1.dp, if (on) Xc.Accent else Color.White.copy(alpha = 0.08f), shape)
+            .border(1.dp, if (on) Xc.Accent else Xc.faint(0.08f), shape)
             .pressable(role = androidx.compose.ui.semantics.Role.Checkbox) { toggle() }
             .semantics { stateDescription = if (on) "Picked" else "Not picked" }
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -290,7 +290,7 @@ private fun AboutVersions(tall: Boolean = false) {
     val body = "Aqualis is tuned for Minecraft ${GameVersions.DEFAULT.id} with Fabric, so mods and the in-game tools work out of the box. " +
         "Install downloads the game from Mojang, then Java and the Fabric loader, in one go."
     if (tall) Column(
-        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, Color.White.copy(alpha = 0.06f), shape).padding(18.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).border(1.dp, Xc.faint(0.06f), shape).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         GlyphIcon(Glyph.INFO, Xc.Accent, Modifier.size(22.dp))
@@ -298,7 +298,7 @@ private fun AboutVersions(tall: Boolean = false) {
         BasicText(body, style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp))
         BasicText("More versions come after we test them on phones.", style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp, color = Xc.Accent))
     } else Row(
-        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).padding(14.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         GlyphIcon(Glyph.INFO, Xc.Accent, Modifier.size(18.dp))
@@ -318,7 +318,7 @@ private fun ImportGame(vm: LauncherViewModel) {
     val shape = RoundedCornerShape(14.dp)
     val busy = vm.importStatus
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, Color.White.copy(alpha = 0.06f), shape).padding(16.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).border(1.dp, Xc.faint(0.06f), shape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

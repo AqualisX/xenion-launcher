@@ -143,7 +143,7 @@ internal fun FriendCodeChip(code: String) {
     val clip = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f))
+        Modifier.clip(RoundedCornerShape(8.dp)).background(Xc.faint(0.06f))
             .pressable { clip.setText(AnnotatedString(code)); copied = true }
             .semantics { contentDescription = "Friend code $code. Tap to copy." }.padding(horizontal = 10.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -194,7 +194,7 @@ private fun EditProfileSheet(vm: LauncherViewModel, onClose: () -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) {
                         if (id == Profiles.CUSTOM && mine == null) {
-                            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.06f)))
+                            Box(Modifier.fillMaxSize().background(Xc.faint(0.06f)))
                             BasicText("Your picture", style = Type.Small.copy(color = Xc.Text))
                         } else ProfileBanner(id, mine, Modifier.fillMaxSize())
                     }

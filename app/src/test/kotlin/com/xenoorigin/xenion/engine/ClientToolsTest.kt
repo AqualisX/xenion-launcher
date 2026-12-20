@@ -120,4 +120,20 @@ class ClientToolsTest {
         assertNull(ClientTools.parseUi("ui  menu", ""))
         assertNull(ClientTools.parseUi("57 40", t))
     }
+
+    @Test fun theAppsLookIsPassedToTheGame() {
+        assertEquals(mapOf("ui_mode" to "light", "ui_accent" to "1D68FF"), ClientTools.look(light = true, accentRgb = 0xFF1D68FF.toInt()))
+        assertEquals("dark", ClientTools.look(light = false, accentRgb = 0)["ui_mode"])
+        assertTrue(ClientTools.valid("ui_mode", "dark")); assertFalse(ClientTools.valid("ui_mode", "dim"))
+        assertTrue(ClientTools.valid("ui_accent", "36C6FF")); assertFalse(ClientTools.valid("ui_accent", "36C6FFAA"))
+        assertFalse(ClientTools.valid("ui_accent", "zzzzzz"))
+    }
+
+    @Test fun theLookSurvivesOtherSaves() {
+        val dir = tmp.newFolder()
+        ClientTools.saveLook(dir, light = true, accentRgb = 0x8B5CF6)
+        ClientTools.save(dir, "fps", true)
+        assertEquals("light", ClientTools.read(dir)["ui_mode"])
+        assertEquals("8B5CF6", ClientTools.read(dir)["ui_accent"])
+    }
 }

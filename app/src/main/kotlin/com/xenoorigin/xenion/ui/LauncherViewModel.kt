@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.ui
 
+import androidx.compose.ui.graphics.toArgb
 import android.app.Application
 import android.os.StatFs
 import androidx.compose.runtime.getValue
@@ -977,6 +978,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     settings.set(Setting.PerfTuned, DeviceProfile.VERSION)
                 }
                 if (low) runCatching { LowMemory.apply(dataDir) }
+                // the game's glass screens follow the app's mode and accent
+                runCatching {
+                    com.xenoorigin.xenion.engine.ClientTools.saveLook(dataDir, settings.choice(Setting.UiMode) == "Light",
+                        Xc.pick.top.toArgb())
+                }
                 // 26.3: OpenGL, or Vulkan as a test that turns itself off if it doesn't start (VulkanTrial)
                 if (version.id == "26.3") runCatching { VulkanTrial.prepare(dataDir, settings.bool(Setting.Vulkan263)) }.getOrNull()?.let { plan ->
                     if (plan.turnOff) settings.set(Setting.Vulkan263, false)

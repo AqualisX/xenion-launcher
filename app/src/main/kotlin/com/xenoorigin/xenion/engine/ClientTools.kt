@@ -239,6 +239,7 @@ object ClientTools {
             val v = p.getProperty(s.key, "").trim()
             out[s.key] = if (s.choices.any { it.value == v }) v else s.default
         }
+        LOOK_KEYS.forEach { k -> p.getProperty(k, "").trim().takeIf { valid(k, it) }?.let { out[k] = it } }
         HUD_KEYS.forEach { k ->
             val v = p.getProperty("hud.$k", "").trim()
             if (valid("hud.$k", v)) out["hud.$k"] = v
@@ -261,10 +262,24 @@ object ClientTools {
 
     private val APP_VERSION = Regex("""^[0-9]{1,3}(\.[0-9]{1,3}){1,3}$""")
 
+    private val LOOK_KEYS = listOf("ui_mode", "ui_accent")
+    private val HEX6 = Regex("^[0-9A-Fa-f]{6}$")
+
+    /** The app's look for the game's glass screens: dark or light, and the accent as RRGGBB. */
+    fun look(light: Boolean, accentRgb: Int): Map<String, String> =
+        mapOf("ui_mode" to if (light) "light" else "dark", "ui_accent" to "%06X".format(accentRgb and 0xFFFFFF))
+
+    /** Saves [look] so the game's glass screens match the app. */
+    fun saveLook(gameDir: File, light: Boolean, accentRgb: Int) {
+        write(gameDir, read(gameDir) + look(light, accentRgb), token(gameDir))
+    }
+
     /** Is this a value the mod will accept for this key? */
     fun valid(key: String, value: String): Boolean = when {
         key in TOOL_KEYS -> value == "0" || value == "1"
         key in SETTINGS -> SETTINGS.getValue(key).choices.any { it.value == value }
+        key == "ui_mode" -> value == "dark" || value == "light"
+        key == "ui_accent" -> HEX6.matches(value)
         key.startsWith("hud.") -> key.removePrefix("hud.") in HUD_KEYS && PLACE.matches(value) &&
             value.split(',')[2].toFloat() in 0.5f..3f
         else -> false

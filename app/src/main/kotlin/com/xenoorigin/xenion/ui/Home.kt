@@ -249,7 +249,7 @@ private fun HeroStage(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, 
         }
         // a little darker at the top and the bottom so the chips and the name read well
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Surf.App.copy(alpha = 0.5f), 0.25f to Color.Transparent, 0.7f to Color.Transparent, 1f to Surf.App.copy(alpha = 0.75f))))
-        Box(Modifier.fillMaxSize().glassLight().border(1.dp, Color.White.copy(alpha = 0.08f), shape))
+        Box(Modifier.fillMaxSize().glassLight().border(1.dp, Xc.faint(0.08f), shape))
 
         // your player, standing in the middle
         Column(
@@ -376,7 +376,7 @@ private fun IconChip(glyph: Glyph, description: String, onClick: () -> Unit) {
 private fun NameTag(name: String) {
     Row(
         Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.55f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+            .border(1.dp, Xc.faint(0.12f), RoundedCornerShape(8.dp))
             .padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

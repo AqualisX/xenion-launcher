@@ -55,6 +55,25 @@ class ScreenShots {
         }
     }
 
+    /** Dark/light glass over the blurred world and over the accent gradient, on Settings. */
+    @Test fun looks() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        for (mode in listOf("Dark", "Light")) for (bg in listOf("World", "Gradient")) {
+            rule.runOnUiThread {
+                vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, mode)
+                vm.settings.set(com.xenoorigin.xenion.ui.Setting.Backdrop, bg)
+                vm.tab = Tab.SETTINGS
+            }
+            rule.mainClock.advanceTimeBy(2_000)
+            save("look_${mode.lowercase()}_${bg.lowercase()}")
+        }
+    }
+
     /** An offline account on the Accounts page, and its skin window (must fit this short landscape screen). */
     @Test fun ownSkin() {
         assumeTrue(out != null)

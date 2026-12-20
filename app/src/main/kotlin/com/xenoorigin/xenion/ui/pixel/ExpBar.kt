@@ -40,7 +40,7 @@ fun ExpBar(fraction: Float?, modifier: Modifier = Modifier) {
     val accent = com.xenoorigin.xenion.ui.Xc.Accent
     Canvas(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))) {
         val r = CornerRadius(size.height / 2)
-        drawRoundRect(Color.White.copy(alpha = 0.08f), cornerRadius = r)
+        drawRoundRect(com.xenoorigin.xenion.ui.Xc.faint(0.08f), cornerRadius = r)
         val (x0, w) = if (fraction == null) {
             val seg = size.width * 0.3f
             ((size.width + seg) * crawl.value - seg) to seg

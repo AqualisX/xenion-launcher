@@ -69,7 +69,7 @@ fun ModCheckDialog(vm: LauncherViewModel) {
     androidx.compose.ui.window.Dialog(onDismissRequest = { vm.modCheckCancel() }) {
         val shape = RoundedCornerShape(18.dp)
         Column(
-            Modifier.width(500.dp).heightIn(max = 520.dp).clip(shape).background(Xc.Panel).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            Modifier.width(500.dp).heightIn(max = 520.dp).clip(shape).background(Xc.Panel).border(1.dp, Xc.faint(0.12f), shape)
                 .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -116,7 +116,7 @@ fun ModCheckDialog(vm: LauncherViewModel) {
 @Composable
 private fun ModCheckLine(c: com.xenoorigin.xenion.mods.ModGuard.Checked, color: Color) {
     val shape = RoundedCornerShape(12.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, color.copy(alpha = 0.5f), shape).padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.05f)).border(1.dp, color.copy(alpha = 0.5f), shape).padding(horizontal = 14.dp, vertical = 10.dp)) {
         BasicText(c.file.name, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (c.note.isNotEmpty()) BasicText(c.note, style = Type.Small.copy(fontSize = 11.sp, color = color), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

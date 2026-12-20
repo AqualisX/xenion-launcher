@@ -27,6 +27,8 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val ButtonParticles = Toggle("btn_particles", Tab2.APPEARANCE, "Button particles", "Little sparks pop out when you tap a button.", false)
         val BlurStrength = Slider("blur", Tab2.APPEARANCE, "Glass blur", "How strongly glass panels blur what is behind them.", 0, 40, 22, "dp", 2)
         val AccentColor = Choice("accent", Tab2.APPEARANCE, "Accent colour", "The colour of buttons, tabs and highlights.", com.xenoorigin.xenion.ui.Accent.entries.map { it.label }, com.xenoorigin.xenion.ui.Accent.AQUALIS.label)
+        val UiMode = Choice("ui_mode", Tab2.APPEARANCE, "Mode", "Dark or light glass, in the app and in the game.", listOf("Dark", "Light"), "Dark")
+        val Backdrop = Choice("backdrop", Tab2.APPEARANCE, "Background", "What shows through the glass: a blurred Minecraft world or a soft gradient in your accent colour.", listOf("World", "Gradient"), "World")
         val AppTheme = Choice("theme", Tab2.APPEARANCE, "Theme", "The main colour of Aqualis.", XTheme.entries.map { it.label }, XTheme.OCEAN.label)
         val PlayRecap = Toggle("play_recap", Tab2.GAME, "Play recap", "Count your play time for the Stats page and Home. It stays on this phone and is never sent anywhere.", false)
         val AutoUpdate = Toggle("auto_update", Tab2.GAME, "Check for updates on launch", "Look for a new Aqualis build each time the app opens.", true)
@@ -59,7 +61,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val all: List<Setting> by lazy {
             // Only settings that really change something. FpsLimit, ButtonSize, ButtonOpacity, LookSensitivity
             // and Vibrate are not wired to the game yet, so they stay hidden (saved values are kept).
-            listOf(AppTheme, AccentColor, PlayerGlow, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
+            listOf(UiMode, Backdrop, AppTheme, AccentColor, PlayerGlow, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
                 LowMemory, JavaMemory, Vulkan263)
         }
 

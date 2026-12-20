@@ -123,7 +123,7 @@ private fun DayBars(days: List<Pair<LocalDate, Long>>, today: LocalDate) {
             val bw = (size.width - gap * (days.size - 1)) / days.size
             days.forEachIndexed { i, (d, secs) ->
                 val x = i * (bw + gap)
-                drawRoundRect(Color.White.copy(alpha = 0.06f), Offset(x, 0f), Size(bw, size.height), CornerRadius(4.dp.toPx()))
+                drawRoundRect(Xc.faint(0.06f), Offset(x, 0f), Size(bw, size.height), CornerRadius(4.dp.toPx()))
                 if (secs > 0) {
                     val h = (size.height * secs / max).coerceAtLeast(3.dp.toPx())
                     drawRoundRect(accent.copy(alpha = if (d == today) 1f else 0.6f), Offset(x, size.height - h), Size(bw, h), CornerRadius(4.dp.toPx()))
@@ -160,7 +160,7 @@ private fun Heatmap(stats: PlayStats, today: LocalDate) {
                 if (day.isAfter(today)) continue
                 val m = stats.on(day) / 60
                 val c = when {
-                    m <= 0 -> Color.White.copy(alpha = 0.07f)
+                    m <= 0 -> Xc.faint(0.07f)
                     m < 15 -> accent.copy(alpha = 0.3f)
                     m < 45 -> accent.copy(alpha = 0.5f)
                     m < 90 -> accent.copy(alpha = 0.75f)

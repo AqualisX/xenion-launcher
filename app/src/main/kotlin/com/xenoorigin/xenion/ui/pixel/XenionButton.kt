@@ -131,7 +131,7 @@ fun XenionButton(
             }
             .clip(shape)
             // one flat colour: no gradient, no coloured shadow, no moving shine
-            .background(if (glass) Color.White.copy(alpha = if (down) 0.10f else 0.06f) else base)
+            .background(if (glass) com.xenoorigin.xenion.ui.Xc.faint(if (down) 0.10f else 0.06f) else base)
             .drawWithContent {
                 drawContent()
                 val r = ripple.value
@@ -139,7 +139,7 @@ fun XenionButton(
                     drawCircle(Color.White.copy(alpha = 0.24f * (1f - r)), radius = this.size.maxDimension * (0.12f + 0.95f * r), center = pressAt)
                 }
             }
-            .then(if (glass) Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), shape) else Modifier)
+            .then(if (glass) Modifier.border(1.dp, com.xenoorigin.xenion.ui.Xc.faint(0.10f), shape) else Modifier)
             .clickable(source, indication = null, enabled = live, role = Role.Button) {
                 if (enableSfx) PixelSfx.click()
                 if (enableParticles) particles.burst(bounds, variant.rim, density)
@@ -148,7 +148,7 @@ fun XenionButton(
             .padding(horizontal = size.padSide.dp, vertical = ((size.padTop + size.padBottom) / 2 - 1).dp),
         contentAlignment = Alignment.Center,
     ) {
-        val textColor = Color.White
+        val textColor = if (glass) com.xenoorigin.xenion.ui.Xc.Text else Color.White
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 Row(

@@ -87,6 +87,8 @@ fun XenionApp(vm: LauncherViewModel) {
     val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
     Xc.blurDp = vm.settings.int(Setting.BlurStrength)
     Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.OCEAN
+    Xc.light = vm.settings.choice(Setting.UiMode) == "Light"
+    Xc.backdrop = vm.settings.choice(Setting.Backdrop)
     Xc.accent = ServerModes.accent(vm.serverMode, Accent.of(vm.settings.choice(Setting.AccentColor)).takeIf { it != Accent.AQUALIS })
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
     // the target is passed in, so a new theme or accent always starts the colour change
@@ -110,7 +112,7 @@ fun XenionApp(vm: LauncherViewModel) {
         // behind the glass: the player card picture, blurred, dark and drifting slowly (+ the ASCII world if it is on)
         // the ground: black, with a very faint glow of the highlight colour at the top
         Box(Modifier.fillMaxSize().haze(haze)) {
-            BlackGround(Modifier.fillMaxSize())
+            AppBackdrop(Modifier.fillMaxSize(), reduced)
             if (vm.tab != Tab.HOME && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.25f }, reduced)
         }
         AnimatedContent(
@@ -175,14 +177,13 @@ private val TABS = listOf(
  * name) and, on the right, your Aqua Coins and your skin's face.
  */
 @Composable
-private fun TopBar(vm: LauncherViewModel, @Suppress("UNUSED_PARAMETER") haze: HazeState) {
+private fun TopBar(vm: LauncherViewModel, haze: HazeState) {
     var hint by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(hint) { if (hint != null) { delay(1400); hint = null } }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp)) {
         val roomy = maxWidth > 720.dp
         Row(
-            Modifier.fillMaxWidth().height(BarH).clip(RoundedCornerShape(BarH / 2)).background(Xc.Panel)
-                .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(BarH / 2)).padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(BarH).glass(haze, radius = BarH / 2 - 8.dp).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(Modifier.weight(1f).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -204,7 +205,7 @@ private fun TopBar(vm: LauncherViewModel, @Suppress("UNUSED_PARAMETER") haze: Ha
             hint?.let { last = it }
             BasicText(
                 last, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF1C1E23)).padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (Xc.light) Color(0xFFFFFFFF) else Color(0xFF1C1E23)).padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }
@@ -254,7 +255,7 @@ private fun TabStrip(vm: LauncherViewModel, onHint: (String) -> Unit) {
 @Composable
 private fun CoinChip(vm: LauncherViewModel) {
     Row(
-        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(Color.White.copy(alpha = 0.06f))
+        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(Xc.faint(0.06f))
             .pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Aqua Coins: ${vm.wallet?.balance ?: 0}. Opens the Shop." }
             .padding(start = 8.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -284,8 +285,8 @@ private fun AccountButton(vm: LauncherViewModel) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.06f))
-                .border(1.5.dp, if (vm.tab == Tab.SKINS || vm.tab == Tab.PROFILE) Xc.Accent else Color.White.copy(alpha = 0.12f), RoundedCornerShape(9.dp)),
+            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Xc.faint(0.06f))
+                .border(1.5.dp, if (vm.tab == Tab.SKINS || vm.tab == Tab.PROFILE) Xc.Accent else Xc.faint(0.12f), RoundedCornerShape(9.dp)),
             contentAlignment = Alignment.Center,
         ) {
             val f = face
@@ -382,6 +383,37 @@ fun GlowField(colors: List<Color>, still: Boolean, modifier: Modifier = Modifier
         blob(colors[0], w * (0.12f + 0.10f * t), h * (0.05f + 0.12f * t), m * 0.55f, 0.55f)
         blob(colors[1], w * (0.92f - 0.12f * t), h * (0.45f + 0.10f * t), m * 0.42f, 0.38f)
         blob(colors[2], w * (0.45f + 0.08f * t), h * (1.05f - 0.06f * t), m * 0.6f, 0.6f)
+    }
+}
+
+/**
+ * What shows through the glass. "World": our own Minecraft scene, blurred ahead of time (no live
+ * blur cost), dimmed for dark mode or washed white for light mode. "Gradient": soft blobs of the
+ * accent colour on the plain ground.
+ */
+@Composable
+fun AppBackdrop(modifier: Modifier = Modifier, reduced: Boolean = false) {
+    val light = Xc.light
+    androidx.compose.animation.Crossfade(Xc.backdrop == "World", modifier, tween(if (reduced) 0 else 500), label = "backdrop") { world ->
+        Box(Modifier.fillMaxSize().background(Xc.Ground)) {
+            if (world) Image(
+                androidx.compose.ui.res.painterResource(com.xenoorigin.xenion.R.drawable.bg_world), null, Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+            val tint = Xc.Accent
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                if (world) drawRect(if (light) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f))
+                else {
+                    val m = size.maxDimension
+                    fun blob(c: Color, x: Float, y: Float, r: Float) =
+                        drawCircle(Brush.radialGradient(listOf(c, Color.Transparent), androidx.compose.ui.geometry.Offset(x, y), r), r, androidx.compose.ui.geometry.Offset(x, y))
+                    val a = if (light) 0.30f else 0.38f
+                    blob(tint.copy(alpha = a), size.width * 0.15f, size.height * 0.1f, m * 0.55f)
+                    blob(tint.copy(alpha = a * 0.7f), size.width * 0.9f, size.height * 0.95f, m * 0.5f)
+                    blob(Color(0xFF7C9CFF).copy(alpha = a * 0.45f), size.width * 0.6f, size.height * 0.35f, m * 0.35f)
+                }
+            }
+        }
     }
 }
 

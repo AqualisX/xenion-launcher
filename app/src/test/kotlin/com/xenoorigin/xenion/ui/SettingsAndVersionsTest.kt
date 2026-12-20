@@ -25,6 +25,15 @@ class SettingsAndVersionsTest {
         assertEquals("Ocean", s.choice(Setting.AppTheme))
     }
 
+    @Test fun appLooksDarkOverTheBlurredWorldByDefault() {
+        val s = Settings(MapStore())
+        assertEquals("Dark", s.choice(Setting.UiMode))
+        assertEquals(listOf("Dark", "Light"), Setting.UiMode.options)
+        assertEquals("World", s.choice(Setting.Backdrop))
+        assertEquals(listOf("World", "Gradient"), Setting.Backdrop.options)
+        assertTrue(Setting.all.containsAll(listOf(Setting.UiMode, Setting.Backdrop)))
+    }
+
     @Test fun numbersAreClampedToTheirRange() {
         val s = Settings(MapStore())
         s.set(Setting.ButtonSize, 999)

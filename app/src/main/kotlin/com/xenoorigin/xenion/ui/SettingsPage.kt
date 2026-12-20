@@ -179,7 +179,7 @@ fun SettingsPage(vm: LauncherViewModel) {
 @Composable
 private fun SettingsGroup(content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, Color.White.copy(alpha = 0.06f), shape).padding(horizontal = 16.dp, vertical = 2.dp)) {
+    Column(Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).border(1.dp, Xc.faint(0.06f), shape).padding(horizontal = 16.dp, vertical = 2.dp)) {
         content()
     }
 }
@@ -188,8 +188,8 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
 @Composable
 private fun SettingsSearch(value: String, onChange: (String) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(23.dp)).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).background(Xc.faint(0.05f))
+            .border(1.dp, Xc.faint(0.07f), RoundedCornerShape(23.dp)).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         GlyphIcon(Glyph.SEARCH, Xc.Muted, Modifier.size(18.dp))

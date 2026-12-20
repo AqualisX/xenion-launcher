@@ -255,7 +255,7 @@ private fun InstalledModpacks(vm: LauncherViewModel, onBrowse: () -> Unit) {
         }
         item(key = "mine") {
             ChoiceRow(active == gv, "My mods", "The mods in the Mods tab", null, icon = {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Xc.faint(0.07f)), contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.MODS, Xc.Text, Modifier.size(20.dp))
                 }
             }) { gv?.let { m.useSet(it) } }

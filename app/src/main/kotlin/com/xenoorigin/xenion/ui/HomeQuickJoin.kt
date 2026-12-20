@@ -156,7 +156,7 @@ internal fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, still: Boole
             Modifier.widthIn(max = 760.dp).fillMaxWidth(0.94f).fillMaxHeight(0.92f)
                 .graphicsLayer { translationY = (1f - rise.value) * size.height * 0.4f }
                 // drawn in the shape, not clipped to it: a clip with only the top corners round misses taps on some devices
-                .background(Xc.Panel, top).border(1.dp, Color.White.copy(alpha = 0.07f), top)
+                .background(Xc.Panel, top).border(1.dp, Xc.faint(0.07f), top)
                 .pointerInput(Unit) { detectTapGestures { } }.padding(start = 18.dp, end = 18.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -257,7 +257,7 @@ internal fun PlaceThumb(name: String, file: java.io.File?, base64: List<String?>
     }
     val has = file != null || base64.any { it != null }
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.18f)).background(Color.White.copy(alpha = 0.08f))
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.18f)).background(Xc.faint(0.08f))
             .then(if (describe && has) Modifier.semantics { contentDescription = "$name picture" } else Modifier),
         contentAlignment = Alignment.Center,
     ) {

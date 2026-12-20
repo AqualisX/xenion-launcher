@@ -31,19 +31,26 @@ import dev.chrisbanes.haze.hazeChild
 import com.xenoorigin.xenion.ui.pixel.Surf
 
 /**
- * A page panel: solid dark grey on the black ground, with a quiet 1 px edge. (It used to be blurred
- * glass; [state] is kept so callers don't change.)
+ * A page panel: real frosted glass. The backdrop behind it is blurred through the panel, tinted
+ * dark or white by the mode, with a thin bright rim like the in-game glass.
  */
-@Suppress("UNUSED_PARAMETER")
 fun Modifier.glass(state: HazeState, radius: Dp = 12.dp, strong: Boolean = true): Modifier {
     val shape = RoundedCornerShape(radius + 8.dp)
+    val light = Xc.light
+    val tint = if (light) Color.White.copy(alpha = if (strong) 0.62f else 0.5f) else Color(0xFF0E1014).copy(alpha = if (strong) 0.62f else 0.5f)
+    val style = HazeStyle(
+        backgroundColor = Xc.Ground, tint = HazeTint(tint), blurRadius = 24.dp, noiseFactor = 0.04f,
+        fallbackTint = HazeTint(Panel0),
+    )
     return this
         .clip(shape)
-        .background(if (strong) Panel0 else Panel0.copy(alpha = 0.92f))
-        .border(1.dp, Edge, shape)
+        .hazeChild(state, style)
+        .border(1.dp, Brush.verticalGradient(listOf(Rim.copy(alpha = if (light) 0.9f else 0.16f), Rim.copy(alpha = if (light) 0.4f else 0.05f))), shape)
 }
 
-private val Edge = Color.White.copy(alpha = 0.07f)
+private val Rim = Color.White
+
+private val Edge get() = Line0
 
 /** การ์ดข้างในกระจก: ขาวโปร่งบางๆ; selected = สว่างขึ้นและขอบเป็นสีเน้น */
 fun Modifier.glassChip(radius: Dp = 10.dp, selected: Boolean = false): Modifier {
@@ -88,6 +95,6 @@ fun Modifier.glassTile(radius: Dp = 14.dp, selected: Boolean = false): Modifier 
     val accent = Xc.Accent
     return this
         .clip(shape)
-        .background(if (selected) accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f))
+        .background(if (selected) accent.copy(alpha = 0.16f) else Xc.Fill)
         .border(1.dp, if (selected) accent.copy(alpha = 0.7f) else Edge, shape)
 }

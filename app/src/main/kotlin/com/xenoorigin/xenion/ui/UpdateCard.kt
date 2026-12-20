@@ -75,7 +75,7 @@ fun UpdateCard(vm: LauncherViewModel, haze: HazeState) {
                 BasicText(sizeLine(u.sizeBytes, u.versionCode), style = Type.Small)
                 if (u.notes.isNotBlank()) Box(
                     Modifier.fillMaxWidth().heightIn(max = 150.dp).clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.06f)).verticalScroll(rememberScrollState()).padding(12.dp),
+                        .background(Xc.faint(0.06f)).verticalScroll(rememberScrollState()).padding(12.dp),
                 ) { BasicText(cleanNotes(u.notes), style = Type.Body.copy(lineHeight = 19.sp)) }
                 UpdateBar(vm)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {

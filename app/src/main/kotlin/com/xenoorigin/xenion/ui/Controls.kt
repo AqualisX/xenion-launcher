@@ -92,7 +92,7 @@ fun XSlider(value: Int, min: Int, max: Int, step: Int, unit: String, onChange: (
         ) {
             val f = (value - min).toFloat() / (max - min).coerceAtLeast(1)
             val v = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.12f)))
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Xc.faint(0.12f)))
             Box(Modifier.fillMaxWidth(f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(v.base, v.top))))
             Box(Modifier.offset(x = maxWidth * f - 10.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White))
         }
@@ -127,7 +127,7 @@ fun Chips(options: List<String>, selected: String, onSelect: (String) -> Unit, m
 /** ป้ายเล็ก: ค่านี้บันทึกแล้ว แต่จะมีผลเมื่อมีเครื่องยนต์เกม */
 @Composable
 fun PendingBadge() {
-    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Xc.faint(0.08f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
         BasicText("applies with the game engine", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted))
     }
 }
@@ -136,4 +136,4 @@ fun PendingBadge() {
 fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(com.xenoorigin.xenion.ui.pixel.Surf.Border))
 
 @Composable
-fun VBar() = Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.07f)))
+fun VBar() = Box(Modifier.width(1.dp).fillMaxHeight().background(Xc.faint(0.07f)))

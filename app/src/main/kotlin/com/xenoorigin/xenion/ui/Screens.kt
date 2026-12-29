@@ -116,12 +116,13 @@ fun XenionApp(vm: LauncherViewModel) {
     val homePlayer = showPlayer && introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
         val space = rememberSpace(vm)
-        if (introDone) SpaceContents(space, lobby)
+        if (introDone) { SpaceContents(space, lobby); HallContents(vm, lobby) }
         // behind the glass: one world for the whole app; the camera flies to a place of its own for each page
         Box(Modifier.fillMaxSize().glassBackdrop(haze)) {
             LobbyBackdrop(vm, lobby, reduced, showPlayer = showPlayer, modifier = Modifier.fillMaxSize(), onFrame = haze::moved)
-            val shot = if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
-            androidx.compose.runtime.SideEffect { if (landing) lobby.world.target = shot }
+            val shot = if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else lobbyShot(vm.tab, Xc.panelLeft, if (vm.tab == Tab.MODS) GAMES_WIDTH else Xc.panelWidth)
+            val hall = vm.room.hall.takeIf { vm.tab == Tab.MODS }
+            androidx.compose.runtime.SideEffect { if (landing) { lobby.world.hall = hall; lobby.world.target = shot } }
         }
         val insets = navInsets(Xc.nav)
         val enter = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.9f, stiffness = 300f)
@@ -138,7 +139,12 @@ fun XenionApp(vm: LauncherViewModel) {
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 900)),
             exit = fadeOut(tween(140)),
         ) { GamesScreen(vm, haze, space, reduced) }
-        fun paged(t: Tab) = t != Tab.HOME && t != Tab.GAMES
+        AnimatedVisibility(
+            vm.tab == Tab.MODS && introDone, Modifier.fillMaxSize().padding(insets),
+            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 700)),
+            exit = fadeOut(tween(140)),
+        ) { ModsScreen(vm, haze, reduced) }
+        fun paged(t: Tab) = t != Tab.HOME && t != Tab.GAMES && t != Tab.MODS
         var page by remember { mutableStateOf(vm.tab.takeIf(::paged) ?: Tab.SETTINGS) }
         if (paged(vm.tab)) page = vm.tab
         AnimatedVisibility(
@@ -368,10 +374,9 @@ private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, red
                         Tab.COSMETICS -> ShopPage(vm)
                         Tab.SKINS -> { YouTabs(vm); AccountsPage(vm) }
                         Tab.PROFILE -> { YouTabs(vm); ProfilePage(vm) }
-                        Tab.MODS -> ModsPage(vm)
                         Tab.NEWS -> { PageTitle("News"); NewsPage(vm) }
                         Tab.FRIENDS -> { PageTitle("Friends"); FriendsPage(vm) }
-                        Tab.SETTINGS, Tab.HOME, Tab.GAMES -> SettingsPage(vm)
+                        Tab.SETTINGS, Tab.HOME, Tab.GAMES, Tab.MODS -> SettingsPage(vm)
                     }
                 }
             }
@@ -405,9 +410,10 @@ internal fun lobbyShot(tab: Tab, left: Boolean, width: Float): com.xenoorigin.xe
     val cam = com.xenoorigin.xenion.ui.world.LobbyCamera
     val s = when (tab) {
         Tab.HOME, Tab.GAMES -> return cam.HOME
+        // the halls have shots of their own (Gallery.shot); only the room beside the panel is used from this one
+        Tab.MODS -> cam.HOME
         Tab.SKINS, Tab.PROFILE -> cam.CLOSE
         Tab.COSMETICS -> cam.SHOP
-        Tab.MODS -> cam.MODS
         Tab.FRIENDS -> cam.FRIENDS
         Tab.NEWS -> cam.NEWS
         Tab.SETTINGS -> cam.SETTINGS

@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.xenoorigin.xenion.core.XenionCore
 import com.xenoorigin.xenion.engine.EngineSettings
 import com.xenoorigin.xenion.engine.GameBridge
+import com.xenoorigin.xenion.ui.world.Hall
 import com.xenoorigin.xenion.engine.Player
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -299,7 +300,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private var gamesKept: Pair<List<Int>, List<Game>>? = null
 
     val games: List<Game> get() {
-        val now = listOf(installedRev, modsRev, gamesRev, packs.rev)
+        val now = listOf(installedRev, modsRev, gamesRev)
         gamesKept?.let { (at, l) -> if (at == now) return l }
         return shelf.list(GameVersions.offered(), { mainFabric(it) != null }, { isInstalled(it.id) }, { Packs.modpacks(GameVersions.dataDir(gameHome, it)) })
             .also { gamesKept = now to it }
@@ -320,9 +321,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** The new game being made; null = none. */
     var newGame by mutableStateOf<NewGame?>(null)
 
-    /** Which part of the Mods page is open: "Mods" or a [PackKind]'s label. */
-    var modsSection by mutableStateOf("Mods")
-    fun openPacks(k: PackKind) { modsSection = k.label; tab = Tab.MODS }
+    fun openPacks(k: PackKind) { room.open(k.hall); room.yours = false; tab = Tab.MODS }
 
     /** Starts a new game: of [v], or first asking which version. */
     fun addGame(v: GameVersion? = null) {
@@ -348,9 +347,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (selectedVersion != id) selectVersion(id)
         if (g.kind != GameKind.VANILLA && ModSets.activeKey(dataDir, g.version.id) != g.set) {
             runCatching { ModSets.setActive(dataDir, g.version.id, g.set) }
-            modsRev++; packs.rev++
+            modsRev++
         }
-        if (switching) searchMods()
     }
 
     fun editGame(g: Game, name: String, about: String, tags: List<String>, planet: com.xenoorigin.xenion.ui.world.PlanetKind) {
@@ -387,7 +385,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { if (g.kind != GameKind.VANILLA) Packs.removeModpack(GameVersions.dataDir(gameHome, g.version), g.version.id, g.set) }
             }
             if (g.kind == GameKind.VANILLA) shelf.removeVanilla(g.version) else shelf.forget(g.id)
-            modsRev++; packs.rev++; gamesRev++
+            modsRev++; gamesRev++
             showGame(game)
             notice = "${g.name} is gone. Your worlds are still there."
         }
@@ -410,83 +408,199 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         games.firstOrNull { it.version == version && it.set == key && it.kind != GameKind.VANILLA }?.let { if (it.id != game.id) { shelf.pick(it); gamesRev++; mainFabric()?.let(::selectVersion) }; shownId = it.id }
     }
 
-    // ---- โหลดม็อดจาก Modrinth ----
-    /** เกมเวอร์ชันที่จะหาม็อดให้: Fabric ที่เลือกอยู่ ไม่งั้น Fabric ตัวใหม่สุดที่ลงไว้; null = ยังไม่มี Fabric */
+    // ---- the Mods page: what there is to get, what the player has, and which game it goes to ----
+    /** The version mods go to: the picked one, when it has Fabric. */
     fun modGameVersion(): String? = if (mainFabric() != null) version.id else null
 
-    var modQuery by mutableStateOf("")
-    var modHits by mutableStateOf<List<ModHit>>(emptyList())
-        private set
-    var modSearching by mutableStateOf(false)
-        private set
-    var modError by mutableStateOf<String?>(null)
-        private set
-    /** ม็อดที่กำลังลง (project id หรือ "pack"); null = ว่าง */
-    var modBusy by mutableStateOf<String?>(null)
-        private set
-    var modStatus by mutableStateOf("")
+    var store: Store = Modrinth
+    /** Goes up when mods or packs change on the phone. */
     var modsRev by mutableStateOf(0)
         private set
     /** bumped when the Client mods file changes from the app (Home's "On now" switches) */
     var clientRev by mutableStateOf(0)
-    private var searchJob: kotlinx.coroutines.Job? = null
 
-    /** The page of search results shown (0 = first) and how many pages the search has. */
-    var modPage by mutableStateOf(0)
-        private set
-    var modPages by mutableStateOf(1)
-        private set
+    val room = Showroom(viewModelScope, { hallVersion() }, { store.get(it) })
 
-    /** Searches again from page 1 (a new word, a new game), or shows another [page] of the same search. */
-    fun searchMods(debounce: Boolean = false, page: Int = 0) {
-        val gv = modGameVersion() ?: return
-        val q = modQuery
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            if (debounce) delay(400)
-            modSearching = true; modError = null
+    /** Games [h]'s things can go to: every one with Fabric; for modpacks, which become games themselves, one of each version. */
+    fun targets(h: Hall): List<Game> = games.filter { it.ready && it.kind != GameKind.VANILLA }.let { l -> if (h == Hall.PACKS) l.distinctBy { it.version } else l }
+
+    /** The game the Mods page works on: the one Play opens or, when that is plain Minecraft, the Fenix game of its version. Null when there is none. */
+    val hallGame: Game? get() = game.takeIf { it.ready && it.kind != GameKind.VANILLA } ?: targets(Hall.MODS).let { l -> l.firstOrNull { it.version == version } ?: l.firstOrNull() }
+    fun hallVersion(): String = (hallGame?.version ?: version).id
+
+    /** The mods folder and game folder of [hallGame]. */
+    private fun hallMods(): File? = hallGame?.let { ModSets.dirFor(GameVersions.dataDir(gameHome, it.version), it.set) }
+    private fun hallDir(): File? = hallGame?.let { GameVersions.dataDir(gameHome, it.version) }
+
+    /** The piece being installed (its id), or null. One at a time. */
+    var working by mutableStateOf<String?>(null)
+        private set
+    /** How that is going, or how it went. */
+    var workStatus by mutableStateOf("")
+
+    /** Points the Mods page, and Play, at [g]. False when that can't be done right now. */
+    fun useForHalls(g: Game): Boolean {
+        if (g.id != game.id) pickGame(g)
+        return (g.id == game.id).also { if (!it) notice = "Wait until the game has started or finished downloading." }
+    }
+
+    /** Installs [p] into [to]. Without one: into the only game there is, or asks which one. */
+    fun install(p: Piece, to: Game? = null, version: ModVersion? = null) {
+        if (working != null) return
+        val h = room.hall; val all = targets(h)
+        val g = to ?: all.singleOrNull()
+        if (g == null) {
+            if (all.isEmpty()) { notice = "Get a Fenix Client game first, then add to it."; tab = Tab.GAMES } else { room.asking = p; room.step = Showroom.Step.GAMES }
+            return
+        }
+        if (!useForHalls(g)) return
+        room.step = Showroom.Step.LIST
+        working = p.id; workStatus = "Getting ${p.title}…"
+        val dir = dataDir; val gv = g.version.id; val s = store
+        fun say(t: String) { viewModelScope.launch { if (working == p.id) workStatus = t } }
+        viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
-                runCatching { Modrinth.get(Modrinth.searchUrl(q, gv, page = page)).let { Modrinth.parseSearch(it) to Modrinth.totalHits(it) } }
+                runCatching {
+                    val kind = h.kind; val hit = p.hit
+                    if (kind != null && hit != null) PackInstaller(s, dir, getApplication<Application>().cacheDir, gv, ::say).install(kind, hit, version)
+                    else installMods(s, p, Mods.dir(dir, gv), gv, version, ::say)
+                }
             }
-            modSearching = false
-            r.onSuccess { (hits, total) -> modHits = hits; modPage = page; modPages = Modrinth.pageCount(total) }
-                .onFailure { modError = "Couldn't reach Modrinth. Check your internet and try again." }
+            working = null; modsRev++
+            if (h == Hall.PACKS && r.isSuccess) followSet()
+            if (r.isSuccess) room.cheers++
+            workStatus = r.getOrElse { "Couldn't install ${p.title}: ${it.message ?: "network error"}" }
         }
     }
 
-    /** Texture packs, shaders and modpacks */
-    val packs = PacksModel(viewModelScope, { dataDir }, app.cacheDir, { modGameVersion() }, { modsRev++; followSet() })
-
-    /** Title of the modpack the game plays with now; null = the player's own mods. */
-    fun activeModpackTitle(): String? {
-        modsRev.let { }
-        val gv = modGameVersion() ?: return null
-        val key = ModSets.activeKey(dataDir, gv)
-        if (key == gv) return null
-        return Packs.modpacks(dataDir).firstOrNull { it.key == key }?.title ?: "a modpack"
+    private fun installMods(s: Store, p: Piece, dir: File, gv: String, version: ModVersion?, say: (String) -> Unit): String {
+        val b = p.bundle
+        val r = ModInstaller.install(b?.mods?.map { it.slug } ?: listOf(p.hit?.id ?: p.own?.projectId ?: p.id), gv, dir, s::get, { d, to -> s.download(d, to) }, say, version, skipMissing = b != null)
+        p.hit?.let { ModIndex(dir).putMeta(it.id, it.title, it.iconUrl) }
+        val more = r.added.size - 1
+        return when {
+            b != null -> (if (r.added.isEmpty()) "${p.title} is all there." else "${p.title} is in: ${r.added.size} mods.") +
+                if (r.skipped.isEmpty()) "" else " Not out for $gv yet: ${r.skipped.joinToString { k -> k.replace('-', ' ').replaceFirstChar { it.uppercase() } }}."
+            r.added.isEmpty() -> "${p.title} is there already."
+            more == 0 -> "${p.title} is in."
+            else -> "${p.title} is in, with $more ${if (more == 1) "mod" else "mods"} it needs."
+        }
     }
 
-    // ---- which game and mod set the Mods page works on (Play uses the same) ----
+    // what Modrinth says about the things on this phone, and what the mod check found, kept while the app runs
+    private val facts = HashMap<String, ModHit>()
+    private var verdicts: Map<String, com.xenoorigin.xenion.mods.ModGuard.Verdict> = emptyMap()
+
+    /** Reads what the player has in [h]. [check]: also looks the mods over (known malware is moved away) and fetches what Modrinth says about them. */
+    suspend fun readOwn(h: Hall, check: Boolean = true) {
+        val dir = hallDir(); val mods = hallMods()
+        suspend fun read() = withContext(Dispatchers.IO) {
+            when {
+                dir == null || mods == null -> emptyList()
+                h == Hall.MODS -> Showroom.mods(mods, verdicts)
+                h == Hall.PACKS -> games.filter { it.kind == GameKind.PACK }.map { g -> Piece.of(g, Packs.modpacks(GameVersions.dataDir(gameHome, g.version)).firstOrNull { it.key == g.set }?.projectId) }
+                else -> Packs.list(dir, h.kind!!).map { Piece.of(it) }
+            }.map { p -> facts[p.own?.projectId]?.let(p::with) ?: p }
+        }
+        room.setOwn(h, read())
+        if (!check || dir == null || mods == null) return
+        val news = room.own(h).orEmpty().mapNotNull { it.own?.projectId }.filter { it !in facts }
+        if (news.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { Modrinth.parseProjects(store.get(Modrinth.projectsUrl(news.take(100)))) }.getOrNull() }?.let { l ->
+            l.forEach { facts[it.id] = it }
+            // mods that came along with others have no name written down yet
+            if (h == Hall.MODS) withContext(Dispatchers.IO) { ModIndex(mods).run { for (id in nameless()) facts[id]?.let { putMeta(id, it.title, it.iconUrl) } } }
+            room.setOwn(h, read())
+        }
+        if (h != Hall.MODS) return
+        val moved = withContext(Dispatchers.IO) {
+            runCatching {
+                val all = com.xenoorigin.xenion.mods.ModGuard.check(dir, mods)
+                verdicts = all.associate { it.file.name to com.xenoorigin.xenion.mods.ModGuard.verdictOf(dir, it) }
+                com.xenoorigin.xenion.mods.ModGuard.quarantineDangerous(dir, all)
+            }.getOrDefault(emptyList())
+        }
+        room.setOwn(h, read())
+        if (moved.isNotEmpty()) { workStatus = "Moved ${moved.joinToString { it.file.name }} to quarantine: it matched known malware."; modsRev++ }
+    }
+
+    private fun change(what: String, block: () -> Unit) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching(block) }.onFailure { workStatus = "Couldn't $what: ${it.message ?: "file error"}" }
+            modsRev++
+        }
+    }
+
+    /** Switches something the player has on or off. Only one shader is on at a time. */
+    fun switchOwn(h: Hall, p: Piece, on: Boolean) {
+        val o = p.own ?: return; val dir = hallDir() ?: return; val mods = hallMods() ?: return
+        change("switch ${p.title}") {
+            when (h) {
+                Hall.MODS -> checkNotNull(Mods.setEnabled(ModFile(File(mods, o.file)), on)) { "a file with that name is there already" }
+                Hall.TEXTURES -> Packs.setResourcePack(dir, o.file, on)
+                Hall.SHADERS -> Packs.setShader(dir, o.file.takeIf { on })
+                Hall.PACKS -> {}
+            }
+        }
+    }
+
+    fun removeOwn(h: Hall, p: Piece) {
+        val o = p.own?.takeIf { !it.builtIn } ?: return
+        if (h == Hall.PACKS) { o.game?.let(::removeGame); return }
+        val dir = hallDir() ?: return; val mods = hallMods() ?: return
+        change("remove ${p.title}") {
+            check((if (h == Hall.MODS) File(mods, o.file) else File(File(dir, h.kind!!.folder), o.file)).deleteRecursively()) { "it couldn't be deleted" }
+            if (h == Hall.TEXTURES) Packs.setResourcePack(dir, o.file, false)
+            if (h == Hall.SHADERS && Packs.activeShader(dir) == o.file) Packs.setShader(dir, null)
+        }
+        workStatus = "Removed ${p.title}."
+    }
+
+    /** Copies files the player picked into [h]'s folder: .jar for mods, .zip for the others. */
+    fun addFiles(h: Hall, uris: List<android.net.Uri>) {
+        val dir = (if (h == Hall.MODS) hallMods() else h.kind?.let { k -> hallDir()?.let { File(it, k.folder) } }) ?: return
+        val from = getApplication<Application>().contentResolver
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                dir.mkdirs()
+                uris.count { u ->
+                    val name = from.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    val safe = (if (h == Hall.MODS) Mods.safeName(name) else Packs.safeName(name, ".zip")) ?: return@count false
+                    val tmp = File(dir, "$safe.part")
+                    runCatching { from.openInputStream(u)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }; check(tmp.renameTo(File(dir, safe))) }.onFailure { tmp.delete() }.isSuccess
+                }
+            }
+            val bad = uris.size - ok; val ext = if (h == Hall.MODS) ".jar" else ".zip"
+            workStatus = listOfNotNull("Added $ok ${h.noun}${if (ok == 1) "" else "s"}.".takeIf { ok > 0 }, "Skipped $bad that ${if (bad == 1) "isn't a" else "aren't"} $ext file${if (bad == 1) "" else "s"}.".takeIf { bad > 0 }).joinToString(" ")
+            modsRev++
+        }
+    }
+
+    // ---- one thing's versions ----
+    /** The versions of [Showroom.piece] for this game, newest first; null while they load. */
+    var pieceVersions by mutableStateOf<List<ModVersion>?>(null)
+        private set
+    var versionsError by mutableStateOf<String?>(null)
+        private set
+    /** The file of it that is installed, if any. */
+    var versionNow by mutableStateOf<String?>(null)
+        private set
+    private var versionsJob: kotlinx.coroutines.Job? = null
+
+    fun openVersions(p: Piece) {
+        val id = p.hit?.id ?: p.own?.projectId ?: return
+        val h = room.hall; val gv = hallVersion(); val mods = hallMods()
+        pieceVersions = null; versionsError = null; versionNow = null; room.step = Showroom.Step.VERSIONS
+        versionsJob?.cancel()
+        versionsJob = viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                if (h == Hall.MODS) versionNow = mods?.let { ModIndex(it).filenameOf(id) } else room.own(h)?.firstOrNull { it.own?.projectId == id }?.let { versionNow = it.own?.file }
+                runCatching { Modrinth.parseVersions(store.get(h.kind.let { k -> if (k == null) Modrinth.versionsUrl(id, gv) else Packs.versionsUrl(k, id, gv) })) }
+            }
+            r.onSuccess { pieceVersions = it }.onFailure { versionsError = "Couldn't reach Modrinth. Check your internet." }
+        }
+    }
+
     private val gameHome: File get() = gameDir.parentFile ?: gameDir
-
-    /** Every Fabric game the player has, each with "My mods" and its modpacks. */
-    fun modTargets(): List<ModTarget> {
-        modsRev.let { }
-        val games = GameVersions.offered().filter { mainFabric(it) != null }.map { it.id to GameVersions.dataDir(gameHome, it) }
-        return ModTargets.list(games)
-    }
-
-    fun currentModTarget(): ModTarget? {
-        modsRev.let { }
-        val gv = modGameVersion() ?: return null
-        return ModTargets.current(modTargets(), gv, ModSets.activeKey(dataDir, gv))
-    }
-
-    /** Switches the Mods page, and the game Play opens, to [t]. Not while the game is starting or installing. */
-    fun pickModTarget(t: ModTarget) {
-        if (launching || installingId != null) { notice = "Wait until the game has started or finished installing."; return }
-        games.firstOrNull { it.version.id == t.gameVersion && it.set == t.key && it.kind != GameKind.VANILLA }?.let(::pickGame)
-    }
 
     // ---- import a game from another launcher (folder, .zip or .mrpack) ----
     /** "Importing 12 of 340…" while an import runs; Play waits. null = not importing. */
@@ -802,7 +916,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
             val r = withContext(Dispatchers.IO) { runCatching { importer.run(uri, tree) } }
             importStatus = null
-            installedRev++; modsRev++; packs.rev++
+            installedRev++; modsRev++
             r.onSuccess { (v, msg) -> if (v != version) selectGame(v); followSet(); leaveNewGame(); editing = tab == Tab.GAMES; notice = msg }
                 .onFailure { e -> notice = (e as? GameImport.ImportError)?.message ?: "Couldn't import that: ${e.message ?: "unknown error"}" }
         }
@@ -915,11 +1029,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun post(s: String) { viewModelScope.launch { importStatus = s } }
 
-    /** โฟลเดอร์ม็อดของเวอร์ชันที่หน้า Mods กำลังจัดการ; null = ยังไม่มี Fabric */
-    fun modsDir(): File? = modGameVersion()?.let { Mods.dir(dataDir, it) }
-
-    fun isModInstalled(projectId: String): Boolean { modsRev.let { }; return modsDir()?.let { ModIndex(it).isInstalled(projectId) } ?: false }
-
     /** แยกโฟลเดอร์ mods แบบเก่า (ทุกเวอร์ชันใช้ร่วมกัน) ให้เป็นชุดของแต่ละเวอร์ชัน — ทำครั้งเดียว */
     private fun splitSharedMods() {
         val fabric = InstalledVersions.list(gameDir, javaOk).filter { VersionLabel.isFabric(it) }.map { VersionLabel.gameVersion(it) }
@@ -933,66 +1042,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { splitSharedMods() }
             modsRev++
             if (game.kind != GameKind.VANILLA) mainFabric()?.let { if (it != selectedVersion) selectVersion(it) }
-        }
-    }
-
-    // ---- แผง Info ของม็อด: ข้อมูล + เลือกเวอร์ชันที่จะลง ----
-    var modSheet by mutableStateOf<ModHit?>(null)
-        private set
-    var sheetVersions by mutableStateOf<List<ModVersion>?>(null)
-        private set
-    var sheetError by mutableStateOf<String?>(null)
-        private set
-    private var sheetJob: kotlinx.coroutines.Job? = null
-
-    fun openMod(hit: ModHit) {
-        val gv = modGameVersion() ?: version.id
-        modSheet = hit; sheetVersions = null; sheetError = null
-        sheetJob?.cancel()
-        sheetJob = viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { Modrinth.parseVersions(Modrinth.get(Modrinth.versionsUrl(hit.id, gv))) } }
-            r.onSuccess { sheetVersions = it }.onFailure { sheetError = "Couldn't load versions from Modrinth. Check your internet." }
-        }
-    }
-
-    /** Info ของม็อดที่ลงไว้แล้ว (รู้แค่ project id): ดึงข้อมูลจาก Modrinth ก่อน */
-    fun openInstalledMod(projectId: String, title: String, iconUrl: String?) {
-        openMod(ModHit(projectId, "", title, "", "", 0, iconUrl))
-        viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { Modrinth.parseProject(Modrinth.get(Modrinth.projectUrl(projectId))) } }
-            r.onSuccess { if (modSheet?.id == projectId) modSheet = it }
-        }
-    }
-
-    fun closeMod() { sheetJob?.cancel(); modSheet = null; sheetVersions = null; sheetError = null }
-
-    /** ชื่อไฟล์ของม็อดนี้ที่ลงไว้ (ใช้บอกว่าเวอร์ชันไหนคือตัวที่ลงอยู่) */
-    fun installedFile(projectId: String): String? { modsRev.let { }; return modsDir()?.let { ModIndex(it).filenameOf(projectId) } }
-
-    /** ลงม็อด (และตัวที่ต้องใช้) ให้เกมเวอร์ชันของ Fabric */
-    fun installMods(projects: List<String>, key: String, label: String, pinned: ModVersion? = null, meta: ModHit? = null) {
-        val gv = modGameVersion() ?: return
-        if (modBusy != null) return
-        modBusy = key; modStatus = "Getting $label…"
-        viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) {
-                runCatching {
-                    val dir = Mods.dir(dataDir, gv)
-                    ModInstaller.install(projects, gv, dir, onStep = { step -> viewModelScope.launch { modStatus = step } }, pinned = pinned)
-                        .also { meta?.let { m -> ModIndex(dir).putMeta(m.id, m.title, m.iconUrl) } }
-                }
-            }
-            modBusy = null; modsRev++
-            modStatus = r.fold(
-                onSuccess = { res ->
-                    when {
-                        res.added.isEmpty() -> "$label is already installed."
-                        res.added.size == 1 -> "Installed ${res.added[0]}."
-                        else -> "Installed ${res.added.size} mods: ${res.added.joinToString(", ")}."
-                    }
-                },
-                onFailure = { "Couldn't install $label: ${it.message ?: "network error"}" },
-            )
         }
     }
 
@@ -1049,7 +1098,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 val gv = modGameVersion()
                 if (gv != null && Modrinth.autoAddFpsPack(tier, settings.int(Setting.FpsPackAdded), VersionLabel.isFabric(p.versionId))) {
                     withContext(Dispatchers.Main) { launchStatus = "Adding the FPS pack…" }
-                    val ok = runCatching { ModInstaller.install(Modrinth.FPS_PACK, gv, Mods.dir(dataDir, gv), onStep = { }) }.isSuccess
+                    val ok = runCatching { ModInstaller.install(Modrinth.FPS_PACK, gv, Mods.dir(dataDir, gv), onStep = { }, skipMissing = true) }.isSuccess
                     if (ok) { settings.set(Setting.FpsPackAdded, Modrinth.FPS_PACK_VERSION); withContext(Dispatchers.Main) { modsRev++ } }
                 }
                 // where to go: the pick, checked against the folder as it is right now (a deleted world = main menu)

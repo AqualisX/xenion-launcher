@@ -79,11 +79,4 @@ class GamesFlowTest {
         assertEquals(NewGame(NewGame.Step.KIND, a), vm.newGame)
         vm.leaveNewGame(); assertNull(vm.newGame)
     }
-
-    @Test fun modsOfAModpackPickedOnTheModsPageMovePlayToo() {
-        Packs.putModpack(vm.dataDir, Packs.Modpack("1.21.11+fast", "Fast pack", null, "AbCd"))
-        vm.packs.useSet("1.21.11+fast")
-        settle { vm.game.name == "Fast pack" }
-        assertEquals(GameKind.PACK, vm.game.kind); assertEquals(vm.game.id, vm.shownGame.id)
-    }
 }

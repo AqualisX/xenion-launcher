@@ -162,6 +162,43 @@ class ModrinthTest {
         assertFalse(ModIcons.isAllowed("http://cdn.modrinth.com/a.png"))
     }
 
+    private fun project(url: String) = url.substringAfter("/project/").substringBefore("/")
+
+    @Test fun aBundleLeavesOutWhatHasNoVersionYet() {
+        val need = """[{"project_id":"GONE","dependency_type":"required"}]"""
+        val fetch: (String) -> String = { url -> when (val p = project(url)) { "krypton", "GONE" -> "[]"; "menu" -> "[" + version("menu", "menu.jar", deps = need) + "]"; else -> "[" + version(p, "$p.jar") + "]" } }
+        val mods = File(tmp.root, "mods"); val got = mutableListOf<String>()
+        val r = ModInstaller.install(listOf("sodium", "krypton", "menu", "lithium"), "26.4.1", mods, fetch, fakeDownload(got), skipMissing = true)
+        assertEquals(listOf("sodium.jar", "lithium.jar"), got)
+        assertEquals(listOf("krypton", "menu"), r.skipped)
+    }
+
+    @Test fun aBundleIsNotCutShortByABadConnection() {
+        val fetch: (String) -> String = { url -> if (project(url) == "lithium") throw java.io.IOException("reset") else "[" + version("S", "s.jar") + "]" }
+        try { ModInstaller.install(listOf("sodium", "lithium"), "26.4.1", File(tmp.root, "mods"), fetch, fakeDownload(mutableListOf()), skipMissing = true); fail() } catch (_: java.io.IOException) { }
+        assertFalse(File(tmp.root, "mods/s.jar").exists())
+    }
+
+    @Test fun aBundleWithNothingForTheGameSaysSo() {
+        try { ModInstaller.install(listOf("sodium"), "26.4.1", File(tmp.root, "mods"), { "[]" }, fakeDownload(mutableListOf()), skipMissing = true); fail() } catch (e: IllegalStateException) { assertTrue(e.message!!.contains("26.4.1")) }
+    }
+
+    @Test fun searchReadsThePictureAndColour() {
+        fun hit(more: String) = Modrinth.parseSearch("""{"hits":[{"project_id":"A","title":"A"$more}]}""")[0]
+        val cdn = "https://cdn.modrinth.com/data/A/images"
+        assertEquals("$cdn/f.webp", hit(""","featured_gallery":"$cdn/f.webp","gallery":["$cdn/1.webp"]""").picture)
+        assertEquals("$cdn/1.webp", hit(""","featured_gallery":null,"gallery":["$cdn/1.webp"]""").picture)
+        assertEquals(null, hit(""","featured_gallery":null,"gallery":[]""").picture)
+        assertEquals(0xFF84CCAC.toInt(), hit(""","color":8703148""").colour); assertEquals(null, hit(""","color":null""").colour)
+    }
+
+    @Test fun namesOfWhatCameAlongAreAskedForTogether() {
+        val url = java.net.URLDecoder.decode(Modrinth.projectsUrl(listOf("A", "B")), "UTF-8")
+        assertTrue(url, url.endsWith("""/projects?ids=["A","B"]"""))
+        val l = Modrinth.parseProjects("""[{"id":"A","title":"Fabric API","icon_url":"https://cdn.modrinth.com/a.png"},{"id":"B","title":"Sodium"}]""")
+        assertEquals(listOf("Fabric API", "Sodium"), l.map { it.title }); assertEquals("https://cdn.modrinth.com/a.png", l[0].iconUrl)
+    }
+
     @Test fun shortCounts() {
         assertEquals("950", shortCount(950)); assertEquals("1.5K", shortCount(1500)); assertEquals("12M", shortCount(12_000_000))
     }

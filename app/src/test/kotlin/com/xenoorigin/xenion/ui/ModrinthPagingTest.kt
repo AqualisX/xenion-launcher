@@ -14,6 +14,13 @@ class ModrinthPagingTest {
         assertTrue(Modrinth.searchUrl("", "1.21.11").contains("offset=0"))
     }
 
+    @Test fun packsHavePagesToo() {
+        for (k in PackKind.entries) {
+            assertTrue(Packs.searchUrl(k, "", "1.21.11", page = 2).contains("offset=60"))
+            assertTrue(Packs.searchUrl(k, "", "1.21.11").contains("offset=0"))
+        }
+    }
+
     @Test fun totalHitsBecomesAPageCount() {
         assertEquals(1234, Modrinth.totalHits("""{"hits":[],"offset":0,"limit":30,"total_hits":1234}"""))
         assertEquals(0, Modrinth.totalHits("""{"hits":[]}"""))

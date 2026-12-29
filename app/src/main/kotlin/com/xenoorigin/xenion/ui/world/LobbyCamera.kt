@@ -29,7 +29,7 @@ object LobbyCamera {
 
     /** The other pages: the same island from other sides, each a little further or higher than the next. */
     val SHOP = Shot(Islands.FEET[0], Islands.FEET_Y + 16f, Islands.FEET[2], yaw = 24f, pitch = 5f, dist = 92f)
-    val MODS = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -62f, pitch = 11f, dist = 150f)
+    val PROFILE = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -62f, pitch = 11f, dist = 150f)
     val FRIENDS = Shot(Islands.FEET[0], Islands.FEET_Y + 18f, Islands.FEET[2], yaw = -10f, pitch = 9f, dist = 165f)
     val NEWS = Shot(Islands.FEET[0], Islands.FEET_Y + 24f, Islands.FEET[2], yaw = 58f, pitch = 20f, dist = 235f)
     val SETTINGS = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -98f, pitch = 13f, dist = 170f)
@@ -48,7 +48,7 @@ object LobbyCamera {
     private val FLEET = listOf(Triple(-38f, 22f, 1100f), Triple(-18f, 10f, 1300f), Triple(-14f, 6f, 1500f), Triple(-14f, 14f, 2000f), Triple(-14f, 14f, 2600f))
 
     /** Cameras near the player: nothing tall may grow between them and you. */
-    val CLOSE_ONES get() = listOf(CLOSE, SHOP, MODS, FRIENDS, SETTINGS)
+    val CLOSE_ONES get() = listOf(CLOSE, SHOP, PROFILE, FRIENDS, SETTINGS)
 
     /** How long the camera takes to fly between pages, and down to you when the app opens. */
     const val FLY_SECONDS = 1.05
@@ -56,22 +56,30 @@ object LobbyCamera {
     /** Up to the planets and back, and out to the gallery and back. */
     const val SPACE_SECONDS = 2.2
     const val AWAY_SECONDS = 1.7
+    /** From one hall of the gallery to the next. */
+    const val ACROSS_SECONDS = 1.35
 
     /** How long a flight from [a] to [b] takes: the opening is long, turning far round takes a little more. */
     fun seconds(a: Shot, b: Shot): Double =
-        if (a.dist > 600f) OPENING_SECONDS else if (kotlin.math.abs(a.ty - b.ty) > 1000f) SPACE_SECONDS else if (kotlin.math.abs(a.tx - b.tx) > 900f) AWAY_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
+        if (a.dist > 600f) OPENING_SECONDS else if (kotlin.math.abs(a.ty - b.ty) > 1000f) SPACE_SECONDS else if (Gallery.near(a) != Gallery.near(b)) AWAY_SECONDS else if (hop(a, b) > 300f) ACROSS_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
 
     fun lens(aspect: Float, shift: Float = 0f): Mat4 = Mat4.translate(shift, 0f, 0f) * Mat4.perspective(FOV, aspect, NEAR, FAR)
 
     /** Eases in and out (slow start, slow stop), 0..1 to 0..1. */
     fun ease(p: Float): Float { val x = p.coerceIn(0f, 1f); return x * x * x * (x * (x * 6f - 15f) + 10f) }
 
-    /** The camera part way from [a] to [b] ([e] 0..1). The distance moves in steps that feel even. */
+    private fun hop(a: Shot, b: Shot): Float { val x = a.tx - b.tx; val y = a.ty - b.ty; val z = a.tz - b.tz; return kotlin.math.sqrt(x * x + y * y + z * z) }
+
+    /**
+     * The camera part way from [a] to [b] ([e] 0..1). The distance moves in steps that feel even, and on a
+     * longer hop it draws back a little on the way, so you see where you are going.
+     */
     fun between(a: Shot, b: Shot, e: Float): Shot {
         if (e <= 0f) return a
         if (e >= 1f) return b
         fun mix(x: Float, y: Float) = x + (y - x) * e
-        val dist = (kotlin.math.ln(a.dist) + (kotlin.math.ln(b.dist) - kotlin.math.ln(a.dist)) * e).let { kotlin.math.exp(it) }
+        val dist = (kotlin.math.ln(a.dist) + (kotlin.math.ln(b.dist) - kotlin.math.ln(a.dist)) * e).let { kotlin.math.exp(it) } +
+            (hop(a, b) - 60f).coerceIn(0f, 700f) * 0.24f * kotlin.math.sin(Math.PI * e).toFloat()
         return Shot(mix(a.tx, b.tx), mix(a.ty, b.ty), mix(a.tz, b.tz), mix(a.yaw, b.yaw), mix(a.pitch, b.pitch), dist, mix(a.shift, b.shift))
     }
 

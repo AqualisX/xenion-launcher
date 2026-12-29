@@ -277,7 +277,7 @@ object Islands {
     }
 
     /** A wooden post with a lantern on it; [p] is the lantern's middle in blocks. */
-    private fun lantern(out: MeshBuilder, p: FloatArray) {
+    internal fun lantern(out: MeshBuilder, p: FloatArray) {
         val x = p[0] * 16; val y = p[1] * 16; val z = p[2] * 16
         out.box(x - 2, y - 7.2f - 16, z - 2, x + 2, y - 4.2f, z + 2, Tile.PLANKS, floatArrayOf(6f, 0f, 10f, 16f), floatArrayOf(6f, 6f, 10f, 10f))
         out.box(x - 3, y - 4.2f, z - 3, x + 3, y + 2.8f, z + 3, Tile.LANTERN, floatArrayOf(0f, 2f, 6f, 9f), floatArrayOf(0f, 9f, 6f, 15f), glow = true)

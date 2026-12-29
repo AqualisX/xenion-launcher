@@ -35,6 +35,8 @@ import java.security.MessageDigest
 object ModIcons {
     private const val HOST = "cdn.modrinth.com"
     private const val MAX_BYTES = 1_000_000
+    /** A picture of how a pack looks may be bigger than an icon. */
+    private const val MAX_WIDE = 6_000_000
     private const val SIDE = 128
     private val mem = LruCache<String, Bitmap>(80)
 
@@ -47,46 +49,47 @@ object ModIcons {
 
     fun cached(url: String): Bitmap? = mem.get(url)
 
-    fun load(url: String, cacheDir: File): Bitmap? {
+    /** The picture at [url], scaled to about [side]; only icon sizes are kept in memory. */
+    fun load(url: String, cacheDir: File, side: Int = SIDE): Bitmap? {
         if (!isAllowed(url)) return null
-        mem.get(url)?.let { return it }
+        if (side == SIDE) mem.get(url)?.let { return it }
         val dir = File(cacheDir, "mod-icons").apply { mkdirs() }
         val f = File(dir, key(url))
-        val bytes = if (f.isFile) f.readBytes() else runCatching { fetch(url) }.getOrNull()?.also { b ->
+        val bytes = if (f.isFile) f.readBytes() else runCatching { fetch(url, if (side == SIDE) MAX_BYTES else MAX_WIDE) }.getOrNull()?.also { b ->
             runCatching { File(dir, f.name + ".part").apply { writeBytes(b) }.renameTo(f) }
         } ?: return null
-        val bmp = decode(bytes) ?: return null
-        mem.put(url, bmp)
+        val bmp = decode(bytes, side) ?: return null
+        if (side == SIDE) mem.put(url, bmp)
         return bmp
     }
 
-    private fun fetch(url: String): ByteArray {
+    private fun fetch(url: String, most: Int): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 10_000; c.readTimeout = 15_000
             c.instanceFollowRedirects = false
             c.setRequestProperty("User-Agent", "FenixClient/1.0 (Android)")
             if (c.responseCode != 200) throw IllegalStateException("HTTP ${c.responseCode}")
-            if (c.contentLengthLong > MAX_BYTES) throw IllegalStateException("too big")
+            if (c.contentLengthLong > most) throw IllegalStateException("too big")
             return c.inputStream.use { i ->
                 val out = java.io.ByteArrayOutputStream()
                 val buf = ByteArray(16 * 1024)
                 while (true) {
                     val n = i.read(buf); if (n < 0) break
                     out.write(buf, 0, n)
-                    if (out.size() > MAX_BYTES) throw IllegalStateException("too big")
+                    if (out.size() > most) throw IllegalStateException("too big")
                 }
                 out.toByteArray()
             }
         } finally { c.disconnect() }
     }
 
-    private fun decode(b: ByteArray): Bitmap? {
+    private fun decode(b: ByteArray, side: Int): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(b, 0, b.size, o)
         if (o.outWidth <= 0) return null
         var s = 1
-        while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= SIDE) s *= 2
+        while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= side) s *= 2
         return BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = s })
     }
 }

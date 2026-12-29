@@ -26,6 +26,15 @@ class WorldShots {
     private val out = System.getenv("AQUALIS_SHOTS")
     private val w = 1600; private val h = 760
 
+    private fun demo(h: Hall, i: Int): android.graphics.Bitmap {
+        val wide = h == Hall.TEXTURES || h == Hall.SHADERS
+        val b = android.graphics.Bitmap.createBitmap(if (wide) 256 else 128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b); val p = android.graphics.Paint().apply { isAntiAlias = true }
+        c.drawColor(android.graphics.Color.HSVToColor(floatArrayOf(i * 47f % 360, 0.45f, 0.55f)))
+        p.color = android.graphics.Color.HSVToColor(floatArrayOf((i * 47f + 30) % 360, 0.35f, 0.9f)); c.drawCircle(b.width / 2f, 60f, 38f, p)
+        return b
+    }
+
     @Test fun world() {
         assumeTrue(out != null)
         assumeTrue(PcGl.start(w, h))
@@ -39,7 +48,7 @@ class WorldShots {
             File(out).mkdirs(); ImageIO.write(PcGl.picture(), "png", File(out, "$name.png"))
         }
         val shots = mapOf("HOME" to LobbyCamera.HOME, "CLOSE" to LobbyCamera.CLOSE, "OPENING" to LobbyCamera.OPENING, "SHOP" to LobbyCamera.SHOP,
-            "MODS" to LobbyCamera.MODS, "FRIENDS" to LobbyCamera.FRIENDS, "NEWS" to LobbyCamera.NEWS, "SETTINGS" to LobbyCamera.SETTINGS,
+            "PROFILE" to LobbyCamera.PROFILE, "FRIENDS" to LobbyCamera.FRIENDS, "NEWS" to LobbyCamera.NEWS, "SETTINGS" to LobbyCamera.SETTINGS,
             // the small pictures of the islands in Appearance (res/drawable-nodpi/world_*.webp)
             "THUMB" to LobbyCamera.HOME.copy(ty = Islands.FEET_Y + 30f, yaw = -28f, pitch = 20f, dist = 540f))
         for (job in System.getenv("WORLD_SHOTS").orEmpty().split(',').filter { it.isNotBlank() }) {
@@ -55,13 +64,13 @@ class WorldShots {
                 // some of the planets from far off: "fleet:<how many>"; one part built: "built:<i>:<0..100>"
                 "fleet" -> { val n = p[1].toInt(); world.planets = PlanetKind.entries.take(n).map { WorldShop.planet(it) }; world.startAt(LobbyCamera.fleet(n)); repeat(9) { player.onDrawFrame(null) } }
                 "built" -> { val i = p[1].toInt(); world.planets = PlanetKind.entries.map { WorldShop.planet(it) }; world.built = List(9) { if (it == i) p[2].toInt() / 100f else 1f }; world.picked = i; world.startAt(LobbyCamera.planet(i)); repeat(9) { player.onDrawFrame(null) } }
+                // "gallery:<hall>:<which>[:shift]"
                 "gallery" -> {
-                    if (world.exhibits.isEmpty()) world.exhibits = List(6) { i ->
-                        val b = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
-                        b.eraseColor(android.graphics.Color.HSVToColor(floatArrayOf(i * 60f, 0.6f, 0.8f)))
-                        Exhibit("$i", Exhibit.Shape.entries[i % 4], b, 0)
-                    }
-                    world.chosen = p[1].toInt(); world.startAt(Gallery.shot(p[1].toInt(), -0.42f)); repeat(8) { player.onDrawFrame(null) }
+                    val hall = Hall.entries[p[1].toInt()]; val n = p[2].toInt()
+                    world.scene = WorldShop.scene(Island.CHERRY, Sky.entries.first { it.label == (p.getOrNull(4) ?: "Sunset") }, false, null, null)
+                    for (h in world.halls) { h.ground = WorldShop.ground(h.hall); h.exhibits = List(8) { i -> Exhibit("${h.hall}$i", demo(h.hall, i)) }; h.glide.put(0f) }
+                    world.halls[hall.ordinal].let { it.chosen = n; it.glide.put(n.toFloat()) }
+                    world.startAt(LobbyCamera.HOME.copy(shift = p.getOrNull(3)?.toFloat() ?: 0.395f)); world.hall = hall; repeat(60) { player.onDrawFrame(null) }
                 }
             }
             draw(job.replace(':', '_').replace(' ', '-'))

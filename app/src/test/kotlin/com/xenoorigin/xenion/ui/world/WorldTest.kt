@@ -233,11 +233,64 @@ class WorldTest {
     }
 
     @Test fun theNextExhibitWaitsBehindTheChosenOne() {
-        val s = Gallery.shot(1, -0.42f)
-        val a = Gallery.place(1); val b = Gallery.place(2)
-        val e = LobbyCamera.eye(s)
-        fun far(p: FloatArray) = kotlin.math.sqrt((p[0] - e.x) * (p[0] - e.x) + (p[1] - e.y) * (p[1] - e.y) + (p[2] - e.z) * (p[2] - e.z))
-        assertTrue(far(b) > far(a) + 60); assertNotNull(LobbyCamera.onScreen(s, 2f, b[0], b[1], b[2]))
-        assertTrue(Gallery.near(s)); assertFalse(Gallery.near(LobbyCamera.HOME))
+        for (h in Hall.entries) for (i in listOf(0f, 1f, 40f)) {
+            val s = Gallery.shot(h, i, -0.42f)
+            val a = Gallery.place(h, i); val b = Gallery.place(h, i + 1)
+            val e = LobbyCamera.eye(s)
+            fun far(p: FloatArray) = kotlin.math.sqrt((p[0] - e.x) * (p[0] - e.x) + (p[1] - e.y) * (p[1] - e.y) + (p[2] - e.z) * (p[2] - e.z))
+            val (x, y) = LobbyCamera.onScreen(s, 2f, a[0], a[1], a[2])!!; val (nx, _) = LobbyCamera.onScreen(s, 2f, b[0], b[1], b[2])!!
+            assertEquals("$h", 0.29f, x, 0.03f); assertTrue("$h above the words", y in 0.3f..0.5f)
+            assertTrue(far(b) > far(a) + 60); assertTrue("$h beside it, still on screen", nx > x + 0.03f && nx < 0.9f)
+            assertTrue(Gallery.near(s))
+        }
+        for (s in LobbyCamera.CLOSE_ONES + LobbyCamera.HOME + LobbyCamera.OPENING) assertFalse(Gallery.near(s))
+    }
+
+    @Test fun everyHallHasItsOwnGround() {
+        val seen = HashSet<Int>()
+        for (h in Hall.entries) {
+            val g = Gallery.ground(h)
+            assertTrue("$h", g.mesh.count > 150); assertTrue("$h", seen.add(g.mesh.data.contentHashCode()))
+            // nothing grows through what is shown: it hovers over the middle
+            assertTrue("$h", g.blocks.keys.none { keyX(it) == 0 && keyZ(it) == 0 && keyY(it) > 0 })
+        }
+    }
+
+    // ---------------------------------------------------------------- gliding along a hall
+
+    private fun Glide.run(seconds: Float, each: (Float) -> Unit = {}) { repeat((seconds * 60).toInt()) { step(1 / 60f); each(at) } }
+
+    @Test fun oneStepAlongAHallStopsExactlyThere() {
+        val g = Glide(); g.aim = 1f
+        var last = 0f
+        g.run(1.4f) { assertTrue("never back or past", it >= last - 1e-4f && it <= 1.001f); last = it }
+        assertEquals(1f, g.at, 0f); assertFalse(g.moving)
+    }
+
+    @Test fun tappingAgainOnTheWayKeepsMoving() {
+        val g = Glide(); g.aim = 1f; g.run(0.2f)
+        val before = g.at; g.step(1 / 60f); val pace = g.at - before
+        g.aim = 2f; val was = g.at; g.step(1 / 60f)
+        assertTrue("no stop and start again", g.at - was >= pace * 0.9f)
+        g.run(1.6f); assertEquals(2f, g.at, 0f)
+    }
+
+    @Test fun aLongWayIsNotABlur() {
+        val g = Glide(); g.aim = 40f
+        var last = 0f; g.run(5f) { assertTrue(it - last < Glide.FASTEST / 60f + 0.01f); last = it }
+        assertEquals(40f, g.at, 0f)
+    }
+
+    @Test fun aFingerIsFollowedClosely() {
+        val g = Glide(); g.held = true
+        repeat(30) { g.aim = it * 0.02f; g.step(1 / 60f) }
+        assertEquals(29 * 0.02f, g.at, 0.12f)
+        g.step(5f); assertEquals("a long pause does no harm", g.aim, g.at, 0.05f)
+    }
+
+    @Test fun aLongerHopPullsTheCameraBackOnTheWay() {
+        val a = Gallery.shot(Hall.MODS, 0f, 0.4f); val b = Gallery.shot(Hall.TEXTURES, 0f, 0.4f)
+        assertTrue(LobbyCamera.between(a, b, 0.5f).dist > a.dist * 1.3f)
+        assertEquals(a, LobbyCamera.between(a, b, 0f)); assertEquals(b, LobbyCamera.between(a, b, 1f))
     }
 }

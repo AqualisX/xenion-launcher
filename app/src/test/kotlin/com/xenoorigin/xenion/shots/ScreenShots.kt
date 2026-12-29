@@ -327,6 +327,51 @@ class ScreenShots {
         act { vm.leaveNewGame(); vm.showGame(vm.games.first()); vm.editing = true }; shot("7_edit")
     }
 
+    /**
+     * The four halls, what is already installed, one mod's versions and "Install to". AQUALIS_STORE names a folder with
+     * Modrinth's answers (mods.json, textures.json, shaders.json, packs.json, versions.json) and its pictures (mod-icons/).
+     */
+    @Test fun mods() {
+        val store = System.getenv("AQUALIS_STORE"); assumeTrue(out != null && store != null)
+        val app = RuntimeEnvironment.getApplication() as Application
+        File(store!!, "mod-icons").copyRecursively(File(app.cacheDir, "mod-icons"), overwrite = true)
+        val first = LauncherViewModel(app)
+        for (v in listOf("1.21.11", "26.3")) com.xenoorigin.xenion.ui.FakeGame.install(first.gameDir, com.xenoorigin.xenion.ui.GameVersions.ALL.first { it.id == v })
+        val vm = LauncherViewModel(app)
+        var offline = false
+        vm.store = object : com.xenoorigin.xenion.ui.Store {
+            override fun get(url: String): String {
+                if (offline) throw java.io.IOException("no internet")
+                val u = java.net.URLDecoder.decode(url, "UTF-8")
+                if ("/projects?" in u) return "[]"
+                return File(store, when { "/version" in u && "/search" !in u -> "versions"; "resourcepack" in u -> "textures"; "shader" in u -> "shaders"; "modpack" in u -> "packs"; else -> "mods" } + ".json").readText()
+            }
+            override fun download(d: com.xenoorigin.xenion.ui.ModDownload, dir: File, ext: String): File = error("nothing is downloaded here")
+        }
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        val dir = com.xenoorigin.xenion.ui.Mods.dir(vm.dataDir, vm.version.id).apply { mkdirs() }
+        val ix = com.xenoorigin.xenion.ui.ModIndex(dir)
+        File(dir, com.xenoorigin.xenion.engine.ClientMod.FILE).writeText("x"); File(dir, "lithium.jar").writeText("x"); File(dir, "some-map.jar.disabled").writeText("x")
+        ix.put("gvQqBUqZ", "lithium.jar"); ix.putMeta("gvQqBUqZ", "Lithium", null)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        fun shot(name: String) { rule.mainClock.advanceTimeBy(3_000); repeat(90) { Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("mods_$name") }
+        val room = vm.room
+        act { vm.tab = Tab.MODS }; shot("1_first")
+        act { room.choose(3) }; shot("2_mod")
+        act { room.open(com.xenoorigin.xenion.ui.world.Hall.TEXTURES) }; shot("3_textures")
+        act { room.open(com.xenoorigin.xenion.ui.world.Hall.SHADERS) }; shot("4_shaders")
+        act { room.open(com.xenoorigin.xenion.ui.world.Hall.PACKS) }; shot("5_packs")
+        act { room.open(com.xenoorigin.xenion.ui.world.Hall.MODS); room.yours = true }; shot("6_yours")
+        act { room.yours = false; room.choose(2); vm.openVersions(room.piece!!) }; shot("7_versions")
+        act { vm.install(room.piece!!) }; shot("8_which")
+        act { room.open(com.xenoorigin.xenion.ui.world.Hall.TEXTURES); room.yours = true }; shot("9_none_yet")
+        offline = true
+        act { room.yours = false; room.open(com.xenoorigin.xenion.ui.world.Hall.MODS); room.shelf.query = "map"; room.shelf.look() }; shot("a_offline"); offline = false
+        act { room.shelf.query = "sodium"; room.shelf.look(); vm.settings.set(com.xenoorigin.xenion.ui.Setting.PanelSide, "Left"); vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, "Light") }; shot("b_left_light")
+    }
+
     /** The Shop (wings on sale, free gloves) and My stuff (the cape). */
     @Test fun shop() {
         assumeTrue(out != null)

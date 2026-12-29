@@ -56,6 +56,13 @@ internal object WorldShop {
             PlanetScene(kind, b.mesh, kept(cacheDir, "planet-$kind", b.lit.size) { Bake.light(Bake.Space(b.blocks), b.lit, null, threads) })
         }
     }
+    private val grounds = java.util.concurrent.ConcurrentHashMap<Hall, GroundScene>()
+    fun ground(h: Hall, cacheDir: File? = null): GroundScene = grounds[h] ?: synchronized(grounds) {
+        grounds.getOrPut(h) {
+            val g = Gallery.ground(h)
+            GroundScene(g.mesh, kept(cacheDir, "hall-$h", g.lit.size) { Bake.light(Bake.Space(g.blocks, g.lamps), g.lit, null, threads) })
+        }
+    }
     /** [kind] if it has been made already. */
     fun readyPlanet(kind: PlanetKind): PlanetScene? = planets[kind]
 
@@ -117,7 +124,7 @@ internal object WorldShop {
     }
 
     /** Goes up when the islands or their light change, so old light maps aren't used with new blocks. */
-    const val VERSION = 1
+    const val VERSION = 2
 }
 
 /**

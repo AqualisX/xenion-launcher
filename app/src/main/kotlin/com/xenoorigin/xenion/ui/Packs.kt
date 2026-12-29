@@ -29,7 +29,7 @@ data class PackItem(val kind: PackKind, val file: String, val title: String, val
 object Packs {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    fun searchUrl(kind: PackKind, query: String, gameVersion: String, limit: Int = 30): String {
+    fun searchUrl(kind: PackKind, query: String, gameVersion: String, limit: Int = Modrinth.PAGE, page: Int = 0): String {
         val facets = when (kind) {
             PackKind.RESOURCE -> """[["project_type:resourcepack"],["versions:$gameVersion"]]"""
             PackKind.SHADER -> """[["project_type:shader"],["categories:iris"]]"""
@@ -37,7 +37,7 @@ object Packs {
         }
         val q = query.trim()
         val index = if (q.isEmpty()) "downloads" else "relevance"
-        return "${Modrinth.API}/search?limit=$limit&index=$index&facets=${enc(facets)}" + (if (q.isEmpty()) "" else "&query=${enc(q)}")
+        return "${Modrinth.API}/search?limit=$limit&offset=${page.coerceAtLeast(0) * limit}&index=$index&facets=${enc(facets)}" + (if (q.isEmpty()) "" else "&query=${enc(q)}")
     }
 
     /** Shader packs rarely list game versions, so they're filtered by loader only. */

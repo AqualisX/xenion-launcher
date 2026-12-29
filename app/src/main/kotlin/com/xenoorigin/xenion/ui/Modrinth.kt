@@ -21,6 +21,10 @@ data class ModHit(
     val categories: List<String> = emptyList(),
     val license: String = "",
     val follows: Long = 0,
+    /** A wide picture of it in the game, where there is one. */
+    val picture: String? = null,
+    /** The colour Modrinth took from its icon. */
+    val colour: Int? = null,
 ) {
     val pageUrl get() = "https://modrinth.com/mod/${slug.ifEmpty { id }}"
 }
@@ -44,22 +48,13 @@ data class ModVersion(
 )
 
 /** คุยกับ Modrinth API v2 (https://docs.modrinth.com/api/) — เฉพาะม็อด Fabric */
-object Modrinth {
+object Modrinth : Store {
     const val API = "https://api.modrinth.com/v2"
     private const val CDN_HOST = "cdn.modrinth.com"
     private const val USER_AGENT = "FenixClient/2.15.2 (Android)"
 
-    /** ชุดเพิ่ม FPS: Fabric API + ม็อดที่ช่วยเรื่องเฟรมเรตและ RAM */
-    /**
-     * The FPS pack, fetched from Modrinth when the player installs it (nothing is shipped inside the app).
-     * Sodium draws the world faster, Lithium speeds up game logic, FerriteCore saves memory,
-     * ImmediatelyFast draws the HUD and text faster, Entity Culling and More Culling skip what can't be seen,
-     * BadOptimizations trims small per-frame work, Krypton lightens networking.
-     */
-    val FPS_PACK = listOf(
-        "fabric-api", "sodium", "lithium", "ferrite-core", "immediatelyfast",
-        "entityculling", "moreculling", "badoptimizations", "krypton",
-    )
+    /** The FPS pack (see [Bundle.FPS]), fetched from Modrinth when it is installed: nothing is shipped inside the app. */
+    val FPS_PACK = Bundle.FPS.mods.map { it.slug }
 
     /** Raise when [FPS_PACK] gains mods, so lighter phones get the new ones added once. */
     const val FPS_PACK_VERSION = 2
@@ -107,6 +102,8 @@ object Modrinth {
                     categories = it.optJSONArray("display_categories").strings().filter { c -> c !in LOADERS },
                     license = it.optString("license"),
                     follows = it.optLong("follows"),
+                    picture = (listOf(it.optString("featured_gallery")) + it.optJSONArray("gallery").strings()).firstOrNull { u -> u.startsWith("https://") },
+                    colour = if (it.isNull("color")) null else 0xFF000000.toInt() or it.optInt("color"),
                 )
             }
     }
@@ -115,6 +112,10 @@ object Modrinth {
     private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }
 
     fun projectUrl(id: String) = "$API/project/${enc(id)}"
+
+    /** Several projects at once, for the names and icons of mods that came along with others. */
+    fun projectsUrl(ids: List<String>) = "$API/projects?ids=${enc(JSONArray(ids).toString())}"
+    fun parseProjects(json: String): List<ModHit> = JSONArray(json).let { a -> (0 until a.length()).map { parseProject(a.getJSONObject(it).toString()) } }
 
     /** ข้อมูลม็อดจาก /project/{id} (ใช้ตอนเปิด Info ของม็อดที่ลงไว้แล้ว) */
     fun parseProject(json: String): ModHit {
@@ -130,6 +131,8 @@ object Modrinth {
             categories = o.optJSONArray("categories").strings().filter { it !in LOADERS },
             license = o.optJSONObject("license")?.optString("id").orEmpty(),
             follows = o.optLong("followers"),
+            picture = o.optJSONArray("gallery")?.let { g -> (0 until g.length()).map { g.getJSONObject(it) } }?.let { g -> (g.firstOrNull { it.optBoolean("featured") } ?: g.firstOrNull())?.optString("url") }?.takeIf { it.startsWith("https://") },
+            colour = if (o.isNull("color")) null else 0xFF000000.toInt() or o.optInt("color"),
         )
     }
 
@@ -186,7 +189,7 @@ object Modrinth {
         if (!tmp.renameTo(dest)) { dest.delete(); if (!tmp.renameTo(dest)) { tmp.delete(); throw IllegalStateException("Couldn't save ${dest.name}") } }
     }
 
-    fun get(url: String): String {
+    override fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000; c.readTimeout = 20_000
@@ -197,8 +200,7 @@ object Modrinth {
         } finally { c.disconnect() }
     }
 
-    /** โหลดลง dir/<filename>.part แล้วตรวจ sha512 ก่อนคืนไฟล์ .part (ผู้เรียกเป็นคนย้ายเข้าที่) */
-    fun download(d: ModDownload, dir: File, ext: String = ".jar"): File {
+    override fun download(d: ModDownload, dir: File, ext: String): File {
         require(isSafe(d, ext)) { "Unsafe download: ${d.filename}" }
         dir.mkdirs()
         val tmp = File(dir, "${d.filename}.part")
@@ -264,6 +266,8 @@ class ModIndex(private val modsDir: File) {
     }
 
     fun titleOf(projectId: String): String? = meta[projectId]?.first?.ifBlank { null }
+    /** Mods whose name was never written down (they came along with another). */
+    fun nameless(): List<String> = map.keys.filter { titleOf(it) == null && fileOf(it) != null }
     fun iconOf(projectId: String): String? = meta[projectId]?.second?.takeIf { it.startsWith("https://") }
 
     fun putMeta(projectId: String, title: String, iconUrl: String?) {
@@ -284,37 +288,49 @@ class ModIndex(private val modsDir: File) {
     }
 }
 
-/** ผลการติดตั้ง: added = ลงใหม่/อัปเดต, upToDate = มีอยู่แล้ว */
-data class ModInstallResult(val added: List<String>, val upToDate: List<String>)
+/** What an install did: new or updated files, ones that were there already, and (for a bundle) what has no version for this game. */
+data class ModInstallResult(val added: List<String>, val upToDate: List<String>, val skipped: List<String> = emptyList())
 
-/** วางแผน (หาเวอร์ชัน + ม็อดที่ต้องใช้ทั้งหมด) แล้วค่อยโหลด: ถ้าตัวไหนไม่มีสำหรับเวอร์ชันนี้ จะไม่ลงอะไรเลย */
+/** Finds a version of everything first, with what each needs, and only then downloads. Something without a version stops it all, or is left out when [install] is told to skip. */
 object ModInstaller {
+    private class NoVersion(what: String, gv: String) : IllegalStateException("$what has no Fabric version for $gv yet")
+
     fun install(
         projects: List<String>,
         gameVersion: String,
         modsDir: File,
         fetch: (String) -> String = Modrinth::get,
-        download: (ModDownload, File) -> File = Modrinth::download,
+        download: (ModDownload, File) -> File = { d, dir -> Modrinth.download(d, dir) },
         onStep: (String) -> Unit = {},
         /** เวอร์ชันที่ผู้ใช้เลือกเอง (ของ project นั้น); null = เลือกตัวเสถียรใหม่สุดให้ */
         pinned: ModVersion? = null,
+        /** For a bundle: leave out what has no version for this game (or needs something that has none). */
+        skipMissing: Boolean = false,
     ): ModInstallResult {
-        // 1) หาเวอร์ชันของทุกตัว รวมถึงตัวที่ต้องใช้ (required) แบบไล่ต่อกันไป
+        // 1) a version of each, and of everything it needs
         val plan = LinkedHashMap<String, ModVersion>()
         val seen = HashSet<String>()
-        val queue = ArrayDeque(projects)
-        while (queue.isNotEmpty()) {
-            val p = queue.removeFirst()
-            if (!seen.add(p)) continue
-            onStep("Finding $p…")
-            val v = (if (pinned != null && p == pinned.projectId) pinned else Modrinth.pick(Modrinth.parseVersions(fetch(Modrinth.versionsUrl(p, gameVersion)))))
-                ?: throw IllegalStateException("$p has no Fabric version for $gameVersion yet")
-            if (!Modrinth.isSafe(v.file)) throw IllegalStateException("$p has a file Fenix won't download")
-            seen.add(v.projectId)
-            if (plan.containsKey(v.projectId)) continue
-            plan[v.projectId] = v
-            v.requires.forEach { if (it !in seen) queue.addLast(it) }
+        fun find(roots: List<String>) {
+            val queue = ArrayDeque(roots)
+            while (queue.isNotEmpty()) {
+                val p = queue.removeFirst()
+                if (!seen.add(p)) continue
+                onStep("Finding $p…")
+                val v = (if (pinned != null && p == pinned.projectId) pinned else Modrinth.pick(Modrinth.parseVersions(fetch(Modrinth.versionsUrl(p, gameVersion)))))
+                    ?: throw NoVersion(p, gameVersion)
+                if (!Modrinth.isSafe(v.file)) throw IllegalStateException("$p has a file Fenix won't download")
+                seen.add(v.projectId)
+                if (plan.containsKey(v.projectId)) continue
+                plan[v.projectId] = v
+                v.requires.forEach { if (it !in seen) queue.addLast(it) }
+            }
         }
+        val skipped = ArrayList<String>()
+        if (!skipMissing) find(projects) else for (p in projects) {
+            val before = LinkedHashMap(plan); val met = HashSet(seen)
+            try { find(listOf(p)) } catch (_: NoVersion) { skipped += p; plan.clear(); plan.putAll(before); seen.clear(); seen.addAll(met) }
+        }
+        if (plan.isEmpty()) throw IllegalStateException("nothing in it has a Fabric version for $gameVersion yet")
         // 2) โหลดเฉพาะตัวที่ยังไม่มี หรือมีแต่เป็นไฟล์เวอร์ชันอื่น
         val index = ModIndex(modsDir)
         val added = ArrayList<String>()
@@ -333,6 +349,6 @@ object ModInstaller {
             index.put(pid, name)
             added += name.removeSuffix(".jar")
         }
-        return ModInstallResult(added, upToDate)
+        return ModInstallResult(added, upToDate, skipped)
     }
 }

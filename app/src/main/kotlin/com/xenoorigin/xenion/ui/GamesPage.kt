@@ -260,7 +260,7 @@ private fun PlanetStrip(vm: LauncherViewModel, haze: GlassBackdrop) {
 }
 
 @Composable
-private fun PlanetPicture(k: PlanetKind, on: Boolean, faded: Boolean, modifier: Modifier) {
+internal fun PlanetPicture(k: PlanetKind, on: Boolean, faded: Boolean, modifier: Modifier) {
     val ring by animateColorAsState(if (on) Xc.Accent else Color.Transparent, tween(180), label = "ring")
     Image(
         painterResource(WorldArt.of(k)), null, modifier.border(2.dp, ring, CircleShape).padding(3.dp).clip(CircleShape),
@@ -408,7 +408,7 @@ private fun OwnTag(onAdd: (String) -> Unit) {
 }
 
 @Composable
-private fun RoundIcon(glyph: Glyph, description: String, onClick: () -> Unit) {
+internal fun RoundIcon(glyph: Glyph, description: String, onClick: () -> Unit) {
     Box(Modifier.size(44.dp).pressable(onClick = onClick).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(34.dp).clip(CircleShape).background(Xc.faint(0.08f)), contentAlignment = Alignment.Center) { GlyphIcon(glyph, Xc.Text, Modifier.size(16.dp)) }
     }
@@ -417,7 +417,7 @@ private fun RoundIcon(glyph: Glyph, description: String, onClick: () -> Unit) {
 // ------------------------------------------------------------------------------------------------ a new game
 
 @Composable
-private fun StepTitle(text: String, back: () -> Unit) {
+internal fun StepTitle(text: String, back: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         RoundIcon(Glyph.LEFT, "Back", back)
         BasicText(text, style = Type.Title.copy(fontSize = 20.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)

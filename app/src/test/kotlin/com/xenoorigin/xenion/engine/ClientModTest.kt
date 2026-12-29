@@ -34,7 +34,7 @@ class ClientModTest {
         org.junit.Assert.assertNull(ClientMod.assetFor("1.21.10"))
     }
 
-    @Test fun aVersionWithoutABuildHasNoAqualisClientInItsMods() {
+    @Test fun aVersionWithoutABuildHasNoFenixClientInItsMods() {
         val mods = File(tmp.root, "mods").apply { mkdirs() }
         File(mods, ClientMod.FILE).writeBytes(byteArrayOf(1))
         File(mods, "${ClientMod.FILE}.disabled").writeBytes(byteArrayOf(1))

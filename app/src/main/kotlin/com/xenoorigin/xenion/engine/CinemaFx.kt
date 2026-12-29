@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.ui.soft
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -48,11 +49,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.xenoorigin.xenion.ui.LocalGlassTime
 import com.xenoorigin.xenion.ui.Type
 import com.xenoorigin.xenion.ui.Xc
 import com.xenoorigin.xenion.ui.pressable
-import com.xenoorigin.xenion.ui.rememberGlassClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -66,7 +65,6 @@ internal class CinemaScope(val enter: Modifier, val sweep: Modifier)
  * The cinematic way the in-game menus open: the game darkens toward the edges, black bars slide in
  * at the top and bottom like a film, and the panel glides forward out of the screen (tilted back a
  * little, then settling flat) while a band of light runs across the glass once. Closing is quicker.
- * The glass light only moves while a menu is open, so nothing runs during play.
  */
 @Composable
 internal fun CinemaStage(
@@ -91,8 +89,7 @@ internal fun CinemaStage(
     }
     if (!shown) return
 
-    val clock = rememberGlassClock(still)
-    CompositionLocalProvider(LocalGlassTime provides clock) {
+    run {
         Box(Modifier.fillMaxSize()) {
             // the game behind: darker, most at the edges
             Box(
@@ -198,7 +195,7 @@ internal fun CineRail(
     )
     Box(Modifier.fillMaxWidth()) {
         if (selected >= 0) Box(
-            Modifier.offset(y = y).fillMaxWidth().height(itemHeight).clip(RoundedCornerShape(9.dp))
+            Modifier.offset(y = y).fillMaxWidth().height(itemHeight).clip(soft(9.dp))
                 .background(Brush.horizontalGradient(listOf(Xc.Accent.copy(alpha = 0.26f), Xc.Accent.copy(alpha = 0.08f)))),
         ) {
             Box(Modifier.align(Alignment.CenterStart).width(3.dp).height(itemHeight * 0.5f).clip(RoundedCornerShape(2.dp)).background(Xc.Accent))
@@ -208,7 +205,7 @@ internal fun CineRail(
                 val on = i == selected
                 val c by animateColorAsState(if (on) Xc.Text else Xc.Muted, tween(if (still) 0 else 220), label = "rail-text")
                 Row(
-                    Modifier.fillMaxWidth().height(itemHeight).cineIn(i, from = CineFrom.LEFT).clip(RoundedCornerShape(9.dp))
+                    Modifier.fillMaxWidth().height(itemHeight).cineIn(i, from = CineFrom.LEFT).clip(soft(9.dp))
                         .semantics { stateDescription = if (on) "Selected" else "Not selected" }
                         .pressable { onPick(i) }.padding(start = 12.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

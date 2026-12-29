@@ -135,7 +135,7 @@ public final class MotionBlur {
         if (copy == null || copy.getWidth(0) != w || copy.getHeight(0) != h || copy.getFormat() != color.getFormat()) {
             if (copyView != null) copyView.close();
             if (copy != null) copy.close();
-            copy = device.createTexture(() -> "Aqualis motion blur", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+            copy = device.createTexture(() -> "Fenix motion blur", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
                     color.getFormat(), w, h, 1, 1);
             copyView = device.createTextureView(copy);
         }
@@ -146,7 +146,7 @@ public final class MotionBlur {
         int samples = samples(len);
         GpuBufferSlice uniforms = RenderSystem.getDynamicUniforms()
                 .writeTransform(new Matrix4f(), new Vector4f(d[0], d[1], 0f, samples), new Vector3f(), new Matrix4f());
-        try (RenderPass pass = encoder.createRenderPass(() -> "Aqualis motion blur", target.getColorTextureView(), OptionalInt.empty())) {
+        try (RenderPass pass = encoder.createRenderPass(() -> "Fenix motion blur", target.getColorTextureView(), OptionalInt.empty())) {
             pass.setPipeline(PIPELINE);
             pass.setUniform("DynamicTransforms", uniforms);
             pass.bindTexture("InSampler", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));

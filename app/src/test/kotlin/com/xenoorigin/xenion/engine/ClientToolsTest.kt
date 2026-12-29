@@ -15,7 +15,7 @@ class ClientToolsTest {
     @Test fun everythingStartsOffWithDefaultSettings() {
         val v = ClientTools.read(tmp.root)
         assertTrue(ClientTools.TOOLS.filter { !it.defaultOn }.none { ClientTools.isOn(v, it.key) })
-        // the Aqualis pause menu starts on, and stays off once turned off
+        // the Fenix pause menu starts on, and stays off once turned off
         assertTrue(ClientTools.isOn(v, "pause_menu"))
         assertTrue(ClientTools.save(tmp.root, "pause_menu", false))
         assertFalse(ClientTools.isOn(ClientTools.read(tmp.root), "pause_menu"))

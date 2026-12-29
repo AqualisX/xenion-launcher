@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.ui.soft
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -114,9 +115,9 @@ fun EmoteBar(close: () -> Unit, play: (String) -> Unit, still: Boolean = false, 
             }
             Row(
                 Modifier.testTag("emote_bar")
-                    .shadow(18.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                    .background(Brush.verticalGradient(listOf(Color(0xCC1B2633), Color(0xCC0C1118))), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                    .shadow(18.dp, soft(12.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                    .background(Brush.verticalGradient(listOf(Color(0xCC1B2633), Color(0xCC0C1118))), soft(12.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), soft(12.dp))
                     // a tap on the bar between slots keeps it open; only outside closes it
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .pointerInput(Unit) {
@@ -139,10 +140,10 @@ fun EmoteBar(close: () -> Unit, play: (String) -> Unit, still: Boolean = false, 
                         Modifier.size(SLOT)
                             .graphicsLayer { translationY = -7.dp.toPx() * lift }
                             // a slot sits on the bar with a small shadow; the picked one lifts and its shadow grows
-                            .shadow(3.dp + 11.dp * lift, RoundedCornerShape(7.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                            .clip(RoundedCornerShape(7.dp))
+                            .shadow(3.dp + 11.dp * lift, soft(7.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                            .clip(soft(7.dp))
                             .drawBehind { emoteScene(i, if (still) 0.3f else drift, lit) }
-                            .border(if (lit) 2.dp else 1.dp, if (lit) Xc.Accent else Color.White.copy(alpha = 0.07f), RoundedCornerShape(7.dp))
+                            .border(if (lit) 2.dp else 1.dp, if (lit) Xc.Accent else Color.White.copy(alpha = 0.07f), soft(7.dp))
                             .semantics { role = Role.Button; contentDescription = "Emote ${i + 1}: $label" }
                             .pressable { play(id); close() },
                     ) {

@@ -5,7 +5,7 @@ import org.json.JSONObject
 /**
  * The settings that can travel inside an exported game (.minecraft/aqualis-settings/):
  *  - controls/layout.json + controls/style.json: the on-screen button layout and button look
- *  - client/…: Aqualis Client tool settings, HUD places and waypoints
+ *  - client/…: Fenix Client tool settings, HUD places and waypoints
  *  - launcher.json: the launcher's own settings, only the ones listed in Setting.all
  * Never: accounts, coins, player ids or anything else stored next to them.
  */
@@ -16,7 +16,7 @@ object SettingsBundle {
     const val LAYOUT = "controls/layout.json"
     const val STYLE = "controls/style.json"
     const val LAUNCHER = "launcher.json"
-    /** Aqualis Client files in a game's config folder, and their place in the bundle. */
+    /** Fenix Client files in a game's config folder, and their place in the bundle. */
     val CLIENT_FILES = listOf("aqualis-client.properties", "aqualis-waypoints.txt")
     private const val MAX_FILE = 2 shl 20
 
@@ -62,7 +62,7 @@ object SettingsBundle {
         return out
     }
 
-    private fun valid(s: Setting, v: String): Boolean = when (s) {
+    internal fun valid(s: Setting, v: String): Boolean = when (s) {
         is Setting.Toggle -> v == "true" || v == "false"
         is Setting.Slider -> v.toIntOrNull()?.let { it in s.min..s.max } == true
         is Setting.Choice -> v in s.options

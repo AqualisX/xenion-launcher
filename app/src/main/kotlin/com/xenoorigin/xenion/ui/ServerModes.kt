@@ -22,7 +22,7 @@ data class ServerMode(
 object ServerModes {
     const val PREF = "server_mode"
 
-    val AQUALIS = ServerMode("aqualis", "Aqualis", "Your own Aqualis", null, null, null, test = false)
+    val AQUALIS = ServerMode("aqualis", "Fenix", "Your own Fenix", null, null, null, test = false)
 
     /** Our own colours, no server: lets players try the switch. Only while Test versions is on. */
     val DEMO = ServerMode(

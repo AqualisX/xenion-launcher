@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** Your Aqualis profile: the name friends see, your friend code, your banner, and "show what I play". */
+/** Your Fenix profile: the name friends see, your friend code, your banner, and "show what I play". */
 data class MyProfile(val name: String?, val friendCode: String, val banner: String, val showActivity: Boolean)
 
 object Profiles {
@@ -45,7 +45,7 @@ object Profiles {
         "bad_name" -> "Names are 3 to 16 letters, numbers or _."
         "name_taken" -> "That name is taken. Try another."
         "slow_down" -> "That's a lot of changes. Try again in an hour."
-        "offline" -> "Couldn't reach Aqualis. Check your connection."
+        "offline" -> "Couldn't reach Fenix. Check your connection."
         else -> "Couldn't save that. Try again."
     }
 

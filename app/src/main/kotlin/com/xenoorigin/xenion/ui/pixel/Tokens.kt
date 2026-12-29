@@ -1,12 +1,9 @@
 package com.xenoorigin.xenion.ui.pixel
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import com.xenoorigin.xenion.R
 
-/** พื้นผิวของ Aqualis: น้ำเงินเข้มเกือบดำ + กระจกใส (Liquid Glass) */
+/** พื้นผิวของ Fenix: ดำอมสีธีม + กระจกใส (Liquid Glass) */
 object Surf {
     private val light get() = com.xenoorigin.xenion.ui.Xc.light
     val App get() = com.xenoorigin.xenion.ui.Ground0       // พื้นหลังทั้งแอป
@@ -23,7 +20,7 @@ object Surf {
  * lip = เงาใต้ปุ่ม, rim = วงโฟกัส  (ชื่อแบบเดิมคงไว้เพื่อไม่ต้องแก้ทุกที่ที่เรียก)
  */
 enum class ButtonVariant(private val b0: Color, private val h0: Color, private val t0: Color, private val l0: Color, private val r0: Color) {
-    EMERALD(Color(0xFF1F5EFF), Color(0xFF2E6BFF), Color(0xFF2FB4FF), Color(0xFF0A2E8C), Color(0xFF7FD4FF)),   // หลัก: ฟ้า → น้ำเงิน
+    EMERALD(Color(0xFFC9142F), Color(0xFFD92B40), Color(0xFFF0404F), Color(0xFF560813), Color(0xFFFF9BA3)),   // หลัก: สีของธีม (ค่านี้ไม่ได้ใช้ ดู main)
     MOSS(Color(0xFF1C8FD6), Color(0xFF27A0E8), Color(0xFF55CCFF), Color(0xFF0B4D7A), Color(0xFF9FE3FF)),      // ฟ้าอ่อน
     PRISMARINE(Color(0xFF138A9C), Color(0xFF1A9DB0), Color(0xFF3CC9D6), Color(0xFF0A4B57), Color(0xFF8AEFF5)),// น้ำทะเล
     COPPER(Color(0xFFD9822B), Color(0xFFE8913A), Color(0xFFF5B262), Color(0xFF7A4210), Color(0xFFFFCB8A)),    // อุ่น (Fabric)
@@ -39,6 +36,8 @@ enum class ButtonVariant(private val b0: Color, private val h0: Color, private v
     val top: Color get() = if (main) x.aTop else t0
     val lip: Color get() = if (main) x.aLip else l0
     val rim: Color get() = if (main) x.aRim else r0
+    /** text on a filled button of this kind */
+    val ink: Color get() = if (main) x.OnAccent else Color.White
 }
 
 /** ขนาดปุ่ม (§3.2): ตัวอักษร, ความลึกขอบล่าง, padding ปกติ (บน ข้าง ล่าง) และตอนกด (บน ล่าง) หน่วย dp */
@@ -51,11 +50,8 @@ enum class ButtonSize(val font: Int, val lip: Int, val padTop: Int, val padSide:
 
 enum class CornerStyle { ROUNDED, EXTRA_ROUND, STEPPED }
 
-/** ชื่อเดิม Silkscreen คงไว้ แต่ตอนนี้เป็นตัวอักษรเรียบ (Inter) ทั้งแอป */
-val Silkscreen = FontFamily(
-    Font(R.font.poppins_medium, FontWeight.Normal),
-    Font(R.font.poppins_semibold, FontWeight.Bold),
-)
+/** ตัวอักษรบนปุ่ม (ชื่อเดิม Silkscreen คงไว้) = ฟอนต์หัวข้อที่ผู้เล่นเลือก */
+val Silkscreen: FontFamily get() = com.xenoorigin.xenion.ui.HeadFont
 
 /** สวิตช์เอฟเฟกต์ทั้งแอป (ตั้งจากหน้า Settings + ระบบลดการเคลื่อนไหว) */
 object PixelFx {

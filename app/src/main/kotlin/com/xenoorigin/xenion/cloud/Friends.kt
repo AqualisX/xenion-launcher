@@ -43,7 +43,7 @@ object Friends {
         "already" -> "You've already asked, or you're friends."
         "not_found" -> "No player with that code or name."
         "slow_down" -> "That's a lot of requests today. Try again tomorrow."
-        "offline" -> "Couldn't reach Aqualis. Check your connection."
+        "offline" -> "Couldn't reach Fenix. Check your connection."
         else -> "Couldn't send that request."
     }
 

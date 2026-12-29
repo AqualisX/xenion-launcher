@@ -65,7 +65,7 @@ object ModIcons {
         try {
             c.connectTimeout = 10_000; c.readTimeout = 15_000
             c.instanceFollowRedirects = false
-            c.setRequestProperty("User-Agent", "AqualisClient/1.0 (Android)")
+            c.setRequestProperty("User-Agent", "FenixClient/1.0 (Android)")
             if (c.responseCode != 200) throw IllegalStateException("HTTP ${c.responseCode}")
             if (c.contentLengthLong > MAX_BYTES) throw IllegalStateException("too big")
             return c.inputStream.use { i ->

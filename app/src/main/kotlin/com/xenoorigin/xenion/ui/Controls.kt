@@ -59,12 +59,12 @@ fun XSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(50.dp, 28.dp).clip(RoundedCornerShape(14.dp))
+            Modifier.size(50.dp, 28.dp).clip(soft(14.dp))
                 .background(Color.White.copy(alpha = 0.12f * (1f - on)))
                 .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(v.base.copy(alpha = on), v.top.copy(alpha = on))))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp)),
+                .border(1.dp, Color.White.copy(alpha = 0.14f), soft(14.dp)),
         ) {
-            Box(Modifier.offset(x = x, y = 3.dp).size(knobW, 22.dp).clip(RoundedCornerShape(11.dp)).background(Color.White))
+            Box(Modifier.offset(x = x, y = 3.dp).size(knobW, 22.dp).clip(soft(11.dp)).background(Color.White))
         }
     }
 }
@@ -76,7 +76,7 @@ fun XSlider(value: Int, min: Int, max: Int, step: Int, unit: String, onChange: (
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StepButton("−", "Decrease") { onChange((value - step).coerceIn(min, max)) }
         BoxWithConstraints(
-            Modifier.width(170.dp).height(48.dp)
+            Modifier.width(150.dp).height(48.dp)
                 .semantics {
                     stateDescription = "$value $unit"
                     progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), min.toFloat()..max.toFloat(), (max - min) / step - 1)
@@ -97,7 +97,7 @@ fun XSlider(value: Int, min: Int, max: Int, step: Int, unit: String, onChange: (
             Box(Modifier.offset(x = maxWidth * f - 10.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White))
         }
         StepButton("+", "Increase") { onChange((value + step).coerceIn(min, max)) }
-        BasicText("$value$unit", style = Type.Mono.copy(fontSize = 14.sp), modifier = Modifier.width(78.dp))
+        BasicText("$value$unit", style = Type.Mono.copy(fontSize = 13.sp), modifier = Modifier.width(62.dp))
     }
 }
 
@@ -121,14 +121,6 @@ fun Chips(options: List<String>, selected: String, onSelect: (String) -> Unit, m
                 size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enableParticles = false,
             ) { onSelect(o) }
         }
-    }
-}
-
-/** ป้ายเล็ก: ค่านี้บันทึกแล้ว แต่จะมีผลเมื่อมีเครื่องยนต์เกม */
-@Composable
-fun PendingBadge() {
-    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Xc.faint(0.08f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
-        BasicText("applies with the game engine", style = Type.Mono.copy(fontSize = 12.sp, color = Xc.Muted))
     }
 }
 

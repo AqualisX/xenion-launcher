@@ -25,7 +25,7 @@ object Updater {
         try {
             c.connectTimeout = 15_000; c.readTimeout = 15_000
             c.setRequestProperty("Accept", "application/vnd.github+json")
-            c.setRequestProperty("User-Agent", "AqualisClient")
+            c.setRequestProperty("User-Agent", "FenixClient")
             when (c.responseCode) {
                 200 -> {}
                 403, 429 -> throw IllegalStateException("GitHub is busy, try again in a few minutes")
@@ -43,7 +43,7 @@ object Updater {
         val c = URL(u.apkUrl).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000; c.readTimeout = 30_000; c.instanceFollowRedirects = true
-            c.setRequestProperty("User-Agent", "AqualisClient")
+            c.setRequestProperty("User-Agent", "FenixClient")
             if (c.responseCode != 200) throw IllegalStateException("Download failed: HTTP ${c.responseCode}")
             val total = c.contentLengthLong.takeIf { it > 0 } ?: u.sizeBytes
             val md = java.security.MessageDigest.getInstance("SHA-256")

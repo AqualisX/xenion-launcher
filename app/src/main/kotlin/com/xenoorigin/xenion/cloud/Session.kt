@@ -3,7 +3,7 @@ package com.xenoorigin.xenion.cloud
 import org.json.JSONObject
 
 /**
- * A signed-in Aqualis account: the short-lived access token (a JWT the server checks), the refresh
+ * A signed-in Fenix account: the short-lived access token (a JWT the server checks), the refresh
  * token that gets a new one, when the access token runs out, and who it is. Never log any of it.
  */
 data class Session(val access: String, val refresh: String, val expiresAt: Long, val userId: String, val email: String?) {

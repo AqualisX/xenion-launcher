@@ -19,9 +19,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The Aqualis title screen's background (a shader panorama, CC BY 4.0) as a built-in resource pack, read
+ * The Fenix title screen's background (a shader panorama, CC BY 4.0) as a built-in resource pack, read
  * from the folder the launcher fills: config/aqualis/menu-pack. It also hides the "Java Edition" line,
- * where {@link TitleTheme} draws the Aqualis name. It sits just above the game's own pictures, so a
+ * where {@link TitleTheme} draws the Fenix name. It sits just above the game's own pictures, so a
  * panorama pack the player picks still wins.
  */
 public final class MenuPack {
@@ -60,7 +60,7 @@ public final class MenuPack {
     public static final RepositorySource SOURCE = add -> {
         Path root = root();
         if (!AqualisConfig.on("title_screen") || !Files.isRegularFile(root.resolve("pack.mcmeta"))) { loaded = false; return; }
-        PackLocationInfo info = new PackLocationInfo(ID, Component.literal("Aqualis menu"), PackSource.BUILT_IN, Optional.empty());
+        PackLocationInfo info = new PackLocationInfo(ID, Component.literal("Fenix menu"), PackSource.BUILT_IN, Optional.empty());
         Pack.ResourcesSupplier open = new Pack.ResourcesSupplier() {
             @Override public net.minecraft.server.packs.PackMetadataResources openMetadata(PackLocationInfo i) { return new PathPackResources(i, root); }
             @Override public java.util.stream.Stream<PackResources> openResources(PackLocationInfo i, Pack.Metadata m) { return java.util.stream.Stream.of(new PathPackResources(i, root)); }

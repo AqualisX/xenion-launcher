@@ -70,17 +70,17 @@ class ShopPageTest {
 
     @Test fun offlineDisablesBuy() {
         show(640, LauncherViewModel.ShopState.OFFLINE)
-        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Aqua Coins").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Fenix Coins").assertIsNotEnabled()
     }
 
     @Test fun tooPoorDisablesBuy() {
         show(100)
-        rule.onNodeWithContentDescription("You need 500 more Aqua Coins for Vampire wings").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("You need 500 more Fenix Coins for Vampire wings").assertIsNotEnabled()
     }
 
     @Test fun enoughCoinsEnablesBuy() {
         show(640)
-        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Aqua Coins").assertIsEnabled()
+        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Fenix Coins").assertIsEnabled()
     }
 
     private val gloves = AquaCoins.Offer("vampire_gloves", "hands", "Vampire Gloves", 300, 3600)
@@ -102,10 +102,10 @@ class ShopPageTest {
 
     @Test fun capeIsInMyStuffNotTheShop() {
         show(640)
-        assertTrue(rule.onAllNodesWithText("Aqualis cape").fetchSemanticsNodes().isEmpty())
+        assertTrue(rule.onAllNodesWithText("Fenix cape").fetchSemanticsNodes().isEmpty())
         rule.onNodeWithContentDescription("Show my stuff").performClick()
-        settle { rule.onAllNodesWithText("Aqualis cape").fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(rule.onAllNodesWithText("Aqualis cape").fetchSemanticsNodes().isNotEmpty())
+        settle { rule.onAllNodesWithText("Fenix cape").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithText("Fenix cape").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun freeGlovesAreAShopCard() {

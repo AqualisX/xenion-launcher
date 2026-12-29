@@ -59,7 +59,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.xenoorigin.xenion.core.XenionCore
 import com.xenoorigin.xenion.ui.skin.SkinView
-import dev.chrisbanes.haze.HazeState
 
 /** Shown when the mod check moved files out or found something the player should decide on. */
 @Composable
@@ -67,7 +66,7 @@ fun ModCheckDialog(vm: LauncherViewModel) {
     val c = vm.modCheck ?: return
     val danger = c.ask.any { it.level == com.xenoorigin.xenion.mods.ModScan.Level.DANGEROUS }
     androidx.compose.ui.window.Dialog(onDismissRequest = { vm.modCheckCancel() }) {
-        val shape = RoundedCornerShape(18.dp)
+        val shape = soft(18.dp)
         Column(
             Modifier.width(500.dp).heightIn(max = 520.dp).clip(shape).background(Xc.Panel).border(1.dp, Xc.faint(0.12f), shape)
                 .verticalScroll(rememberScrollState()).padding(20.dp),
@@ -76,7 +75,7 @@ fun ModCheckDialog(vm: LauncherViewModel) {
             BasicText(if (c.moved.isNotEmpty() || danger) "Harmful mod found" else "Check these mods", style = Type.Label.copy(fontSize = 17.sp))
             if (c.moved.isNotEmpty()) {
                 BasicText(
-                    "These matched known malware, so Aqualis moved them out of your mods into xenion-mods/quarantine. They won't load.",
+                    "These matched known malware, so Fenix moved them out of your mods into xenion-mods/quarantine. They won't load.",
                     style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
                 )
                 c.moved.forEach { ModCheckLine(it, Color(0xFFFF6B6B)) }
@@ -115,7 +114,7 @@ fun ModCheckDialog(vm: LauncherViewModel) {
 
 @Composable
 private fun ModCheckLine(c: com.xenoorigin.xenion.mods.ModGuard.Checked, color: Color) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = soft(12.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.05f)).border(1.dp, color.copy(alpha = 0.5f), shape).padding(horizontal = 14.dp, vertical = 10.dp)) {
         BasicText(c.file.name, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (c.note.isNotEmpty()) BasicText(c.note, style = Type.Small.copy(fontSize = 11.sp, color = color), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -125,7 +124,7 @@ private fun ModCheckLine(c: com.xenoorigin.xenion.mods.ModGuard.Checked, color: 
 // ------------------------------------------------------------------ Launch overlay
 
 @Composable
-fun LaunchOverlay(vm: LauncherViewModel, haze: HazeState) {
+fun LaunchOverlay(vm: LauncherViewModel, haze: GlassBackdrop) {
     val ctx = LocalContext.current
     AnimatedVisibility(vm.launching, enter = fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.97f), exit = fadeOut(tween(160))) {
         val totalRamMb = remember {

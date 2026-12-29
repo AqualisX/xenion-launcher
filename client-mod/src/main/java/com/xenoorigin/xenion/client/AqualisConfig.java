@@ -13,7 +13,7 @@ import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The player's Aqualis Client choices. The launcher writes config/aqualis-client.properties before
+ * The player's Fenix Client choices. The launcher writes config/aqualis-client.properties before
  * the game starts and changes values live through {@link CommandLink}. Missing keys mean "off".
  * Toggles are "1"/"0"; choices are short words such as "plus" or "60"; HUD positions are "x,y,scale".
  */
@@ -71,7 +71,7 @@ public final class AqualisConfig {
         try {
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling(f.getFileName() + ".part");
-            try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) { p.store(w, "Aqualis Client"); }
+            try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) { p.store(w, "Fenix Client"); }
             Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException ignored) { }
     }

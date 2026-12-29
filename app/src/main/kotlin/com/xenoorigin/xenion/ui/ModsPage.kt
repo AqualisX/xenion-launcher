@@ -240,7 +240,7 @@ private fun InstalledMods(vm: LauncherViewModel, onBrowse: () -> Unit) {
         items(mods, key = { it.first.file.name }) { (m, info) ->
             val (pid, title0, icon) = info
             val builtIn = m.file.name.removeSuffix(".disabled") == com.xenoorigin.xenion.engine.ClientMod.FILE
-            val title = if (builtIn) "Aqualis Client" else title0
+            val title = if (builtIn) "Fenix Client" else title0
             Row(
                 Modifier.fillMaxWidth().glassChip(12.dp, selected = false)
                     .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -298,8 +298,8 @@ private fun GetMods(vm: LauncherViewModel) {
         }
         item(key = "search") {
             Row(
-                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.25f))
-                    .border(1.dp, Surf.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp),
+                Modifier.fillMaxWidth().height(48.dp).clip(soft(14.dp)).background(Color.Black.copy(alpha = 0.25f))
+                    .border(1.dp, Surf.Border, soft(14.dp)).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlyphIcon(Glyph.SEARCH, Xc.Muted, Modifier.size(18.dp))
@@ -377,13 +377,13 @@ private fun ModSheet(vm: LauncherViewModel, h: ModHit) {
     val ctx = LocalContext.current
     val installedFile = vm.installedFile(h.id)
     Box(
-        Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.45f))
+        Modifier.fillMaxSize().clip(soft(18.dp)).background(Color.Black.copy(alpha = 0.45f))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { vm.closeMod() },
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier.fillMaxSize().padding(6.dp).glassPanel(20.dp, 0.97f)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), soft(20.dp))
                 .clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .padding(18.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -515,7 +515,7 @@ private fun TargetSheet(vm: LauncherViewModel, onClose: () -> Unit) {
     ) {
         Column(
             Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(16.dp)
-                .background(Xc.Panel, RoundedCornerShape(16.dp)).border(1.dp, Xc.faint(0.07f), RoundedCornerShape(16.dp))
+                .background(Xc.Panel, soft(16.dp)).border(1.dp, Xc.faint(0.07f), soft(16.dp))
                 .clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

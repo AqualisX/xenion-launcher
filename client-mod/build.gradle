@@ -1,4 +1,4 @@
-// Aqualis Client: the in-game part of Aqualis (HUD, menus, cosmetics), a Fabric mod.
+// Fenix Client: the in-game part of Fenix (HUD, menus, cosmetics), a Fabric mod.
 // No Fabric API dependency on purpose: it must run even when the player has no other mods.
 // Each game version is a subproject (versions/<v>) that compiles the shared src/main plus its own src/main.
 subprojects {

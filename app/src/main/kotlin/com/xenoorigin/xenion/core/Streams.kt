@@ -6,7 +6,7 @@ import java.io.InputStream
 object Streams {
     /**
      * Reads at most [max] bytes. Use this instead of InputStream.readNBytes, which only exists from
-     * Android 13; Aqualis also runs on Android 12, where readNBytes crashes the app.
+     * Android 13; Fenix also runs on Android 12, where readNBytes crashes the app.
      */
     fun readUpTo(input: InputStream, max: Int): ByteArray {
         val out = ByteArrayOutputStream()

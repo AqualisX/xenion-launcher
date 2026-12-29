@@ -10,8 +10,8 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 
 /**
- * Drawing for the Aqualis glass screens: rounded panels with a light edge, buttons, chips and
- * text in the Aqualis UI font. Colours come from {@link GlassTheme}. The rounded shapes are white
+ * Drawing for the Fenix glass screens: rounded panels with a light edge, buttons, chips and
+ * text in the Fenix UI font. Colours come from {@link GlassTheme}. The rounded shapes are white
  * nine-slice sprites (textures/gui/sprites/glass) tinted when drawn, so corners stay smooth.
  */
 public final class Glass {

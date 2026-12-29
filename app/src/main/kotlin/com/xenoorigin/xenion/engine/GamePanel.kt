@@ -105,7 +105,6 @@ object GamePanel {
         val host = GameHost(activity)
         FpsListener.start()
         EngineLog.line("game version: ${activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION)}")
-        PlayTimer.start(activity, activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION))
         CoinBeat.start(activity)
         val prefs = activity.getSharedPreferences("xenion", 0)
         val state = PanelState(
@@ -120,7 +119,7 @@ object GamePanel {
         state.pickGloves = { on -> prefs.edit().putString(GlovesGate.CHOICE, if (on) "1" else "0").apply() }
         state.refuse = { msg -> activity.runOnUiThread { android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_LONG).show() } }
         state.look = DockLook(host.buttonStyle, host.buttonColor, host.buttonOpacity, host.buttonRound)
-        // Aqualis Client (the Fabric mod) and the tools the player picked for it
+        // Fenix Client (the Fabric mod) and the tools the player picked for it
         runCatching {
             // this game's own folder, worked out from the version the engine was started with
             val running = com.xenoorigin.xenion.ui.GameVersions.byId(activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION))
@@ -176,7 +175,7 @@ object GamePanel {
         }
         (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.menuOpen && !state.hudEdit && !state.waypointsOpen }.start() }
 
-        // The Aqualis pause menu's launcher buttons (see ClientTools.parseUi)
+        // The Fenix pause menu's launcher buttons (see ClientTools.parseUi)
         var lastLink = 0L
         FpsListener.onUi = { packet ->
             ClientTools.parseUi(packet, state.token)?.let { action ->
@@ -193,8 +192,8 @@ object GamePanel {
             }
         }
 
-        // The Aqualis player list: register (or remove) this player once per game, then look up the
-        // players the mod sees around you and tell the mod which of them use Aqualis.
+        // The Fenix player list: register (or remove) this player once per game, then look up the
+        // players the mod sees around you and tell the mod which of them use Fenix.
         val list = java.util.concurrent.Executors.newSingleThreadExecutor()
         val filesDir = activity.filesDir
         val me = runCatching { net.kdt.pojavlaunch.PojavProfile.getCurrentProfileContent(activity, null) }.getOrNull()
@@ -212,7 +211,7 @@ object GamePanel {
         val looked = HashMap<String, Long>()
         val aqualisPlayers = java.util.Collections.synchronizedSet(HashSet<String>())
         val lastEmoteFrom = java.util.concurrent.ConcurrentHashMap<String, Long>()
-        // Other Aqualis players' emotes on this server: only from players the list knows, at most one per 1.5 s each
+        // Other Fenix players' emotes on this server: only from players the list knows, at most one per 1.5 s each
         val emotes = EmoteLink { name, emote ->
             val now = android.os.SystemClock.elapsedRealtime()
             val key = name.lowercase()
@@ -385,7 +384,7 @@ internal fun BoxScope.GameMenu(state: PanelState, cine: CinemaScope, onClose: ()
             ) {
                 XenionMark(22.dp)
                 Column {
-                    BasicText("Aqualis", style = Type.Label.copy(fontSize = 12.sp, color = Xc.Accent))
+                    BasicText("Fenix Client", style = Type.Label.copy(fontSize = 12.sp, color = Xc.Accent))
                     BasicText("Game menu", style = Type.Body.copy(fontSize = 14.sp, color = Xc.Text))
                 }
             }

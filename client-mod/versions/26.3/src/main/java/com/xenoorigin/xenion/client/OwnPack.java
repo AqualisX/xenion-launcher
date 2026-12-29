@@ -37,12 +37,12 @@ public final class OwnPack {
     public static final RepositorySource SOURCE = add -> {
         Path root = root();
         if (root == null) return;
-        PackLocationInfo info = new PackLocationInfo(ID, Component.literal("Aqualis Client"), PackSource.BUILT_IN, Optional.empty());
+        PackLocationInfo info = new PackLocationInfo(ID, Component.literal("Fenix Client"), PackSource.BUILT_IN, Optional.empty());
         Pack.ResourcesSupplier open = new Pack.ResourcesSupplier() {
             @Override public net.minecraft.server.packs.PackMetadataResources openMetadata(PackLocationInfo i) { return new PathPackResources(i, root); }
             @Override public java.util.stream.Stream<PackResources> openResources(PackLocationInfo i, Pack.Metadata m) { return java.util.stream.Stream.of(new PathPackResources(i, root)); }
         };
-        Pack.Metadata meta = new Pack.Metadata(Component.literal("Pictures and shaders for Aqualis Client"), PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), List.of());
+        Pack.Metadata meta = new Pack.Metadata(Component.literal("Pictures and shaders for Fenix Client"), PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), List.of());
         // required: always on; at the bottom, so the player's own packs can still change these pictures
         add.accept(new Pack(info, open, meta, new PackSelectionConfig(true, Pack.Position.BOTTOM, false)));
     };

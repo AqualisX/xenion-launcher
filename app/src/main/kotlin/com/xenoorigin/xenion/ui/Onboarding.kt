@@ -57,7 +57,6 @@ import com.xenoorigin.xenion.ui.pixel.ButtonSize
 import com.xenoorigin.xenion.ui.pixel.ButtonVariant
 import com.xenoorigin.xenion.ui.pixel.Surf
 import com.xenoorigin.xenion.ui.pixel.XenionButton
-import dev.chrisbanes.haze.HazeState
 
 /** ข้อความข้อตกลงและข้อมูลผู้พัฒนา (เปลี่ยนเวอร์ชันข้อตกลง = ผู้ใช้ต้องกดยอมรับใหม่) */
 object Legal {
@@ -70,48 +69,45 @@ object Legal {
     val developerLine get() = "Developer: ${DEVELOPER.ifBlank { "to be added" }}  ·  Contact: ${CONTACT.ifBlank { "to be added" }}"
 
     val SECTIONS = listOf(
-        "What Aqualis is" to
-            "Aqualis Client is an unofficial launcher for Minecraft: Java Edition on Android. " +
+        "What Fenix is" to
+            "Fenix Client is an unofficial launcher for Minecraft: Java Edition on Android. " +
             "NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. " +
             "It does not include any game files: each player downloads them from Mojang, and you need to own Minecraft: Java Edition to play.",
         "What stays on this phone" to
             "Your accounts (offline names and Microsoft sign-in tokens), settings, mods, worlds, screenshots and logs are kept on this phone. " +
-            "Aqualis has no analytics, no ads and no tracking. Its own server (Supabase) holds only the optional things below: the player list, your Aqua Coins and items, and an Aqualis account if you make one.",
-        "Who Aqualis talks to" to
-            "To work, Aqualis connects to: Mojang and Microsoft/Xbox (game files and sign-in), Modrinth (mod search, downloads, and checking mods by their file fingerprint), " +
+            "Fenix has no analytics, no ads and no tracking. Its own server (Supabase) holds only the optional things below: the player list, your Fenix Coins and items, and a Fenix account if you make one.",
+        "Who Fenix talks to" to
+            "To work, Fenix connects to: Mojang and Microsoft/Xbox (game files and sign-in), Modrinth (mod search, downloads, and checking mods by their file fingerprint), " +
             "FabricMC (the Fabric loader) and GitHub (app updates and news). Like any download, these services see your IP address " +
-            "and handle it under their own privacy policies. If you turn on the Aqualis player list, it also talks to Supabase (supabase.com), which hosts that list.",
-        "Aqualis player list (optional)" to
-            "Off unless you turn on \"Show to other Aqualis players\" (Client menu > Aqualis mark). When on, Aqualis sends your player name, " +
-            "your Minecraft UUID and your Aqualis cape design (only the built-in designs, never your own picture) to the Aqualis player list, " +
-            "and sends the names of players near you in game to check which of them use Aqualis. Nothing else is stored: no email, no IP address, no chat. " +
+            "and handle it under their own privacy policies. If you turn on the Fenix player list, it also talks to Supabase (supabase.com), which hosts that list.",
+        "Fenix player list (optional)" to
+            "Off unless you turn on \"Show to other Fenix players\" (Client menu > Fenix mark). When on, Fenix sends your player name, " +
+            "your Minecraft UUID and your Fenix cape design (only the built-in designs, never your own picture) to the Fenix player list, " +
+            "and sends the names of players near you in game to check which of them use Fenix. Nothing else is stored: no email, no IP address, no chat. " +
             "Players not seen for 30 days are not shown. Turning it off removes your entry the next time you play. " +
-            "While it is on and you play on a server, the emotes you play are sent live, with your player name, to other Aqualis players " +
+            "While it is on and you play on a server, the emotes you play are sent live, with your player name, to other Fenix players " +
             "on that server (the server is identified by a hash, not its address). Emotes are not stored.",
-        "Aqua Coins and the Shop" to
-            "Your coins and the items you own are kept on the Aqualis server so they can't be faked. Without an account they are filed " +
-            "under a random key made on this phone, not your name. \"Delete my Aqualis data\" in Settings removes them.",
-        "Aqualis account, profile and friends (optional)" to
-            "You never need an account to play. If you make one (with Google or an email), the Aqualis server keeps your email, " +
+        "Fenix Coins and the Shop" to
+            "Your coins and the items you own are kept on the Fenix server so they can't be faked. Without an account they are filed " +
+            "under a random key made on this phone, not your name. \"Delete my Fenix data\" in Settings removes them.",
+        "Fenix account, profile and friends (optional)" to
+            "You never need an account to play. If you make one (with Google or an email), the Fenix server keeps your email, " +
             "your coins and items, your profile name, banner and friend code, and your friends list. Other players never see your email. " +
             "While you play, friends see that you're online, the version you play and the server: \"Singleplayer\", the server's name, " +
             "or \"A private server\" for an IP address or a home network. They never see an IP address. Turn this off with " +
-            "\"Show friends what I play\" in Edit profile. \"Delete my Aqualis data\" deletes the account and everything in it.",
-        "Play recap (optional)" to
-            "If you turn on Play recap, Aqualis counts how long you play each version so it can show you a year-end recap. " +
-            "It is off unless you choose it, it stays on this phone and is never sent anywhere. You can turn it off any time in Settings.",
+            "\"Show friends what I play\" in Edit profile. \"Delete my Fenix data\" deletes the account and everything in it.",
         "Lyrics and kill effects (optional)" to
-            "Lyrics are off unless you turn them on and allow music access. Then Aqualis reads which song is playing on this phone " +
+            "Lyrics are off unless you turn them on and allow music access. Then Fenix reads which song is playing on this phone " +
             "and sends its title, artist, album and length to LRCLIB (lrclib.net) to get the words; nothing else about you is sent. " +
             "Kill effects are drawn only on your screen and send nothing.",
         "Mods and the game engine" to
             "Mods come from third parties and you install them at your own risk. The game engine is a modified version of Amethyst-Android " +
             "(a PojavLauncher fork) under the GNU LGPL v3.0; its source code is at github.com/XenoORIGIN/aqualis-engine. " +
-            "Aqualis is provided as is, without any warranty.",
+            "Fenix is provided as is, without any warranty.",
     )
 
     const val AI_NOTICE =
-        "Aqualis is built mainly with the help of AI, with a person deciding what goes in and testing it. " +
+        "Fenix is built mainly with the help of AI, with a person deciding what goes in and testing it. " +
             "We check what we can, but there may be mistakes. If you are not comfortable using an app made this way, " +
             "you are free to uninstall it. Nothing is lost on our side: your data was never sent to us."
 
@@ -124,11 +120,11 @@ object Legal {
 }
 
 /**
- * ครั้งแรกที่เปิดแอป: ข้อตกลง → แจ้งว่าพัฒนาด้วย AI → เลือกธีม → ตั้งชื่อ + เลือกเก็บสถิติการเล่น → แนะนำการใช้งาน (ข้ามได้)
+ * ครั้งแรกที่เปิดแอป: ข้อตกลง → แจ้งว่าพัฒนาด้วย AI → เลือกธีม → ตั้งชื่อ → แนะนำการใช้งาน (ข้ามได้)
  * ไม่ยอมรับ = ปิดแอป (ผู้ใช้ถอนการติดตั้งเองได้)
  */
 @Composable
-fun Onboarding(vm: LauncherViewModel, haze: HazeState, reduced: Boolean, onDone: () -> Unit) {
+fun Onboarding(vm: LauncherViewModel, haze: GlassBackdrop, reduced: Boolean, onDone: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(0) }
     val ctx = LocalContext.current
     fun quit() { (ctx as? android.app.Activity)?.finishAffinity() }
@@ -143,7 +139,7 @@ fun Onboarding(vm: LauncherViewModel, haze: HazeState, reduced: Boolean, onDone:
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 XenionMark(26.dp)
-                BasicText("Aqualis", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp))
+                BasicText("Fenix Client", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp))
                 Spacer(Modifier.weight(1f))
                 StepDots(step, 5)
             }
@@ -203,7 +199,7 @@ private fun Footer(content: @Composable () -> Unit) {
 private fun TermsStep(onDecline: () -> Unit, onAgree: () -> Unit) {
     var agreed by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        StepTitle("Welcome to Aqualis", "Before you start, here is what Aqualis does with your data. Please read it.")
+        StepTitle("Welcome to Fenix Client", "Before you start, here is what Fenix does with your data. Please read it.")
         Column(
             Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp).glassChip(10.dp).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -217,7 +213,7 @@ private fun TermsStep(onDecline: () -> Unit, onAgree: () -> Unit) {
             BasicText(Legal.developerLine, style = Type.Small)
         }
         Row(
-            Modifier.padding(top = 10.dp).clip(RoundedCornerShape(10.dp))
+            Modifier.padding(top = 10.dp).clip(soft(10.dp))
                 .pressable(role = Role.Checkbox) { agreed = !agreed }
                 .semantics { stateDescription = if (agreed) "Checked" else "Not checked" }
                 .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -237,8 +233,8 @@ private fun TermsStep(onDecline: () -> Unit, onAgree: () -> Unit) {
 fun CheckBox(on: Boolean) {
     val bg by androidx.compose.animation.animateColorAsState(if (on) ButtonVariant.EMERALD.base else Color.Transparent, tween(180), label = "cb")
     Box(
-        Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)).background(bg)
-            .border(1.5.dp, if (on) ButtonVariant.EMERALD.rim else Color.White.copy(alpha = 0.35f), RoundedCornerShape(7.dp)),
+        Modifier.size(22.dp).clip(soft(7.dp)).background(bg)
+            .border(1.5.dp, if (on) ButtonVariant.EMERALD.rim else Color.White.copy(alpha = 0.35f), soft(7.dp)),
         contentAlignment = Alignment.Center,
     ) {
         if (on) Canvas(Modifier.size(12.dp)) {
@@ -257,7 +253,7 @@ private fun AiStep(onLeave: () -> Unit, onOk: () -> Unit) {
         Column(Modifier.weight(1f).fillMaxWidth().padding(top = 14.dp).glassChip(10.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             BasicText(Legal.AI_NOTICE, style = Type.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
             BasicText(
-                "To uninstall: tap \"Uninstall\" below, or long-press the Aqualis icon and choose Uninstall.",
+                "To uninstall: tap \"Uninstall\" below, or long-press the Fenix icon and choose Uninstall.",
                 style = Type.Small.copy(lineHeight = 18.sp),
             )
         }
@@ -279,29 +275,11 @@ private fun ThemeStep(vm: LauncherViewModel, onBack: () -> Unit, onNext: () -> U
     vm.settingsRev.let { }
     val current = vm.settings.choice(Setting.AppTheme)
     Column(Modifier.fillMaxSize()) {
-        StepTitle("Pick a look", "Plain black, or a picture behind everything. You can change it later in Settings.")
-        Row(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            XTheme.entries.forEach { t ->
-                val on = t.label == current
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().glassChip(12.dp, selected = on)
-                        .pressable(role = Role.RadioButton) { vm.settings.set(Setting.AppTheme, t.label) }
-                        .semantics { stateDescription = if (on) "Selected" else "Not selected" }
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(Modifier.weight(1f).fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).background(t.bg)) {
-                        if (t.wall != 0) Image(androidx.compose.ui.res.painterResource(t.wall), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        else GlowField(t.glow, still = true, Modifier.fillMaxSize())
-                        Box(
-                            Modifier.align(Alignment.BottomStart).padding(8.dp).size(36.dp, 10.dp).clip(RoundedCornerShape(5.dp))
-                                .background(Brush.horizontalGradient(listOf(t.link, t.bar))),
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CheckBox(on)
-                        BasicText(t.label, style = Type.Label)
-                    }
+        StepTitle("Pick a look", "The whole app changes as you tap. More in Settings > Appearance.")
+        Column(Modifier.weight(1f).fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            XTheme.entries.chunked(4).forEach { row ->
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { t -> ThemeSwatch(t, t.label == current, Modifier.weight(1f).fillMaxHeight()) { vm.settings.set(Setting.AppTheme, t.label) } }
                 }
             }
         }
@@ -312,6 +290,29 @@ private fun ThemeStep(vm: LauncherViewModel, onBack: () -> Unit, onNext: () -> U
     }
 }
 
+/** A theme as a small picture of itself: its ground, a panel and its highlight on the mark's slant. */
+@Composable
+internal fun ThemeSwatch(t: XTheme, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = soft(12.dp)
+    Box(
+        modifier.clip(shape).background(if (Xc.light) t.paper else t.ground)
+            .border(if (on) 2.dp else 1.dp, if (on) t.accent.top else Xc.faint(0.14f), shape)
+            .pressable(role = Role.RadioButton, onClick = onClick)
+            .semantics(mergeDescendants = true) { stateDescription = if (on) "Selected" else "Not selected" },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.height
+            fun fold(x: Float, w: Float, c: Color) = drawPath(
+                androidx.compose.ui.graphics.Path().apply { moveTo(size.width - x + s * 0.55f, 0f); lineTo(size.width - x + w + s * 0.55f, 0f); lineTo(size.width - x + w - s * 0.35f, s); lineTo(size.width - x - s * 0.35f, s); close() }, c,
+            )
+            // the mark's two folds, low in the far corner so the name has the rest
+            fold(s * 0.62f, s * 0.4f, t.accent.base)
+            fold(s * 0.22f, s * 0.2f, t.accent.lip)
+        }
+        BasicText(t.label, style = Type.Small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = if (Xc.light) Color(0xFF17131A) else Color.White), maxLines = 1, modifier = Modifier.align(Alignment.TopStart).padding(horizontal = 9.dp, vertical = 6.dp))
+    }
+}
+
 @Composable
 private fun SetupStep(vm: LauncherViewModel, onBack: () -> Unit, onNext: () -> Unit) {
     vm.settingsRev.let { }
@@ -319,7 +320,7 @@ private fun SetupStep(vm: LauncherViewModel, onBack: () -> Unit, onNext: () -> U
     var name by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
-        StepTitle("Set up", "Both are optional. You can change them later.")
+        StepTitle("Set up", "Optional. You can change it later.")
         Column(Modifier.weight(1f).fillMaxWidth().padding(top = 14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.fillMaxWidth().glassChip(10.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicText("Player name", style = Type.Label)
@@ -330,8 +331,8 @@ private fun SetupStep(vm: LauncherViewModel, onBack: () -> Unit, onNext: () -> U
                         singleLine = true,
                         textStyle = Type.Body.copy(fontSize = 16.sp),
                         cursorBrush = SolidColor(Xc.Accent),
-                        modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.25f)).border(1.dp, Surf.Border, RoundedCornerShape(12.dp))
+                        modifier = Modifier.fillMaxWidth().height(48.dp).clip(soft(12.dp))
+                            .background(Color.Black.copy(alpha = 0.25f)).border(1.dp, Surf.Border, soft(12.dp))
                             .padding(horizontal = 14.dp, vertical = 14.dp)
                             .semantics { contentDescription = "Player name" },
                     )
@@ -340,19 +341,6 @@ private fun SetupStep(vm: LauncherViewModel, onBack: () -> Unit, onNext: () -> U
                         style = Type.Small.copy(color = if (error != null) Color(0xFFFF9C9C) else Xc.Muted),
                     )
                 }
-            }
-            Row(
-                Modifier.fillMaxWidth().glassChip(10.dp).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    BasicText("Play recap", style = Type.Label)
-                    BasicText(
-                        "Count how long you play for a year-end recap. Stays on this phone, never sent anywhere. Off by default.",
-                        style = Type.Small.copy(lineHeight = 17.sp),
-                    )
-                }
-                XSwitch(vm.settings.bool(Setting.PlayRecap)) { vm.settings.set(Setting.PlayRecap, it) }
             }
         }
         Footer {

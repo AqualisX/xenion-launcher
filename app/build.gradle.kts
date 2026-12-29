@@ -18,7 +18,7 @@ android {
         // Client ID ของแอปบน Azure (ไม่ใช่ความลับ) — ใส่ผ่าน env XENION_MS_CLIENT_ID หรือ gradle property xenion.msClientId
         val msClientId = System.getenv("XENION_MS_CLIENT_ID") ?: (project.findProperty("xenion.msClientId") as String?) ?: ""
         buildConfigField("String", "MS_CLIENT_ID", "\"$msClientId\"")
-        // Aqualis player list (Supabase). The publishable key is meant to be public: the table is only
+        // Fenix player list (Supabase). The publishable key is meant to be public: the table is only
         // reachable through its claim/lookup/forget functions (see supabase/).
         val listUrl = System.getenv("XENION_AQUALIS_URL") ?: "https://hweucdzrpkgndroslwrb.supabase.co"
         val listKey = System.getenv("XENION_AQUALIS_KEY") ?: "sb_publishable_j2VdeZcP8dcyltFBSZ0neQ_iW2XPVw9"
@@ -28,7 +28,7 @@ android {
         // Google sign-in: the public *Web* OAuth client ID (not a secret). Empty = the Google button is hidden.
         val googleClientId = System.getenv("XENION_GOOGLE_CLIENT_ID") ?: ""
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleClientId\"")
-        manifestPlaceholders["appLabel"] = "Aqualis"
+        manifestPlaceholders["appLabel"] = "Fenix Client"
     }
 
     // กุญแจเซ็นถาวร: อ่านจากตัวแปรแวดล้อม (ในเครื่อง build หรือ GitHub Actions secrets) ไม่เก็บใน repo
@@ -46,7 +46,7 @@ android {
             isMinifyEnabled = false
             if (ks != null) signingConfig = signingConfigs.getByName("release")
         }
-        // "Aqualis Test": a separate app (its own id and game folder, installs next to Aqualis) for trying
+        // "Fenix Test": a separate app (its own id and game folder, installs next to Fenix Client) for trying
         // the Shop: unlimited Aqua Coins and free buys, kept on the phone only. It never touches the
         // server wallet, so nothing bought here is real or shown to other players.
         create("sandbox") {
@@ -55,7 +55,7 @@ android {
             versionNameSuffix = "-test"
             matchingFallbacks += listOf("release")
             buildConfigField("boolean", "SANDBOX", "true")
-            manifestPlaceholders["appLabel"] = "Aqualis Test"
+            manifestPlaceholders["appLabel"] = "Fenix Test"
             resValue("string", "storageProviderAuthorities", "com.xenoorigin.xenion.sandbox.scoped.gamefolder")
         }
     }
@@ -87,8 +87,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("dev.chrisbanes.haze:haze:1.0.2")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0") // WebSocket for the Aqualis emote channel (Supabase Realtime)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0") // WebSocket for the Fenix emote channel (Supabase Realtime)
     // Sign in with Google (Credential Manager); the ID token goes to Supabase Auth
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")

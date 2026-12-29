@@ -16,12 +16,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The Aqualis mark in front of a name tag. Shown for you, and for other Aqualis players the
- * launcher tells us about ("peers"), once the Aqualis player list is online.
+ * The Fenix mark in front of a name tag. Shown for you, and for other Fenix players the
+ * launcher tells us about ("peers"), once the Fenix player list is online.
  */
 public final class Badges {
     private static final FontDescription ICONS = new FontDescription.Resource(Identifier.fromNamespaceAndPath("xenion-client", "icons"));
-    /** Lower-case names of other players known to use Aqualis, to their preset cape ("" for none). */
+    /** Lower-case names of other players known to use Fenix, to their preset cape ("" for none). */
     public static final Map<String, String> peers = new ConcurrentHashMap<>();
     private static long lastNear;
 
@@ -29,12 +29,12 @@ public final class Badges {
 
     public static boolean on() { return !"0".equals(AqualisConfig.str("badge", "1")); }
 
-    /** The player opted in to the Aqualis player list (Client menu > Aqualis mark). */
+    /** The player opted in to the Fenix player list (Client menu > Fenix mark). */
     public static boolean shared() { return "on".equals(AqualisConfig.str("badge_share", "off")); }
 
     public static boolean isPeer(String name) { return name != null && peers.containsKey(name.toLowerCase(Locale.ROOT)); }
 
-    /** A known Aqualis player's preset cape, or null. */
+    /** A known Fenix player's preset cape, or null. */
     public static String capeOf(String name) {
         String c = name == null ? null : peers.get(name.toLowerCase(Locale.ROOT));
         return c == null || c.isEmpty() ? null : c;
@@ -43,7 +43,7 @@ public final class Badges {
     /**
      * Every 5 seconds, while opted in: tells the launcher the names of the players around you
      * and a key for the server ("near <token> <server key> name …", loopback only) so it can ask the
-     * Aqualis player list about them and join the server's emote channel.
+     * Fenix player list about them and join the server's emote channel.
      */
     public static void tick() {
         long now = System.currentTimeMillis();
@@ -64,7 +64,7 @@ public final class Badges {
     }
 
     /**
-     * A short key for the server you're on (first 16 hex of SHA-256 of its address), so Aqualis
+     * A short key for the server you're on (first 16 hex of SHA-256 of its address), so Fenix
      * players on the same server share an emote channel without the address itself being sent.
      * "-" in single player.
      */
@@ -88,22 +88,22 @@ public final class Badges {
         return Component.empty().append(icon).append(Component.literal(" ")).append(name);
     }
 
-    /** Known Aqualis players' gloves ("vampire" or "vampire_plain"), by lowercase name. */
+    /** Known Fenix players' gloves ("vampire" or "vampire_plain"), by lowercase name. */
     public static final Map<String, String> peerGloves = new ConcurrentHashMap<>();
 
-    /** A known Aqualis player's gloves, or null. */
+    /** A known Fenix player's gloves, or null. */
     public static String glovesOf(String name) {
         return name == null ? null : peerGloves.get(name.toLowerCase(Locale.ROOT));
     }
 
-    /** Known Aqualis players' Shop items ("vampire_wings"), by lowercase name; the server checked they own them. */
+    /** Known Fenix players' Shop items ("vampire_wings"), by lowercase name; the server checked they own them. */
     public static final Map<String, String> peerWear = new ConcurrentHashMap<>();
 
     public static String wearOf(String name) {
         return name == null ? null : peerWear.get(name.toLowerCase(Locale.ROOT));
     }
 
-    /** Adds Aqualis players from the launcher: "peers name[=cape[/gloves[/wear]]] …" (at most 200 kept). */
+    /** Adds Fenix players from the launcher: "peers name[=cape[/gloves[/wear]]] …" (at most 200 kept). */
     public static void setPeers(String[] names) {
         for (int i = 0; i < names.length && i < 200; i++) {
             String[] nc = names[i].split("=", 2);

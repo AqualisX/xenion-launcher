@@ -56,7 +56,7 @@ fun FriendsPage(vm: LauncherViewModel) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1.5f).fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
-                all == null && vm.friendsOffline -> AqNote("Couldn't reach Aqualis. Friends need a connection.")
+                all == null && vm.friendsOffline -> AqNote("Couldn't reach Fenix. Friends need a connection.")
                 all == null -> AqNote("Loading your friends…")
                 all.isEmpty() -> AqNote("No friends yet. Share your friend code, or add someone by theirs.")
             }
@@ -88,7 +88,7 @@ private fun FriendRow(vm: LauncherViewModel, f: Friend) {
     Column(Modifier.fillMaxWidth().glassChip(12.dp, false)) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.width(64.dp).height(36.dp)) {
-                ProfileBanner(f.banner, null, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
+                ProfileBanner(f.banner, null, Modifier.fillMaxSize(), soft(8.dp))
                 if (f.state == "friend") Box(
                     Modifier.align(Alignment.BottomEnd).padding(3.dp).size(10.dp).clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.6f)).padding(2.dp).clip(CircleShape)

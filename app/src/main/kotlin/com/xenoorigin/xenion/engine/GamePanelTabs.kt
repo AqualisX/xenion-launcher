@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.ui.soft
 import com.xenoorigin.xenion.ui.glassTile
 import com.xenoorigin.xenion.ui.glassPanel
 import android.app.Activity
@@ -131,10 +132,10 @@ internal fun ModsTab(state: PanelState) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp).cineIn(1)) {
         XenionMark(36.dp)
         Column(Modifier.weight(1f)) {
-            BasicText("Aqualis Client", style = Type.Body.copy(fontSize = 16.sp))
+            BasicText("Fenix Client", style = Type.Body.copy(fontSize = 16.sp))
             BasicText(
                 if (state.clientOn) "${on.size} of ${ClientTools.TOOLS.size} mods on" + if (on.isNotEmpty()) ": " + on.take(4).joinToString { it.title } + if (on.size > 4) "…" else "" else ""
-                else "Aqualis Client is off. Turn it on in the launcher's Mods tab, then restart the game.",
+                else "Fenix Client is off. Turn it on in the launcher's Mods tab, then restart the game.",
                 style = Type.Small.copy(color = if (state.clientOn) Xc.Muted else PanelWarn),
             )
         }
@@ -263,7 +264,7 @@ internal fun PerformanceTab(host: GameHost) {
             Preset.entries.forEach { p ->
                 val on = p == current
                 Column(
-                    Modifier.weight(1f).height(108.dp).clip(RoundedCornerShape(10.dp))
+                    Modifier.weight(1f).height(108.dp).clip(soft(10.dp))
                         .background(if (on) Xc.Text else PanelTile)
                         .pressable { host.applyPreset(p); res = p.resolution; sustained = p.sustained }.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),

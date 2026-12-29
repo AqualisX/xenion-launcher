@@ -47,7 +47,7 @@ data class ModVersion(
 object Modrinth {
     const val API = "https://api.modrinth.com/v2"
     private const val CDN_HOST = "cdn.modrinth.com"
-    private const val USER_AGENT = "AqualisClient/2.15.2 (Android)"
+    private const val USER_AGENT = "FenixClient/2.15.2 (Android)"
 
     /** ชุดเพิ่ม FPS: Fabric API + ม็อดที่ช่วยเรื่องเฟรมเรตและ RAM */
     /**
@@ -309,7 +309,7 @@ object ModInstaller {
             onStep("Finding $p…")
             val v = (if (pinned != null && p == pinned.projectId) pinned else Modrinth.pick(Modrinth.parseVersions(fetch(Modrinth.versionsUrl(p, gameVersion)))))
                 ?: throw IllegalStateException("$p has no Fabric version for $gameVersion yet")
-            if (!Modrinth.isSafe(v.file)) throw IllegalStateException("$p has a file Aqualis won't download")
+            if (!Modrinth.isSafe(v.file)) throw IllegalStateException("$p has a file Fenix won't download")
             seen.add(v.projectId)
             if (plan.containsKey(v.projectId)) continue
             plan[v.projectId] = v

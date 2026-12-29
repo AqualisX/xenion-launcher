@@ -5,7 +5,7 @@ import java.io.File
 import java.security.SecureRandom
 
 /**
- * Aqua Coins (Supabase, see supabase/migrations/20261218000000_aqua_coins.sql). The balance and what
+ * Fenix Coins (Supabase, see supabase/migrations/20261218000000_aqua_coins.sql). The balance and what
  * you own live only on the server, so editing files on the phone changes nothing: the app keeps just
  * a per-install wallet secret (the server stores its hash) and asks the server for everything else.
  *
@@ -27,7 +27,7 @@ object AquaCoins {
     const val BEAT_MS = 5 * 60_000L
 
     /**
-     * The "Aqualis Test" app (the sandbox build): unlimited coins and free buys, kept in a file on the
+     * The "Fenix Test" app (the sandbox build): unlimited coins and free buys, kept in a file on the
      * phone. It never sends a wallet secret or calls the coin functions, so nothing here is real on the
      * server or shown to other players.
      */
@@ -52,7 +52,7 @@ object AquaCoins {
     fun keyFile(filesDir: File) = File(filesDir, KEY_FILE)
     fun hasWallet(filesDir: File): Boolean = sandbox || signedIn(filesDir) || existingSecret(filesDir) != null
 
-    /** Signed in to an Aqualis account: the coins and items are the account's (the me_* functions). */
+    /** Signed in to a Fenix account: the coins and items are the account's (the me_* functions). */
     fun signedIn(filesDir: File): Boolean = !sandbox && Cloud.enabled && Cloud.current(filesDir) != null
 
     fun existingSecret(filesDir: File): String? = if (sandbox) null else
@@ -177,7 +177,7 @@ object AquaCoins {
     }
 
     /**
-     * Part of "Delete my Aqualis data": deletes the wallet (coins and items) on the server, then the
+     * Part of "Delete my Fenix data": deletes the wallet (coins and items) on the server, then the
      * key on the phone. [forgetFn] is the server call: true deleted, false none there, null offline.
      */
     fun deleteMyData(filesDir: File, forgetFn: (String) -> Boolean? = { s -> AqualisList.rpc("coins_forget", secretBody(s))?.trim()?.toBooleanStrictOrNull() }): AqualisList.Deleted {

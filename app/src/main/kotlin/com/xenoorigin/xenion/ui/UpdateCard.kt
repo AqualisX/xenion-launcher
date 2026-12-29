@@ -41,14 +41,13 @@ import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.ui.pixel.ButtonSize
 import com.xenoorigin.xenion.ui.pixel.ButtonVariant
 import com.xenoorigin.xenion.ui.pixel.XenionButton
-import dev.chrisbanes.haze.HazeState
 
 /**
- * "A new Aqualis is ready" card. Opens by itself when the app finds a newer build on launch,
+ * "A new Fenix is ready" card. Opens by itself when the app finds a newer build on launch,
  * and from Settings > Updates. Shows what's new, the size, then the download bar.
  */
 @Composable
-fun UpdateCard(vm: LauncherViewModel, haze: HazeState) {
+fun UpdateCard(vm: LauncherViewModel, haze: GlassBackdrop) {
     val u = vm.update
     val open = vm.updatePrompt && u != null
     Box(Modifier.fillMaxSize()) {
@@ -62,7 +61,7 @@ fun UpdateCard(vm: LauncherViewModel, haze: HazeState) {
             exit = fadeOut(tween(160)) + scaleOut(tween(180), targetScale = 0.96f),
         ) {
             if (u != null) Column(
-                Modifier.widthIn(max = 460.dp).padding(horizontal = 24.dp).clip(RoundedCornerShape(18.dp)).background(Xc.Ground.copy(alpha = 0.92f)).glass(haze, 18.dp).pointerInput(Unit) { detectTapGestures { } }.padding(22.dp),
+                Modifier.widthIn(max = 460.dp).padding(horizontal = 24.dp).clip(soft(18.dp)).background(Xc.Ground.copy(alpha = 0.92f)).glass(haze, 18.dp).pointerInput(Unit) { detectTapGestures { } }.padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -74,7 +73,7 @@ fun UpdateCard(vm: LauncherViewModel, haze: HazeState) {
                 }
                 BasicText(sizeLine(u.sizeBytes, u.versionCode), style = Type.Small)
                 if (u.notes.isNotBlank()) Box(
-                    Modifier.fillMaxWidth().heightIn(max = 150.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.fillMaxWidth().heightIn(max = 150.dp).clip(soft(12.dp))
                         .background(Xc.faint(0.06f)).verticalScroll(rememberScrollState()).padding(12.dp),
                 ) { BasicText(cleanNotes(u.notes), style = Type.Body.copy(lineHeight = 19.sp)) }
                 UpdateBar(vm)
@@ -107,7 +106,7 @@ fun UpdateBar(vm: LauncherViewModel) {
 
 internal fun sizeLine(bytes: Long, code: Int): String {
     val mb = if (bytes > 0) " · %.0f MB".format(bytes / 1_048_576.0) else ""
-    return "Build $code$mb · from the official Aqualis release page"
+    return "Build $code$mb · from the official Fenix release page"
 }
 
 /** GitHub release notes are Markdown: drop the heading marks and bullets' stars so they read as plain text. */

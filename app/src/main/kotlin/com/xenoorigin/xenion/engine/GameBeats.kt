@@ -91,36 +91,8 @@ import net.kdt.pojavlaunch.R as EngineR
 import net.kdt.pojavlaunch.customcontrols.ControlLayout
 import net.kdt.pojavlaunch.prefs.LauncherPreferences
 
-/** นับเวลาเล่น (เมื่อผู้เล่นเปิด Play recap): ทุก 20 วิที่หน้าเกมอยู่บนจอ บวกเข้า playstats.txt (Launcher อ่านไปโชว์ที่หน้า Home) */
-internal object PlayTimer {
-    private const val EVERY_MS = 20_000L
-
-    fun start(activity: Activity, version: String?) {
-        val file = com.xenoorigin.xenion.ui.PlayStats.file(activity.filesDir)
-        // ผู้เล่นไม่ได้ยอมให้นับเวลาเล่น: จดแค่ว่าเล่นเวอร์ชันไหนล่าสุด (ใช้เรียง Last Played) ไม่นับเวลา
-        val countTime = activity.getSharedPreferences("xenion", 0).getString("play_recap", null) == "true"
-        val io = java.util.concurrent.Executors.newSingleThreadExecutor()
-        val main = android.os.Handler(android.os.Looper.getMainLooper())
-        io.execute { runCatching { com.xenoorigin.xenion.ui.PlayStats.addTick(file, 0, System.currentTimeMillis(), version, newSession = countTime) } }
-        var last = android.os.SystemClock.elapsedRealtime()
-        main.postDelayed(object : Runnable {
-            override fun run() {
-                if (activity.isDestroyed) { io.shutdown(); return }
-                val now = android.os.SystemClock.elapsedRealtime()
-                val dt = (now - last) / 1000; last = now
-                val onScreen = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
-                    ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ?: true
-                if (onScreen && dt in 1..120 && countTime) io.execute {
-                    runCatching { com.xenoorigin.xenion.ui.PlayStats.addTick(file, dt, System.currentTimeMillis(), version) }
-                }
-                main.postDelayed(this, EVERY_MS)
-            }
-        }, EVERY_MS)
-    }
-}
-
 /**
- * Aqua Coins: while the game is on screen, tells the server about every 5 minutes (it pays by its own
+ * Fenix Coins: while the game is on screen, tells the server about every 5 minutes (it pays by its own
  * clock, see AquaCoins). Only once the player has a wallet (opened the Shop); sends just the wallet secret.
  */
 internal object CoinBeat {
@@ -129,13 +101,13 @@ internal object CoinBeat {
         if (!AquaCoins.configured || !AquaCoins.hasWallet(dir)) return
         val io = java.util.concurrent.Executors.newSingleThreadExecutor()
         val main = android.os.Handler(android.os.Looper.getMainLooper())
-        io.execute { AquaCoins.beat(dir)?.let { (b, e) -> EngineLog.line("Aqua Coins: $b (today +$e)") } }
+        io.execute { AquaCoins.beat(dir)?.let { (b, e) -> EngineLog.line("Fenix Coins: $b (today +$e)") } }
         main.postDelayed(object : Runnable {
             override fun run() {
                 if (activity.isDestroyed) { io.shutdown(); return }
                 val onScreen = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
                     ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ?: true
-                if (onScreen) io.execute { AquaCoins.beat(dir)?.let { (b, e) -> EngineLog.line("Aqua Coins: $b (today +$e)") } }
+                if (onScreen) io.execute { AquaCoins.beat(dir)?.let { (b, e) -> EngineLog.line("Fenix Coins: $b (today +$e)") } }
                 main.postDelayed(this, AquaCoins.BEAT_MS)
             }
         }, AquaCoins.BEAT_MS)
@@ -143,7 +115,7 @@ internal object CoinBeat {
 }
 
 /**
- * Friends (signed in to an Aqualis account only): while the game is on screen, tells the server every
+ * Friends (signed in to a Fenix account only): while the game is on screen, tells the server every
  * minute that you're playing, which version, and where ("Singleplayer", a server's host name, or "A
  * private server": the address the game reports is turned into that on the phone, so no IP is sent),
  * unless you turned that off in your profile. Also checks your friends and has the game show a small

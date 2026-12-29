@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Home: the mode switch (Aqualis, and Demo only with Test versions on), the player model and Play. */
+/** Home: the mode switch (Fenix, and Demo only with Test versions on), the player model and Play. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
 class HomeModeSwitchTest {
@@ -36,7 +36,7 @@ class HomeModeSwitchTest {
 
     @Test fun demoChipRecoloursTheLauncher() {
         val vm = open(testVersions = true)
-        rule.onNodeWithContentDescription("Mode Aqualis, selected").assertExists()
+        rule.onNodeWithContentDescription("Mode Fenix, selected").assertExists()
         rule.onNodeWithContentDescription("Mode Demo").performClick()
         rule.mainClock.advanceTimeBy(1_000)
         assertEquals("demo", vm.serverMode.id)
@@ -58,7 +58,7 @@ class HomeModeSwitchTest {
 
     @Test fun pickingAModeShowsItsTagline() {
         open(testVersions = true)
-        rule.onNodeWithText("Your own Aqualis").assertExists()
+        rule.onNodeWithText("Your own Fenix").assertExists()
         rule.onNodeWithContentDescription("Mode Demo").performClick()
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithText("A test mode to try the switch").assertExists()
@@ -76,7 +76,7 @@ class HomeModeSwitchTest {
     @Test fun playerStepsOutUnderTheUpdateCard() {
         val vm = open(testVersions = false)
         rule.runOnUiThread {
-            vm.update = com.xenoorigin.xenion.update.UpdateInfo(999, "Aqualis 9.9.9", "notes", "https://example.com/a.apk", 1_000)
+            vm.update = com.xenoorigin.xenion.update.UpdateInfo(999, "Fenix 9.9.9", "notes", "https://example.com/a.apk", 1_000)
             vm.updatePrompt = true
         }
         rule.mainClock.advanceTimeBy(1_000)

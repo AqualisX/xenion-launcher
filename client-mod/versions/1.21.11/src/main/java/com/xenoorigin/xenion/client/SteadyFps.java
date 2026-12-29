@@ -59,7 +59,7 @@ public final class SteadyFps {
     private static void change(Options o, long now) {
         lastChange = now; below = 0; above = 0;
         o.save();
-        System.out.println("[Aqualis Client] Steady FPS: view " + o.renderDistance().get() + ", entities " + o.entityDistanceScaling().get());
+        System.out.println("[Fenix Client] Steady FPS: view " + o.renderDistance().get() + ", entities " + o.entityDistanceScaling().get());
     }
 
     /** Turned off: put your values back. */
@@ -71,7 +71,7 @@ public final class SteadyFps {
             o.entityDistanceScaling().set(parseD(Tweaks.saved("steady", "entity", "1.0"), 1.0));
             o.save();
         } catch (RuntimeException e) {
-            System.out.println("[Aqualis Client] couldn't restore view distance: " + e);
+            System.out.println("[Fenix Client] couldn't restore view distance: " + e);
         }
         Tweaks.drop("steady");
         avg = -1f; below = above = 0;

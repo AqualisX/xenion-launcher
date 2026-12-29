@@ -76,7 +76,7 @@ class GameHost(val activity: MainActivity) {
     }
     fun reloadButtons() = runCatching { activity.exitEditor() }.onFailure { Log.w(TAG, "reload buttons", it) }
 
-    /** Button look, picked by the player (Aqualis engine). Applies to the buttons on screen right away. */
+    /** Button look, picked by the player (Fenix engine). Applies to the buttons on screen right away. */
     val buttonStyle: String get() = AqualisStyle.style
     val buttonColor: Int get() = AqualisStyle.color
     val buttonOpacity: Int get() = AqualisStyle.opacity

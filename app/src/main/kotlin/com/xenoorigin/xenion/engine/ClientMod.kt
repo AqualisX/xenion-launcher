@@ -12,7 +12,7 @@ import java.security.MessageDigest
 object ClientMod {
     const val FILE = "xenion-client.jar"
 
-    /** The app asset with Aqualis Client for this game version, or null while it isn't ready for that version. */
+    /** The app asset with Fenix Client for this game version, or null while it isn't ready for that version. */
     fun assetFor(gameVersion: String): String? = when (gameVersion) {
         "1.21.11" -> FILE
         // 26.3 has its own build; 26.3 itself only shows in Versions with test versions on
@@ -20,7 +20,7 @@ object ClientMod {
         else -> null
     }
 
-    /** Puts the right Aqualis Client into [dataDir]/mods for [gameVersion]; false when there is none for that version. */
+    /** Puts the right Fenix Client into [dataDir]/mods for [gameVersion]; false when there is none for that version. */
     fun sync(ctx: Context, dataDir: File, gameVersion: String): Boolean = runCatching {
         val bytes = assetFor(gameVersion)?.let { a -> ctx.assets.open(a).use { it.readBytes() } }
         syncBytes(bytes, File(dataDir, "mods"))

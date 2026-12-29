@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** No bouncing yellow splash text on the Aqualis title screen. */
+/** No bouncing yellow splash text on the Fenix title screen. */
 @Mixin(SplashRenderer.class)
 public abstract class SplashRendererMixin {
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)

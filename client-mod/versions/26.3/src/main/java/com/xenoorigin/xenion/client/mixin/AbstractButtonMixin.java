@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** On the Aqualis title screen, buttons are drawn as white liquid glass with a clean label (see {@link TitleTheme}). */
+/** On the Fenix title screen, buttons are drawn as white liquid glass with a clean label (see {@link TitleTheme}). */
 @Mixin(AbstractButton.class)
 public abstract class AbstractButtonMixin {
     @Inject(method = "extractWidgetRenderState", at = @At("HEAD"))

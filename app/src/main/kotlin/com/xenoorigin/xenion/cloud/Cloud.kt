@@ -10,11 +10,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Aqualis accounts (optional): signing in with email or Google through Supabase Auth, keeping the
+ * Fenix accounts (optional): signing in with email or Google through Supabase Auth, keeping the
  * session, and calling the account's server functions with its token. The server checks the token and
  * only ever acts for that user, so nothing here can touch anyone else's coins or items.
  *
- * Not in the test app ("Aqualis Test"): its coins are pretend and stay on the phone.
+ * Not in the test app ("Fenix Test"): its coins are pretend and stay on the phone.
  * Call everything here off the main thread.
  */
 object Cloud {
@@ -205,7 +205,7 @@ object Cloud {
     }
 
     /**
-     * "Delete my Aqualis data" while signed in: the profile banner picture, then the account (its
+     * "Delete my Fenix data" while signed in: the profile banner picture, then the account (its
      * wallet, items, profile and friends go with it), then signs out here. true done, false refused,
      * null no network.
      */
@@ -238,7 +238,7 @@ object Cloud {
     private fun headers(access: String?): Map<String, String> = buildMap {
         put("apikey", KEY)
         put("Content-Type", "application/json")
-        put("User-Agent", "AqualisClient (Android)")
+        put("User-Agent", "FenixClient (Android)")
         if (access != null) put("Authorization", "Bearer $access")
     }
 

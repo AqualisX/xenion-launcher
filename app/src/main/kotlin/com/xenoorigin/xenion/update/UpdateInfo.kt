@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * One Aqualis release on GitHub. Aqualis builds are published in the public XenoORIGIN/xenion-launcher
+ * One Fenix release on GitHub. Fenix builds are published in the public XenoORIGIN/xenion-launcher
  * repo (the same place the website links to) with tags named build-<versionCode>.
  * sha256 comes from GitHub's own asset digest; the download is checked against it.
  */
@@ -24,14 +24,14 @@ data class UpdateInfo(
         private val TAG = Regex("""^build-(\d+)$""")
         private val SHA = Regex("""^sha256:([0-9a-f]{64})$""")
 
-        /** The newest Aqualis release in a GitHub release list, or null when nothing is newer. */
+        /** The newest Fenix release in a GitHub release list, or null when nothing is newer. */
         fun pickNewest(json: String, currentVersionCode: Int): UpdateInfo? = runCatching {
             val arr = JSONArray(json)
             (0 until arr.length()).mapNotNull { fromRelease(arr.getJSONObject(it), currentVersionCode) }
                 .maxByOrNull { it.versionCode }
         }.getOrNull()
 
-        /** One release object; null if it is not an Aqualis build, not newer, or not safe to use. */
+        /** One release object; null if it is not a Fenix build, not newer, or not safe to use. */
         fun parse(json: String, currentVersionCode: Int): UpdateInfo? =
             runCatching { fromRelease(JSONObject(json), currentVersionCode) }.getOrNull()
 
@@ -45,7 +45,7 @@ data class UpdateInfo(
             val url = apk.optString("browser_download_url")
             if (!url.startsWith(DOWNLOAD_PREFIX)) return null
             val sha = SHA.find(apk.optString("digest"))?.groupValues?.get(1)
-            val title = o.optString("name").takeIf { it.isNotBlank() } ?: "Aqualis build $code"
+            val title = o.optString("name").takeIf { it.isNotBlank() } ?: "Fenix build $code"
             return UpdateInfo(code, title, AppIntegrity.notesOnly(o.optString("body", "")), url, apk.optLong("size", 0), sha, o.optString("published_at", ""))
         }
     }

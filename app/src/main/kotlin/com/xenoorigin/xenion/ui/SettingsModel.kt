@@ -19,20 +19,26 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
     companion object {
         /** Picked in Cosmetics (not listed in Settings). */
         val HomeStand = Choice("home_stand", Tab2.APPEARANCE, "Stand", "How your player stands on Home.", listOf("Stand 1", "Stand 2", "Stand 3", "Stand 4", "Random"), "Stand 1")
-        val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Stop Steve's idle moves, the Play glow and the soft background motion.", false)
-        val PlayerGlow = Toggle("player_glow", Tab2.APPEARANCE, "Player glow", "A soft glowing outline round your player on Home, in your highlight colour, like the Glowing effect in game.", true)
-        val AsciiBackground = Toggle("ascii_bg", Tab2.APPEARANCE, "ASCII Earth", "Show the animated ASCII planet behind the Versions, Mods, Accounts and Settings pages.", false)
-        val UiSize = Choice("ui_size", Tab2.APPEARANCE, "Interface size", "Auto fits the app to your screen. Pick a size if text looks too big or small.", listOf("Auto", "Small", "Normal", "Large", "Huge"), "Auto")
-        val ButtonSounds = Toggle("btn_sfx", Tab2.APPEARANCE, "Button sounds", "A short, soft click when you tap a button.", false)
-        val ButtonParticles = Toggle("btn_particles", Tab2.APPEARANCE, "Button particles", "Little sparks pop out when you tap a button.", false)
-        val BlurStrength = Slider("blur", Tab2.APPEARANCE, "Glass blur", "How strongly glass panels blur what is behind them.", 0, 40, 22, "dp", 2)
-        val AccentColor = Choice("accent", Tab2.APPEARANCE, "Accent colour", "The colour of buttons, tabs and highlights.", com.xenoorigin.xenion.ui.Accent.entries.map { it.label }, com.xenoorigin.xenion.ui.Accent.AQUALIS.label)
-        val UiMode = Choice("ui_mode", Tab2.APPEARANCE, "Mode", "Dark or light glass, in the app and in the game.", listOf("Dark", "Light"), "Dark")
-        val Backdrop = Choice("backdrop", Tab2.APPEARANCE, "Background", "What shows through the glass: a blurred Minecraft world or a soft gradient in your accent colour.", listOf("World", "Gradient"), "World")
-        val AppTheme = Choice("theme", Tab2.APPEARANCE, "Theme", "The main colour of Aqualis.", XTheme.entries.map { it.label }, XTheme.OCEAN.label)
-        val PlayRecap = Toggle("play_recap", Tab2.GAME, "Play recap", "Count your play time for the Stats page and Home. It stays on this phone and is never sent anywhere.", false)
-        val AutoUpdate = Toggle("auto_update", Tab2.GAME, "Check for updates on launch", "Look for a new Aqualis build each time the app opens.", true)
-        val KeepOpen = Toggle("keep_open", Tab2.GAME, "Keep launcher in memory", "Faster return after closing the game, uses more RAM.", false, live = false)
+        val ReduceMotion = Toggle("reduce_motion", Tab2.APPEARANCE, "Reduce motion", "Holds the world, your player and the camera still.", false)
+        val PlayerGlow = Toggle("player_glow", Tab2.APPEARANCE, "Player glow", "An outline round your player in your highlight colour.", true)
+        val UiSize = Choice("ui_size", Tab2.APPEARANCE, "Interface size", "Auto fits your screen.", listOf("Auto", "Small", "Normal", "Large", "Huge"), "Auto")
+        val ButtonSounds = Toggle("btn_sfx", Tab2.APPEARANCE, "Button sounds", "", false)
+        val ButtonParticles = Toggle("btn_particles", Tab2.APPEARANCE, "Button particles", "", false)
+        val GlassStyle = Choice("glass_style", Tab2.APPEARANCE, "Glass", "Liquid bends the world at its edge. Solid is the lightest on your phone.", GlassKind.entries.map { it.label }, GlassKind.LIQUID.label)
+        val BlurStrength = Slider("glass_blur", Tab2.APPEARANCE, "Glass blur", "How soft the world looks through the glass.", 0, 40, 14, "dp", 2)
+        val GlassTint = Slider("glass_tint", Tab2.APPEARANCE, "Glass colour", "Higher is darker and easier to read.", 20, 95, 62, "%", 3)
+        val Corners = Choice("corners", Tab2.APPEARANCE, "Corners", "", CornerKind.entries.map { it.label }, CornerKind.SOFT.label)
+        val ButtonLook = Choice("btn_style", Tab2.APPEARANCE, "Buttons", "", ButtonKind.entries.map { it.label }, ButtonKind.FILLED.label)
+        val FontSet = Choice("font_set", Tab2.APPEARANCE, "Font", "", FontKind.entries.map { it.label }, FontKind.FENIX.label)
+        val TabsPlace = Choice("nav_place", Tab2.APPEARANCE, "Tabs", "Where the tabs sit.", NavPlace.entries.map { it.label }, NavPlace.TOP.label)
+        val PanelSide = Choice("panel_side", Tab2.APPEARANCE, "Panels", "Which side pages and Play open on.", listOf("Right", "Left"), "Right")
+        val PanelWidth = Slider("panel_width", Tab2.APPEARANCE, "Page width", "", 46, 76, 58, "%", 2)
+        val ShowCoins = Toggle("show_coins", Tab2.APPEARANCE, "Coins in the bar", "", true)
+        val AccentColor = Choice("accent", Tab2.APPEARANCE, "Highlight", "Buttons, tabs and highlights.", com.xenoorigin.xenion.ui.Accent.entries.map { it.label }, com.xenoorigin.xenion.ui.Accent.AQUALIS.label)
+        val UiMode = Choice("ui_mode", Tab2.APPEARANCE, "Mode", "In the app and in the game.", listOf("Dark", "Light"), "Dark")
+        val AppTheme = Choice("theme", Tab2.APPEARANCE, "Theme", "", XTheme.entries.map { it.label }, XTheme.FENIX.label)
+        val AutoUpdate = Toggle("auto_update", Tab2.GAME, "Check for updates on launch", "Look for a new Fenix build each time the app opens.", true)
+        val KeepOpen = Toggle("keep_open", Tab2.GAME, "Run in the background", "Fenix Client stays open while you play or use another app, so downloads keep going. Uses more RAM.", false)
         val Renderer = Choice("renderer", Tab2.GRAPHICS, "Renderer", "How Minecraft's graphics run on your phone. Auto uses MobileGlues, the fastest for most phones. Zink (Vulkan) can help when the game shows black or broken pictures; if your phone can't run it, Auto is used.", listOf("Auto", "MobileGlues", "Zink (Vulkan)"), "Auto", live = false)
         val ResolutionScale = Slider("res_scale", Tab2.GRAPHICS, "Resolution", "Lower renders faster and runs cooler.", 25, 100, 75, "%", 5, live = false)
         val FullScreen = Toggle("full_screen", Tab2.GRAPHICS, "Use the whole screen", "Draw the game next to the camera hole too, so there is no black bar on one side. Turn off if part of the game hides behind the camera.", true, live = false)
@@ -61,7 +67,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val all: List<Setting> by lazy {
             // Only settings that really change something. FpsLimit, ButtonSize, ButtonOpacity, LookSensitivity
             // and Vibrate are not wired to the game yet, so they stay hidden (saved values are kept).
-            listOf(UiMode, Backdrop, AppTheme, AccentColor, PlayerGlow, ReduceMotion, AsciiBackground, UiSize, ButtonSounds, ButtonParticles, PlayRecap, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
+            listOf(AppTheme, AccentColor, UiMode, GlassStyle, BlurStrength, GlassTint, Corners, ButtonLook, FontSet, TabsPlace, PanelSide, PanelWidth, UiSize, ShowCoins, PlayerGlow, ReduceMotion, ButtonSounds, ButtonParticles, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
                 LowMemory, JavaMemory, Vulkan263)
         }
 

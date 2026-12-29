@@ -11,8 +11,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * Listens on 127.0.0.1:47654 (UDP) for the launcher's in-game menu:
  * "<token> set <key> <value>", "<token> zoom <0|1>", "<token> freelook <0|1>", "<token> edit <0|1>",
- * "<token> wp ..." (see Waypoints.command), "<token> peers name …" (other Aqualis players, see Badges),
- * "<token> emote <id>" (yours) and "<token> pemote <name> <id>" (another Aqualis player's, see Emotes),
+ * "<token> wp ..." (see Waypoints.command), "<token> peers name …" (other Fenix players, see Badges),
+ * "<token> emote <id>" (yours) and "<token> pemote <name> <id>" (another Fenix player's, see Emotes),
  * "<token> killfx <id>" (try a kill effect), "<token> lyric <text>" / "<token> song <text>" (see Lyrics).
  * Messages without the right token are ignored, so other apps on the phone can't change anything.
  * Work runs on the game thread.
@@ -23,8 +23,8 @@ public final class CommandLink {
     private CommandLink() {}
 
     public static void start() {
-        if (AqualisConfig.token.length() < 16) { System.out.println("[Aqualis Client] no launcher token: live settings are off"); return; }
-        Thread t = new Thread(CommandLink::run, "Aqualis command link");
+        if (AqualisConfig.token.length() < 16) { System.out.println("[Fenix Client] no launcher token: live settings are off"); return; }
+        Thread t = new Thread(CommandLink::run, "Fenix command link");
         t.setDaemon(true);
         t.start();
     }
@@ -38,7 +38,7 @@ public final class CommandLink {
                 handle(new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8).trim());
             }
         } catch (Exception e) {
-            System.out.println("[Aqualis Client] command link stopped: " + e);
+            System.out.println("[Fenix Client] command link stopped: " + e);
         }
     }
 

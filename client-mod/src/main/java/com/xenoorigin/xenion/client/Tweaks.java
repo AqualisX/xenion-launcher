@@ -113,7 +113,7 @@ public final class Tweaks {
                 o.renderDistance().set(Integer.parseInt(saved("boost", "render", "12")));
                 o.simulationDistance().set(Integer.parseInt(saved("boost", "simulation", "12")));
             } catch (RuntimeException e) {
-                System.out.println("[Aqualis Client] couldn't restore some settings: " + e);
+                System.out.println("[Fenix Client] couldn't restore some settings: " + e);
             }
             o.save();
             drop("boost");

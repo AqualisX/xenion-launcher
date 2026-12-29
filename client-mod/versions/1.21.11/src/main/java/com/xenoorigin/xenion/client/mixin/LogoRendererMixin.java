@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** The Aqualis name and version under the Minecraft logo on the Aqualis title screen. */
+/** The Fenix name and version under the Minecraft logo on the Fenix title screen. */
 @Mixin(LogoRenderer.class)
 public abstract class LogoRendererMixin {
     @Inject(method = "renderLogo(Lnet/minecraft/client/gui/GuiGraphics;IFI)V", at = @At("TAIL"))

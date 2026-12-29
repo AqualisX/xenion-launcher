@@ -42,14 +42,14 @@ object GameBridge {
         return File(Tools.DIR_GAME_NEW)
     }
 
-    /** Button layout the game will use (file name), or null for Aqualis's default. */
+    /** Button layout the game will use (file name), or null for Fenix's default. */
     fun currentControls(ctx: Context): String? {
         ensureConstants(ctx)
         val path = LauncherPreferences.DEFAULT_PREF?.getString("defaultCtrl", null) ?: return null
         return File(path).takeIf { it.isFile && it.absolutePath != File(Tools.CTRLDEF_FILE).absolutePath }?.name
     }
 
-    /** Back to the Aqualis default layout. */
+    /** Back to the Fenix default layout. */
     fun resetControls(ctx: Context) {
         ensureConstants(ctx)
         LauncherPreferences.DEFAULT_PREF?.edit()?.putString("defaultCtrl", Tools.CTRLDEF_FILE)?.apply()
@@ -141,7 +141,7 @@ object GameBridge {
             val store = File(Tools.DIR_GAME_NEW) // versions, libraries, assets (shared)
             if (com.xenoorigin.xenion.ui.InstalledVersions.parentOf(File(store, "versions/$versionId/$versionId.json").readText()) != null &&
                 !com.xenoorigin.xenion.ui.InstalledVersions.ensureClientJar(store, versionId)) error("The game files for $versionId are missing. Reinstall it in Versions.")
-            // this version's own game folder: worlds, options, mods, Aqualis settings (1.21.11 keeps .minecraft)
+            // this version's own game folder: worlds, options, mods, Fenix settings (1.21.11 keeps .minecraft)
             val game = com.xenoorigin.xenion.ui.GameVersions.byId(versionId) ?: com.xenoorigin.xenion.ui.GameVersions.DEFAULT
             val dir = com.xenoorigin.xenion.ui.GameVersions.dataDir(File(Tools.DIR_GAME_HOME), game).apply { mkdirs() }
             if (com.xenoorigin.xenion.ui.VersionLabel.isFabric(versionId)) {
@@ -164,7 +164,7 @@ object GameBridge {
                     }
                     for (g in gates) g.sync(prefs, dir, if (g in wanted) owned?.contains(g.item) else null)
                 }
-                // the Aqualis title screen's background, downloaded once (the game shows its own if this fails)
+                // the Fenix title screen's background, downloaded once (the game shows its own if this fails)
                 if (File(dir, "mods/${ClientMod.FILE}").isFile && ClientTools.isOn(ClientTools.read(dir), "title_screen") && !MenuBackground.installed(dir)) {
                     status("Getting the menu background…")
                     MenuBackground.install(dir, { url ->
@@ -218,7 +218,7 @@ object GameBridge {
     fun installJava(major: Int, status: (String) -> Unit): String {
         MultiRTUtils.getExactJreName(major)?.let { return it }
         val name = "External-$major"
-        val url = JavaRuntimes.url(major) ?: error("Aqualis doesn't have Java $major for this phone.")
+        val url = JavaRuntimes.url(major) ?: error("Fenix doesn't have Java $major for this phone.")
         val tmp = File(Tools.DIR_CACHE, "jre$major-android-arm64.tar.xz")
         val freeMb = android.os.StatFs(Tools.DIR_CACHE.apply { mkdirs() }.path).availableBytes / 1_000_000
         if (!JavaRuntimes.hasRoom(freeMb, major))
@@ -284,7 +284,7 @@ object GameBridge {
     /** Xenion's renderer labels to the engine's renderer ids; null = engine default. */
     fun rendererId(label: String): String? = when (label) {
         "MobileGlues" -> "opengles_mobileglues"
-        "Zink (Vulkan)" -> "opengles3_desktopgl_zink_kopper" // the Zink build Aqualis ships (libglxshim + libzink_dri)
+        "Zink (Vulkan)" -> "opengles3_desktopgl_zink_kopper" // the Zink build Fenix ships (libglxshim + libzink_dri)
         else -> null
     }
 

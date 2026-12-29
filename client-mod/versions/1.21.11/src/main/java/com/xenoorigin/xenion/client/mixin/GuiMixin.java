@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GuiMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void xenion$renderHud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
-        // each part under its own name in Minecraft's profiler (F3+L), so a recording shows what Aqualis costs;
+        // each part under its own name in Minecraft's profiler (F3+L), so a recording shows what Fenix costs;
         // the profiler does nothing unless a recording runs
         net.minecraft.util.profiling.ProfilerFiller p = net.minecraft.util.profiling.Profiler.get();
         p.push("aqualis");

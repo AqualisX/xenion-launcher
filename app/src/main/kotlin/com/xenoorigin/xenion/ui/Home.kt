@@ -128,7 +128,6 @@ import com.xenoorigin.xenion.ui.pixel.Silkscreen
 import com.xenoorigin.xenion.ui.pixel.Surf
 import com.xenoorigin.xenion.ui.pixel.XenionButton
 import com.xenoorigin.xenion.ui.skin.SkinView
-import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -143,18 +142,17 @@ private object OnStage {
 }
 
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 8f)
-private val OnArt = Color(0xFFDCE7FA)
+private val OnArt = Color(0xFFF3ECEE)
 internal val SectionLabel get() = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Xc.Text)
 
 /**
- * Home (landscape):
- * left = the stage: your player standing full-body in 3D with a name tag (drag to turn, tap for a move),
- * the mode switch top-left, shortcuts to Client mods and Stats top-right;
- * right = the two newest notes and the Play box.
+ * Home (landscape): your player standing in the world with a name tag (drag to turn, tap to see them
+ * up close); the mode switch in one top corner, Client mods in the other; Friends and you at the bottom,
+ * and the Play box in the corner on the side the player picked in Appearance.
  * Cards rise in one after another; Reduce motion shows them at once.
  */
 @Composable
-fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still: Boolean) {
+fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, still: Boolean) {
     var clientMods by remember { mutableStateOf(false) }
     var places by remember { mutableStateOf(false) }
     var oldWorld by remember { mutableStateOf<Resolved?>(null) }
@@ -166,19 +164,20 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState, showSkin: Boolean, still:
         LobbyPlayer(vm, showSkin && !clientMods && !places && oldWorld == null, still)
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
             val side = (maxWidth * 0.32f).coerceIn(230.dp, 300.dp)
-            Entrance(1, still, Modifier.align(Alignment.TopStart).width(side)) {
+            // Play sits on the side the player picked; everything else mirrors round it
+            val left = Xc.panelLeft
+            Entrance(1, still, Modifier.align(if (left) Alignment.TopEnd else Alignment.TopStart).width(side)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ModeSwitch(vm, Modifier)
                     if (showSkin) AccountReminder(vm, haze, Modifier.fillMaxWidth())
                 }
             }
-            Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 IconChip(Glyph.MODS, "Client mods") { clientMods = true }
-                IconChip(Glyph.STATS, "Stats") { vm.tab = Tab.STATS }
             }
             // the full list of places covers these, so they step out while it is open
-            if (!places) Entrance(2, still, Modifier.align(Alignment.BottomStart)) { SocialBar(vm, haze) }
-            if (!places) Entrance(3, still, Modifier.align(Alignment.BottomEnd).width(side)) {
+            if (!places) Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze) }
+            if (!places) Entrance(3, still, Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).width(side)) {
                 PlayPanel(vm, haze, Modifier.fillMaxWidth(), onAll = { places = true }) {
                     val r = vm.quickResolved
                     // a world last played in another version can be damaged by this one: ask first
@@ -308,7 +307,7 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
 
 /** Bottom left: open Friends, and your own chip (head, name, "You") that opens Accounts. */
 @Composable
-private fun SocialBar(vm: LauncherViewModel, haze: HazeState) {
+private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.height(48.dp).glass(haze, 8.dp).pressable(role = Role.Button) { vm.tab = Tab.FRIENDS }
@@ -327,7 +326,7 @@ private fun SocialBar(vm: LauncherViewModel, haze: HazeState) {
         ) {
             com.xenoorigin.xenion.ui.skin.SkinFaceImage(
                 com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), acc?.uuid, vm.gameDir,
-                Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)), refresh = vm.installedRev to vm.skinRev,
+                Modifier.size(32.dp).clip(soft(8.dp)), refresh = vm.installedRev to vm.skinRev,
             )
             Column {
                 BasicText(name, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
@@ -337,7 +336,7 @@ private fun SocialBar(vm: LauncherViewModel, haze: HazeState) {
     }
 }
 
-/** Aqualis and the other modes on offer, with the picked mode's tagline; shown only when there is more than one to pick from. */
+/** Fenix and the other modes on offer, with the picked mode's tagline; shown only when there is more than one to pick from. */
 @Composable
 private fun ModeSwitch(vm: LauncherViewModel, modifier: Modifier) {
     val modes = ServerModes.offered(vm.testVersions)
@@ -359,8 +358,8 @@ private fun ModeSwitch(vm: LauncherViewModel, modifier: Modifier) {
 /** A glass pill, 48dp tall to touch; the selected one is filled with the accent. */
 @Composable
 private fun GlassChip(label: String, selected: Boolean = false, description: String = label, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    val fill by animateColorAsState(if (selected) Xc.Accent.copy(alpha = 0.9f) else OnStage.bg, tween(200), label = "chip")
+    val shape = soft(12.dp)
+    val fill by animateColorAsState(if (selected) Xc.aBase else OnStage.bg, tween(200), label = "chip")
     Box(
         Modifier.heightIn(min = 48.dp).pressable(onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -370,31 +369,8 @@ private fun GlassChip(label: String, selected: Boolean = false, description: Str
                 .border(1.dp, if (selected) Color.White.copy(alpha = 0.4f) else OnStage.rim, shape).padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
-            BasicText(label, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Color.White else OnStage.text), maxLines = 1)
+            BasicText(label, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Xc.OnAccent else OnStage.text), maxLines = 1)
         }
-    }
-}
-
-/** The stage when you haven't picked your own picture: near black, a soft light of your colour behind the player and a shadow at the feet. */
-@Composable
-internal fun DarkStage(modifier: Modifier) {
-    val tint = Xc.Accent
-    val wall = Xc.theme.wall
-    // a theme with a picture (Aqua, Crimson) shows it here, behind the player; it fades when the theme changes
-    androidx.compose.animation.Crossfade(wall, modifier, tween(if (PixelFx.reducedMotion) 0 else 600), label = "stage") { w ->
-        if (w == 0) Box(Modifier.fillMaxSize()) // plain glass: the backdrop shows through
-        else Image(androidx.compose.ui.res.painterResource(w), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-    }
-    androidx.compose.foundation.Canvas(modifier) {
-        if (wall != 0) drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.45f))))
-        val c = Offset(size.width / 2f, size.height * 0.48f)
-        val r = size.height * 0.62f
-        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.20f), tint.copy(alpha = 0.05f), Color.Transparent), c, r), r, c)
-        val feet = Offset(size.width / 2f, size.height * 0.86f)
-        drawOval(
-            Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), feet, size.height * 0.16f),
-            topLeft = Offset(feet.x - size.height * 0.16f, feet.y - size.height * 0.035f), size = Size(size.height * 0.32f, size.height * 0.07f),
-        )
     }
 }
 
@@ -417,14 +393,14 @@ private fun IconChip(glyph: Glyph, description: String, onClick: () -> Unit) {
 @Composable
 private fun NameTag(name: String) {
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(OnStage.bg)
-            .border(1.dp, OnStage.rim, RoundedCornerShape(8.dp))
+        Modifier.clip(soft(8.dp)).background(OnStage.bg)
+            .border(1.dp, OnStage.rim, soft(8.dp))
             .padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         BasicText(name, style = Type.Body.copy(fontSize = 12.sp, color = OnStage.text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
         BasicText(
-            "You", style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+            "You", style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Xc.OnAccent),
             modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Xc.aBase).padding(horizontal = 5.dp, vertical = 1.dp),
         )
     }
@@ -440,7 +416,7 @@ private enum class Side { SOLO, MULTI }
  * A mode with its own server always goes there, so it shows just its name.
  */
 @Composable
-private fun PlayPanel(vm: LauncherViewModel, haze: HazeState, modifier: Modifier, onAll: () -> Unit, onPlay: () -> Unit) {
+private fun PlayPanel(vm: LauncherViewModel, haze: GlassBackdrop, modifier: Modifier, onAll: () -> Unit, onPlay: () -> Unit) {
     val p = vm.selected
     val enabled = HomeRules.playEnabled(p.state)
     val game = VersionLabel.gameVersion(p.versionId)
@@ -498,12 +474,12 @@ private fun PlayPanel(vm: LauncherViewModel, haze: HazeState, modifier: Modifier
             BasicText(
                 "Minecraft $game" + (if (p.loader == "Fabric") " · Fabric" else "") + (line?.let { " · $it" } ?: ""),
                 style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
+                modifier = Modifier.weight(1f).clip(soft(6.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
                     .semantics { contentDescription = "Minecraft $game. Tap for versions." }.padding(vertical = 6.dp),
             )
             if (!fixed) BasicText(
                 "All  ›", style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Xc.Text),
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable(role = Role.Button) { onAll() }
+                modifier = Modifier.clip(soft(8.dp)).pressable(role = Role.Button) { onAll() }
                     .semantics { contentDescription = "All worlds and servers" }.padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
@@ -513,19 +489,19 @@ private fun PlayPanel(vm: LauncherViewModel, haze: HazeState, modifier: Modifier
 /** Singleplayer | Multiplayer: two equal halves in a pill; the picked half slides across, filled with the accent. */
 @Composable
 private fun LobbyTabs(side: Side, onPick: (Side) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(17.dp)).background(Xc.faint(0.06f)).padding(3.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(34.dp).clip(soft(17.dp)).background(Xc.faint(0.06f)).padding(3.dp)) {
         val half = maxWidth / 2
         val x by animateDpAsState(if (side == Side.SOLO) 0.dp else half, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "tab")
-        Box(Modifier.offset(x = x).width(half).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Xc.aBase))
+        Box(Modifier.offset(x = x).width(half).fillMaxHeight().clip(soft(14.dp)).background(Xc.aBase))
         Row(Modifier.fillMaxSize()) {
             listOf(Side.SOLO to "Singleplayer", Side.MULTI to "Multiplayer").forEach { (k, label) ->
                 val on = side == k
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).pressable(role = Role.Tab) { onPick(k) }
+                    Modifier.weight(1f).fillMaxHeight().clip(soft(14.dp)).pressable(role = Role.Tab) { onPick(k) }
                         .semantics { contentDescription = label + if (on) ", selected" else "" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(label, style = Type.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Xc.Muted), maxLines = 1)
+                    BasicText(label, style = Type.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (on) Xc.OnAccent else Xc.Muted), maxLines = 1)
                 }
             }
         }
@@ -536,9 +512,9 @@ private fun LobbyTabs(side: Side, onPick: (Side) -> Unit) {
 @Composable
 private fun LobbyPlace(title: String, subtitle: String, selected: Boolean, thumb: @Composable () -> Unit, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().clip(soft(12.dp))
             .background(if (selected) Xc.Accent.copy(alpha = 0.18f) else Xc.faint(0.05f))
-            .border(1.dp, if (selected) Xc.Accent.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(12.dp))
+            .border(1.dp, if (selected) Xc.Accent.copy(alpha = 0.6f) else Color.Transparent, soft(12.dp))
             .pressable(role = Role.Button) { onClick() }.padding(6.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$title, $subtitle" + if (selected) ", picked" else "" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -554,7 +530,7 @@ private fun LobbyPlace(title: String, subtitle: String, selected: Boolean, thumb
 @Composable
 private fun EmptyPlace(glyph: Glyph, title: String, hint: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Xc.faint(0.06f)).border(1.dp, Xc.faint(0.08f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).clip(soft(12.dp)).background(Xc.faint(0.06f)).border(1.dp, Xc.faint(0.08f), soft(12.dp)), contentAlignment = Alignment.Center) {
             GlyphIcon(glyph, Xc.Muted, Modifier.size(20.dp))
         }
         Column {
@@ -564,30 +540,30 @@ private fun EmptyPlace(glyph: Glyph, title: String, hint: String) {
     }
 }
 
-/** A soft light that breathes around the Play button. */
+/** A soft light that breathes around the Play button, in the button's own cut shape. */
 private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed {
     val breathe = if (on && !still) rememberInfiniteTransition(label = "glow").animateFloat(
         0f, 1f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b",
     ) else null
-    val glow = ButtonVariant.EMERALD.top
+    val glow = Xc.aTop
     drawBehind {
         if (!on) return@drawBehind
         val k = breathe?.value ?: 0.5f
-        val r = 16.dp.toPx()
         for (i in 1..3) {
             val o = (i * 3f + k * 3f).dp.toPx()
-            // the same cut corners as the Play button, a bit bigger each ring
-            drawRoundRect(glow.copy(alpha = (0.16f - i * 0.035f) * (0.6f + 0.4f * k)), Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), androidx.compose.ui.geometry.CornerRadius(r + o))
+            val ring = blade(Size(size.width + 2 * o, size.height + 2 * o), 14.dp.toPx() + o * 0.6f, 6.dp.toPx() + o)
+            ring.translate(Offset(-o, -o))
+            drawPath(ring, glow.copy(alpha = (0.15f - i * 0.035f) * (0.6f + 0.4f * k)))
         }
     }
 }
 
 // ------------------------------------------------------------------------------------------------ bottom cards
 
-private fun Modifier.dashCard(haze: HazeState): Modifier = this.glass(haze, 8.dp).padding(12.dp)
+private fun Modifier.dashCard(haze: GlassBackdrop): Modifier = this.glass(haze, 8.dp).padding(12.dp)
 
 @Composable
-private fun ClientModsSheet(vm: LauncherViewModel, haze: HazeState, close: () -> Unit) {
+private fun ClientModsSheet(vm: LauncherViewModel, haze: GlassBackdrop, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     val values by produceState(emptyMap<String, String>(), vm.launching, vm.clientRev) {
         value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir) }.getOrDefault(emptyMap()) }
@@ -628,23 +604,12 @@ private fun ClientModsSheet(vm: LauncherViewModel, haze: HazeState, close: () ->
     }
 }
 
-/** Every note, newest first. */
-
-// ------------------------------------------------------------------------------------------------ เล่นล่าสุด
-
-/** เวอร์ชันที่จะแสดง: ที่เคยเล่น (ล่าสุดก่อน) แล้วตามด้วยที่ติดตั้งแต่ยังไม่เคยเล่น */
-internal fun lastPlayedRows(stats: PlayStats, installed: List<String>, limit: Int = 3): List<Pair<String, VersionPlay?>> {
-    val played = stats.recent().filter { it.first in installed }
-    val rest = installed.filter { id -> played.none { it.first == id } }.map { it to null }
-    return (played + rest).take(limit)
-}
-
 /**
  * Now and then (at most once every 3 days, only while signed out): a small card at the top of the
  * side column saying an account keeps your coins safe. "Not now" hides it until next time.
  */
 @Composable
-private fun AccountReminder(vm: LauncherViewModel, haze: HazeState, modifier: Modifier) {
+private fun AccountReminder(vm: LauncherViewModel, haze: GlassBackdrop, modifier: Modifier) {
     val ctx = LocalContext.current
     var show by remember { mutableStateOf(false) }
     LaunchedEffect(vm.account, vm.cloudOn) {
@@ -662,17 +627,17 @@ private fun AccountReminder(vm: LauncherViewModel, haze: HazeState, modifier: Mo
         Column(Modifier.fillMaxWidth().dashCard(haze), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlyphIcon(Glyph.SHIELD, Xc.Accent, Modifier.size(16.dp))
-                BasicText("Keep your coins and items safe with an Aqualis account", style = Type.Body.copy(fontSize = 12.sp, lineHeight = 16.sp))
+                BasicText("Keep your coins and items safe with a Fenix account", style = Type.Body.copy(fontSize = 12.sp, lineHeight = 16.sp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BasicText(
-                    "Sign in", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Xc.aBase).pressable { show = false; vm.signInOpen = true }
+                    "Sign in", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Xc.OnAccent),
+                    modifier = Modifier.clip(soft(12.dp)).background(Xc.aBase).pressable { show = false; vm.signInOpen = true }
                         .padding(horizontal = 14.dp, vertical = 7.dp),
                 )
                 BasicText(
                     "Not now", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Xc.Muted),
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable { show = false }.padding(horizontal = 10.dp, vertical = 7.dp),
+                    modifier = Modifier.clip(soft(12.dp)).pressable { show = false }.padding(horizontal = 10.dp, vertical = 7.dp),
                 )
             }
         }

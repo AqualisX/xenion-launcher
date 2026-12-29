@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.ui.soft
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import com.xenoorigin.xenion.ui.glassTile
@@ -107,7 +108,7 @@ internal fun WaypointSheet(state: PanelState) {
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pressable { close() },
         contentAlignment = Alignment.CenterEnd,
     ) {
-        val shape = RoundedCornerShape(18.dp)
+        val shape = soft(18.dp)
         Column(
             Modifier.padding(12.dp).widthIn(max = 540.dp).fillMaxWidth().fillMaxHeight().glassPanel(18.dp, 0.92f)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
@@ -132,7 +133,7 @@ internal fun WaypointSheet(state: PanelState) {
             }
 
             if (!state.isOn("waypoints")) Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Xc.Accent.copy(alpha = 0.12f)).padding(10.dp),
+                Modifier.fillMaxWidth().clip(soft(12.dp)).background(Xc.Accent.copy(alpha = 0.12f)).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 BasicText("Waypoints are hidden in the game. Turn them on to see them.", Modifier.weight(1f), style = Type.Small.copy(color = Xc.Text))
@@ -155,7 +156,7 @@ internal fun WaypointSheet(state: PanelState) {
             val r = report
             when {
                 r == null -> BasicText(
-                    if (waited > 12) "No answer from the game. Be in a world with Aqualis Client on, then try again." else "Asking the game for your waypoints…",
+                    if (waited > 12) "No answer from the game. Be in a world with Fenix Client on, then try again." else "Asking the game for your waypoints…",
                     style = Type.Small,
                 )
                 r.points.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -197,7 +198,7 @@ private fun ColorDot(c: Int, selected: Boolean, onClick: () -> Unit) {
 private fun PointRow(state: PanelState, p: WaypointLink.Point, here: Boolean, onEdit: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().glassTile(14.dp).graphicsLayer { alpha = if (p.on) 1f else 0.6f }
-            .border(1.dp, Surf.Border, RoundedCornerShape(12.dp)).pressable(onClick = onEdit).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .border(1.dp, Surf.Border, soft(12.dp)).pressable(onClick = onEdit).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.size(14.dp).clip(CircleShape).background(Color(0xFF000000.toInt() or p.color)))
@@ -212,7 +213,7 @@ private fun PointRow(state: PanelState, p: WaypointLink.Point, here: Boolean, on
             )
         }
         Box(
-            Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(Color.White.copy(alpha = 0.08f)).pressable(onClick = onEdit)
+            Modifier.height(34.dp).clip(soft(17.dp)).background(Color.White.copy(alpha = 0.08f)).pressable(onClick = onEdit)
                 .semantics { contentDescription = "Edit ${p.name}" }.padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) { BasicText("Edit", style = Type.Label.copy(fontSize = 13.sp)) }
@@ -278,7 +279,7 @@ private fun Coord(label: String, value: String, modifier: Modifier, onChange: (S
             Field(label, value, "0", KeyboardType.Number) { t -> onChange(t.filter { it.isDigit() || it == '-' }.let { if (it.lastIndexOf('-') > 0) it.replace("-", "") else it }.take(9)) }
         }
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.08f))
+            Modifier.size(40.dp).clip(soft(10.dp)).background(Color.White.copy(alpha = 0.08f))
                 .pressable { onChange(if (value.startsWith("-")) value.removePrefix("-") else "-$value") }
                 .semantics { contentDescription = "Make $label negative or positive" },
             contentAlignment = Alignment.Center,
@@ -298,8 +299,8 @@ private fun Field(label: String, value: String, hint: String, type: KeyboardType
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             decorationBox = { inner ->
                 Box(
-                    Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.3f))
-                        .border(1.dp, Surf.Border, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp),
+                    Modifier.fillMaxWidth().height(40.dp).clip(soft(10.dp)).background(Color.Black.copy(alpha = 0.3f))
+                        .border(1.dp, Surf.Border, soft(10.dp)).padding(horizontal = 10.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (value.isEmpty()) BasicText(hint, style = Type.Body.copy(fontSize = 15.sp, color = Xc.Muted))
@@ -313,7 +314,7 @@ private fun Field(label: String, value: String, hint: String, type: KeyboardType
 @Composable
 private fun DialogCard(close: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val shape = RoundedCornerShape(18.dp)
+        val shape = soft(18.dp)
         Column(
             Modifier.width(420.dp).glassPanel(18.dp, 0.96f)
                 .verticalScroll(rememberScrollState()).padding(18.dp),

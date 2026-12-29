@@ -31,7 +31,8 @@ import com.xenoorigin.xenion.quick.ServerRead
 import com.xenoorigin.xenion.quick.WorldEntry
 import com.xenoorigin.xenion.quick.Worlds
 
-enum class Tab { HOME, PROFILES, MODS, COSMETICS, FRIENDS, SKINS, STATS, SETTINGS, PROFILE }
+/** SPACE is the view Play opens: your games as planets (see SpaceScreen). */
+enum class Tab { HOME, PROFILES, MODS, COSMETICS, FRIENDS, NEWS, SKINS, SETTINGS, PROFILE, SPACE }
 
 data class Profile(
     val id: String,
@@ -66,7 +67,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var version by mutableStateOf(GameVersions.pick(prefs.getString("selected_version", null)))
         private set
-    /** The chosen version's game folder: worlds, options, mods, Aqualis settings. 1.21.11 keeps .minecraft. */
+    /** The chosen version's game folder: worlds, options, mods, Fenix settings. 1.21.11 keeps .minecraft. */
     val dataDir: File get() = GameVersions.dataDir(gameDir.parentFile ?: gameDir, version)
 
     fun switchTestVersions(on: Boolean) {
@@ -203,7 +204,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /** เพิ่มทุกครั้งที่ภาพแบนเนอร์หน้า Home เปลี่ยน (ให้หน้า Home โหลดภาพใหม่) */
-    var bannerRev by mutableStateOf(0)
     /** Goes up when the cape choice changes, so the 3D players load it again. */
     var capeRev by mutableStateOf(0)
     /** bumps when the skin of an offline account changes, so every picture of the player reloads */
@@ -297,7 +297,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---- เวอร์ชันหลัก: Fabric 1.21.11 (ตอนนี้ Aqualis รองรับเวอร์ชันเดียว) ----
+    // ---- เวอร์ชันหลัก: Fabric 1.21.11 (ตอนนี้ Fenix รองรับเวอร์ชันเดียว) ----
     /** id ของ Fabric 1.21.11 ที่ติดตั้งแล้ว; null = ยังไม่ได้ติดตั้ง */
     fun mainFabric(v: GameVersion = version): String? = fabricFor(v.id)
 
@@ -433,7 +433,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- import a game from another launcher (folder, .zip or .mrpack) ----
     /** "Importing 12 of 340…" while an import runs; Play waits. null = not importing. */
-    // ---- Aqua Coins. The server is the authority: the balance is never kept on the phone.
+    // ---- Fenix Coins. The server is the authority: the balance is never kept on the phone.
     // (Items to spend them on come later; the Shop has the free gloves and capes for now.)
     enum class ShopState { IDLE, LOADING, READY, OFFLINE, OFF }
     var wallet by mutableStateOf<com.xenoorigin.xenion.engine.AquaCoins.Wallet?>(null)
@@ -471,10 +471,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                         ?: wallet?.let { wallet = it.copy(balance = balance ?: it.balance, owned = it.owned + id) }
                     notice = "It's yours."
                 }
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.TOO_POOR -> { balance?.let { b -> wallet?.let { wallet = it.copy(balance = b) } }; notice = "Not enough Aqua Coins yet. Play a little more and come back." }
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.TOO_POOR -> { balance?.let { b -> wallet?.let { wallet = it.copy(balance = b) } }; notice = "Not enough Fenix Coins yet. Play a little more and come back." }
                 com.xenoorigin.xenion.engine.AquaCoins.Buy.NOT_TODAY -> notice = "That isn't on sale right now."
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.OFFLINE -> notice = "Couldn't reach Aqualis. Check your connection and try again."
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.REFUSED -> notice = "Aqualis said no. Try again in a minute."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.OFFLINE -> notice = "Couldn't reach Fenix. Check your connection and try again."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.REFUSED -> notice = "Fenix said no. Try again in a minute."
             }
         }
     }
@@ -518,8 +518,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     syncGloves()
                     notice = "The vampire gloves are yours. You're wearing them now."
                 }
-                com.xenoorigin.xenion.engine.AquaCoins.Redeem.OFFLINE -> notice = "Couldn't reach Aqualis. Check your connection and try again."
-                com.xenoorigin.xenion.engine.AquaCoins.Redeem.REFUSED -> notice = "Aqualis said no. Try again in a minute."
+                com.xenoorigin.xenion.engine.AquaCoins.Redeem.OFFLINE -> notice = "Couldn't reach Fenix. Check your connection and try again."
+                com.xenoorigin.xenion.engine.AquaCoins.Redeem.REFUSED -> notice = "Fenix said no. Try again in a minute."
             }
         }
     }
@@ -530,7 +530,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { syncGloves() }
     }
 
-    // ---- the vampire wings: bought once with Aqua Coins, owned on the server ----
+    // ---- the vampire wings: bought once with Fenix Coins, owned on the server ----
     val wingsOwned: Boolean get() = wallet?.owned?.contains(com.xenoorigin.xenion.engine.WingsGate.ITEM) == true
     /** Today's price, or null when the Shop isn't selling them (or hasn't loaded). */
     val wingsOffer: com.xenoorigin.xenion.engine.AquaCoins.Offer? get() = offers.firstOrNull { it.item == com.xenoorigin.xenion.engine.WingsGate.ITEM }
@@ -551,10 +551,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     syncGloves()
                     notice = "The vampire wings are yours. You're wearing them now."
                 }
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.TOO_POOR -> { balance?.let { b -> wallet?.let { wallet = it.copy(balance = b) } }; notice = "Not enough Aqua Coins yet. Play a little more and come back." }
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.TOO_POOR -> { balance?.let { b -> wallet?.let { wallet = it.copy(balance = b) } }; notice = "Not enough Fenix Coins yet. Play a little more and come back." }
                 com.xenoorigin.xenion.engine.AquaCoins.Buy.NOT_TODAY -> notice = "The vampire wings aren't on sale right now."
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.OFFLINE -> notice = "Couldn't reach Aqualis. Check your connection and try again."
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.REFUSED -> notice = "Aqualis said no. Try again in a minute."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.OFFLINE -> notice = "Couldn't reach Fenix. Check your connection and try again."
+                com.xenoorigin.xenion.engine.AquaCoins.Buy.REFUSED -> notice = "Fenix said no. Try again in a minute."
             }
         }
     }
@@ -597,8 +597,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---- Aqualis account (optional): the coins, items, profile and friends follow it ----
-    /** The signed-in Aqualis account, or null (never in the test app). */
+    // ---- Fenix account (optional): the coins, items, profile and friends follow it ----
+    /** The signed-in Fenix account, or null (never in the test app). */
     var account by mutableStateOf<com.xenoorigin.xenion.cloud.Session?>(null)
         private set
     var profile by mutableStateOf<com.xenoorigin.xenion.cloud.MyProfile?>(null)
@@ -714,7 +714,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     else -> com.xenoorigin.xenion.cloud.Friends.remove(files, f.id)
                 }
             }
-            if (ok == null) notice = "Couldn't reach Aqualis. Check your connection."
+            if (ok == null) notice = "Couldn't reach Fenix. Check your connection."
             loadFriends()
         }
     }
@@ -1069,7 +1069,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startMicrosoftLogin() {
         if (msClientId.isBlank()) {
-            notice = "Microsoft sign-in is waiting for Aqualis's Azure client ID and Mojang's approval."
+            notice = "Microsoft sign-in is waiting for Fenix's Azure client ID and Mojang's approval."
             return
         }
         loginJob?.cancel()
@@ -1179,7 +1179,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         if (!com.xenoorigin.xenion.update.Updater.canInstall(app)) {
             app.startActivity(com.xenoorigin.xenion.update.Updater.permissionIntent(app))
-            updateStatus = "Allow Aqualis to install apps, then tap Update again."
+            updateStatus = "Allow Fenix to install apps, then tap Update again."
             return false
         }
         if (updateBusy) return false

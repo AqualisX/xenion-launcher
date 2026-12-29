@@ -47,7 +47,7 @@ class LyricsFeedTest {
     }
 
     @Test fun userAgentNamesTheAppAndALink() {
-        assertTrue(LyricsFeed.USER_AGENT.startsWith("Aqualis Client v"))
+        assertTrue(LyricsFeed.USER_AGENT.startsWith("Fenix Client v"))
         assertTrue(LyricsFeed.USER_AGENT.contains("https://"))
     }
 }

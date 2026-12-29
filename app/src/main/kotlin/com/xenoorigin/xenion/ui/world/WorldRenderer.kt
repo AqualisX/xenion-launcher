@@ -23,6 +23,10 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private var from = LobbyCamera.HOME
     private var going = LobbyCamera.HOME
     private var flyStart = 0.0
+    private var flyFor = LobbyCamera.FLY_SECONDS
+
+    /** Puts the camera at [at] without flying (before the first frame, when the app opens). */
+    fun startAt(at: LobbyCamera.Shot) { shot = at; from = at; going = at; target = at }
     /** Whether the camera is flying right now (for drawing every frame while it moves). */
     @Volatile var flying = false
     /** Dark mode: the grove at dusk. */
@@ -68,8 +72,8 @@ class WorldRenderer : SkinRenderer.Backdrop {
     override fun draw(t: Double): SkinRenderer.Stage {
         upload()
         val aim = target
-        if (aim != going) { from = shot; going = aim; flyStart = t }
-        val p = if (reducedMotion) 1f else ((t - flyStart) / LobbyCamera.FLY_SECONDS).toFloat()
+        if (aim != going) { from = shot; going = aim; flyStart = t; flyFor = LobbyCamera.seconds(from, aim) }
+        val p = if (reducedMotion) 1f else ((t - flyStart) / flyFor).toFloat()
         shot = if (p >= 1f) going else LobbyCamera.between(from, going, LobbyCamera.ease(p))
         flying = p < 1f
         val lens = LobbyCamera.lens(aspect, shot.shift)
@@ -165,8 +169,8 @@ class WorldRenderer : SkinRenderer.Backdrop {
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uProj"), 1, false, lens.m, 0)
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uView"), 1, false, view.m, 0)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uTime"), time)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uFogStart"), 300f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uFogEnd"), 900f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uFogStart"), maxOf(300f, shot.dist * 0.91f))
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uFogEnd"), maxOf(900f, shot.dist * 2.7f))
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "uLight"), 1, light, 0)
         GLES20.glUniform3fv(GLES20.glGetUniformLocation(program, "uFog"), 1, low, 0)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)

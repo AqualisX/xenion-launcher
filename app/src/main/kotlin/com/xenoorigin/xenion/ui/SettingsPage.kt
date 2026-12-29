@@ -59,17 +59,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.xenoorigin.xenion.core.XenionCore
 import com.xenoorigin.xenion.ui.skin.SkinView
-import dev.chrisbanes.haze.HazeState
 
 /** The parts of Settings, each with its icon, in the list on the left. */
-internal enum class SettingsSection(val label: String, val glyph: Glyph, val about: String) {
-    APPEARANCE("Appearance", Glyph.PALETTE, "Theme, colours and motion"),
-    GAME("Game", Glyph.GAMEPAD, "Play time, music and the app"),
-    GRAPHICS("Graphics", Glyph.DISPLAY, "How the game draws on your phone"),
-    CONTROLS("Controls", Glyph.TOUCH, "On-screen buttons"),
-    JAVA("Java", Glyph.CHIP, "Memory for Minecraft"),
-    PRIVACY("Privacy", Glyph.SHIELD, "Your data and the terms"),
-    ABOUT("About", Glyph.INFO, "Updates, logs and help");
+internal enum class SettingsSection(val label: String, val glyph: Glyph) {
+    APPEARANCE("Appearance", Glyph.PALETTE),
+    GAME("Game", Glyph.GAMEPAD),
+    GRAPHICS("Graphics", Glyph.DISPLAY),
+    CONTROLS("Controls", Glyph.TOUCH),
+    JAVA("Memory", Glyph.CHIP),
+    PRIVACY("Privacy", Glyph.SHIELD),
+    ABOUT("About", Glyph.INFO);
 
     companion object {
         /** Where a setting is listed. */
@@ -115,18 +114,18 @@ fun SettingsPage(vm: LauncherViewModel) {
         ExtraRow(SettingsSection.ABOUT, "crash report") { GameLogRow("latestcrash.txt", "Last crash report", "No crash report. Good news.", names) },
     )
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val narrow = maxWidth < 640.dp
+        val narrow = maxWidth < 560.dp
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             // the sections
-            Column(Modifier.width(if (narrow) 56.dp else 188.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.width(if (narrow) 46.dp else 168.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SettingsSection.entries.forEach { sec ->
                     val on = sec == section && query.isBlank()
                     val fill by androidx.compose.animation.animateColorAsState(if (on) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent, androidx.compose.animation.core.tween(180), label = "sec")
                     Row(
-                        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(fill)
+                        Modifier.fillMaxWidth().height(44.dp).clip(soft(12.dp)).background(fill)
                             .pressable(role = androidx.compose.ui.semantics.Role.Tab) { section = sec; query = "" }
                             .semantics(mergeDescendants = true) { contentDescription = sec.label + if (on) ", selected" else "" }
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = 13.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         GlyphIcon(sec.glyph, if (on) Xc.Accent else Xc.Muted, Modifier.size(20.dp))
@@ -155,16 +154,14 @@ fun SettingsPage(vm: LauncherViewModel) {
                             if (extraHits.isNotEmpty()) SettingsGroup { extraHits.forEachIndexed { i, e -> if (i > 0) Divider(); e.content() } }
                         } else {
                             val sec = SettingsSection.valueOf(key)
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                BasicText(sec.label, style = Type.Title.copy(fontSize = 19.sp))
-                                BasicText(sec.about, style = Type.Small.copy(fontSize = 12.sp))
-                            }
-                            val rows = Setting.shown(vm.testVersions).filter { SettingsSection.of(it) == sec }
+                            BasicText(sec.label, style = Type.Title.copy(fontSize = 20.sp))
+                            if (sec == SettingsSection.APPEARANCE) AppearancePage(vm)
+                            val rows = if (sec == SettingsSection.APPEARANCE) emptyList() else Setting.shown(vm.testVersions).filter { SettingsSection.of(it) == sec }
                             if (rows.isNotEmpty()) SettingsGroup { rows.forEachIndexed { i, s -> if (i > 0) Divider(); SettingRow(vm, s, totalRamMb) } }
                             val more = extras.filter { it.section == sec }
                             if (more.isNotEmpty()) SettingsGroup { more.forEachIndexed { i, e -> if (i > 0) Divider(); e.content() } }
                             if (sec == SettingsSection.ABOUT) BasicText(
-                                "Aqualis ${com.xenoorigin.xenion.BuildConfig.VERSION_NAME}  ·  Fonts: Inter, JetBrains Mono, Pixelify Sans, Russo One — SIL Open Font License 1.1",
+                                "Fenix Client ${com.xenoorigin.xenion.BuildConfig.VERSION_NAME}  ·  Fonts: Chakra Petch, Kanit, Poppins, Sora, Jersey 20, JetBrains Mono (SIL Open Font License 1.1)",
                                 style = Type.Small, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                             )
                         }
@@ -175,21 +172,15 @@ fun SettingsPage(vm: LauncherViewModel) {
     }
 }
 
-/** Rows grouped on one soft card. */
+/** Rows under each other, a thin line between them. */
 @Composable
-private fun SettingsGroup(content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).border(1.dp, Xc.faint(0.06f), shape).padding(horizontal = 16.dp, vertical = 2.dp)) {
-        content()
-    }
-}
+private fun SettingsGroup(content: @Composable () -> Unit) { Column(Modifier.fillMaxWidth()) { content() } }
 
 /** The search box at the top of Settings. */
 @Composable
 private fun SettingsSearch(value: String, onChange: (String) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).background(Xc.faint(0.05f))
-            .border(1.dp, Xc.faint(0.07f), RoundedCornerShape(23.dp)).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().height(40.dp).clip(soft(12.dp)).background(Xc.faint(0.06f)).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         GlyphIcon(Glyph.SEARCH, Xc.Muted, Modifier.size(18.dp))
@@ -209,20 +200,23 @@ private fun SettingsSearch(value: String, onChange: (String) -> Unit) {
 
 @Composable
 private fun SettingRow(vm: LauncherViewModel, s: Setting, totalRamMb: Long) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            BasicText(s.title, style = Type.Body.copy(fontSize = 15.sp))
-            BasicText(s.help, style = Type.Small)
-            if (!s.live) PendingBadge()
-        }
+    @Composable fun words() = Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        BasicText(s.title, style = Type.Body.copy(fontSize = 15.sp))
+        if (s.help.isNotEmpty()) BasicText(s.help, style = Type.Small)
+    }
+    if (s is Setting.Toggle) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.weight(1f)) { words() }
+        XSwitch(vm.settings.bool(s)) { vm.settings.set(s, it) }
+    } else Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        words()
         when (s) {
-            is Setting.Toggle -> XSwitch(vm.settings.bool(s)) { vm.settings.set(s, it) }
             is Setting.Slider -> {
                 val range = if (s === Setting.JavaMemory) Setting.javaMemoryRange(totalRamMb) else s.min..s.max
                 XSlider(vm.settings.int(s).coerceIn(range), range.first, range.last, s.step, s.unit) { vm.settings.set(s, it) }
             }
             is Setting.Choice -> if (s === Setting.AccentColor) AccentDots(vm.settings.choice(s)) { vm.settings.set(s, it) }
-                else Chips(s.options, vm.settings.choice(s), { vm.settings.set(s, it) })
+                else Row(Modifier.horizontalScroll(rememberScrollState())) { Picks(s.options, vm.settings.choice(s)) { vm.settings.set(s, it) } }
+            else -> {}
         }
     }
 }
@@ -230,12 +224,12 @@ private fun SettingRow(vm: LauncherViewModel, s: Setting, totalRamMb: Long) {
 /** Round colour dots; the picked one has a ring. */
 @Composable
 internal fun AccentDots(picked: String, onPick: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         Accent.entries.forEach { a ->
             val on = a.label == picked
             Box(
                 Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                    .then(if (on) Modifier.border(2.dp, Color.White, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                    .then(if (on) Modifier.border(2.dp, Xc.Text, androidx.compose.foundation.shape.CircleShape) else Modifier)
                     .pressable(role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(a.label) }
                     .semantics { contentDescription = a.label + if (on) ", selected" else "" }
                     .padding(if (on) 5.dp else 4.dp)
@@ -259,7 +253,7 @@ private fun UpdateRow(vm: LauncherViewModel) {
                 BasicText(if (u != null) "Update ready: ${u.title}" else "Updates", style = Type.Body.copy(fontSize = 15.sp))
                 BasicText(
                     if (u != null) sizeLine(u.sizeBytes, u.versionCode)
-                    else vm.updateStatus.ifEmpty { "You're on ${com.xenoorigin.xenion.BuildConfig.VERSION_NAME}. Aqualis checks its official release page for new builds." },
+                    else vm.updateStatus.ifEmpty { "You're on ${com.xenoorigin.xenion.BuildConfig.VERSION_NAME}. Fenix checks its official release page for new builds." },
                     style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -276,7 +270,7 @@ private fun UpdateRow(vm: LauncherViewModel) {
     }
 }
 
-/** "Check this copy": is this APK signed by Aqualis and the same file as the GitHub release? */
+/** "Check this copy": is this APK signed by Fenix and the same file as the GitHub release? */
 @Composable
 private fun IntegrityRow() {
     val ctx = LocalContext.current
@@ -308,11 +302,11 @@ private fun IntegrityRow() {
         res?.let { r ->
             val (line, color) = when (r.verdict) {
                 com.xenoorigin.xenion.update.AppIntegrity.Verdict.OFFICIAL ->
-                    "Official Aqualis build ${r.versionCode}: signed by Aqualis and the same file as the GitHub release." to Xc.Accent
+                    "Official Fenix build ${r.versionCode}: signed by Fenix and the same file as the GitHub release." to Xc.Accent
                 com.xenoorigin.xenion.update.AppIntegrity.Verdict.OUR_KEY_NOT_PUBLISHED ->
-                    "Signed by Aqualis, but not a published build (a test build, or GitHub couldn't be reached)." to Xc.Text
+                    "Signed by Fenix, but not a published build (a test build, or GitHub couldn't be reached)." to Xc.Text
                 com.xenoorigin.xenion.update.AppIntegrity.Verdict.NOT_OURS ->
-                    "Not signed by Aqualis. Uninstall it and download Aqualis from the official site." to Color(0xFFFF6B6B)
+                    "Not signed by Fenix. Uninstall it and download Fenix from the official site." to Color(0xFFFF6B6B)
             }
             BasicText(line, style = Type.Body.copy(fontSize = 13.sp, color = color))
             BasicText("App SHA-256: ${r.apkSha.take(16)}…\nSigner SHA-256: ${r.certSha.take(16)}…", style = Type.Small.copy(fontFamily = MonoFont))
@@ -376,7 +370,7 @@ private fun BatteryRow() {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             BasicText("Keep other music apps playing", style = Type.Body.copy(fontSize = 15.sp))
-            BasicText("If songs from another app stop while you play, set that app (and Aqualis) to not be battery optimised here. Low memory mode in Java helps too.", style = Type.Small, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            BasicText("If songs from another app stop while you play, set that app (and Fenix) to not be battery optimised here. Low memory mode in Java helps too.", style = Type.Small, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         com.xenoorigin.xenion.ui.pixel.XenionButton("Open", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
             runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
@@ -403,7 +397,7 @@ private fun LyricsAccessRow() {
             BasicText("Lyrics", style = Type.Body.copy(fontSize = 15.sp))
             BasicText(
                 if (granted) "Music access is on. Turn on Lyrics in the Client menu (HUD) to see the words in game."
-                else "Lets Aqualis see which song is playing, for the Lyrics HUD. If Android says it's a restricted setting: App info > \u22EE > Allow restricted settings, then try again.",
+                else "Lets Fenix see which song is playing, for the Lyrics HUD. If Android says it's a restricted setting: App info > \u22EE > Allow restricted settings, then try again.",
                 style = Type.Small, maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -413,13 +407,13 @@ private fun LyricsAccessRow() {
     }
 }
 
-/** ลิงก์ Discord ทางการของ Aqualis */
+/** ลิงก์ Discord ทางการของ Fenix */
 @Composable
 private fun DiscordRow() {
     val ctx = LocalContext.current
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
-            BasicText("Aqualis Discord", style = Type.Body.copy(fontSize = 15.sp))
+            BasicText("Fenix Discord", style = Type.Body.copy(fontSize = 15.sp))
             BasicText("The official server: news, help and other players.", style = Type.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         com.xenoorigin.xenion.ui.pixel.XenionButton("Join", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
@@ -430,23 +424,23 @@ private fun DiscordRow() {
 
 /** What "Delete my data" did, in one or two sentences. */
 internal fun myDataStatus(list: Deleted, coins: Deleted, account: Deleted? = null): String {
-    if (account == Deleted.OFFLINE || list == Deleted.OFFLINE || coins == Deleted.OFFLINE) return "Couldn't reach Aqualis online. Nothing that needs the internet was deleted. Check your connection and try again."
+    if (account == Deleted.OFFLINE || list == Deleted.OFFLINE || coins == Deleted.OFFLINE) return "Couldn't reach Fenix online. Nothing that needs the internet was deleted. Check your connection and try again."
     val a = when (list) {
-        Deleted.DONE -> "Your name is off the Aqualis player list."
+        Deleted.DONE -> "Your name is off the Fenix player list."
         Deleted.REFUSED -> "Your name wasn't on the player list any more."
         else -> "You never shared your name."
     }
-    val b = if (coins == Deleted.DONE) " Your Aqua Coins wallet is deleted." else " You had no Aqua Coins wallet."
+    val b = if (coins == Deleted.DONE) " Your Fenix Coins wallet is deleted." else " You had no Fenix Coins wallet."
     val c = when (account) {
-        Deleted.DONE -> " Your Aqualis account, with its coins, items, profile and friends, is deleted and you're signed out."
-        Deleted.REFUSED -> " Your Aqualis account wasn't deleted (the server said no). Try again later."
+        Deleted.DONE -> " Your Fenix account, with its coins, items, profile and friends, is deleted and you're signed out."
+        Deleted.REFUSED -> " Your Fenix account wasn't deleted (the server said no). Try again later."
         else -> ""
     }
     return "Deleted. $a$b$c Sharing is off."
 }
 
 /**
- * "Delete my Aqualis data": removes the player's name from the Aqualis player list (if they ever shared it),
+ * "Delete my Fenix data": removes the player's name from the Fenix player list (if they ever shared it),
  * forgets this phone's key and turns sharing off. Two taps, so it isn't done by mistake.
  */
 @Composable
@@ -459,8 +453,8 @@ private fun MyDataRow(vm: LauncherViewModel) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f)) {
-                BasicText("My Aqualis data", style = Type.Body.copy(fontSize = 15.sp))
-                BasicText("Removes your name from the Aqualis player list (if you shared it) and deletes your Aqua Coins wallet with the coins and items in it. If you're signed in, your Aqualis account, profile and friends go too. This can't be undone. Your game and settings stay.", style = Type.Small)
+                BasicText("My Fenix data", style = Type.Body.copy(fontSize = 15.sp))
+                BasicText("Removes your name from the Fenix player list (if you shared it) and deletes your Fenix Coins wallet with the coins and items in it. If you're signed in, your Fenix account, profile and friends go too. This can't be undone. Your game and settings stay.", style = Type.Small)
             }
             com.xenoorigin.xenion.ui.pixel.XenionButton(
                 if (confirm) "Tap again to delete" else "Delete my data",
@@ -520,7 +514,7 @@ private fun GameLogRow(name: String, title: String, empty: String, playerNames: 
                     }
                 com.xenoorigin.xenion.ui.pixel.XenionButton("Share", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM) {
                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "Aqualis $name")
+                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "Fenix $name")
                             .putExtra(android.content.Intent.EXTRA_TEXT, tail)
                         ctx.startActivity(android.content.Intent.createChooser(send, "Share $title"))
                     }
@@ -572,7 +566,7 @@ private fun InfoRows(totalRamMb: Long) {
 }
 
 
-/** Button layout: import one from another launcher (Pojav, Amethyst, Mojo, Zalith 2, FCL) or go back to Aqualis's. */
+/** Button layout: import one from another launcher (Pojav, Amethyst, Mojo, Zalith 2, FCL) or go back to Fenix's. */
 @Composable
 private fun ControlsImportRow() {
     val ctx = LocalContext.current
@@ -614,7 +608,7 @@ private fun ControlsImportRow() {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 BasicText("Button layout", style = Type.Body.copy(fontSize = 15.sp))
                 BasicText(
-                    "In use: " + (current ?: "Aqualis default") + ". Import a layout file from PojavLauncher, Amethyst, Mojo, Zalith 2 or Fold Craft Launcher.",
+                    "In use: " + (current ?: "Fenix default") + ". Import a layout file from PojavLauncher, Amethyst, Mojo, Zalith 2 or Fold Craft Launcher.",
                     style = Type.Small,
                 )
             }
@@ -624,7 +618,7 @@ private fun ControlsImportRow() {
             if (current != null) com.xenoorigin.xenion.ui.pixel.XenionButton("Use default", variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM, enabled = !busy, enableParticles = false) {
                 scope.launch {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.GameBridge.resetControls(ctx) } }
-                    current = null; status = "Back to the Aqualis default layout."
+                    current = null; status = "Back to the Fenix default layout."
                 }
             }
         }

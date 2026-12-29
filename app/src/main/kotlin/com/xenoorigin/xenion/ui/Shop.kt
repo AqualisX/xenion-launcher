@@ -144,9 +144,9 @@ private fun ShopHeader(
                 BasicText("New items in ${untilText(next)}", style = Type.Small.copy(color = Xc.Text))
             }
             if (vm.cloudOn && vm.account == null)
-                ShopButton("Sign in", filled = true, said = "Sign in or create an Aqualis account", modifier = Modifier.width(96.dp)) { vm.signInOpen = true }
+                ShopButton("Sign in", filled = true, said = "Sign in or create a Fenix account", modifier = Modifier.width(96.dp)) { vm.signInOpen = true }
         }
-        if (AquaCoins.sandbox) Note("Test app: coins never run out and everything you buy stays on this phone. Other players don't see it, and it isn't in your real Aqualis app.")
+        if (AquaCoins.sandbox) Note("Test app: coins never run out and everything you buy stays on this phone. Other players don't see it, and it isn't in your real Fenix app.")
         when (vm.shopState) {
             LauncherViewModel.ShopState.OFF -> Note("Coins aren't set up in this build.")
             LauncherViewModel.ShopState.OFFLINE -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -163,8 +163,8 @@ private fun ShopHeader(
 @Composable
 private fun Tab2(label: String, picked: Boolean, said: String, onClick: () -> Unit) {
     Box(
-        Modifier.height(36.dp).clip(RoundedCornerShape(12.dp))
-            .then(if (picked) Modifier.background(Xc.Accent.copy(alpha = 0.18f)).border(1.dp, Xc.Accent.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+        Modifier.height(36.dp).clip(soft(12.dp))
+            .then(if (picked) Modifier.background(Xc.Accent.copy(alpha = 0.18f)).border(1.dp, Xc.Accent.copy(alpha = 0.55f), soft(12.dp))
                   else Modifier.glassChip(12.dp, false))
             .pressable(onClick = onClick).semantics { contentDescription = said }.padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
@@ -208,14 +208,14 @@ private fun ShowCard(vm: LauncherViewModel, item: ShopItem, picked: Boolean, onP
         while (true) { delay(SHOWCASE_SWAP_MS); shown += SHOWCASE_SWAP_MS; onYou = showcaseOnPlayer(shown) }
     }
     Column(
-        Modifier.width(220.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+        Modifier.width(220.dp).fillMaxHeight().clip(soft(18.dp))
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Xc.faint(0.07f), Xc.faint(0.02f))))
-            .border(1.dp, Xc.Accent.copy(alpha = 0.12f + 0.5f * lift), RoundedCornerShape(18.dp))
+            .border(1.dp, Xc.Accent.copy(alpha = 0.12f + 0.5f * lift), soft(18.dp))
             .pressable(onClick = onPick).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
-            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            Modifier.weight(1f).fillMaxWidth().clip(soft(12.dp))
                 .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Xc.Accent.copy(alpha = 0.16f + 0.1f * lift), Color.Transparent)))
                 .semantics { contentDescription = "${item.title}, ${if (onYou) "on you" else "on its own"}" },
         ) {
@@ -228,7 +228,7 @@ private fun ShowCard(vm: LauncherViewModel, item: ShopItem, picked: Boolean, onP
             BasicText(
                 if (onYou) "ON YOU" else "ITEM",
                 style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Xc.Muted),
-                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp))
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(soft(6.dp))
                     .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
@@ -252,11 +252,11 @@ private fun ShowCard(vm: LauncherViewModel, item: ShopItem, picked: Boolean, onP
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(14.dp))
                     BasicText("$price", style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.semantics { contentDescription = "Price: $price Aqua Coins" })
+                        modifier = Modifier.semantics { contentDescription = "Price: $price Fenix Coins" })
                     ShopButton(
                         when { vm.buying -> "Buying…"; !online -> "Offline"; short > 0 -> "$short more"; else -> "Buy" },
                         filled = true, enabled = online && !vm.buying && short == 0,
-                        said = if (online && short > 0) "You need $short more Aqua Coins for ${item.title}" else "Buy ${item.title} for $price Aqua Coins",
+                        said = if (online && short > 0) "You need $short more Fenix Coins for ${item.title}" else "Buy ${item.title} for $price Fenix Coins",
                         modifier = Modifier.weight(1f),
                     ) { vm.buyItem(item.id) }
                 }
@@ -284,8 +284,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.MyStuff(vm: LauncherV
             CapePicker(vm)
             Owned(vm, look, owned, onTry = {}, onShop = onShop)
             Note(
-                if (vm.account != null) "Your coins and items are kept in your Aqualis account."
-                else "Your coins are kept on the Aqualis server under a random key made on this phone, not your name. \"Delete my Aqualis data\" in Settings removes them."
+                if (vm.account != null) "Your coins and items are kept in your Fenix account."
+                else "Your coins are kept on the Fenix server under a random key made on this phone, not your name. \"Delete my Fenix data\" in Settings removes them."
             )
         }
     }
@@ -362,7 +362,7 @@ private fun Note(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun ShopButton(label: String, filled: Boolean, enabled: Boolean = true, said: String, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
     Box(
-        modifier.height(40.dp).clip(RoundedCornerShape(10.dp))
+        modifier.height(40.dp).clip(soft(10.dp))
             .then(if (filled && enabled) Modifier.background(Xc.Accent) else Modifier.glassChip(10.dp, false))
             .pressable(enabled = enabled, onClick = onClick).semantics { contentDescription = said },
         contentAlignment = Alignment.Center,

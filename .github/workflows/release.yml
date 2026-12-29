@@ -31,7 +31,7 @@ jobs:
       - name: Fetch the game engine (private aqualis-engine submodule, shallow)
         env: { ENGINE_READ_TOKEN: "${{ secrets.ENGINE_READ_TOKEN }}" }
         run: tools/fetch-engine.sh
-      # LGPL-3.0: whoever gets the APK can also get the engine's source (Amethyst + Aqualis's changes).
+      # LGPL-3.0: whoever gets the APK can also get the engine's source (Amethyst + Fenix's changes).
       # Built from the exact engine commit in this APK; the keystores Amethyst keeps in its repo are left out.
       - name: Engine source (LGPL-3.0)
         run: |
@@ -72,7 +72,7 @@ jobs:
         run: |
           ./gradlew assembleRelease
           tools/check-16kb.sh app/build/outputs/apk/release/app-release.apk
-          # every Aqualis is signed with one key; an APK signed with another cannot update anyone's phone
+          # every Fenix is signed with one key; an APK signed with another cannot update anyone's phone
           want=5d5c4f8d647596d104e6d968d814287b353b1c3700f78eaec233b336f2d1794d
           got=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
           if [ "$got" != "$want" ]; then echo "::error::The APK is signed with a different key ($got); check the XENION_KEYSTORE_B64 secret"; exit 1; fi
@@ -109,5 +109,5 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --clobber
             gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --title "Aqualis ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
+            gh release create "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --title "Fenix ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi

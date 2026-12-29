@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Emotes: short moves of the player model (wave, dance, cheer, clap, bow, sit, point, shrug, facepalm).
- * Yours start from the launcher's emote wheel ("emote <id>"); other Aqualis players' come through the
+ * Yours start from the launcher's emote wheel ("emote <id>"); other Fenix players' come through the
  * launcher too ("pemote <name> <id>"). Only the drawing changes: nothing is sent to the game server,
  * and you can't move or hit anything with them. Moving ends an emote.
  */
@@ -53,7 +53,7 @@ public final class Emotes {
         }
     }
 
-    /** From the launcher: another Aqualis player's emote. */
+    /** From the launcher: another Fenix player's emote. */
     public static void playFor(String name, String id) {
         if (!on() || !IDS.contains(id) || name == null || !name.matches("[A-Za-z0-9_]{1,16}")) return;
         if (others.size() > 200) others.clear();

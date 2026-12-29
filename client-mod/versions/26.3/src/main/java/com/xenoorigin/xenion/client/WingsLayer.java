@@ -15,7 +15,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Draws the vampire wings on your back (and on other Aqualis players who own theirs), their glowing rim and their aura. */
+/** Draws the vampire wings on your back (and on other Fenix players who own theirs), their glowing rim and their aura. */
 public final class WingsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     public WingsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);

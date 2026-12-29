@@ -11,6 +11,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,59 +35,48 @@ import com.xenoorigin.xenion.ui.pixel.Surf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** โลโก้ Aqualis (สองแผ่นสีฟ้า) จาก drawable logo_mark ซึ่งสร้างโดย art/gen_icon.py */
+/** The Fenix mark, traced by art/gen_fenix.py: steel on dark glass, ink on light. */
 @Composable
 fun XenionMark(size: Dp, modifier: Modifier = Modifier) {
-    Image(painterResource(R.drawable.logo_mark), null, modifier.size(size), contentScale = ContentScale.Fit)
+    Image(painterResource(if (Xc.light) R.drawable.logo_mark_ink else R.drawable.logo_mark), null, modifier.size(size), contentScale = ContentScale.Fit)
 }
 
 /**
- * ฉากเปิดแอป (~1.8 วิ): แสงฟ้าค่อยๆ ขึ้น → โลโก้ลอยขึ้นพร้อมขยายเล็กน้อย → ชื่อ Aqualis จางเข้า → แถบโหลดเติม → ทั้งฉากจางออก
- * แตะเพื่อข้าม; ลดการเคลื่อนไหว = แสดงภาพนิ่งสั้นๆ แล้วจางออก
+ * Opening the app: no loading picture. The world is already there, seen whole from high up; the name
+ * shows for a moment while the camera comes down to you (see [com.xenoorigin.xenion.ui.world.LobbyCamera.OPENING]),
+ * then the pages come in. A tap skips it. With Reduce motion the camera starts at you and the name just fades.
  */
 @Composable
-fun CinematicIntro(reduced: Boolean, onDone: () -> Unit) {
-    val logo = remember { Animatable(if (reduced) 1f else 0f) }
-    val word = remember { Animatable(if (reduced) 1f else 0f) }
-    val bar = remember { Animatable(if (reduced) 1f else 0f) }
-    val out = remember { Animatable(0f) }
+fun Opening(reduced: Boolean, onDone: () -> Unit) {
+    val dark = remember { Animatable(1f) }
+    val name = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!reduced) {
-            launch { logo.animateTo(1f, tween(700, easing = LinearOutSlowInEasing)) }
-            delay(320)
-            launch { word.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
-            delay(200)
-            bar.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
-        } else delay(450)
-        out.animateTo(1f, tween(if (reduced) 200 else 420, easing = FastOutSlowInEasing))
+        if (reduced) { delay(500); launch { name.animateTo(0f, tween(200)) }; dark.animateTo(0f, tween(220)); onDone(); return@LaunchedEffect }
+        launch { dark.animateTo(0f, tween(900, delayMillis = 120, easing = LinearOutSlowInEasing)) }
+        name.animateTo(1f, tween(520, delayMillis = 160, easing = LinearOutSlowInEasing))
+        delay(1100)
+        name.animateTo(0f, tween(480, easing = FastOutSlowInEasing))
+        delay(260)
         onDone()
     }
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer { alpha = 1f - out.value }
-            .background(Surf.App)
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Skip intro") { onDone() },
+            .background(Xc.Ground.copy(alpha = dark.value))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Skip") { onDone() },
         contentAlignment = Alignment.Center,
     ) {
-        GlowField(Xc.theme.glow, still = true, Modifier.fillMaxSize().graphicsLayer { alpha = logo.value })
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.graphicsLayer { scaleX = 1f + 0.04f * out.value; scaleY = scaleX },
+        Row(
+            Modifier.graphicsLayer { val v = name.value; alpha = v; translationY = (1f - v) * 10.dp.toPx() },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            XenionMark(
-                120.dp,
-                Modifier.graphicsLayer {
-                    val v = logo.value
-                    alpha = v; translationY = (1f - v) * 24.dp.toPx()
-                    scaleX = 0.86f + 0.14f * v; scaleY = scaleX
-                },
-            )
+            XenionMark(64.dp)
             BasicText(
-                "Aqualis",
-                Modifier.graphicsLayer { alpha = word.value; translationY = (1f - word.value) * 10.dp.toPx() },
-                style = Type.Title.copy(fontSize = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp, color = Surf.Text),
+                "Fenix Client",
+                style = Type.Title.copy(
+                    fontSize = 40.sp, fontWeight = FontWeight.Bold,
+                    shadow = androidx.compose.ui.graphics.Shadow(if (Xc.light) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.65f), blurRadius = 18f),
+                ),
             )
-            Box(Modifier.width(180.dp).graphicsLayer { alpha = word.value }) { ExpBar(bar.value) }
         }
     }
 }

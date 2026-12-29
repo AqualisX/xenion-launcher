@@ -9,21 +9,21 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * "Is this Aqualis real?": hashes the APK this app runs from and reads who signed it, then
+ * "Is this Fenix real?": hashes the APK this app runs from and reads who signed it, then
  * compares both with the official build on GitHub (the same release the website links to).
  * Only the public release list is fetched; nothing about the phone is sent.
  */
 object AppIntegrity {
-    /** SHA-256 of the certificate every official Aqualis APK is signed with (checked again in release.yml). */
+    /** SHA-256 of the certificate every official Fenix APK is signed with (checked again in release.yml). */
     const val CERT_SHA256 = "5d5c4f8d647596d104e6d968d814287b353b1c3700f78eaec233b336f2d1794d"
     private const val CHECKS = "### Check your download"
 
     enum class Verdict {
-        /** Signed by Aqualis and byte-for-byte the APK published on GitHub. */
+        /** Signed by Fenix and byte-for-byte the APK published on GitHub. */
         OFFICIAL,
-        /** Signed by Aqualis, but not a published build (a test build, or GitHub couldn't be reached). */
+        /** Signed by Fenix, but not a published build (a test build, or GitHub couldn't be reached). */
         OUR_KEY_NOT_PUBLISHED,
-        /** Signed by someone else: not an Aqualis build. */
+        /** Signed by someone else: not a Fenix build. */
         NOT_OURS,
     }
 

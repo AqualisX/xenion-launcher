@@ -22,7 +22,7 @@ object FpsListener {
     @Volatile private var waypointsAt = 0L
     /** Gets the mod's "ui …" requests (pause menu buttons), on the listener thread. */
     @Volatile var onUi: ((String) -> Unit)? = null
-    /** Gets the mod's "near …" lists (players around you, for the Aqualis player list), on the listener thread. */
+    /** Gets the mod's "near …" lists (players around you, for the Fenix player list), on the listener thread. */
     @Volatile var onNear: ((String) -> Unit)? = null
     /** Gets the mod's "where <token> <address>" (the server you're on), on the listener thread. */
     @Volatile var onWhere: ((String) -> Unit)? = null

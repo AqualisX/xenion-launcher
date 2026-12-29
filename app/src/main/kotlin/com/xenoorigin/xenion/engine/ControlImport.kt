@@ -52,7 +52,7 @@ object ControlImport {
             Format.POJAV -> pojav(o, fallback)
             Format.ZALITH -> zalith(o, fallback, screen)
             Format.FCL -> fcl(o, fallback, screen)
-            null -> throw ImportException("Aqualis doesn't know this layout format. It reads PojavLauncher, Amethyst, Mojo, Zalith 2 and FCL layouts.")
+            null -> throw ImportException("Fenix doesn't know this layout format. It reads PojavLauncher, Amethyst, Mojo, Zalith 2 and FCL layouts.")
         }
     }
 

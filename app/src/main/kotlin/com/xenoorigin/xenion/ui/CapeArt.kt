@@ -12,7 +12,7 @@ import com.xenoorigin.xenion.R
 import java.io.File
 
 /**
- * The player's cape picture for Aqualis Client. Whatever they pick is turned into a cape texture
+ * The player's cape picture for Fenix Client. Whatever they pick is turned into a cape texture
  * (64×32 layout, or a 2:1 multiple) and saved as config/aqualis-cape.png in the game folder.
  * It stays on the phone: the game reads it from there and only draws it on your own player.
  */
@@ -21,13 +21,13 @@ object CapeArt {
     data class Preset(val id: String, val name: String, val art: Int, val texture: Int)
 
     val PRESETS = listOf(
-        Preset("mark", "Aqualis", R.drawable.cape_mark, R.drawable.cape_tex_mark),
+        Preset("mark", "Fenix", R.drawable.cape_mark, R.drawable.cape_tex_mark),
     )
 
-    /** Designs from before there was one Aqualis cape: shown as the Aqualis cape. */
+    /** Designs from before there was one Fenix cape: shown as the Fenix cape. */
     val OLD = setOf("tide", "aurora", "frost", "abyss", "coral")
 
-    /** The design id for a saved style: old designs become the Aqualis cape. */
+    /** The design id for a saved style: old designs become the Fenix cape. */
     fun style(saved: String?): String = when (saved) { null, in OLD -> "mark"; else -> saved }
 
     /**

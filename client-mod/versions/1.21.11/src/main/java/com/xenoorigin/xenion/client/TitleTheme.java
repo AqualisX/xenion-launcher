@@ -15,9 +15,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * The Aqualis look of the game's main menu: white liquid glass buttons (frosted or clear), a clean font,
- * the Aqualis mark, name and version under the Minecraft logo, no splash text, and the background's credit.
- * Only on the title screen, only while "Aqualis menu" is on.
+ * The Fenix look of the game's main menu: white liquid glass buttons (frosted or clear), a clean font,
+ * the Fenix mark, name and version under the Minecraft logo, no splash text, and the background's credit.
+ * Only on the title screen, only while "Fenix menu" is on.
  */
 public final class TitleTheme {
     private TitleTheme() {}
@@ -85,15 +85,15 @@ public final class TitleTheme {
         g.drawString(font, t, x, y, color, !frosted());
     }
 
-    /** Under the Minecraft logo: the Aqualis mark, "Aqualis" and the app's version on a small glass pill. */
+    /** Under the Minecraft logo: the Fenix mark, "Fenix" and the app's version on a small glass pill. */
     public static void badge(GuiGraphics g, int screenW, int top) {
         Font font = Minecraft.getInstance().font;
-        Component name = text("Aqualis"), ver = text(version());
+        Component name = text("Fenix Client"), ver = text(version());
         int mh = 10, mw = mh * AqualisPause.LOGO_W / AqualisPause.LOGO_H;
         int w = 8 + mw + 4 + font.width(name) + 4 + font.width(ver) + 8, h = 16;
         int x = (screenW - w) / 2;
         glass(g, x, top, w, h, false);
-        g.blit(RenderPipelines.GUI_TEXTURED, AqualisPause.LOGO, x + 8, top + 3, 0f, 0f, mw, mh, AqualisPause.LOGO_W, AqualisPause.LOGO_H, AqualisPause.LOGO_W, AqualisPause.LOGO_H);
+        g.blit(RenderPipelines.GUI_TEXTURED, frosted() ? AqualisPause.LOGO_INK : AqualisPause.LOGO, x + 8, top + 3, 0f, 0f, mw, mh, AqualisPause.LOGO_W, AqualisPause.LOGO_H, AqualisPause.LOGO_W, AqualisPause.LOGO_H);
         int tx = x + 8 + mw + 4, ty = top + 4;
         int main = frosted() ? 0xFF101C2E : 0xFFFFFFFF, soft = frosted() ? 0xAA101C2E : 0xBBFFFFFF;
         boolean shadow = !frosted(); // white text on clear glass needs it over a bright sky

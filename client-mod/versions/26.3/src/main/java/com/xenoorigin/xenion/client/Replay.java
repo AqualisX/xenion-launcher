@@ -20,7 +20,7 @@ import java.util.Locale;
  * Fight Replay Clip: while you are fighting, keeps the last few seconds of your screen as small
  * pictures (10 a second). When you get a kill it waits a moment, writes them to
  * aqualis/replays/ in the game folder and tells the launcher, which turns them into a short
- * video in your Gallery (Movies/Aqualis) and deletes the pictures. Nothing leaves the phone.
+ * video in your Gallery (Movies/Fenix) and deletes the pictures. Nothing leaves the phone.
  * Outside a fight nothing is kept, so it costs nothing while you build or explore.
  */
 public final class Replay {
@@ -118,9 +118,9 @@ public final class Replay {
                 }
                 if (!tmp.renameTo(out)) return;
                 FpsMeter.send("replay " + out.getName());
-                mc.execute(() -> { if (mc.player != null) mc.gui.hud.setOverlayMessage(Component.literal("Fight clip saved • Gallery > Movies > Aqualis"), false); });
+                mc.execute(() -> { if (mc.player != null) mc.gui.hud.setOverlayMessage(Component.literal("Fight clip saved • Gallery > Movies > Fenix"), false); });
             } catch (Exception e) {
-                System.out.println("[Aqualis Client] replay: " + e);
+                System.out.println("[Fenix Client] replay: " + e);
             } finally {
                 writing = false;
             }

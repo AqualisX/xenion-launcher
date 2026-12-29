@@ -5,8 +5,8 @@ import java.io.File
 import java.security.SecureRandom
 
 /**
- * The Aqualis player list (Supabase, see supabase/ in the repo): lets players who turned on
- * "Show to other Aqualis players" see each other's Aqualis mark and preset cape.
+ * The Fenix player list (Supabase, see supabase/ in the repo): lets players who turned on
+ * "Show to other Fenix players" see each other's Fenix mark and preset cape.
  *
  * Sends only the player name, Minecraft UUID, a per-install secret (the server keeps its hash) and
  * the preset cape and whether you wear the free vampire gloves; and, to look players up, the names of players near you. Pictures you upload as
@@ -21,7 +21,7 @@ object AqualisList {
     /** Shop items others may see on you (the server keeps only those your wallet owns). */
     val WEAR = setOf("vampire_wings")
 
-    /** What another Aqualis player shows: their preset cape, gloves and Shop items ("vampire_wings"); null = none. */
+    /** What another Fenix player shows: their preset cape, gloves and Shop items ("vampire_wings"); null = none. */
     data class Look(val cape: String?, val gloves: String? = null, val wear: String? = null)
     private val NAME = Regex("[A-Za-z0-9_]{1,16}")
     private val UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
@@ -31,7 +31,7 @@ object AqualisList {
 
     fun validName(name: String) = NAME.matches(name)
 
-    /** The cape others may see: the Aqualis cape only (older designs count as it), never "custom" (your own picture). */
+    /** The cape others may see: the Fenix cape only (older designs count as it), never "custom" (your own picture). */
     fun sharedCape(style: String?): String? = style?.takeIf { it in PRESETS }?.let { "mark" }
 
     /** The gloves others may see: "vampire" (with mist and bats), "vampire_plain", or null. */
@@ -57,31 +57,31 @@ object AqualisList {
      * is on; removes the entry this install made when it is off. Returns a line for the engine log.
      */
     fun sync(filesDir: File, share: Boolean, name: String?, uuid: String?, capeStyle: String?, gloves: String? = null, wear: String? = null): String {
-        if (!configured) return "Aqualis player list: not set up in this build"
+        if (!configured) return "Fenix player list: not set up in this build"
         val secret = secret(filesDir)
         val old = registeredName(filesDir)
         if (!share) {
-            if (old == null) return "Aqualis player list: off"
+            if (old == null) return "Fenix player list: off"
             val ok = forget(old, secret)
             if (ok != null) marker(filesDir).delete()
-            return "Aqualis player list: off, entry removed = $ok"
+            return "Fenix player list: off, entry removed = $ok"
         }
-        if (name == null || !validName(name) || uuid == null || !UUID.matches(uuid)) return "Aqualis player list: no usable player name"
+        if (name == null || !validName(name) || uuid == null || !UUID.matches(uuid)) return "Fenix player list: no usable player name"
         if (old != null && !old.equals(name, ignoreCase = true)) forget(old, secret)
         val ok = if (AquaCoins.signedIn(filesDir)) claimMe(filesDir, name, uuid, secret, capeStyle, gloves, wear)
             else claim(name, uuid, secret, sharedCape(capeStyle), gloves, AquaCoins.existingSecret(filesDir), wear)
         if (ok == true) marker(filesDir).writeText(name)
         return when (ok) {
-            true -> "Aqualis player list: on as $name"
-            false -> "Aqualis player list: the name $name is already used by another Aqualis install"
-            null -> "Aqualis player list: could not reach the server"
+            true -> "Fenix player list: on as $name"
+            false -> "Fenix player list: the name $name is already used by another Fenix install"
+            null -> "Fenix player list: could not reach the server"
         }
     }
 
     enum class Deleted { DONE, NOTHING, OFFLINE, REFUSED }
 
     /**
-     * "Delete my Aqualis data": removes this install's entry from the player list, then forgets the
+     * "Delete my Fenix data": removes this install's entry from the player list, then forgets the
      * install's key and name on the phone. [forgetFn] is the server call (name, secret) -> removed? / null offline.
      */
     fun deleteMyData(filesDir: File, forgetFn: (String, String) -> Boolean? = ::forget): Deleted {
@@ -137,7 +137,7 @@ object AqualisList {
     fun forget(name: String, secret: String): Boolean? =
         rpc("forget", forgetBody(name, secret))?.trim()?.toBooleanStrictOrNull()
 
-    /** Which of these names use Aqualis, with their preset cape and gloves; null when offline. */
+    /** Which of these names use Fenix, with their preset cape and gloves; null when offline. */
     fun lookup(names: List<String>): Map<String, Look>? {
         val body = lookupBody(names)
         if (body == """{"p_names":[]}""") return emptyMap()

@@ -136,7 +136,7 @@ internal fun DockButton(state: PanelState, key: String) {
     val btn = (state.dock[key] ?: DockLayout.default(key)).size.dp
     when (key) {
         "menu" -> Box(
-            Modifier.dockFace(state.look, btn, false).semantics { contentDescription = "Aqualis Client menu" }.pressable { state.menuOpen = true },
+            Modifier.dockFace(state.look, btn, false).semantics { contentDescription = "Fenix Client menu" }.pressable { state.menuOpen = true },
             contentAlignment = Alignment.Center,
         ) { XenionMark(btn * 0.55f) }
         "zoom" -> HoldButton(btn, state.look, "zoom", "Hold to zoom", state::zoom)

@@ -69,7 +69,7 @@ internal fun myBannerPicture(vm: LauncherViewModel): ImageBitmap? {
 }
 
 /**
- * Your Aqualis profile: your banner with your 3D player in front of it, the name friends see, your
+ * Your Fenix profile: your banner with your 3D player in front of it, the name friends see, your
  * friend code, and the Shop items you own. Signed out, it offers the (optional) account.
  */
 @Composable
@@ -88,7 +88,7 @@ fun ProfilePage(vm: LauncherViewModel) {
             val banner = myBannerPicture(vm)
             Box(Modifier.fillMaxWidth()) {
                 Column {
-                    ProfileBanner(p?.banner ?: "tide", banner, Modifier.fillMaxWidth().aspectRatio(16f / 5f), RoundedCornerShape(16.dp))
+                    ProfileBanner(p?.banner ?: "tide", banner, Modifier.fillMaxWidth().aspectRatio(16f / 5f), soft(16.dp))
                     Box(Modifier.height(64.dp))
                 }
                 // the 3D player stands in front of the bottom of the banner, in its own box
@@ -124,11 +124,11 @@ fun ProfilePage(vm: LauncherViewModel) {
 @Composable
 internal fun SignedOutCard(vm: LauncherViewModel) {
     Column(Modifier.fillMaxWidth().glassChip(14.dp, false).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ProfileBanner("tide", null, Modifier.fillMaxWidth().height(90.dp), RoundedCornerShape(12.dp))
+        ProfileBanner("tide", null, Modifier.fillMaxWidth().height(90.dp), soft(12.dp))
         BasicText("Make it yours", style = Type.Label.copy(fontSize = 16.sp))
         AqNote(
-            if (vm.cloudOn) "An Aqualis account (optional) keeps your Aqua Coins and items safe if you change phones, and gives you a profile with your own banner and a friends list."
-            else if (com.xenoorigin.xenion.BuildConfig.SANDBOX) "Not in the test app. Accounts are only in the real Aqualis app."
+            if (vm.cloudOn) "A Fenix account (optional) keeps your Fenix Coins and items safe if you change phones, and gives you a profile with your own banner and a friends list."
+            else if (com.xenoorigin.xenion.BuildConfig.SANDBOX) "Not in the test app. Accounts are only in the real Fenix app."
             else "Accounts aren't set up in this build.",
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -143,7 +143,7 @@ internal fun FriendCodeChip(code: String) {
     val clip = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(Xc.faint(0.06f))
+        Modifier.clip(soft(8.dp)).background(Xc.faint(0.06f))
             .pressable { clip.setText(AnnotatedString(code)); copied = true }
             .semantics { contentDescription = "Friend code $code. Tap to copy." }.padding(horizontal = 10.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -176,7 +176,7 @@ private fun EditProfileSheet(vm: LauncherViewModel, onClose: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xc.Panel).pressable {}
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(soft(20.dp)).background(Xc.Panel).pressable {}
                 .verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -187,8 +187,8 @@ private fun EditProfileSheet(vm: LauncherViewModel, onClose: () -> Unit) {
                 (Profiles.BANNERS + Profiles.CUSTOM).forEach { id ->
                     val on = banner == id
                     Box(
-                        Modifier.width(96.dp).height(32.dp).clip(RoundedCornerShape(8.dp))
-                            .border(2.dp, if (on) Xc.Accent else Color.Transparent, RoundedCornerShape(8.dp))
+                        Modifier.width(96.dp).height(32.dp).clip(soft(8.dp))
+                            .border(2.dp, if (on) Xc.Accent else Color.Transparent, soft(8.dp))
                             .pressable(enabled = !busy) { if (id == Profiles.CUSTOM) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else banner = id }
                             .semantics { contentDescription = (BANNER_NAMES[id] ?: id) + if (on) ", selected" else "" },
                         contentAlignment = Alignment.Center,

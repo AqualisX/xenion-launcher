@@ -122,7 +122,6 @@ import com.xenoorigin.xenion.ui.pixel.Silkscreen
 import com.xenoorigin.xenion.ui.pixel.Surf
 import com.xenoorigin.xenion.ui.pixel.XenionButton
 import com.xenoorigin.xenion.ui.skin.SkinView
-import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -131,7 +130,7 @@ import java.io.File
 
 /** Pick where Play goes: the main menu, a recent place, a world from saves/, or a server from the game's list. */
 @Composable
-internal fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, still: Boolean, close: () -> Unit) {
+internal fun QuickJoinSheet(vm: LauncherViewModel, haze: GlassBackdrop, still: Boolean, close: () -> Unit) {
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { vm.refreshPlaces() } } }
     val pick: (QuickTarget) -> Unit = { vm.selectQuickTarget(it); close() }
     val servers = (vm.quickServers as? ServerRead.Ok)?.servers.orEmpty()
@@ -182,7 +181,7 @@ internal fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, still: Boole
                 }
                 item(key = "servers") { PlaceHeader("Servers") }
                 when {
-                    vm.quickServers is ServerRead.Broken -> item(key = "broken") { PlaceNote("The game's server list can't be read, so Aqualis won't change it.") }
+                    vm.quickServers is ServerRead.Broken -> item(key = "broken") { PlaceNote("The game's server list can't be read, so Fenix won't change it.") }
                     servers.isEmpty() -> item(key = "noservers") { PlaceNote("No servers yet. Add one below.") }
                 }
                 // the game's list may hold the same server twice, so rows are keyed by their place in it
@@ -201,7 +200,7 @@ internal fun QuickJoinSheet(vm: LauncherViewModel, haze: HazeState, still: Boole
                                 AddResult.ADDED -> { name = ""; address = ""; "Added. It's in the game's server list too." }
                                 AddResult.BAD_NAME -> "Give it a name (up to ${com.xenoorigin.xenion.quick.ServerList.MAX_NAME} letters)."
                                 AddResult.BAD_ADDRESS -> "That address doesn't look right."
-                                AddResult.BROKEN_FILE -> "The game's server list can't be read, so Aqualis won't change it."
+                                AddResult.BROKEN_FILE -> "The game's server list can't be read, so Fenix won't change it."
                                 AddResult.WRITE_FAILED -> "Couldn't save the server list. Is the phone full?"
                             }
                         }
@@ -229,7 +228,7 @@ private fun PlaceRow(
     thumb: (@Composable () -> Unit)? = null, onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 2.dp).clip(soft(14.dp))
             .background(if (selected) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent)
             .pressable(role = Role.Button) { onClick() }.padding(horizontal = 10.dp, vertical = if (thumb != null) 6.dp else 0.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$title, $subtitle" + if (selected) ", selected" else "" },
@@ -283,7 +282,7 @@ private fun ServerRow(sv: ServerEntry, info: PingState?, selected: Boolean, stil
         else -> "Checking"
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(soft(10.dp))
             .background(if (selected) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent)
             .pressable(role = Role.Button) { onClick() }.padding(horizontal = 10.dp, vertical = 6.dp)
             .semantics(mergeDescendants = true) {
@@ -359,8 +358,8 @@ private fun PlaceField(value: String, label: String, hint: String, onChange: (St
         value, onChange, singleLine = true,
         textStyle = Type.Body.copy(fontSize = 14.sp),
         cursorBrush = SolidColor(Xc.Accent),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.25f))
-            .border(1.dp, Surf.Border, RoundedCornerShape(10.dp)).semantics { contentDescription = label },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(soft(10.dp)).background(Color.Black.copy(alpha = 0.25f))
+            .border(1.dp, Surf.Border, soft(10.dp)).semantics { contentDescription = label },
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
                 if (value.isEmpty()) BasicText(hint, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Muted))
@@ -372,7 +371,7 @@ private fun PlaceField(value: String, label: String, hint: String, onChange: (St
 
 /** Before opening a world last played in another version: it can be damaged, so ask. */
 @Composable
-internal fun OldWorldDialog(r: Resolved, version: String, haze: HazeState, cancel: () -> Unit, play: () -> Unit) {
+internal fun OldWorldDialog(r: Resolved, version: String, haze: GlassBackdrop, cancel: () -> Unit, play: () -> Unit) {
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
             .pointerInput(Unit) { detectTapGestures { cancel() } },

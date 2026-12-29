@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Puts the Aqualis mark in front of the name tag of Aqualis players (you, and known peers), and notes their preset cape. */
+/** Puts the Fenix mark in front of the name tag of Fenix players (you, and known peers), and notes their preset cape. */
 @Mixin(AvatarRenderer.class)
 public abstract class AvatarRendererMixin {
     /** Adds the vampire gloves layer to every player renderer (classic and slim arms). */

@@ -1,7 +1,7 @@
 package com.xenoorigin.xenion.client;
 
 /**
- * The look of every Aqualis screen in the game: light or dark, one of three styles, and an accent
+ * The look of every Fenix screen in the game: light or dark, one of three styles, and an accent
  * colour. Only colours and sizes live here (no drawing), so both game versions share it.
  *
  * Styles: FROST is frosted glass (a blurred, tinted panel); CLEAR is see-through glass that lets
@@ -10,7 +10,7 @@ package com.xenoorigin.xenion.client;
 public final class GlassTheme {
     public enum Style { FROST, CLEAR, BLOCK }
 
-    /** Accent colours the player can pick from; the first is the Aqualis default. */
+    /** Accent colours the player can pick from; the first is the Fenix default. */
     public static final int[] ACCENTS = { 0xFF36C6FF, 0xFF4C6FFF, 0xFF8B5CF6, 0xFFE5484D, 0xFF30A46C, 0xFFF5A524, 0xFFF2F3F5 };
 
     private GlassTheme() {}
@@ -25,7 +25,7 @@ public final class GlassTheme {
         };
     }
 
-    /** The accent as 0xAARRGGBB; a bad or missing value gives the Aqualis blue. */
+    /** The accent as 0xAARRGGBB; a bad or missing value gives the Fenix blue. */
     public static int accent() { return parseColor(AqualisConfig.str("ui_accent", ""), ACCENTS[0]); }
 
     /** "#RRGGBB" or "RRGGBB" to an opaque colour, or {@code fallback}. */

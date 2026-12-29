@@ -4,7 +4,7 @@ import android.content.SharedPreferences
 import java.io.File
 
 /**
- * A Shop item the player owns on the Aqualis server (the vampire gloves, the vampire wings).
+ * A Shop item the player owns on the Fenix server (the vampire gloves, the vampire wings).
  * The game only gets it on ([configKey] = "1") when the player picked it AND the server said they
  * own it: at each launch, or within the last [GRACE_MS] when the server can't be reached.
  * The player's pick lives in the app's settings ([choiceKey]); the game's file is only ever the result.
@@ -54,7 +54,7 @@ object GlovesGate : WearGate("vampire_gloves", "gloves_choice", "gloves_ok_until
     const val GRACE_MS = WearGate.GRACE_MS
 }
 
-/** The vampire wings: bought in the Shop with Aqua Coins. */
+/** The vampire wings: bought in the Shop with Fenix Coins. */
 object WingsGate : WearGate("vampire_wings", "wings_choice", "wings_ok_until", "wings") {
     const val ITEM = "vampire_wings"
     const val CHOICE = "wings_choice"

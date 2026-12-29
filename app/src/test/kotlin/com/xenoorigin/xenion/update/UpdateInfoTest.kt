@@ -7,7 +7,7 @@ import org.junit.Test
 class UpdateInfoTest {
     private val sha = "a".repeat(64)
     private fun release(tag: String, apk: String = "aqualis.apk", url: String = "https://github.com/XenoORIGIN/xenion-launcher/releases/download/$tag/$apk", extra: String = "") = """
-        {"tag_name":"$tag","name":"Aqualis $tag","body":"## What's new\n- Smoother menus",$extra
+        {"tag_name":"$tag","name":"Fenix $tag","body":"## What's new\n- Smoother menus",$extra
          "assets":[{"name":"notes.txt","browser_download_url":"https://github.com/x/notes.txt","size":10},
                    {"name":"$apk","browser_download_url":"$url","size":9000000,"digest":"sha256:$sha"}]}
     """.trimIndent()
@@ -15,7 +15,7 @@ class UpdateInfoTest {
     @Test fun newerAqualisBuildIsOffered() {
         val u = UpdateInfo.parse(release("build-68"), currentVersionCode = 67)!!
         assertEquals(68, u.versionCode)
-        assertEquals("Aqualis build-68", u.title)
+        assertEquals("Fenix build-68", u.title)
         assertEquals("https://github.com/XenoORIGIN/xenion-launcher/releases/download/build-68/aqualis.apk", u.apkUrl)
         assertEquals(9_000_000L, u.sizeBytes)
         assertEquals(sha, u.sha256)

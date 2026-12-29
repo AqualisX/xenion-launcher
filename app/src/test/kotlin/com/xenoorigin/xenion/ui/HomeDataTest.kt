@@ -2,39 +2,9 @@ package com.xenoorigin.xenion.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class HomeDataTest {
-    @get:Rule val tmp = TemporaryFolder()
-
-    @Test fun eachVersionKeepsItsOwnLastPlayedAndTime() {
-        val f = PlayStats.file(tmp.root)
-        PlayStats.addTick(f, 0, 1_000, "1.21.11")
-        PlayStats.addTick(f, 20, 21_000, "1.21.11")
-        PlayStats.addTick(f, 0, 50_000, "fabric-loader-0.16.14-1.21.11")
-        PlayStats.addTick(f, 40, 90_000, "fabric-loader-0.16.14-1.21.11")
-        val s = PlayStats.read(f)
-        assertEquals(60, s.totalSeconds)
-        assertEquals(VersionPlay(21_000, 20), s.perVersion["1.21.11"])
-        assertEquals(VersionPlay(90_000, 40), s.perVersion["fabric-loader-0.16.14-1.21.11"])
-        assertEquals(listOf("fabric-loader-0.16.14-1.21.11", "1.21.11"), s.recent().map { it.first })
-    }
-
-    @Test fun oldStatsFileStillShowsTheLastVersion() {
-        val s = PlayStats.parse("total=600\nlast=5000\nversion=1.21.11\n")
-        assertEquals(VersionPlay(5000, 600), s.perVersion["1.21.11"])
-    }
-
-    @Test fun lastPlayedListsPlayedFirstThenInstalledAndSkipsRemoved() {
-        val s = PlayStats(perVersion = mapOf("a" to VersionPlay(10, 60), "gone" to VersionPlay(99, 5), "b" to VersionPlay(50, 0)))
-        val rows = lastPlayedRows(s, listOf("a", "b", "c", "d"))
-        assertEquals(listOf("b", "a", "c"), rows.map { it.first })
-        assertEquals(null, rows[2].second)
-        assertTrue(lastPlayedRows(PlayStats(), emptyList()).isEmpty())
-    }
-
     @Test fun newsReadsGithubReleasesAndTagsTheCurrentOneNew() {
         val json = """[
           {"tag_name":"build-900","name":"1.1.0: Shaders","body":"- Shader packs from Modrinth\n- fixes","published_at":"2027-01-03T10:00:00Z","draft":false},

@@ -27,7 +27,7 @@ val BANNER_NAMES = mapOf(
 )
 
 /**
- * A profile banner: one of the 8 Aqualis presets (drawn here, no pictures), or the player's own
+ * A profile banner: one of the 8 Fenix presets (drawn here, no pictures), or the player's own
  * picture when [id] is "custom" and it has loaded (until then, Tide).
  */
 @Composable

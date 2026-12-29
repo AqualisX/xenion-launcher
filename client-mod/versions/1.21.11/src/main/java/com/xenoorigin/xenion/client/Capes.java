@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Aqualis capes: the player's pick (the Aqualis cape or their own picture) and a cloth simulation
+ * Fenix capes: the player's pick (the Fenix cape or their own picture) and a cloth simulation
  * per player. Your own picture never leaves the phone.
  *
  * The cape is a chain of {@link #SEGMENTS} pieces hanging from the top of your back, simulated
@@ -25,7 +25,7 @@ import java.util.Set;
 public final class Capes {
     public static final int SEGMENTS = 8;
     public static final Set<String> PRESETS = Set.of("mark");
-    /** Older picks from before there was one Aqualis cape: shown as the Aqualis cape. */
+    /** Older picks from before there was one Fenix cape: shown as the Fenix cape. */
     private static final Set<String> OLD = Set.of("tide", "aurora", "frost", "abyss", "coral");
     private static final Identifier CUSTOM = Identifier.fromNamespaceAndPath("xenion-client", "cape/custom");
     /** Your picture, drawn smoothly (not in blocky pixels) since it's bigger than a normal cape. */
@@ -58,14 +58,14 @@ public final class Capes {
 
     public static boolean on() { return AqualisConfig.on("cape"); }
 
-    /** Entity id of another Aqualis player to their preset cape (filled while their render state is built). */
+    /** Entity id of another Fenix player to their preset cape (filled while their render state is built). */
     private static final Map<Integer, String> peerCapes = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static void setPeerCape(int entityId, String preset) {
         if (preset == null) peerCapes.remove(entityId); else peerCapes.put(entityId, preset);
     }
 
-    /** Another Aqualis player's preset cape texture, or null. Pictures people upload are never shared. */
+    /** Another Fenix player's preset cape texture, or null. Pictures people upload are never shared. */
     public static Identifier peerTexture(int entityId) {
         String c = peerCapes.get(entityId);
         if (c == null || !(PRESETS.contains(c) || OLD.contains(c))) return null;

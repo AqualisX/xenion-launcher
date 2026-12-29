@@ -12,8 +12,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * "Kim is online": a small Aqualis panel at the top right for 3 seconds when a friend from your
- * Aqualis account comes online (the launcher says so over the loopback command link: "friend Kim").
+ * "Kim is online": a small Fenix panel at the top right for 3 seconds when a friend from your
+ * Fenix account comes online (the launcher says so over the loopback command link: "friend Kim").
  * Also tells the launcher which server you're on ("where <token> <address>", loopback only); the
  * launcher turns it into "Singleplayer", the host name or "A private server" before anything leaves
  * the phone.

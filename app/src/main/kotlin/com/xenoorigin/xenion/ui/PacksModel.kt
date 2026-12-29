@@ -99,7 +99,7 @@ class PacksModel(
                 runCatching {
                     val v = Modrinth.pick(Modrinth.parseVersions(Modrinth.get(Packs.versionsUrl(kind, hit.id, gv))))
                         ?: throw IllegalStateException("${hit.title} has no version for $gv yet")
-                    if (!Modrinth.isSafe(v.file, kind.ext)) throw IllegalStateException("${hit.title} has a file Aqualis won't download")
+                    if (!Modrinth.isSafe(v.file, kind.ext)) throw IllegalStateException("${hit.title} has a file Fenix won't download")
                     when (kind) {
                         PackKind.MODPACK -> installModpack(hit, v, gv)
                         else -> {

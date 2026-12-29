@@ -66,8 +66,8 @@ internal fun desat(c: Color): Color {
 private val ButtonVariant.isGlass get() = this == ButtonVariant.SLATE
 
 /**
- * ปุ่มของ Aqualis: ทรงมน ไล่สีจากบนลงล่าง มีแสงขาวบางๆ ด้านบน เงานุ่มใต้ปุ่ม
- * กดแล้วยุบลงแบบสปริง; SLATE = ปุ่มกระจกใส  (พารามิเตอร์เดิมคงไว้ให้ที่เรียกใช้ไม่ต้องแก้)
+ * ปุ่มของ Fenix: สีเดียวเต็ม มีเส้นแสงบางๆ จากด้านบน กดแล้วยุบแบบสปริง; SLATE = ปุ่มกระจกใส
+ * มุม ฟอนต์ และแบบปุ่ม (เต็ม / กระจก / เส้นขอบ) ตามที่ผู้เล่นเลือกใน Appearance
  */
 @Composable
 fun XenionButton(
@@ -112,9 +112,12 @@ fun XenionButton(
         }
     }
 
-    val radius = 12.dp // plain rounded corners, not a pill
+    val x = com.xenoorigin.xenion.ui.Xc
+    val radius = 12.dp * x.corners.times
     val shape = RoundedCornerShape(radius)
     val glass = variant.isGlass
+    // filled, tinted glass or just an outline: the player's choice for every coloured button
+    val look = if (glass) com.xenoorigin.xenion.ui.ButtonKind.GLASS else x.buttons
     val top = if (enabled) variant.top else desat(variant.top)
     val base = if (enabled) (if (down) variant.hover else variant.base) else desat(variant.base)
 
@@ -130,8 +133,14 @@ fun XenionButton(
                 }
             }
             .clip(shape)
-            // one flat colour: no gradient, no coloured shadow, no moving shine
-            .background(if (glass) com.xenoorigin.xenion.ui.Xc.faint(if (down) 0.10f else 0.06f) else base)
+            .background(
+                when {
+                    glass -> x.faint(if (down) 0.13f else 0.07f)
+                    look == com.xenoorigin.xenion.ui.ButtonKind.GLASS -> base.copy(alpha = if (down) 0.46f else 0.34f)
+                    look == com.xenoorigin.xenion.ui.ButtonKind.OUTLINE -> base.copy(alpha = if (down) 0.22f else 0.05f)
+                    else -> base
+                },
+            )
             .drawWithContent {
                 drawContent()
                 val r = ripple.value
@@ -139,7 +148,15 @@ fun XenionButton(
                     drawCircle(Color.White.copy(alpha = 0.24f * (1f - r)), radius = this.size.maxDimension * (0.12f + 0.95f * r), center = pressAt)
                 }
             }
-            .then(if (glass) Modifier.border(1.dp, com.xenoorigin.xenion.ui.Xc.faint(0.10f), shape) else Modifier)
+            .border(
+                1.dp,
+                when {
+                    look == com.xenoorigin.xenion.ui.ButtonKind.OUTLINE -> androidx.compose.ui.graphics.SolidColor(top.copy(alpha = 0.9f))
+                    // a light from above along the edge, like the panels
+                    else -> Brush.verticalGradient(listOf(x.faint(if (glass) 0.18f else 0.30f), x.faint(if (glass) 0.06f else 0.04f)))
+                },
+                shape,
+            )
             .clickable(source, indication = null, enabled = live, role = Role.Button) {
                 if (enableSfx) PixelSfx.click()
                 if (enableParticles) particles.burst(bounds, variant.rim, density)
@@ -148,7 +165,7 @@ fun XenionButton(
             .padding(horizontal = size.padSide.dp, vertical = ((size.padTop + size.padBottom) / 2 - 1).dp),
         contentAlignment = Alignment.Center,
     ) {
-        val textColor = if (glass) com.xenoorigin.xenion.ui.Xc.Text else Color.White
+        val textColor = if (glass || look != com.xenoorigin.xenion.ui.ButtonKind.FILLED) x.Text else variant.ink
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 Row(

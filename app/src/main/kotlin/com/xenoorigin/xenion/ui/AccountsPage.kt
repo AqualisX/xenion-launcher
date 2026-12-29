@@ -59,7 +59,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.xenoorigin.xenion.core.XenionCore
 import com.xenoorigin.xenion.ui.skin.SkinView
-import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun AccountsPage(vm: LauncherViewModel) {
@@ -104,7 +103,7 @@ internal fun rememberCape(vm: LauncherViewModel): android.graphics.Bitmap? {
     return cape
 }
 
-/** Aqualis cape: off, an Aqualis design or your own picture. Saved for the game (Aqualis Client draws it). */
+/** Fenix cape: off, a Fenix design or your own picture. Saved for the game (Fenix Client draws it). */
 @Composable
 internal fun CapePicker(vm: LauncherViewModel) {
     val ctx = LocalContext.current
@@ -134,8 +133,8 @@ internal fun CapePicker(vm: LauncherViewModel) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicText("Aqualis cape", style = Type.Body.copy(fontSize = 15.sp))
-        BasicText("Hangs and moves like real cloth. With the Aqualis player list on, other Aqualis players see the Aqualis cape; your own picture stays on this phone.", style = Type.Small)
+        BasicText("Fenix cape", style = Type.Body.copy(fontSize = 15.sp))
+        BasicText("Hangs and moves like real cloth. With the Fenix player list on, other Fenix players see the Fenix cape; your own picture stays on this phone.", style = Type.Small)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item("off") { CapeTile("Off", !on, { choose(null) }) { BasicText("—", style = Type.Body.copy(color = Xc.Muted)) } }
             items(CapeArt.PRESETS, key = { it.id }) { p ->
@@ -250,8 +249,8 @@ private fun OwnSkinDialog(vm: LauncherViewModel, acc: com.xenoorigin.xenion.acco
                 singleLine = true,
                 textStyle = Type.Mono.copy(fontSize = 18.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
-                modifier = Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(8.dp))
-                    .background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).border(1.dp, com.xenoorigin.xenion.ui.pixel.Surf.Border, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 14.dp)
+                modifier = Modifier.weight(1f).height(52.dp).clip(soft(8.dp))
+                    .background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).border(1.dp, com.xenoorigin.xenion.ui.pixel.Surf.Border, soft(8.dp)).padding(horizontal = 14.dp, vertical = 14.dp)
                     .semantics { contentDescription = "Minecraft player name" },
             )
             BigButton(if (busy) "Wait…" else "Get skin", primary = false) {
@@ -293,8 +292,8 @@ private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
             singleLine = true,
             textStyle = Type.Mono.copy(fontSize = 18.sp),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(Xc.Accent),
-            modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(8.dp))
-                .background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).border(1.dp, com.xenoorigin.xenion.ui.pixel.Surf.Border, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 14.dp)
+            modifier = Modifier.fillMaxWidth().height(52.dp).clip(soft(8.dp))
+                .background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).border(1.dp, com.xenoorigin.xenion.ui.pixel.Surf.Border, soft(8.dp)).padding(horizontal = 14.dp, vertical = 14.dp)
                 .semantics { contentDescription = "Player name" },
         )
         BasicText(error ?: "3–16 letters, numbers or _. For players who own Minecraft: Java Edition.", style = Type.Small.copy(color = if (error != null) Color(0xFFFF9C9C) else Xc.Muted))
@@ -333,7 +332,7 @@ private fun Dialog(onDismiss: () -> Unit, content: @Composable androidx.compose.
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp
         Column(
-            Modifier.width(540.dp).heightIn(max = maxH).clip(RoundedCornerShape(12.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).padding(2.dp)
+            Modifier.width(540.dp).heightIn(max = maxH).clip(soft(12.dp)).background(com.xenoorigin.xenion.ui.pixel.Surf.Outline).padding(2.dp)
                 .glassPanel(20.dp, 0.97f).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,

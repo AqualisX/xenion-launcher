@@ -143,7 +143,7 @@ object ModGuard {
         try {
             c.requestMethod = "POST"; c.doOutput = true
             c.connectTimeout = 10_000; c.readTimeout = 15_000
-            c.setRequestProperty("User-Agent", "AqualisClient (Android)")
+            c.setRequestProperty("User-Agent", "FenixClient (Android)")
             c.setRequestProperty("Content-Type", "application/json")
             c.outputStream.use { it.write(versionFilesBody(hashes).toByteArray()) }
             if (c.responseCode != 200) return@runCatching null

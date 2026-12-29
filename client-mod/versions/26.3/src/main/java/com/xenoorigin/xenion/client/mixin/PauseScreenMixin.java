@@ -29,9 +29,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Swaps the game menu's buttons for the Aqualis pause menu: the player on the left and a glass
+ * Swaps the game menu's buttons for the Fenix pause menu: the player on the left and a glass
  * sheet on the right with one column: Back to Game, Options, World Options, Host World (or Player
- * Reporting on a server), Advancements, Statistics, More (opens Aqualis Settings, Waypoints and
+ * Reporting on a server), Advancements, Statistics, More (opens Fenix Settings, Waypoints and
  * Discord in place) and Save &amp; Quit at the bottom. The buttons do what the game's own do. With
  * "Classic pause menu" in the Client menu the game's own menu shows instead.
  */
@@ -95,7 +95,7 @@ public abstract class PauseScreenMixin extends Screen {
             }, Kind.NORMAL));
             if (aqualis$moreOpen) {
                 sub = rows.size();
-                rows.add(aqualis$ask("Aqualis Settings", "menu"));
+                rows.add(aqualis$ask("Fenix Settings", "menu"));
                 rows.add(aqualis$ask("Waypoints", "waypoints"));
                 rows.add(aqualis$ask("Discord", "discord"));
             }

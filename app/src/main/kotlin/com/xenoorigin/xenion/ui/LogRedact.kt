@@ -3,7 +3,7 @@ package com.xenoorigin.xenion.ui
 /**
  * Takes private things out of a game log before the player copies or shares it: server addresses,
  * IP addresses, chat, the app's folders on the phone, tokens, player UUIDs and the player's own names.
- * What's left still shows what the game and Aqualis did, which is what a bug report needs.
+ * What's left still shows what the game and Fenix did, which is what a bug report needs.
  */
 object LogRedact {
     private val CONNECT = Regex("""(Connecting to )[^\s,]+(, ?\d{1,5})?""")

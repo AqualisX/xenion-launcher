@@ -7,6 +7,6 @@ public final class XenionClient implements ClientModInitializer {
     public void onInitializeClient() {
         AqualisConfig.load();
         CommandLink.start();
-        System.out.println("[Aqualis Client] loaded");
+        System.out.println("[Fenix Client] loaded");
     }
 }

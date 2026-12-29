@@ -17,7 +17,7 @@ import org.joml.Vector3f;
  * Vampire gloves: leather over each hand, a flared cuff with red trim, a blood gem, small claws and
  * bat-wing tips, the same boxes as the launcher's Home (GloveModel.kt), on the same texture.
  * Their aura is the same as on Home ({@link GloveAura}): soft red mist and sparks round the hands
- * and three bats circling the player. Other Aqualis players who share theirs (the player list) show them too.
+ * and three bats circling the player. Other Fenix players who share theirs (the player list) show them too.
  */
 public final class Gloves {
     private Gloves() {}
@@ -26,10 +26,10 @@ public final class Gloves {
 
     public static boolean on() { return AqualisConfig.on("gloves"); }
 
-    /** What other Aqualis players can wear: gloves with their aura, or plain. */
+    /** What other Fenix players can wear: gloves with their aura, or plain. */
     public static final java.util.Set<String> KINDS = java.util.Set.of("vampire", "vampire_plain");
 
-    /** Entity id of another Aqualis player to their gloves (filled while their render state is built). */
+    /** Entity id of another Fenix player to their gloves (filled while their render state is built). */
     private static final java.util.Map<Integer, String> peerGloves = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static void setPeer(int entityId, String kind) {

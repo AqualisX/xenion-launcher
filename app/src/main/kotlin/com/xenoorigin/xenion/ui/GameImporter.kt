@@ -5,7 +5,7 @@ import java.io.File
 
 /**
  * Brings a game from another launcher in as its own mod set: a folder, a .zip of one, or a Modrinth .mrpack.
- * Runs on a background thread; [post] shows progress, [onSettings] gets settings found in an Aqualis export.
+ * Runs on a background thread; [post] shows progress, [onSettings] gets settings found in a Fenix export.
  */
 internal class GameImporter(
     private val app: Application,
@@ -32,9 +32,9 @@ internal class GameImporter(
                 val file = File(stage, "picked.zip")
                 post("Copying ${display}…")
                 (cr.openInputStream(uri) ?: throw GameImport.ImportError("Couldn't open $display")).use { i -> file.outputStream().use { o -> i.copyTo(o) } }
-                val kind = runCatching { GameImport.zipKind(file) }.getOrElse { throw GameImport.ImportError("$display isn't a .zip or .mrpack Aqualis can read.") }
+                val kind = runCatching { GameImport.zipKind(file) }.getOrElse { throw GameImport.ImportError("$display isn't a .zip or .mrpack Fenix can read.") }
                 when (kind) {
-                    GameImport.ZipKind.CURSEFORGE -> throw GameImport.ImportError("That's a CurseForge pack, which Aqualis can't install. Pick the game folder, or a Modrinth .mrpack.")
+                    GameImport.ZipKind.CURSEFORGE -> throw GameImport.ImportError("That's a CurseForge pack, which Fenix can't install. Pick the game folder, or a Modrinth .mrpack.")
                     GameImport.ZipKind.MRPACK -> return importMrpack(file, supported)
                     GameImport.ZipKind.GAME -> {}
                 }
@@ -49,7 +49,7 @@ internal class GameImporter(
             val modCount = GameImport.stageMods(root, staged)
             val gv = GameImport.versionFromInstalls(root, supported)
                 ?: GameImport.versionFromMods(staged.listFiles()?.toList().orEmpty(), supported)
-                ?: throw GameImport.ImportError("That game isn't Minecraft ${supported.joinToString(" or ")} with Fabric, so Aqualis can't play it.")
+                ?: throw GameImport.ImportError("That game isn't Minecraft ${supported.joinToString(" or ")} with Fabric, so Fenix can't play it.")
             val game = offered.first { it.id == gv }
             if (mainFabric(game) == null) throw GameImport.ImportError("Install Fabric $gv first (Versions page), then import again.")
             val dir = GameVersions.dataDir(gameHome, game)
@@ -63,7 +63,7 @@ internal class GameImporter(
                 val title = name.take(40).ifBlank { "Imported game" }
                 Packs.putModpack(dir, Packs.Modpack(key, title, null, "import"))
                 ModSets.setActive(dir, gv, key)
-                // settings from an Aqualis export wait for the player to choose which to use
+                // settings from a Fenix export wait for the player to choose which to use
                 val bundle = SettingsBundle.read(root)
                 if (bundle.isNotEmpty()) onSettings(game, bundle)
                 val w = copied.worlds.size
@@ -83,7 +83,7 @@ internal class GameImporter(
             if (e.size > 8_000_000) throw GameImport.ImportError("The modpack index is too big")
             Packs.parseIndex(z.getInputStream(e).bufferedReader().use { it.readText() })
         }
-        val gv = idx.minecraft?.takeIf { it in supported } ?: throw GameImport.ImportError("This modpack is for Minecraft ${idx.minecraft ?: "an unknown version"}; Aqualis plays ${supported.joinToString(" or ")}.")
+        val gv = idx.minecraft?.takeIf { it in supported } ?: throw GameImport.ImportError("This modpack is for Minecraft ${idx.minecraft ?: "an unknown version"}; Fenix plays ${supported.joinToString(" or ")}.")
         val game = offered.first { it.id == gv }
         if (mainFabric(game) == null) throw GameImport.ImportError("Install Fabric $gv first (Versions page), then import again.")
         val dir = GameVersions.dataDir(gameHome, game)

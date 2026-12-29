@@ -32,6 +32,9 @@ class GLTextureView(context: Context, private val renderer: GLSurfaceView.Render
     /** Draw at most once every this many ms (0 = every screen frame); e.g. 33 for about 30 a second. */
     @Volatile var minFrameMs = 0L
     private var lastDrawNanos = 0L
+    /** Called on the main thread after each new picture (the glass over it draws itself again). */
+    @Volatile var onFrame: (() -> Unit)? = null
+    private val tellFrame = Runnable { onFrame?.invoke() }
 
     init {
         isOpaque = false
@@ -48,6 +51,7 @@ class GLTextureView(context: Context, private val renderer: GLSurfaceView.Render
             if (sizeDirty) { sizeDirty = false; renderer.onSurfaceChanged(null, width, height) }
             renderer.onDrawFrame(null)
             EGL14.eglSwapBuffers(display ?: return, surface ?: return)
+            if (onFrame != null) post(tellFrame)
             Choreographer.getInstance().postFrameCallback(this)
         }
     }

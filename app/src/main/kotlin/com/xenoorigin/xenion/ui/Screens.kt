@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -68,11 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.R
 import com.xenoorigin.xenion.core.XenionCore
-import com.xenoorigin.xenion.ui.ascii.AsciiBackground
 import com.xenoorigin.xenion.ui.skin.MotionPolicy
 import com.xenoorigin.xenion.ui.skin.SkinView
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.delay
 
 private val Ease = tween<Float>(320, easing = FastOutSlowInEasing)
@@ -87,22 +85,24 @@ fun XenionApp(vm: LauncherViewModel) {
     }
     vm.settingsRev.let { }
     val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
-    Xc.blurDp = vm.settings.int(Setting.BlurStrength)
-    Xc.theme = XTheme.entries.firstOrNull { it.label == vm.settings.choice(Setting.AppTheme) } ?: XTheme.OCEAN
-    Xc.light = vm.settings.choice(Setting.UiMode) == "Light"
-    Xc.backdrop = vm.settings.choice(Setting.Backdrop)
+    applyLook(vm.settings)
     Xc.accent = ServerModes.accent(vm.serverMode, Accent.of(vm.settings.choice(Setting.AccentColor)).takeIf { it != Accent.AQUALIS })
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
     // the target is passed in, so a new theme or accent always starts the colour change
-    AnimatedPalette(Xc.accent ?: Xc.theme.accent, reduced)
+    AnimatedPalette(Xc.accent ?: Xc.theme.accent, reduced, Xc.theme)
+    KeepRunning(vm.settings.bool(Setting.KeepOpen))
     com.xenoorigin.xenion.ui.pixel.PixelFx.sfx = vm.settings.bool(Setting.ButtonSounds)
     com.xenoorigin.xenion.ui.pixel.PixelFx.particles = vm.settings.bool(Setting.ButtonParticles)
     val particles = remember { com.xenoorigin.xenion.ui.pixel.ParticleField() }
-    val haze = remember { HazeState() }
+    val haze = remember { GlassBackdrop() }
     // the lobby world and the player in it, the same for every page that shows them
-    val lobby = remember { com.xenoorigin.xenion.ui.world.LobbyStage() }
-    val glassClock = rememberGlassClock(still = reduced)
     var introDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val lobby = remember {
+        com.xenoorigin.xenion.ui.world.LobbyStage().also { if (!introDone && !reduced) it.world.startAt(com.xenoorigin.xenion.ui.world.LobbyCamera.OPENING) }
+    }
+    // the camera waits at the far view until the world is there, then comes down
+    var landing by remember { mutableStateOf(introDone || reduced) }
+    LaunchedEffect(Unit) { if (!landing) { delay(750); landing = true } }
     // ขนาด UI ตามจอ: ปรับ density ของทั้งแอป (จอเตี้ยย่อลง แท็บเล็ตขยายขึ้น)
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -110,53 +110,34 @@ fun XenionApp(vm: LauncherViewModel) {
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale),
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
-        LocalGlassTime provides glassClock,
         com.xenoorigin.xenion.ui.world.LocalLobby provides lobby,
     ) {
-    val homePlayer = introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION && !vm.launching && !(vm.updatePrompt && vm.update != null)
+    val showPlayer = !vm.launching && !(vm.updatePrompt && vm.update != null)
+    val homePlayer = showPlayer && introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-        // behind the glass: the player card picture, blurred, dark and drifting slowly (+ the ASCII world if it is on)
-        // the ground: black, with a very faint glow of the highlight colour at the top
-        Box(Modifier.fillMaxSize().haze(haze)) {
-            // Home and the pages about you share one world; the camera flies close to you on those pages
-            val inLobby = vm.tab in LOBBY_TABS
-            if (inLobby) LobbyBackdrop(vm, lobby, reduced, showPlayer = homePlayer, modifier = Modifier.fillMaxSize()) else AppBackdrop(Modifier.fillMaxSize(), reduced)
-            androidx.compose.runtime.SideEffect {
-                lobby.world.target = if (vm.tab == Tab.HOME) com.xenoorigin.xenion.ui.world.LobbyCamera.HOME else com.xenoorigin.xenion.ui.world.LobbyCamera.CLOSE
-            }
-            if (!inLobby && vm.settings.bool(Setting.AsciiBackground)) AsciiBackground(Modifier.fillMaxSize().graphicsLayer { alpha = 0.25f }, reduced)
+        // behind the glass: one world for the whole app; the camera flies to a place of its own for each page
+        Box(Modifier.fillMaxSize().glassBackdrop(haze)) {
+            LobbyBackdrop(vm, lobby, reduced, showPlayer = showPlayer, modifier = Modifier.fillMaxSize(), onFrame = haze::moved)
+            val shot = lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
+            androidx.compose.runtime.SideEffect { if (landing) lobby.world.target = shot }
         }
-        AnimatedContent(
-            modifier = Modifier.fillMaxSize().padding(top = BarH + 14.dp),
-            targetState = vm.tab,
-            transitionSpec = {
-                // slide the way the tabs go (right = further along), with a soft spring and a small zoom
-                if (reduced) fadeIn(tween(180)).togetherWith(fadeOut(tween(120)))
-                else {
-                    val dir = if (TABS.indexOfFirst { it.tab == targetState } >= TABS.indexOfFirst { it.tab == initialState }) 1 else -1
-                    val glide = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.86f, stiffness = 340f)
-                    (fadeIn(tween(220, delayMillis = 40)) + slideInHorizontally(glide) { dir * it / 9 } +
-                        scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 340f), initialScale = 0.975f))
-                        .togetherWith(fadeOut(tween(150)) + androidx.compose.animation.slideOutHorizontally(glide) { -dir * it / 14 } +
-                            androidx.compose.animation.scaleOut(tween(180), targetScale = 0.985f))
-                }
-            },
-            label = "tab",
-        ) { tab ->
-            when (tab) {
-                // Home's 3D player draws above every layer, so it steps out while the launch panel or the update card is up
-                Tab.HOME -> HomeScreen(vm, haze, still = reduced, showSkin = homePlayer)
-                Tab.PROFILES -> Page(haze, "versions") { VersionsPage(vm) }
-                Tab.COSMETICS -> Page(haze, "shop", beside = true) { ShopPage(vm) }
-                Tab.SKINS -> Page(haze, "accounts", beside = true) { AccountsPage(vm) }
-                Tab.MODS -> Page(haze, "mods") { ModsPage(vm) }
-                Tab.STATS -> Page(haze, "stats") { StatsPage(vm) }
-                Tab.SETTINGS -> Page(haze, "settings") { SettingsPage(vm) }
-                Tab.PROFILE -> Page(haze, "profile", beside = true) { ProfilePage(vm) }
-                Tab.FRIENDS -> Page(haze, "friends") { FriendsPage(vm) }
-            }
-        }
-        TopBar(vm, haze)
+        val insets = navInsets(Xc.nav)
+        val enter = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.9f, stiffness = 300f)
+        // Home steps out sideways while the page's panel comes in from its own side
+        val side = if (Xc.panelLeft) -1 else 1
+        AnimatedVisibility(
+            vm.tab == Tab.HOME && introDone, Modifier.fillMaxSize().padding(insets),
+            enter = fadeIn(tween(if (reduced) 120 else 260, delayMillis = if (reduced) 0 else 160)),
+            exit = fadeOut(tween(140)),
+        ) { HomeScreen(vm, haze, still = reduced, showSkin = homePlayer) }
+        var page by remember { mutableStateOf(vm.tab.takeIf { it != Tab.HOME } ?: Tab.PROFILES) }
+        if (vm.tab != Tab.HOME) page = vm.tab
+        AnimatedVisibility(
+            vm.tab != Tab.HOME, Modifier.fillMaxSize().padding(insets),
+            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(240, delayMillis = 60)) + slideInHorizontally(enter) { side * it / 5 },
+            exit = if (reduced) fadeOut(tween(100)) else fadeOut(tween(180)) + androidx.compose.animation.slideOutHorizontally(tween(260)) { side * it / 6 },
+        ) { PagePanel(vm, haze, page, reduced) }
+        AnimatedVisibility(introDone, enter = fadeIn(tween(320)) + slideInVertically(tween(420, easing = FastOutSlowInEasing)) { if (Xc.nav == NavPlace.BOTTOM) it / 8 else -it / 8 }) { NavBar(vm, haze) }
         if (vm.signInOpen) SignInSheet(vm) { vm.signInOpen = false }
         LaunchOverlay(vm, haze)
         ModCheckDialog(vm)
@@ -164,9 +145,23 @@ fun XenionApp(vm: LauncherViewModel) {
         if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) UpdateCard(vm, haze)
         if (introDone && vm.settings.int(Setting.AcceptedTerms) < Legal.TERMS_VERSION)
             Onboarding(vm, haze, reduced) { vm.settings.set(Setting.AcceptedTerms, Legal.TERMS_VERSION) }
-        if (!introDone) CinematicIntro(reduced) { introDone = true }
+        if (!introDone) Opening(reduced) { landing = true; introDone = true }
         com.xenoorigin.xenion.ui.pixel.ParticleOverlay(particles, Modifier.fillMaxSize(), baseDensity.density * scale)
     }
+    }
+}
+
+/** Follows "Run in the background": asks for the notification once when it is turned on, then starts or ends it. */
+@Composable
+private fun KeepRunning(on: Boolean) {
+    val ctx = LocalContext.current
+    if (androidx.activity.compose.LocalActivityResultRegistryOwner.current == null) return
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    var was by remember { mutableStateOf(on) }
+    LaunchedEffect(on) {
+        if (on && !was && android.os.Build.VERSION.SDK_INT >= 33) runCatching { ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        was = on
+        com.xenoorigin.xenion.engine.KeepAlive.set(ctx, on)
     }
 }
 
@@ -175,95 +170,123 @@ internal val BarH = 46.dp
 private data class TabItem(val tab: Tab, val label: String, val glyph: Glyph)
 private val TABS = listOf(
     TabItem(Tab.HOME, "Home", Glyph.HOME), TabItem(Tab.PROFILES, "Versions", Glyph.PROFILES), TabItem(Tab.MODS, "Mods", Glyph.MODS),
-    TabItem(Tab.COSMETICS, "Shop", Glyph.STORE), TabItem(Tab.FRIENDS, "Friends", Glyph.PEOPLE), TabItem(Tab.SKINS, "Accounts", Glyph.ACCOUNTS), TabItem(Tab.STATS, "Stats", Glyph.STATS),
+    TabItem(Tab.COSMETICS, "Shop", Glyph.STORE), TabItem(Tab.FRIENDS, "Friends", Glyph.PEOPLE), TabItem(Tab.NEWS, "News", Glyph.NEWS),
     TabItem(Tab.SETTINGS, "Settings", Glyph.SETTINGS),
 )
 
+/** Copies what the player chose in Appearance into what the app draws with. */
+internal fun applyLook(s: Settings) {
+    Xc.theme = XTheme.of(s.choice(Setting.AppTheme))
+    Xc.light = s.choice(Setting.UiMode) == "Light"
+    Xc.glass = GlassKind.of(s.choice(Setting.GlassStyle))
+    Xc.blurDp = s.int(Setting.BlurStrength)
+    Xc.tint = s.int(Setting.GlassTint) / 100f
+    Xc.corners = CornerKind.of(s.choice(Setting.Corners))
+    Xc.buttons = ButtonKind.of(s.choice(Setting.ButtonLook))
+    Xc.font = FontKind.of(s.choice(Setting.FontSet))
+    Xc.nav = NavPlace.of(s.choice(Setting.TabsPlace))
+    Xc.panelLeft = s.choice(Setting.PanelSide) == "Left"
+    Xc.panelWidth = s.int(Setting.PanelWidth) / 100f
+}
+
+private val RailW = 58.dp
+
+/** The room the tabs take, on whichever edge they sit. */
+internal fun navInsets(place: NavPlace): androidx.compose.foundation.layout.PaddingValues = when (place) {
+    NavPlace.TOP -> androidx.compose.foundation.layout.PaddingValues(top = BarH + 18.dp)
+    NavPlace.BOTTOM -> androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = BarH + 8.dp)
+    NavPlace.SIDE -> androidx.compose.foundation.layout.PaddingValues(start = RailW + 10.dp, top = 12.dp)
+}
+
 /**
- * The bar along the top: the logo on the left, the pages as icons in the middle (hold one to see its
- * name) and, on the right, your Aqua Coins and your skin's face.
+ * The tabs, in one piece of glass on the edge the player picked: the mark and name first, then the
+ * pages (the open one shows its name), then coins and your face.
  */
 @Composable
-private fun TopBar(vm: LauncherViewModel, haze: HazeState) {
-    var hint by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(hint) { if (hint != null) { delay(1400); hint = null } }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp)) {
-        val roomy = maxWidth > 720.dp
-        Row(
-            Modifier.fillMaxWidth().height(BarH).glass(haze, radius = BarH / 2 - 8.dp).padding(horizontal = 6.dp),
+private fun NavBar(vm: LauncherViewModel, haze: GlassBackdrop) {
+    Box(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        if (Xc.nav == NavPlace.SIDE) Column(
+            Modifier.align(Alignment.CenterStart).fillMaxHeight().width(RailW - 6.dp).glass(haze, radius = 10.dp).padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            XenionMark(24.dp, Modifier.padding(bottom = 4.dp).semantics { contentDescription = "Fenix Client" })
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceEvenly) { TabStrip(vm, vertical = true) }
+            AccountButton(vm)
+        } else Row(
+            Modifier.align(if (Xc.nav == NavPlace.TOP) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth().height(BarH)
+                .glass(haze, radius = 10.dp).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.weight(1f).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                XenionMark(22.dp)
-                if (roomy) BasicText("Aqualis", style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp, letterSpacing = (-0.2).sp))
+            Row(Modifier.weight(1f).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                XenionMark(24.dp)
+                BasicText("Fenix Client", style = Type.Title.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Clip)
             }
-            TabStrip(vm) { hint = it }
+            TabStrip(vm, vertical = false)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                CoinChip(vm)
+                if (vm.settings.bool(Setting.ShowCoins)) CoinChip(vm)
                 AccountButton(vm)
             }
         }
-        // the name of a tab you hold, just under the bar
-        AnimatedVisibility(
-            hint != null, Modifier.align(Alignment.TopCenter).padding(top = BarH + 6.dp),
-            enter = fadeIn(tween(120)) + scaleIn(tween(160), initialScale = 0.9f), exit = fadeOut(tween(160)),
-        ) {
-            var last by remember { mutableStateOf("") }
-            hint?.let { last = it }
-            BasicText(
-                last, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (Xc.light) Color(0xFFFFFFFF) else Color(0xFF1C1E23)).padding(horizontal = 12.dp, vertical = 6.dp),
+    }
+}
+
+@Composable
+private fun TabStrip(vm: LauncherViewModel, vertical: Boolean) {
+    val spots = remember(vertical) { mutableStateMapOf<Tab, androidx.compose.ui.geometry.Rect>() }
+    val sel = spots[vm.tab]
+    val move = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.78f, stiffness = 420f)
+    val x by androidx.compose.animation.core.animateFloatAsState(if (vertical) sel?.top ?: 0f else sel?.left ?: 0f, move, label = "x")
+    val w by androidx.compose.animation.core.animateFloatAsState(if (vertical) sel?.height ?: 0f else sel?.width ?: 0f, move, label = "w")
+    val shape = soft(12.dp)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(if (vertical) Modifier.width(42.dp) else Modifier.height(36.dp)) {
+        // the lit piece slides under the open page's icon
+        if (sel != null) with(density) {
+            Box(
+                (if (vertical) Modifier.offset { androidx.compose.ui.unit.IntOffset(0, x.toInt()) }.height(w.toDp()).fillMaxWidth()
+                else Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }.width(w.toDp()).fillMaxHeight())
+                    .clip(shape).background(Xc.aBase.copy(alpha = if (Xc.light) 0.16f else 0.34f)).border(1.dp, Xc.Accent.copy(alpha = 0.34f), shape),
             )
         }
+        val items: @Composable (Modifier) -> Unit = { m -> TABS.forEach { t -> TabButton(vm, t, vertical, m) { spots[t.tab] = it } } }
+        if (vertical) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { items(Modifier.width(42.dp).height(38.dp)) }
+        else Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) { items(Modifier.fillMaxHeight()) }
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun TabStrip(vm: LauncherViewModel, onHint: (String) -> Unit) {
-    val widths = remember { mutableStateMapOf<Tab, Pair<Float, Float>>() }
-    val sel = widths[vm.tab]
-    val x by androidx.compose.animation.core.animateFloatAsState(sel?.first ?: 0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f), label = "x")
-    val w by androidx.compose.animation.core.animateFloatAsState(sel?.second ?: 0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f), label = "w")
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    Box(Modifier.height(38.dp)) {
-        if (sel != null) Box(
-            Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }.width(with(density) { w.toDp() }).fillMaxHeight()
-                .clip(RoundedCornerShape(19.dp)).background(Xc.Accent.copy(alpha = 0.18f)),
-        )
-        Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            TABS.forEach { t ->
-                val on = vm.tab == t.tab
-                val color by androidx.compose.animation.animateColorAsState(if (on) Xc.Accent else Xc.Muted, tween(180), label = "c")
-                val lift by androidx.compose.animation.core.animateFloatAsState(if (on) 1.08f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "s")
-                Box(
-                    Modifier.fillMaxHeight().width(48.dp)
-                        .onGloballyPositioned { c -> widths[t.tab] = c.positionInParent().x to c.size.width.toFloat() }
-                        .clip(RoundedCornerShape(19.dp))
-                        .combinedClickable(
-                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-                            role = androidx.compose.ui.semantics.Role.Tab, onLongClick = { onHint(t.label) },
-                        ) { vm.tab = t.tab }
-                        .semantics { contentDescription = t.label + (if (t.tab == Tab.SETTINGS && vm.update != null) ", update ready" else "") + if (on) ", selected" else "" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    GlyphIcon(t.glyph, color, Modifier.size(21.dp).graphicsLayer { scaleX = lift; scaleY = lift })
-                    if (t.tab == Tab.SETTINGS && vm.update != null) Box(
-                        Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 9.dp).size(7.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape).background(Xc.Accent),
-                    )
-                }
-            }
+private fun TabButton(vm: LauncherViewModel, t: TabItem, vertical: Boolean, modifier: Modifier, onSpot: (androidx.compose.ui.geometry.Rect) -> Unit) {
+    val on = vm.tab == t.tab || (t.tab == Tab.HOME && vm.tab == Tab.SPACE)
+    val color by androidx.compose.animation.animateColorAsState(if (on) Xc.Text else Xc.Muted, tween(180), label = "c")
+    Row(
+        modifier.onGloballyPositioned { c -> val o = c.positionInParent(); onSpot(androidx.compose.ui.geometry.Rect(o, androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat()))) }
+            .clip(soft(12.dp))
+            .pressable(role = androidx.compose.ui.semantics.Role.Tab) { vm.tab = t.tab }
+            .semantics(mergeDescendants = true) { contentDescription = t.label + (if (t.tab == Tab.SETTINGS && vm.update != null) ", update ready" else "") + if (on) ", selected" else "" }
+            .padding(horizontal = if (vertical) 0.dp else 13.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        Box {
+            GlyphIcon(t.glyph, color, Modifier.size(20.dp))
+            if (t.tab == Tab.SETTINGS && vm.update != null) Box(
+                Modifier.align(Alignment.TopEnd).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Xc.aTop),
+            )
+        }
+        if (!vertical) AnimatedVisibility(
+            on, enter = fadeIn(tween(200, delayMillis = 60)) + androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(0.85f, 420f)),
+            exit = fadeOut(tween(90)) + androidx.compose.animation.shrinkHorizontally(tween(200)),
+        ) {
+            BasicText(t.label, style = Type.Label.copy(fontSize = 13.sp, color = color), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics { })
         }
     }
 }
 
-/** Your Aqua Coins (spent in the Shop); tap to open the Shop. */
+/** Your Fenix Coins (spent in the Shop); tap to open the Shop. */
 @Composable
 private fun CoinChip(vm: LauncherViewModel) {
     Row(
-        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(Xc.faint(0.06f))
-            .pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Aqua Coins: ${vm.wallet?.balance ?: 0}. Opens the Shop." }
+        Modifier.height(34.dp).clip(soft(12.dp)).background(Xc.faint(0.06f))
+            .pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Fenix Coins: ${vm.wallet?.balance ?: 0}. Opens the Shop." }
             .padding(start = 8.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -292,8 +315,8 @@ private fun AccountButton(vm: LauncherViewModel) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Xc.faint(0.06f))
-                .border(1.5.dp, if (vm.tab == Tab.SKINS || vm.tab == Tab.PROFILE) Xc.Accent else Xc.faint(0.12f), RoundedCornerShape(9.dp)),
+            Modifier.size(34.dp).clip(soft(9.dp)).background(Xc.faint(0.06f))
+                .border(1.5.dp, if (vm.tab == Tab.SKINS || vm.tab == Tab.PROFILE) Xc.Accent else Xc.faint(0.12f), soft(9.dp)),
             contentAlignment = Alignment.Center,
         ) {
             val f = face
@@ -303,24 +326,88 @@ private fun AccountButton(vm: LauncherViewModel) {
     }
 }
 
-/** หน้าย่อย: กระจกใหญ่ใต้แถบบน หัวข้อเป็นตัว monospace แบบ ~/ชื่อหน้า */
+/**
+ * Every page but Home: one panel of glass on the player's side of the screen that stays put while the
+ * pages change inside it, and beside it the world, where the camera has flown to that page's own place.
+ * Drag the open side to turn yourself round.
+ */
 @Composable
-private fun Page(haze: HazeState, name: String, beside: Boolean = false, content: @Composable () -> Unit) {
-    // [beside]: a page about you sits on the right, leaving the left for you up close in the world
+private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, reduced: Boolean) {
     val lobby = com.xenoorigin.xenion.ui.world.LocalLobby.current
-    val side = beside && lobby != null
-    Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
-        if (side) LobbyTurnSpot(lobby!!, Modifier.align(Alignment.CenterStart).fillMaxWidth(0.4f).fillMaxHeight())
-        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(if (side) 0.58f else 1f).glass(haze, 12.dp).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Mods, Settings and the Shop carry their own headers; other pages get a small title
-            if (name != "mods" && name != "settings" && name != "shop") BasicText(name.replaceFirstChar { it.uppercase() }, style = Type.Title.copy(fontSize = 20.sp))
-            content()
+    val left = Xc.panelLeft
+    Box(Modifier.fillMaxSize().padding(start = if (Xc.nav == NavPlace.SIDE && left) 0.dp else 14.dp, end = 14.dp, bottom = 12.dp)) {
+        val wide = Xc.panelWidth
+        if (lobby != null) LobbyTurnSpot(lobby, Modifier.align(if (left) Alignment.CenterEnd else Alignment.CenterStart).fillMaxWidth(1f - wide - 0.02f).fillMaxHeight())
+        Box(
+            Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(wide)
+                .glass(haze, 12.dp),
+        ) {
+            AnimatedContent(
+                page, Modifier.fillMaxSize(),
+                transitionSpec = {
+                    if (reduced) fadeIn(tween(120)).togetherWith(fadeOut(tween(90)))
+                    else {
+                        val dir = if (TABS.indexOfFirst { it.tab == targetState } >= TABS.indexOfFirst { it.tab == initialState }) 1 else -1
+                        (fadeIn(tween(240, delayMillis = 90)) + slideInHorizontally(androidx.compose.animation.core.spring(0.9f, 320f)) { dir * it / 10 })
+                            .togetherWith(fadeOut(tween(120)))
+                    }
+                },
+                label = "page",
+            ) { tab ->
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when (tab) {
+                        Tab.PROFILES -> { PageTitle("Versions"); VersionsPage(vm) }
+                        Tab.COSMETICS -> ShopPage(vm)
+                        Tab.SKINS -> { YouTabs(vm); AccountsPage(vm) }
+                        Tab.PROFILE -> { YouTabs(vm); ProfilePage(vm) }
+                        Tab.MODS -> ModsPage(vm)
+                        Tab.NEWS -> { PageTitle("News"); NewsPage(vm) }
+                        Tab.FRIENDS -> { PageTitle("Friends"); FriendsPage(vm) }
+                        Tab.SETTINGS, Tab.HOME, Tab.SPACE -> SettingsPage(vm)
+                    }
+                }
+            }
         }
     }
 }
 
-/** Pages that show you in the lobby world. */
-internal val LOBBY_TABS = setOf(Tab.HOME, Tab.SKINS, Tab.PROFILE, Tab.COSMETICS)
+@Composable
+internal fun PageTitle(name: String) = BasicText(name, style = Type.Title.copy(fontSize = 22.sp))
+
+/** The two pages about you: the name you play with, and your Fenix profile. */
+@Composable
+private fun YouTabs(vm: LauncherViewModel) {
+    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        listOf(Tab.SKINS to "Accounts", Tab.PROFILE to "Profile").forEach { (t, name) ->
+            val on = vm.tab == t
+            val c by androidx.compose.animation.animateColorAsState(if (on) Xc.Text else Xc.Muted.copy(alpha = 0.75f), tween(160), label = "you")
+            BasicText(
+                name, style = Type.Title.copy(fontSize = 22.sp, color = c),
+                modifier = Modifier.pressable(role = androidx.compose.ui.semantics.Role.Tab) { vm.tab = t }.semantics { contentDescription = name + if (on) ", selected" else "" },
+            )
+        }
+    }
+}
+
+/**
+ * Where the camera goes for each page. The panel covers [width] of the screen on one side, so the
+ * picture is moved over until the player stands in the middle of what is left.
+ */
+internal fun lobbyShot(tab: Tab, left: Boolean, width: Float): com.xenoorigin.xenion.ui.world.LobbyCamera.Shot {
+    val cam = com.xenoorigin.xenion.ui.world.LobbyCamera
+    val s = when (tab) {
+        Tab.HOME, Tab.SPACE -> return cam.HOME
+        Tab.SKINS, Tab.PROFILE -> cam.CLOSE
+        Tab.COSMETICS -> cam.SHOP
+        Tab.PROFILES -> cam.VERSIONS
+        Tab.MODS -> cam.MODS
+        Tab.FRIENDS -> cam.FRIENDS
+        Tab.NEWS -> cam.NEWS
+        Tab.SETTINGS -> cam.SETTINGS
+    }
+    val shift = width * 0.94f
+    return s.copy(shift = if (left) shift else -shift)
+}
 
 /** The empty side beside a page about you: drag there to turn yourself round. */
 @Composable
@@ -343,7 +430,7 @@ private fun LobbyTurnSpot(lobby: com.xenoorigin.xenion.ui.world.LobbyStage, modi
 }
 
 @Composable
-private fun NoticeBar(vm: LauncherViewModel, haze: HazeState) {
+private fun NoticeBar(vm: LauncherViewModel, haze: GlassBackdrop) {
     val msg = vm.notice
     var last by remember { mutableStateOf("") }
     if (msg != null) last = msg
@@ -375,57 +462,5 @@ fun GlowField(colors: List<Color>, still: Boolean, modifier: Modifier = Modifier
         blob(colors[0], w * (0.12f + 0.10f * t), h * (0.05f + 0.12f * t), m * 0.55f, 0.55f)
         blob(colors[1], w * (0.92f - 0.12f * t), h * (0.45f + 0.10f * t), m * 0.42f, 0.38f)
         blob(colors[2], w * (0.45f + 0.08f * t), h * (1.05f - 0.06f * t), m * 0.6f, 0.6f)
-    }
-}
-
-/**
- * What shows through the glass. "World": our own Minecraft scene, blurred ahead of time (no live
- * blur cost), dimmed for dark mode or washed white for light mode. "Gradient": soft blobs of the
- * accent colour on the plain ground.
- */
-@Composable
-fun AppBackdrop(modifier: Modifier = Modifier, reduced: Boolean = false) {
-    val light = Xc.light
-    androidx.compose.animation.Crossfade(Xc.backdrop == "World", modifier, tween(if (reduced) 0 else 500), label = "backdrop") { world ->
-        Box(Modifier.fillMaxSize().background(Xc.Ground)) {
-            if (world) Image(
-                androidx.compose.ui.res.painterResource(com.xenoorigin.xenion.R.drawable.bg_world), null, Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
-            val tint = Xc.Accent
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                if (world) drawRect(if (light) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f))
-                else {
-                    val m = size.maxDimension
-                    fun blob(c: Color, x: Float, y: Float, r: Float) =
-                        drawCircle(Brush.radialGradient(listOf(c, Color.Transparent), androidx.compose.ui.geometry.Offset(x, y), r), r, androidx.compose.ui.geometry.Offset(x, y))
-                    val a = if (light) 0.30f else 0.38f
-                    blob(tint.copy(alpha = a), size.width * 0.15f, size.height * 0.1f, m * 0.55f)
-                    blob(tint.copy(alpha = a * 0.7f), size.width * 0.9f, size.height * 0.95f, m * 0.5f)
-                    blob(Color(0xFF7C9CFF).copy(alpha = a * 0.45f), size.width * 0.6f, size.height * 0.35f, m * 0.35f)
-                }
-            }
-        }
-    }
-}
-
-/** Black, with the highlight colour glowing very faintly from the top edge. */
-@Composable
-fun BlackGround(modifier: Modifier = Modifier, wall: Int = 0, reduced: Boolean = false) {
-    // the theme's picture (if it has one) fades into the next one when you change theme
-    androidx.compose.animation.Crossfade(wall, modifier, tween(if (reduced) 0 else 600), label = "wall") { w ->
-        if (w == 0) Box(Modifier.fillMaxSize().background(Xc.Ground))
-        else Image(
-            androidx.compose.ui.res.painterResource(w), null, Modifier.fillMaxSize(),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-        )
-    }
-    val tint = Xc.Accent
-    androidx.compose.foundation.Canvas(modifier) {
-        // a little darker over a picture, so cards and text stay easy to read
-        if (wall != 0) drawRect(Color.Black.copy(alpha = 0.28f))
-        val r = size.maxDimension * 0.7f
-        val c = androidx.compose.ui.geometry.Offset(size.width * 0.5f, -r * 0.55f)
-        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.07f), Color.Transparent), c, r), r, c)
     }
 }

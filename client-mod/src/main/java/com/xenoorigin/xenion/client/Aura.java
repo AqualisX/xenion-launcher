@@ -7,7 +7,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.util.Mth;
 
 /**
- * Aqualis Aura: soft coloured light that circles around you. With "Follows your combo" it starts
+ * Fenix Aura: soft coloured light that circles around you. With "Follows your combo" it starts
  * aqua and warms up to gold and red as your combo grows; a kill sends out a burst. The particles
  * are made on your phone only: other players don't see them.
  */

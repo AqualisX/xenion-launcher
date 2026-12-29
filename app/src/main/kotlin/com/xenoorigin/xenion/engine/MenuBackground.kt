@@ -5,11 +5,11 @@ import java.security.MessageDigest
 import java.util.zip.ZipFile
 
 /**
- * The Aqualis title screen's background: "beach landscape panorama with shaders" by GAMING_SHORTS(RAMA),
+ * The Fenix title screen's background: "beach landscape panorama with shaders" by GAMING_SHORTS(RAMA),
  * CC BY 4.0 (modrinth.com/resourcepack/beach-landscape-panorama-with-shaders). The pinned file is
  * downloaded once, checked against its SHA-512, and only its six panorama pictures are kept, as a small
- * resource pack folder the Aqualis Client mod adds itself (see the mod's MenuPack). The pack also hides
- * the "Java Edition" line under the logo, where the mod draws the Aqualis name and version.
+ * resource pack folder the Fenix Client mod adds itself (see the mod's MenuPack). The pack also hides
+ * the "Java Edition" line under the logo, where the mod draws the Fenix name and version.
  */
 object MenuBackground {
     const val URL = "https://cdn.modrinth.com/data/tA5o4tAg/versions/eZeXooPL/beach%20landscape.zip"
@@ -68,7 +68,7 @@ object MenuBackground {
             if (faces != FACES.size) return false
             File(tmp, "assets/minecraft/textures/gui/title/edition.png").writeBytes(CLEAR_PNG)
             File(tmp, "pack.mcmeta").writeText(
-                """{"pack":{"pack_format":75,"description":"Aqualis title screen. Background: GAMING_SHORTS(RAMA), CC BY 4.0"}}""")
+                """{"pack":{"pack_format":75,"description":"Fenix title screen. Background: GAMING_SHORTS(RAMA), CC BY 4.0"}}""")
             out.deleteRecursively()
             return tmp.renameTo(out)
         } catch (t: Throwable) {

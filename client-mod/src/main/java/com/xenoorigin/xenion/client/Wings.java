@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The vampire wings from the Shop: the same shape as the launcher (vampire_wings.txt, made by
  * tools/make-vampire-wings.py) on the same 1024x512 picture. You wear them when the launcher says you own them
- * ("wings" = 1); other Aqualis players show theirs when the player list says they own them.
+ * ("wings" = 1); other Fenix players show theirs when the player list says they own them.
  * They move with the player (WingMotion): beating, flying, gliding, walking, sprinting, sneaking,
  * swimming, jumping, landing, turning and getting hit.
  * Their aura ("wings_mist"): our own red mist dripping off the skin's edges and two bats circling

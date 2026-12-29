@@ -68,6 +68,8 @@ fun SkinView(
     interactive: Boolean = true,
     /** draw at most once every this many ms (0 = every screen frame) */
     minFrameMs: Long = 0L,
+    /** called on the main thread after each new picture */
+    onFrame: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val tap = androidx.compose.runtime.rememberUpdatedState(onTap)
@@ -127,6 +129,7 @@ fun SkinView(
                 // a TextureView, not a SurfaceView on top: it stays inside its box, under the UI around it
                 GLTextureView(ctx, renderer).apply {
                     this.minFrameMs = minFrameMs
+                    this.onFrame = onFrame
                     if (!interactive) { view = this; return@apply }
                     var lastX = 0f; var lastY = 0f; var moved = 0f
                     var lastT = 0L; var speed = 0f

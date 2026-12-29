@@ -16,7 +16,7 @@ object DockLayout {
 
     data class Slot(val x: Float, val y: Float, val size: Int)
 
-    /** A column on the right edge, the Aqualis button on top. */
+    /** A column on the right edge, the Fenix button on top. */
     fun default(key: String): Slot {
         val i = KEYS.indexOf(key).coerceAtLeast(0)
         return Slot(0.985f, 0.04f + 0.184f * i, DEFAULT_SIZE)

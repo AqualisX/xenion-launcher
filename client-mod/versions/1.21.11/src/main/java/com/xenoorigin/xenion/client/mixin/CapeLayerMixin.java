@@ -18,8 +18,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Draws Aqualis capes as a bending strip (see {@link Capes}) in place of the game's stiff cape:
- * yours, and the preset capes of other Aqualis players. Everyone else's capes stay as the game draws them.
+ * Draws Fenix capes as a bending strip (see {@link Capes}) in place of the game's stiff cape:
+ * yours, and the preset capes of other Fenix players. Everyone else's capes stay as the game draws them.
  */
 @Mixin(CapeLayer.class)
 public abstract class CapeLayerMixin {

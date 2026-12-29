@@ -98,12 +98,12 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     /** Button size changed while open: rebuild the buttons when the panel closes. */
     var buttonsDirty = false
     var gameDir: File? = null
-    /** Aqualis Client is in mods/ and on. */
+    /** Fenix Client is in mods/ and on. */
     var clientOn = false
     /** The game version running (1.21.11, 26.3…), from the engine's intent. */
     var gameVersion = ""
     var token = ""
-    /** Aqualis Client values: tools "1"/"0", settings, HUD places (see [ClientTools]). */
+    /** Fenix Client values: tools "1"/"0", settings, HUD places (see [ClientTools]). */
     val values = mutableStateMapOf<String, String>()
     /** The Client menu (card grid) is open. */
     var menuOpen by mutableStateOf(false)
@@ -130,15 +130,15 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var saveDock: (Map<String, DockLayout.Slot>) -> Unit = {}
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
 
-    /** Updates the Aqualis player list after the player changes what they share (set by GamePanel). */
+    /** Updates the Fenix player list after the player changes what they share (set by GamePanel). */
     var syncList: () -> Unit = {}
-    /** Plays one of your emotes (and shares it when you share in Aqualis mark); set by GamePanel. */
+    /** Plays one of your emotes (and shares it when you share in Fenix mark); set by GamePanel. */
     var playEmote: (String) -> Unit = {}
     /** The emote bar is open. */
     var emotesOpen by mutableStateOf(false)
     /** The skin the player wears in the game, for the 3D players in the emote bar (null until loaded). */
     var skin by mutableStateOf<com.xenoorigin.xenion.ui.skin.PlayerSkin.Skin?>(null)
-    /** Aqualis' own music player, when the player picked a music folder in the launcher. */
+    /** Fenix' own music player, when the player picked a music folder in the launcher. */
     var music: GameMusic? = null
     var musicOpen by mutableStateOf(false)
 

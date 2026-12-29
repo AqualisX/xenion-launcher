@@ -71,7 +71,7 @@ public final class Sky {
         return 0xFF000000 | r << 16 | g << 8 | l;
     }
 
-    /** 26.3 keeps sky colours as float vectors; Aqualis' colour maths works on 0xAARRGGBB. */
+    /** 26.3 keeps sky colours as float vectors; Fenix' colour maths works on 0xAARRGGBB. */
     private static int argb(org.joml.Vector3fc c) { return 0xFF000000 | to255(c.x()) << 16 | to255(c.y()) << 8 | to255(c.z()); }
     private static int argb(org.joml.Vector4fc c) { return to255(c.w()) << 24 | to255(c.x()) << 16 | to255(c.y()) << 8 | to255(c.z()); }
 
@@ -100,9 +100,9 @@ public final class Sky {
                 String r = "Check: sky " + yes(seenSky > sky0) + ", dome " + yes(seenDisc > disc0) + ", fog " + yes(seenFog > fog0);
                 if (key.equals("skybox")) r += ", picture " + (drawnBox > box0 ? "drawn" : boxProblem.isEmpty() ? "not drawn" : boxProblem);
                 mc.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(r), false);
-                com.mojang.logging.LogUtils.getLogger().info("[Aqualis sky] {} (sky {} dome {} fog {} box {})", r, seenSky, seenDisc, seenFog, drawnBox);
+                com.mojang.logging.LogUtils.getLogger().info("[Fenix sky] {} (sky {} dome {} fog {} box {})", r, seenSky, seenDisc, seenFog, drawnBox);
             });
-        }, "Aqualis sky check");
+        }, "Fenix sky check");
         t.setDaemon(true);
         t.start();
     }
@@ -174,7 +174,7 @@ public final class Sky {
             if (AqualisConfig.on("skybox")) ready(AqualisConfig.str("skybox_style", "aurora"));
             prepared = true;
         } catch (Throwable e) {
-            com.mojang.logging.LogUtils.getLogger().warn("[Aqualis sky] prepare failed", e);
+            com.mojang.logging.LogUtils.getLogger().warn("[Fenix sky] prepare failed", e);
         }
     }
 
@@ -186,14 +186,14 @@ public final class Sky {
         seenDisc++;
         if (!prepared) return;
         if (AqualisConfig.on("sky_colors")) {
-            try { drawTint(pass); } catch (Throwable e) { com.mojang.logging.LogUtils.getLogger().warn("[Aqualis sky] tint failed", e); }
+            try { drawTint(pass); } catch (Throwable e) { com.mojang.logging.LogUtils.getLogger().warn("[Fenix sky] tint failed", e); }
         }
         if (!AqualisConfig.on("skybox")) { fade = 0; return; }
         try {
             drawSkyboxNow(pass);
         } catch (Throwable e) {
             boxProblem = "error " + e.getClass().getSimpleName();
-            com.mojang.logging.LogUtils.getLogger().warn("[Aqualis sky] skybox failed", e);
+            com.mojang.logging.LogUtils.getLogger().warn("[Fenix sky] skybox failed", e);
         }
     }
 
@@ -218,7 +218,7 @@ public final class Sky {
                 .writeTransform(view, new Vector4f(1f, 1f, 1f, fade), new Vector3f(), new Matrix4f());
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS);
         GpuBuffer indices = quads.getBuffer(domeQuads * 6);
-        pass.pushDebugGroup(() -> "Aqualis skybox");
+        pass.pushDebugGroup(() -> "Fenix skybox");
         pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.END_SKY)); // textured, see-through, no depth: what a sky needs
         pass.setUniform("DynamicTransforms", transform);
         pass.setUniform("Sampler0", texture.getTextureView(), texture.getSampler());
@@ -247,7 +247,7 @@ public final class Sky {
                 new Vector3f(), new Matrix4f());
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS);
         GpuBuffer indices = quads.getBuffer(domeQuads * 6);
-        pass.pushDebugGroup(() -> "Aqualis sky tint");
+        pass.pushDebugGroup(() -> "Fenix sky tint");
         pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.END_SKY)); // textured, see-through, no depth: what a sky needs
         pass.setUniform("DynamicTransforms", transform);
         pass.setUniform("Sampler0", white.getTextureView(), white.getSampler());
@@ -305,7 +305,7 @@ public final class Sky {
                 } finally {
                     making = false;
                 }
-            }, "Aqualis sky");
+            }, "Fenix sky");
             t.setDaemon(true);
             t.setPriority(Thread.MIN_PRIORITY);
             t.start();
@@ -326,7 +326,7 @@ public final class Sky {
                 }
             }
             try (MeshData mesh = b.buildOrThrow()) {
-                dome = RenderSystem.getDevice().createBuffer(() -> "Aqualis skybox dome", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
+                dome = RenderSystem.getDevice().createBuffer(() -> "Fenix skybox dome", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
             }
         }
     }

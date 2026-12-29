@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
 /**
  * Fight Replay Clip, the launcher's half. The game writes the last seconds of a fight as small
  * RGB pictures to aqualis/replays/fight-*.aqr and says "replay <name>"; this turns each file into
- * an H.264 video in the Gallery (Movies/Aqualis) and deletes the pictures. All on the phone.
+ * an H.264 video in the Gallery (Movies/Fenix) and deletes the pictures. All on the phone.
  */
 object ReplayEncoder {
     private val NAME = Regex("""^fight-\d{8}-\d{6}\.aqr$""")
@@ -88,7 +88,7 @@ object ReplayEncoder {
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, file.nameWithoutExtension + ".mp4")
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Aqualis")
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Fenix")
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         val resolver = context.contentResolver

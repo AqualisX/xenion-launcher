@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.ui.soft
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -52,7 +53,7 @@ private const val HIDE_AFTER_MS = 20_000L
 private val MARKS = listOf(0.18f, 0.45f, 0.7f, 0.92f, 1f)
 
 /**
- * The boot screen over the black wait after Play: black, a small Aqualis mark that breathes, a thin line
+ * The boot screen over the black wait after Play: black, a small Fenix mark that breathes, a thin line
  * and one word for the stage the game is in (see [BootStages]). It fades away when the Mojang loading
  * screen takes over. Kept plain on purpose: the phone is busy starting the game.
  */
@@ -88,7 +89,7 @@ internal fun BootCurtain(stage: Int, still: Boolean, onHide: () -> Unit = {}) {
             }
             if (offerHide) BasicText(
                 "Hide", style = TextStyle(color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).clip(RoundedCornerShape(8.dp))
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).clip(soft(8.dp))
                     .clickable(onClick = onHide).padding(horizontal = 16.dp, vertical = 12.dp)
                     .semantics { contentDescription = "Hide the boot screen" },
             )

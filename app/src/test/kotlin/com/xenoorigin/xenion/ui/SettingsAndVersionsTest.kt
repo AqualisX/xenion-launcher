@@ -21,17 +21,20 @@ class SettingsAndVersionsTest {
     @Test fun unsetSettingReturnsItsDefault() {
         val s = Settings(MapStore())
         assertEquals(100, s.int(Setting.ButtonSize))
-        assertFalse(s.bool(Setting.AsciiBackground))
-        assertEquals("Ocean", s.choice(Setting.AppTheme))
+        assertFalse(s.bool(Setting.ReduceMotion))
+        assertEquals("Fenix", s.choice(Setting.AppTheme))
     }
 
-    @Test fun appLooksDarkOverTheBlurredWorldByDefault() {
+    @Test fun appIsRedOnBlackLiquidGlassByDefault() {
         val s = Settings(MapStore())
         assertEquals("Dark", s.choice(Setting.UiMode))
-        assertEquals(listOf("Dark", "Light"), Setting.UiMode.options)
-        assertEquals("World", s.choice(Setting.Backdrop))
-        assertEquals(listOf("World", "Gradient"), Setting.Backdrop.options)
-        assertTrue(Setting.all.containsAll(listOf(Setting.UiMode, Setting.Backdrop)))
+        assertEquals("Fenix", s.choice(Setting.AppTheme))
+        assertEquals("Liquid", s.choice(Setting.GlassStyle))
+        assertEquals("Top", s.choice(Setting.TabsPlace))
+        assertEquals(58, s.int(Setting.PanelWidth))
+        // everything about the look can be changed in Settings
+        assertTrue(Setting.all.containsAll(listOf(Setting.UiMode, Setting.GlassStyle, Setting.BlurStrength, Setting.GlassTint, Setting.Corners,
+            Setting.ButtonLook, Setting.FontSet, Setting.TabsPlace, Setting.PanelSide, Setting.PanelWidth)))
     }
 
     @Test fun numbersAreClampedToTheirRange() {

@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.ui.soft
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.SurfaceTexture
@@ -176,7 +177,7 @@ internal fun ClipPlayer(key: String, modifier: Modifier = Modifier) {
     }
     val (top, bottom) = tileColors(key)
     Box(
-        modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))
+        modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(soft(12.dp))
             .background(Brush.linearGradient(listOf(top.copy(alpha = 0.5f), bottom.copy(alpha = 0.7f))))
             .semantics { contentDescription = "Clip of this mod in the game, off and then on" }
             .then(if (!play) Modifier.pressable { play = true } else Modifier),

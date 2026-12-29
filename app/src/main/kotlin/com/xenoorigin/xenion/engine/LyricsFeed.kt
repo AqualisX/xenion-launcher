@@ -13,14 +13,14 @@ import java.net.URLEncoder
 import java.util.concurrent.Executors
 
 /**
- * In-game lyrics: reads the song playing in Aqualis' own music player, or else on the phone (any music app with a media session),
+ * In-game lyrics: reads the song playing in Fenix' own music player, or else on the phone (any music app with a media session),
  * gets its timed lyrics from LRCLIB (lrclib.net, free and open; we send title, artist, album and
  * length) and tells the mod the current line. Runs only while the Lyrics tool is on.
  */
 class LyricsFeed(
     private val ctx: Context,
     private val enabled: () -> Boolean,
-    /** The song Aqualis' own music player is playing and where it is (ms), or null when it isn't playing. */
+    /** The song Fenix' own music player is playing and where it is (ms), or null when it isn't playing. */
     private val local: () -> Pair<Track, Long>? = { null },
     private val send: (String) -> Unit,
 ) {
@@ -53,7 +53,7 @@ class LyricsFeed(
         if (!enabled()) { clear(); return }
         local()?.let { (t, pos) -> follow(t, pos); return }
         if (!MediaAccess.granted(ctx)) {
-            keepAlive("song", "Allow music access: Aqualis > Settings > Game > Lyrics")
+            keepAlive("song", "Allow music access: Fenix > Settings > Game > Lyrics")
             return
         }
         val mgr = ctx.getSystemService(MediaSessionManager::class.java)
@@ -154,7 +154,7 @@ class LyricsFeed(
     }
 
     companion object {
-        val USER_AGENT = "Aqualis Client v${BuildConfig.VERSION_NAME} (https://discord.gg/stuVdXYj6)"
+        val USER_AGENT = "Fenix Client v${BuildConfig.VERSION_NAME} (https://discord.gg/stuVdXYj6)"
 
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 

@@ -3,7 +3,7 @@ package com.xenoorigin.xenion.ui
 import java.io.File
 
 /**
- * A Minecraft version Aqualis can install and play. Each has its own game folder (worlds, options, mods),
+ * A Minecraft version Fenix can install and play. Each has its own game folder (worlds, options, mods),
  * because Minecraft upgrades a world when a newer version opens it and the older one can't open it again.
  * [test] versions are still being tested: they are listed with a "Testing" badge.
  */
@@ -18,10 +18,10 @@ object GameVersions {
 
     fun offered(): List<GameVersion> = ALL
 
-    /** The version for a game id or a Fabric id (fabric-loader-X-<game>); null when Aqualis doesn't support it. */
+    /** The version for a game id or a Fabric id (fabric-loader-X-<game>); null when Fenix doesn't support it. */
     fun byId(id: String?): GameVersion? = id?.let { VersionLabel.gameVersion(it) }?.let { g -> ALL.firstOrNull { it.id == g } }
 
-    /** The version to use: the saved one when Aqualis supports it, otherwise the default. */
+    /** The version to use: the saved one when Fenix supports it, otherwise the default. */
     fun pick(savedId: String?): GameVersion = byId(savedId) ?: DEFAULT
 
     /** The version's game folder under the engine's game home. */

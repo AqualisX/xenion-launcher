@@ -19,9 +19,9 @@ import com.xenoorigin.xenion.ui.world.LobbyWorld
  * installed. A light shade on top keeps the panels easy to read.
  */
 @Composable
-fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, showPlayer: Boolean, modifier: Modifier = Modifier) {
+fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, showPlayer: Boolean, modifier: Modifier = Modifier, onFrame: (() -> Unit)? = null) {
     val light = Xc.light
-    Box(modifier.background(Color(0xFF8DB4E8))) {
+    Box(modifier.background(Xc.Ground)) {
         val gl = rememberGloves(vm)
         val acc = vm.accounts.activeAccount
         val cape = rememberCape(vm)
@@ -32,7 +32,7 @@ fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, show
                 m, skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still,
                 cape = cape, gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = stand,
                 gloves = gl.on, glovesAura = gl.aura, wings = gl.wings, wingsAura = gl.wingsMist, outline = glow,
-                renderer = renderer, interactive = false, minFrameMs = 33L,
+                renderer = renderer, interactive = false, minFrameMs = 33L, onFrame = onFrame,
             )
         }
         Box(

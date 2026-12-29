@@ -9,7 +9,7 @@ import java.util.Locale
 import java.util.Properties
 
 /**
- * Aqualis Client's in-game tools (HUD, zoom, freelook, visuals, …), as the launcher sees them.
+ * Fenix Client's in-game tools (HUD, zoom, freelook, visuals, …), as the launcher sees them.
  * The choices live in config/aqualis-client.properties, which the Fabric mod reads when the game starts.
  * While the game runs, the Client menu changes them live over 127.0.0.1 with a per-launch token,
  * so no other app on the phone can switch them.
@@ -70,7 +70,7 @@ object ClientTools {
         Tool("session", "Session time", "How long you've been playing this world.", Group.HUD),
         Tool("items", "Arrows & blocks", "How many arrows and blocks you're carrying.", Group.HUD),
         Tool("lyrics", "Lyrics", "The words of the song playing on your phone (Spotify, YouTube Music and others), in time with the music.", Group.HUD,
-            note = "Needs music access: Aqualis > Settings > Game > Lyrics. The song's name, artist, album and length go to LRCLIB (lrclib.net) to find the words."),
+            note = "Needs music access: Fenix > Settings > Game > Lyrics. The song's name, artist, album and length go to LRCLIB (lrclib.net) to find the words."),
         Tool("pack_display", "Pack display", "The resource packs you have on, top first.", Group.HUD),
         // PvP
         Tool("combo", "Combo counter", "How many hits in a row you land before you get hit. The number pops on every hit and turns gold at 5 and red at 10.", Group.PVP, movable = true,
@@ -111,10 +111,10 @@ object ClientTools {
         ), note = "Costs a few FPS while you turn. Turn it off if the game feels slow."),
         Tool("low_fire", "Low fire", "The on-fire flames cover less of your screen.", Group.VISUAL),
         Tool("no_hurt_cam", "No hurt shake", "The screen doesn't tilt when you take damage.", Group.VISUAL),
-        Tool("cape", "Aqualis cape", "A cape that ripples as you run, jump and turn. Pick an Aqualis design or your own picture.", Group.VISUAL, listOf(
-            Setting("cape_style", "Design", c("mark", "Aqualis", "custom", "Your picture"), "mark"),
+        Tool("cape", "Fenix cape", "A cape that ripples as you run, jump and turn. Pick a Fenix design or your own picture.", Group.VISUAL, listOf(
+            Setting("cape_style", "Design", c("mark", "Fenix", "custom", "Your picture"), "mark"),
             Setting("cape_physics", "Moves with you", ON_OFF, "on"),
-        ), note = "Other Aqualis players see your design when you share in Aqualis mark. Your own picture never leaves your phone."),
+        ), note = "Other Fenix players see your design when you share in Fenix mark. Your own picture never leaves your phone."),
         Tool("gloves", "Vampire gloves", "Dark leather gloves with red trim, a blood gem and small claws, wrapped in red mist with bats flying round you.", Group.VISUAL, listOf(
             Setting("gloves_aura", "Mist and bats", ON_OFF, "on"),
         ), note = "Free. Pick them in Cosmetics too."),
@@ -136,7 +136,7 @@ object ClientTools {
         Tool("hand_sway", "Hand sway", "Your hand and the item in it trail a little behind when you turn or look up and down, then settle.", Group.VISUAL, listOf(
             Setting("sway_amount", "Amount", c("subtle", "Subtle", "normal", "Normal", "strong", "Strong"), "normal"),
         )),
-        Tool("aura", "Aqualis Aura", "Soft coloured light circles around you. Following your combo, it starts aqua and warms up to gold and red as your combo grows; a kill sends out a burst.", Group.VISUAL, listOf(
+        Tool("aura", "Fenix Aura", "Soft coloured light circles around you. Following your combo, it starts aqua and warms up to gold and red as your combo grows; a kill sends out a burst.", Group.VISUAL, listOf(
             Setting("aura_color", "Colour", c("combo", "Follows your combo", "aqua", "Aqua", "purple", "Purple", "gold", "Gold", "pink", "Pink", "white", "White"), "combo"),
             Setting("aura_style", "Shape", c("ring", "Ring at your feet", "spiral", "Spiral", "sparkle", "Sparkles"), "ring"),
         ), note = "Only on your screen: other players don't see it."),
@@ -175,15 +175,15 @@ object ClientTools {
             Setting("wp_death", "Mark where you die", ON_OFF, "on"),
             Setting("wp_quick", "Quick button on screen", ON_OFF, "on"),
         )),
-        Tool("badge", "Aqualis mark", "The Aqualis logo in front of your name tag (turn on Own nametag to see it).", Group.UTILITY, listOf(
-            Setting("badge_share", "Show to other Aqualis players", ON_OFF, "off"),
-        ), note = "Sharing sends your player name, UUID, Aqualis cape design (never your own picture) and whether you wear the vampire gloves to the Aqualis player list, and checks the names of players near you. Off: nothing is sent.", defaultOn = true),
+        Tool("badge", "Fenix mark", "The Fenix logo in front of your name tag (turn on Own nametag to see it).", Group.UTILITY, listOf(
+            Setting("badge_share", "Show to other Fenix players", ON_OFF, "off"),
+        ), note = "Sharing sends your player name, UUID, Fenix cape design (never your own picture) and whether you wear the vampire gloves to the Fenix player list, and checks the names of players near you. Off: nothing is sent.", defaultOn = true),
         Tool("emotes", "Emotes", "A button on the screen opens the emote wheel: wave, dance, cheer, clap, bow, sit, point, shrug, facepalm. Moving ends an emote.", Group.UTILITY,
-            note = "Other Aqualis players on the same server see your emotes when you share in Aqualis mark.", defaultOn = true),
-        Tool("title_screen", "Aqualis menu", "The game's main menu in Aqualis style: white glass buttons, a beach background with shaders and the Aqualis name and version under the logo. Changes show the next time the game starts.", Group.UTILITY, listOf(
+            note = "Other Fenix players on the same server see your emotes when you share in Fenix mark.", defaultOn = true),
+        Tool("title_screen", "Fenix menu", "The game's main menu in Fenix style: white glass buttons, a beach background with shaders and the Fenix name and version under the logo. Changes show the next time the game starts.", Group.UTILITY, listOf(
             Setting("title_style", "Buttons", c("frosted", "Frosted glass", "clear", "Clear glass"), "frosted"),
         ), note = "Background: beach landscape panorama by GAMING_SHORTS(RAMA), CC BY 4.0, downloaded once from Modrinth.", defaultOn = true),
-        Tool("pause_menu", "Aqualis pause menu", "Pause shows the Aqualis panel: Client settings, Waypoints, Discord and the game's own buttons.", Group.UTILITY,
+        Tool("pause_menu", "Fenix pause menu", "Pause shows the Fenix panel: Client settings, Waypoints, Discord and the game's own buttons.", Group.UTILITY,
             note = "Off: the game's own pause menu.", defaultOn = true),
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),
         Tool("chat_time", "Chat time", "Puts the time in front of each chat message.", Group.UTILITY),
@@ -194,7 +194,7 @@ object ClientTools {
         Tool("own_name", "Own nametag", "Shows your name above your head in third person.", Group.UTILITY),
         Tool("shulker_preview", "Shulker Box Preview", "Point at a shulker box in your inventory or a chest to see what's inside: a 9 × 3 grid in the box's colour.", Group.UTILITY,
             note = "Works on boxes in menus, not on boxes placed in the world.", defaultOn = true),
-        Tool("fight_replay", "Fight replay clip", "When you get a kill, the last few seconds of the fight are saved as a short video in your Gallery (Movies > Aqualis).", Group.UTILITY, listOf(
+        Tool("fight_replay", "Fight replay clip", "When you get a kill, the last few seconds of the fight are saved as a short video in your Gallery (Movies > Fenix).", Group.UTILITY, listOf(
             Setting("replay_length", "Length", c("5", "5 seconds", "8", "8 seconds", "12", "12 seconds"), "8"),
         ), note = "Only records while you fight, at a small size, so it uses little power. The video stays on your phone."),
         // Performance
@@ -255,7 +255,7 @@ object ClientTools {
     fun prepare(gameDir: File, random: SecureRandom = SecureRandom(), appVersion: String = ""): String {
         val token = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
         write(gameDir, read(gameDir), token)
-        // the version the Aqualis title screen shows under the logo
+        // the version the Fenix title screen shows under the logo
         if (APP_VERSION.matches(appVersion)) runCatching { File(gameDir, "config/aqualis-version.txt").writeText(appVersion) }
         return token
     }
@@ -352,7 +352,7 @@ object ClientTools {
         val f = file(gameDir)
         f.parentFile?.mkdirs()
         val text = buildString {
-            append("# Aqualis Client: written by the launcher\n")
+            append("# Fenix Client: written by the launcher\n")
             values.forEach { (k, v) -> if (valid(k, v)) append(k).append('=').append(v).append('\n') }
             if (token.isNotEmpty()) append("token=").append(token).append('\n')
         }

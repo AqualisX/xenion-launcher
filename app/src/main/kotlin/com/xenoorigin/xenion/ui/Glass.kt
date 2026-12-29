@@ -24,37 +24,24 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeChild
 import com.xenoorigin.xenion.ui.pixel.Surf
 
 /**
- * A page panel: real frosted glass. The backdrop behind it is blurred through the panel, tinted
- * dark or white by the mode, with a thin bright rim like the in-game glass.
+ * A page panel: liquid glass (see [GlassBackdrop]). What is behind is blurred and bent at the rim, and
+ * tinted by the theme; how much of each is the player's choice in Settings > Appearance.
  */
-fun Modifier.glass(state: HazeState, radius: Dp = 12.dp, strong: Boolean = true): Modifier {
-    val shape = RoundedCornerShape(radius + 8.dp)
-    val light = Xc.light
-    val tint = if (light) Color.White.copy(alpha = if (strong) 0.62f else 0.5f) else Color(0xFF0E1014).copy(alpha = if (strong) 0.62f else 0.5f)
-    val style = HazeStyle(
-        backgroundColor = Xc.Ground, tint = HazeTint(tint), blurRadius = 24.dp, noiseFactor = 0.04f,
-        fallbackTint = HazeTint(Panel0),
-    )
+fun Modifier.glass(state: GlassBackdrop, radius: Dp = 12.dp, strong: Boolean = true): Modifier {
+    val r = (radius + 8.dp) * Xc.corners.times
     return this
-        .clip(shape)
-        .hazeChild(state, style)
-        .border(1.dp, Brush.verticalGradient(listOf(Rim.copy(alpha = if (light) 0.9f else 0.16f), Rim.copy(alpha = if (light) 0.4f else 0.05f))), shape)
+        .clip(RoundedCornerShape(r))
+        .liquidGlass(state, r, weight = if (radius < 11.dp) 0.7f else 1f, tintTimes = if (strong) 1.1f else 0.9f)
 }
-
-private val Rim = Color.White
 
 private val Edge get() = Line0
 
 /** การ์ดข้างในกระจก: ขาวโปร่งบางๆ; selected = สว่างขึ้นและขอบเป็นสีเน้น */
 fun Modifier.glassChip(radius: Dp = 10.dp, selected: Boolean = false): Modifier {
-    val shape = RoundedCornerShape(radius + 4.dp)
+    val shape = soft(radius + 4.dp)
     return this
         .clip(shape)
         .background(if (selected) Xc.Card else Surf.Card)
@@ -76,12 +63,11 @@ fun Modifier.pressable(enabled: Boolean = true, role: Role = Role.Button, onClic
 }
 
 /**
- * Clean blue Liquid Glass without blur, so it also works over the running game:
- * a deep blue tint you can see through a little, a soft light along the top, a faint blue glow
- * in the corner and a bright rim that fades downward.
+ * Glass without blur, so it also works over the running game: a dark tint you can see through a
+ * little, with a thin quiet edge.
  */
 fun Modifier.glassPanel(radius: Dp = 20.dp, opacity: Float = 0.86f): Modifier {
-    val shape = RoundedCornerShape(radius)
+    val shape = soft(radius)
     val accent = Xc.Accent
     return this
         .clip(shape)
@@ -91,7 +77,7 @@ fun Modifier.glassPanel(radius: Dp = 20.dp, opacity: Float = 0.86f): Modifier {
 
 /** A glass tile inside a panel; selected = lit with the accent colour. */
 fun Modifier.glassTile(radius: Dp = 14.dp, selected: Boolean = false): Modifier {
-    val shape = RoundedCornerShape(radius)
+    val shape = soft(radius)
     val accent = Xc.Accent
     return this
         .clip(shape)

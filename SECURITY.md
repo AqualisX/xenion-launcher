@@ -2,7 +2,7 @@
 
 ## Reporting a problem
 
-Found a security hole in Aqualis Client? Please message the team on the Aqualis Discord:
+Found a security hole in Fenix Client? Please message the team on the Fenix Discord:
 https://discord.gg/stuVdXYj6
 
 Send it to the team directly. Don't post the details in a public channel, so it can be fixed before anyone uses it.

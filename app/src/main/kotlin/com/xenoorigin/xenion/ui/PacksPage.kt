@@ -255,7 +255,7 @@ private fun InstalledModpacks(vm: LauncherViewModel, onBrowse: () -> Unit) {
         }
         item(key = "mine") {
             ChoiceRow(active == gv, "My mods", "The mods in the Mods tab", null, icon = {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Xc.faint(0.07f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(soft(10.dp)).background(Xc.faint(0.07f)), contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.MODS, Xc.Text, Modifier.size(20.dp))
                 }
             }) { gv?.let { m.useSet(it) } }
@@ -274,7 +274,7 @@ private fun InstalledModpacks(vm: LauncherViewModel, onBrowse: () -> Unit) {
             }
         }
         item(key = "foot") {
-            BasicText("Big modpacks can be slow on phones. Aqualis Client is added to every set.", style = Type.Small)
+            BasicText("Big modpacks can be slow on phones. Fenix Client is added to every set.", style = Type.Small)
         }
     }
 }
@@ -290,8 +290,8 @@ private fun GetPacks(vm: LauncherViewModel, kind: PackKind) {
         if (kind == PackKind.SHADER) item(key = "iris") { IrisCard(vm) }
         item(key = "search") {
             Row(
-                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.25f))
-                    .border(1.dp, Surf.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp),
+                Modifier.fillMaxWidth().height(48.dp).clip(soft(14.dp)).background(Color.Black.copy(alpha = 0.25f))
+                    .border(1.dp, Surf.Border, soft(14.dp)).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlyphIcon(Glyph.SEARCH, Xc.Muted, Modifier.size(18.dp))

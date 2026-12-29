@@ -7,7 +7,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /**
- * A flat Aqualis button for our own screens, drawn with {@link Glass} in the player's theme:
+ * A flat Fenix button for our own screens, drawn with {@link Glass} in the player's theme:
  * PRIMARY in the accent colour, NORMAL a glass fill, DANGER turning red on hover.
  */
 public class FlatButton extends Button {

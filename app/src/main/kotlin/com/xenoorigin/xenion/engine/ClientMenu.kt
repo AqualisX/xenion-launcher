@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.ui.soft
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
@@ -107,7 +108,7 @@ private const val ALL = "All"
 // ================================================================== Client menu
 
 /**
- * Aqualis Client settings: a row of big glass tabs on top (Mods, Edit HUD, Buttons, Waypoints),
+ * Fenix Client settings: a row of big glass tabs on top (Mods, Edit HUD, Buttons, Waypoints),
  * then one glass panel with the categories, a search and the favourites filter, and a grid of mod
  * cards. Each card has its name, a heart in the top right corner, the mod's big icon, a gear and a
  * wide Enabled / Disabled bar that turns the mod on or off in one tap. Tapping the card or the gear
@@ -167,7 +168,7 @@ internal fun BoxScope.ClientMenu(state: PanelState, cine: CinemaScope) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
-                    Modifier.clip(RoundedCornerShape(8.dp)).pressable { picked = null }.padding(end = 10.dp, top = 4.dp, bottom = 4.dp)
+                    Modifier.clip(soft(8.dp)).pressable { picked = null }.padding(end = 10.dp, top = 4.dp, bottom = 4.dp)
                         .semantics { contentDescription = "Back to the mod list" },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -191,8 +192,8 @@ internal fun BoxScope.ClientMenu(state: PanelState, cine: CinemaScope) {
                 }
                 if (!state.clientOn) BasicText(
                     if (state.gameVersion.isNotEmpty() && ClientMod.assetFor(state.gameVersion) == null)
-                        "Aqualis Client isn't ready for Minecraft ${state.gameVersion} yet, so this game runs without it."
-                    else "Aqualis Client is off for this game. Turn it on in the launcher's Mods tab, then restart the game. You can still pick mods now.",
+                        "Fenix Client isn't ready for Minecraft ${state.gameVersion} yet, so this game runs without it."
+                    else "Fenix Client is off for this game. Turn it on in the launcher's Mods tab, then restart the game. You can still pick mods now.",
                     style = Type.Small.copy(color = Warn, fontSize = 11.sp),
                 )
                 if (shown.isEmpty()) BasicText(
@@ -287,10 +288,10 @@ private fun ModCard(state: PanelState, t: ClientTools.Tool, fav: Boolean, onFav:
                 contentAlignment = Alignment.Center,
             ) { GlyphIcon(Glyph.SETTINGS, Xc.Muted, Modifier.size(18.dp)) }
             Box(
-                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp))
+                Modifier.weight(1f).height(40.dp).clip(soft(10.dp))
                     .background(Brush.verticalGradient(listOf(barTop, barBottom)))
                     .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (on) 0.22f else 0.04f), 0.55f to Color.Transparent))
-                    .border(1.dp, if (on) Color.White.copy(alpha = 0.28f) else Surf.Border, RoundedCornerShape(10.dp))
+                    .border(1.dp, if (on) Color.White.copy(alpha = 0.28f) else Surf.Border, soft(10.dp))
                     .semantics { contentDescription = "${t.title} on or off"; stateDescription = if (on) "Enabled" else "Disabled" }
                     .pressable(role = androidx.compose.ui.semantics.Role.Switch) { state.setValue(t.key, if (on) "0" else "1") },
                 contentAlignment = Alignment.Center,
@@ -381,9 +382,9 @@ private fun SearchBox(value: String, onChange: (String) -> Unit, modifier: Modif
 @Composable
 internal fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.height(30.dp).clip(RoundedCornerShape(8.dp))
+        Modifier.height(30.dp).clip(soft(8.dp))
             .background(if (on) Xc.Accent else Color.White.copy(alpha = 0.06f))
-            .border(1.dp, if (on) Color.Transparent else Surf.Border, RoundedCornerShape(8.dp))
+            .border(1.dp, if (on) Color.Transparent else Surf.Border, soft(8.dp))
             .semantics { stateDescription = if (on) "Selected" else "Not selected" }
             .pressable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,

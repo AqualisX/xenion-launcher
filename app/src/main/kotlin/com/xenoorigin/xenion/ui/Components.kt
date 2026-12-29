@@ -36,63 +36,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** ปุ่มหนาแบบปุ่มเกม: มีขอบล่างเข้ม กดแล้วยุบลง */
-@Composable
-fun ChunkyButton(
-    face: Color,
-    lip: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    lipDepth: Dp = 5.dp,
-    outline: Color? = null,
-    description: String? = null,
-    content: @Composable () -> Unit,
-) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val depth = if (pressed && enabled) 1.dp else lipDepth
-    val shape = RoundedCornerShape(7.dp)
-    Box(
-        modifier
-            .then(if (outline != null) Modifier.border(3.dp, outline, RoundedCornerShape(9.dp)).padding(3.dp) else Modifier)
-            .clip(shape)
-            .background(if (enabled) lip else Xc.CardLine)
-            .semantics { if (description != null) contentDescription = description }
-            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
-    ) {
-        Box(
-            Modifier
-                .offset(y = lipDepth - depth)
-                .padding(bottom = depth)
-                .clip(shape)
-                .background(if (enabled) face else Xc.Card)
-                .fillMaxWidth()
-                .fillMaxHeight(),
-            contentAlignment = Alignment.Center,
-        ) { content() }
-    }
-}
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, NEWS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN, PEOPLE }
 
-@Composable
-fun XCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(
-        modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Xc.Card)
-            .border(2.dp, Xc.CardLine, RoundedCornerShape(10.dp)),
-    ) { content() }
-}
-
-/** แถบความคืบหน้าเรียบ (ใช้ ExpBar ตัวเดียวกันทั้งแอป); segments คงไว้เพื่อความเข้ากันได้ */
-@Composable
-fun PixelProgress(fraction: Float?, modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") segments: Int = 20) {
-    com.xenoorigin.xenion.ui.pixel.ExpBar(fraction, modifier)
-}
-
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, STATS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN, PEOPLE }
-
-/** ไอคอนเส้นเรียบของ Aqualis */
+/** ไอคอนเส้นเรียบของ Fenix */
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
     Canvas(modifier) { drawGlyph(glyph, color) }
@@ -154,7 +100,7 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
         Glyph.CHECK -> line(5f, 12.5f, 10f, 17.5f, 19f, 7f)
         Glyph.SEARCH -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20f, 20f) }
         Glyph.EXTERNAL -> { line(14f, 4f, 20f, 4f, 20f, 10f); line(20f, 4f, 11f, 13f); line(18f, 14f, 18f, 20f, 4f, 20f, 4f, 6f, 10f, 6f) }
-        Glyph.STATS -> { line(5f, 20f, 5f, 13f); line(12f, 20f, 12f, 5f); line(19f, 20f, 19f, 10f) }
+        Glyph.NEWS -> { shape(3.5f, 5f, 17f, 5f, 17f, 19.5f, 3.5f, 19.5f); line(17f, 9f, 20.5f, 9f, 20.5f, 19.5f, 17f, 19.5f); shape(6.5f, 8f, 10f, 8f, 10f, 11.5f, 6.5f, 11.5f); line(12.5f, 8.5f, 14f, 8.5f); line(12.5f, 11.5f, 14f, 11.5f); line(6.5f, 15.5f, 14f, 15.5f) }
         Glyph.PALETTE -> {
             drawPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M12 3.5 a8.5 8.5 0 1 0 0 17 c1.4 0 1.9 -1.1 1.4 -2.1 c-0.6 -1.2 0.2 -2.4 1.6 -2.4 H17 a3.5 3.5 0 0 0 3.5 -3.5 C20.5 7.3 16.7 3.5 12 3.5 Z").toPath()
                 .apply { transform(androidx.compose.ui.graphics.Matrix().apply { translate(ox, oy); scale(u, u) }) }, c, style = st)

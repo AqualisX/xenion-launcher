@@ -11,11 +11,11 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * Live emotes between Aqualis players on the same Minecraft server, over Supabase Realtime
+ * Live emotes between Fenix players on the same Minecraft server, over Supabase Realtime
  * Broadcast (protocol 1.0.0, see supabase.com/docs/guides/realtime/protocol). One public channel
  * per server: "aq-" + the server key the mod sends (a hash, not the address). Messages carry only
  * {"n": player name, "e": emote}. Nothing is stored on the server. Only used while the player
- * shares in Aqualis mark and plays on a server.
+ * shares in Fenix mark and plays on a server.
  */
 class EmoteLink(private val onEmote: (name: String, emote: String) -> Unit) {
     private val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
@@ -66,7 +66,7 @@ class EmoteLink(private val onEmote: (name: String, emote: String) -> Unit) {
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
                 if (socket !== webSocket) return
-                if (isJoinOk(text)) synchronized(this@EmoteLink) { joined = true; retry = 0; EngineLog.line("Aqualis emotes: joined the server channel") }
+                if (isJoinOk(text)) synchronized(this@EmoteLink) { joined = true; retry = 0; EngineLog.line("Fenix emotes: joined the server channel") }
                 parseEmote(text)?.let { (n, e) -> onEmote(n, e) }
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -75,7 +75,7 @@ class EmoteLink(private val onEmote: (name: String, emote: String) -> Unit) {
                     socket = null; joined = false
                     heartbeat?.cancel(false); heartbeat = null
                     val wait = minOf(60L, 5L shl minOf(retry++, 4))
-                    EngineLog.line("Aqualis emotes: connection lost ($t), trying again in ${wait}s")
+                    EngineLog.line("Fenix emotes: connection lost ($t), trying again in ${wait}s")
                     timer.schedule({ synchronized(this@EmoteLink) { if (socket == null && server == s) open() } }, wait, TimeUnit.SECONDS)
                 }
             }

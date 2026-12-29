@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 
-/** Aqualis's own links. Only these are ever opened on request from the game. */
+/** Fenix's own links. Only these are ever opened on request from the game. */
 object Links {
     const val DISCORD = "https://discord.gg/stuVdXYj6"
 

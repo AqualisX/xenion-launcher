@@ -4,7 +4,7 @@ import java.io.File
 
 /**
  * The engine needs the player's game token in a small file (accounts/<name>.json) while the game starts.
- * Aqualis writes it fresh before every launch, so once the game is closed the file has no use and is removed.
+ * Fenix writes it fresh before every launch, so once the game is closed the file has no use and is removed.
  */
 object AccountFiles {
     fun dir(appDataDir: File) = File(appDataDir, "accounts")

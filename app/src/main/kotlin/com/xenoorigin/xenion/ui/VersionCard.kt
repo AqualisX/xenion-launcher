@@ -47,7 +47,7 @@ import com.xenoorigin.xenion.ui.pixel.ButtonVariant
 import com.xenoorigin.xenion.ui.pixel.ExpBar
 import com.xenoorigin.xenion.ui.pixel.XenionButton
 
-/** เวอร์ชันที่ Aqualis รองรับตอนนี้ (ทดสอบบนมือถือแล้ว) */
+/** เวอร์ชันที่ Fenix รองรับตอนนี้ (ทดสอบบนมือถือแล้ว) */
 object MainVersion {
     /** The picture on a version's card. */
     fun art(v: GameVersion) = when (v.id) {
@@ -158,7 +158,7 @@ private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Uni
         close()
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = close) {
-        val shape = RoundedCornerShape(18.dp)
+        val shape = soft(18.dp)
         val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp
         Column(
             Modifier.width(460.dp).heightIn(max = maxH).clip(shape).background(Xc.Panel).border(1.dp, Xc.faint(0.12f), shape).padding(20.dp),
@@ -166,7 +166,7 @@ private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Uni
         ) {
             BasicText("Export Minecraft ${v.id}", style = Type.Label.copy(fontSize = 17.sp))
             BasicText(
-                "Makes a .zip you can import in Aqualis Test or another launcher. Your mods, mod settings, resource packs and shaders go in. " +
+                "Makes a .zip you can import in Fenix Test or another launcher. Your mods, mod settings, resource packs and shaders go in. " +
                     "Pick the worlds and settings to bring. Your account and coins never go in.",
                 style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
             )
@@ -194,7 +194,7 @@ private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Uni
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                 XenionButton("Cancel", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
                 XenionButton("Save .zip", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false, enabled = list != null) {
-                    save.launch("Aqualis-${v.id}-${java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())}.zip")
+                    save.launch("Fenix-${v.id}-${java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())}.zip")
                 }
             }
         }
@@ -203,7 +203,7 @@ private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Uni
 
 private val SETTING_PARTS = listOf(
     SettingsBundle.Part.CONTROLS to "Game buttons (layout, keys and look)",
-    SettingsBundle.Part.CLIENT to "Aqualis Client (tools, HUD, waypoints)",
+    SettingsBundle.Part.CLIENT to "Fenix Client (tools, HUD, waypoints)",
     SettingsBundle.Part.LAUNCHER to "Launcher settings (theme, memory, graphics)",
 )
 
@@ -213,7 +213,7 @@ fun ImportedSettingsDialog(vm: LauncherViewModel) {
     val p = vm.pendingSettings ?: return
     var chosen by androidx.compose.runtime.remember(p) { androidx.compose.runtime.mutableStateOf(p.parts) }
     androidx.compose.ui.window.Dialog(onDismissRequest = { vm.dismissImportedSettings() }) {
-        val shape = RoundedCornerShape(18.dp)
+        val shape = soft(18.dp)
         Column(
             Modifier.width(460.dp).clip(shape).background(Xc.Panel).border(1.dp, Xc.faint(0.12f), shape).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -239,7 +239,7 @@ fun ImportedSettingsDialog(vm: LauncherViewModel) {
 
 @Composable
 private fun WorldRow(name: String, size: String?, on: Boolean, toggle: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = soft(12.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = if (on) 0.10f else 0.04f))
             .border(1.dp, if (on) Xc.Accent else Xc.faint(0.08f), shape)
@@ -287,7 +287,7 @@ fun VersionsPage(vm: LauncherViewModel) {
 @Composable
 private fun AboutVersions(tall: Boolean = false) {
     val shape = RoundedCornerShape(if (tall) 20.dp else 14.dp)
-    val body = "Aqualis is tuned for Minecraft ${GameVersions.DEFAULT.id} with Fabric, so mods and the in-game tools work out of the box. " +
+    val body = "Fenix is tuned for Minecraft ${GameVersions.DEFAULT.id} with Fabric, so mods and the in-game tools work out of the box. " +
         "Install downloads the game from Mojang, then Java and the Fabric loader, in one go."
     if (tall) Column(
         Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).border(1.dp, Xc.faint(0.06f), shape).padding(18.dp),
@@ -315,7 +315,7 @@ private fun ImportGame(vm: LauncherViewModel) {
     val file = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importGame(uri, tree = false)
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = soft(14.dp)
     val busy = vm.importStatus
     Column(
         Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).border(1.dp, Xc.faint(0.06f), shape).padding(16.dp),
@@ -342,7 +342,7 @@ private fun ImportGame(vm: LauncherViewModel) {
         BasicText(
             "Minecraft ${GameVersions.offered().joinToString(" or ") { it.id }} with Fabric only. CurseForge packs aren't supported. " +
                 "Android 11 and newer don't let apps open Android/data, so if your launcher keeps the game there, export a .zip from it first. " +
-                "From Aqualis, use Export on the game's card above.",
+                "From Fenix, use Export on the game's card above.",
             style = Type.Small.copy(fontSize = 11.sp, lineHeight = 16.sp, color = Xc.Muted),
         )
     }

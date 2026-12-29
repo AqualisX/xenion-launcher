@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.engine
 
+import com.xenoorigin.xenion.ui.soft
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioAttributes
@@ -63,7 +64,7 @@ import kotlinx.coroutines.delay
 import java.util.concurrent.Executors
 
 /**
- * Aqualis' own music player. It plays songs from a folder the player picked in the launcher, inside
+ * Fenix' own music player. It plays songs from a folder the player picked in the launcher, inside
  * the game's process: Android keeps the game alive while you play, so the music isn't stopped when
  * memory runs low the way a separate music app can be. Nothing leaves the phone; the folder is read
  * with the permission the player gave when picking it.
@@ -110,7 +111,7 @@ class GameMusic(private val ctx: Context, private val tree: Uri) {
             val found = runCatching { scan() }.getOrElse { EngineLog.line("Music: $it"); null }
             main.post {
                 loading = false
-                if (found == null) error = "Can't open the music folder. Pick it again in Aqualis > Settings > Game."
+                if (found == null) error = "Can't open the music folder. Pick it again in Fenix > Settings > Game."
                 else { songs = found; queue = MusicQueue(found.size) }
             }
         }
@@ -303,7 +304,7 @@ internal fun MusicSheet(m: GameMusic, close: () -> Unit) {
             }
             when {
                 m.loading -> BasicText("Reading your music folder…", style = Type.Small)
-                m.songs.isEmpty() -> BasicText(m.error ?: "No songs in this folder. Pick another in Aqualis > Settings > Game.", style = Type.Small)
+                m.songs.isEmpty() -> BasicText(m.error ?: "No songs in this folder. Pick another in Fenix > Settings > Game.", style = Type.Small)
                 else -> {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         BasicText(m.title.ifEmpty { "Tap play to start" }, style = Type.Body.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -329,7 +330,7 @@ internal fun MusicSheet(m: GameMusic, close: () -> Unit) {
                         itemsIndexed(m.songs, key = { i, _ -> i }) { i, s ->
                             val now = i == m.queue.current
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (now) Xc.Text.copy(alpha = 0.08f) else Color.Transparent)
+                                Modifier.fillMaxWidth().clip(soft(8.dp)).background(if (now) Xc.Text.copy(alpha = 0.08f) else Color.Transparent)
                                     .pressable { m.play(i) }.padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {

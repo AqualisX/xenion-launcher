@@ -37,11 +37,20 @@
             android:name="net.kdt.pojavlaunch.TestStorageActivity"
             android:targetActivity=".MainActivity"
             android:exported="false" />
+        <!-- Settings > Game > Run in the background: keeps the app going while another app is open. Off by default. -->
+        <service
+            android:name=".engine.KeepAlive"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="The player turned on 'Run in the background' so game downloads go on while another app is open." />
+        </service>
         <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
-        <!-- Lyrics in game: lets Aqualis see which song is playing (title, artist, position). Off until the player allows it. -->
+        <!-- Lyrics in game: lets Fenix see which song is playing (title, artist, position). Off until the player allows it. -->
         <service
             android:name=".engine.MediaAccess"
-            android:label="Aqualis lyrics"
+            android:label="Fenix lyrics"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

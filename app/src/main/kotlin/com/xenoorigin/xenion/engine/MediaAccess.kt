@@ -8,7 +8,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 
 /**
- * Exists only so Android lets Aqualis read which song is playing (media sessions) for in-game
+ * Exists only so Android lets Fenix read which song is playing (media sessions) for in-game
  * lyrics. It ignores the notifications themselves.
  */
 class MediaAccess : NotificationListenerService() {

@@ -15,7 +15,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Draws the vampire gloves on your player's arms (and on other Aqualis players who share theirs), and their aura: the same mist, sparks and bats as on Home. */
+/** Draws the vampire gloves on your player's arms (and on other Fenix players who share theirs), and their aura: the same mist, sparks and bats as on Home. */
 public final class GlovesLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     private final boolean slim;
     private static final long START = System.nanoTime();
@@ -30,7 +30,7 @@ public final class GlovesLayer extends RenderLayer<AvatarRenderState, PlayerMode
         return mc.player != null && s.id == mc.player.getId();
     }
 
-    /** Whose gloves show: yours when they're on, and other Aqualis players' who share theirs. */
+    /** Whose gloves show: yours when they're on, and other Fenix players' who share theirs. */
     static boolean wears(AvatarRenderState s) {
         return mine(s) ? Gloves.on() : Gloves.peer(s.id) != null;
     }

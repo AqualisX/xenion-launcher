@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun AqButton(label: String, filled: Boolean, enabled: Boolean = true, said: String = label, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
     Box(
-        modifier.height(42.dp).clip(RoundedCornerShape(11.dp))
+        modifier.height(42.dp).clip(soft(11.dp))
             .then(if (filled && enabled) Modifier.background(Xc.Accent) else Modifier.glassChip(11.dp, false))
             .pressable(enabled = enabled, onClick = onClick).semantics { contentDescription = said },
         contentAlignment = Alignment.Center,
@@ -50,8 +50,8 @@ internal fun AqField(
     password: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, max: Int = 120,
 ) {
     Box(
-        modifier.height(44.dp).clip(RoundedCornerShape(11.dp)).background(Xc.faint(0.05f))
-            .border(1.dp, Xc.faint(0.08f), RoundedCornerShape(11.dp)).padding(horizontal = 14.dp),
+        modifier.height(44.dp).clip(soft(11.dp)).background(Xc.faint(0.05f))
+            .border(1.dp, Xc.faint(0.08f), soft(11.dp)).padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) BasicText(label, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Muted))

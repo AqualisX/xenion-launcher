@@ -50,7 +50,7 @@ internal fun signInMessage(r: Cloud.Result): String? = when (r) {
     Cloud.Result.WRONG -> "Wrong email or password."
     Cloud.Result.TAKEN -> "That email already has an account. Sign in instead."
     Cloud.Result.WEAK -> "Pick a stronger password: at least 8 characters, with letters and numbers."
-    Cloud.Result.OFFLINE -> "Couldn't reach Aqualis. Check your connection."
+    Cloud.Result.OFFLINE -> "Couldn't reach Fenix. Check your connection."
     Cloud.Result.SLOW -> "Too many tries. Wait a minute and try again."
 }
 
@@ -61,8 +61,8 @@ private fun Context.activity(): Activity? {
 }
 
 /**
- * Sign in to (or make) an Aqualis account, with Google or an email and password. Optional: it keeps
- * your Aqua Coins, items, profile and friends if you change or reset your phone.
+ * Sign in to (or make) a Fenix account, with Google or an email and password. Optional: it keeps
+ * your Fenix Coins, items, profile and friends if you change or reset your phone.
  */
 @Composable
 fun SignInSheet(vm: LauncherViewModel, googleClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID, onClose: () -> Unit) {
@@ -89,21 +89,21 @@ fun SignInSheet(vm: LauncherViewModel, googleClientId: String = BuildConfig.GOOG
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(22.dp)).background(Xc.Panel)
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(16.dp).clip(soft(22.dp)).background(Xc.Panel)
                 .pressable {}.verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicText("Aqualis account", style = Type.Title.copy(fontSize = 20.sp), modifier = Modifier.weight(1f))
+                BasicText("Fenix account", style = Type.Title.copy(fontSize = 20.sp), modifier = Modifier.weight(1f))
                 Box(Modifier.size(36.dp).clip(CircleShape).pressable(onClick = onClose).semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.CLOSE, Xc.Muted, Modifier.size(14.dp))
                 }
             }
             if (!vm.cloudOn) {
-                AqNote(if (BuildConfig.SANDBOX) "Not in the test app. Accounts are only in the real Aqualis app." else "Accounts aren't set up in this build.")
+                AqNote(if (BuildConfig.SANDBOX) "Not in the test app. Accounts are only in the real Fenix app." else "Accounts aren't set up in this build.")
                 return@Column
             }
-            AqNote("Optional. Keeps your Aqua Coins, items, profile and friends if you change or reset your phone.")
+            AqNote("Optional. Keeps your Fenix Coins, items, profile and friends if you change or reset your phone.")
             if (googleClientId.isNotBlank()) {
                 AqButton("Continue with Google", filled = false, enabled = !busy) {
                     val act = ctx.activity() ?: return@AqButton
@@ -139,7 +139,7 @@ fun SignInSheet(vm: LauncherViewModel, googleClientId: String = BuildConfig.GOOG
             BasicText(
                 "Forgot password?",
                 style = Type.Small.copy(color = Xc.Accent, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).pressable(enabled = !busy && email.contains('@')) {
+                modifier = Modifier.clip(soft(6.dp)).pressable(enabled = !busy && email.contains('@')) {
                     scope.launch {
                         val r = withContext(Dispatchers.IO) { Cloud.resetPassword(email) }
                         message = when (r) {

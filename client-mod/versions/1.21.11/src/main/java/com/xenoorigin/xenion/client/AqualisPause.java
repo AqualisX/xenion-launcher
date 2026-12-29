@@ -9,14 +9,16 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /**
- * The Aqualis pause menu: the player standing on the left and a full-height glass sheet on the
+ * The Fenix pause menu: the player standing on the left and a full-height glass sheet on the
  * right with one column of buttons (see PauseScreenMixin). Buttons that belong to the launcher
  * (Client settings, Waypoints, Discord) send "ui <token> <action>" to the launcher over loopback;
  * the launcher opens its own screens, and opens only its own Discord invite.
  */
 public final class AqualisPause {
     public static final Identifier LOGO = Identifier.fromNamespaceAndPath("xenion-client", "textures/gui/logo.png");
-    static final int LOGO_W = 256, LOGO_H = 202;
+    /** The same mark in its dark colours, for light glass. */
+    public static final Identifier LOGO_INK = Identifier.fromNamespaceAndPath("xenion-client", "textures/gui/logo_ink.png");
+    static final int LOGO_W = 256, LOGO_H = 240;
     /** Height of the logo row above the first button. */
     public static final int HEAD = 26;
     /** Space between the sheet's left edge and its buttons. */
@@ -77,12 +79,12 @@ public final class AqualisPause {
         // the sheet: a glass panel running past the top, right and bottom edges so only its left edge shows
         Glass.panel(g, sx, -16, width - sx + 16, height + 32);
         int lw = 14, lh = lw * LOGO_H / LOGO_W, hx = sx + PAD, hy = buttonsTop - HEAD + (HEAD - lh) / 2 - 3;
-        g.blit(RenderPipelines.GUI_TEXTURED, LOGO, hx, hy, 0f, 0f, lw, lh, LOGO_W, LOGO_H, LOGO_W, LOGO_H);
-        Glass.draw(g, "Aqualis", hx + lw + 5, hy + (lh - 8) / 2, GlassTheme.text(), Glass.Weight.SEMIBOLD);
+        g.blit(RenderPipelines.GUI_TEXTURED, GlassTheme.light() ? LOGO_INK : LOGO, hx, hy, 0f, 0f, lw, lh, LOGO_W, LOGO_H, LOGO_W, LOGO_H);
+        Glass.draw(g, "Fenix Client", hx + lw + 5, hy + (lh - 8) / 2, GlassTheme.text(), Glass.Weight.SEMIBOLD);
 
         String v = version();
         if (height >= 300 && !v.isEmpty()) {
-            Glass.draw(g, "Aqualis Client " + v, sx + PAD, height - 12, GlassTheme.textFaint(), Glass.Weight.REGULAR);
+            Glass.draw(g, "Fenix Client " + v, sx + PAD, height - 12, GlassTheme.textFaint(), Glass.Weight.REGULAR);
         }
     }
 }

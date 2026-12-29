@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import com.xenoorigin.xenion.ui.HomeScreen
 import com.xenoorigin.xenion.ui.LauncherViewModel
-import com.xenoorigin.xenion.ui.StatsPage
 import com.xenoorigin.xenion.ui.Tab
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -39,6 +38,18 @@ class ScreenShots {
     @get:Rule val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val out = System.getenv("AQUALIS_SHOTS")
 
+    // the graphics library these tests run on can blur but not run the bending program
+    @org.junit.Before fun noBending() { com.xenoorigin.xenion.ui.glassBends = false }
+
+    /** the world picture to use for the next pictures; null = by the picture's own name */
+    private var world: String? = null
+
+    /** Changes something and makes sure the page hears about it before the clock moves on. */
+    private fun act(change: () -> Unit) {
+        rule.runOnUiThread { change(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
+
     private fun save(name: String) {
         rule.runOnUiThread {
             val v = rule.activity.window.decorView
@@ -48,11 +59,38 @@ class ScreenShots {
                 if (x is android.view.ViewGroup) for (i in 0 until x.childCount) hideGl(x.getChildAt(i))
             }
             hideGl(v)
-            val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-            v.draw(android.graphics.Canvas(bmp))
+            // AQUALIS_WORLD = a folder with pictures of the world (<tab>.png), shown where the GL view is
+            System.getenv("AQUALIS_WORLD")?.let { dir ->
+                val f = listOf("${world ?: name.substringBefore('_')}.png", "home.png").map { File(dir, it) }.firstOrNull { it.isFile } ?: return@let
+                val d = android.graphics.drawable.BitmapDrawable(rule.activity.resources, android.graphics.BitmapFactory.decodeFile(f.path))
+                fun put(x: android.view.View): Boolean {
+                    if (x is android.view.ViewGroup) for (i in 0 until x.childCount) {
+                        val c = x.getChildAt(i)
+                        if (c is android.view.TextureView && c.width == v.width) { x.foreground = d; return true }
+                        if (put(c)) return true
+                    }
+                    return false
+                }
+                put(v)
+            }
+            val bmp = if (System.getenv("AQUALIS_WORLD") != null) onGpu(v) else Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) }
             File(out).mkdirs()
             File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+
+    /** Draws [v] the way the phone does, through render nodes, so the glass (blur and bending) shows. */
+    private fun onGpu(v: android.view.View): Bitmap {
+        val reader = android.media.ImageReader.newInstance(v.width, v.height, android.graphics.PixelFormat.RGBA_8888, 1)
+        val node = android.graphics.RenderNode("shot").apply { setPosition(0, 0, v.width, v.height) }
+        v.draw(node.beginRecording()); node.endRecording()
+        val r = android.graphics.HardwareRenderer().apply { setSurface(reader.surface); setContentRoot(node) }
+        r.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+        val img = reader.acquireNextImage(); val p = img.planes[0]
+        val bmp = Bitmap.createBitmap(p.rowStride / p.pixelStride, v.height, Bitmap.Config.ARGB_8888)
+        bmp.copyPixelsFromBuffer(p.buffer)
+        img.close(); r.destroy(); reader.close()
+        return bmp
     }
 
     /** Dark/light glass over the blurred world and over the accent gradient, on Settings. */
@@ -63,14 +101,37 @@ class ScreenShots {
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
-        for (mode in listOf("Dark", "Light")) for (bg in listOf("World", "Gradient")) {
+        for (mode in listOf("Dark", "Light")) for (bg in com.xenoorigin.xenion.ui.GlassKind.entries.map { it.label }) {
             rule.runOnUiThread {
                 vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, mode)
-                vm.settings.set(com.xenoorigin.xenion.ui.Setting.Backdrop, bg)
+                vm.settings.set(com.xenoorigin.xenion.ui.Setting.GlassStyle, bg)
                 vm.tab = Tab.SETTINGS
             }
             rule.mainClock.advanceTimeBy(2_000)
             save("look_${mode.lowercase()}_${bg.lowercase()}")
+        }
+    }
+
+    /** Every ready-made look on Home and on Appearance, and Appearance scrolled down to its end. */
+    @Test fun appearance() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(6_000)
+        for (l in com.xenoorigin.xenion.ui.LookCode.READY) for (t in listOf(Tab.HOME, Tab.SETTINGS)) {
+            world = if (t == Tab.HOME) "home" else "settings"
+            act { com.xenoorigin.xenion.ui.LookCode.use(l.values, vm.settings); vm.tab = t }
+            rule.mainClock.advanceTimeBy(2_000)
+            save("ap_${l.name.lowercase()}_${t.name.lowercase()}")
+        }
+        rule.runOnUiThread { com.xenoorigin.xenion.ui.LookCode.use(emptyMap(), vm.settings) }
+        rule.mainClock.advanceTimeBy(1_000)
+        for (i in 1..4) {
+            rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { down(androidx.compose.ui.geometry.Offset(1300f, 640f)); for (k in 1..12) { advanceEventTime(30); moveBy(androidx.compose.ui.geometry.Offset(0f, -32f)) }; advanceEventTime(400); up() }
+            rule.mainClock.advanceTimeBy(1_500)
+            save("apz_scroll_$i")
         }
     }
 
@@ -136,25 +197,25 @@ class ScreenShots {
         save("home_mode_demo$suffix")
     }
 
-    /** The picture themes (Aqua, Crimson) on Home and Settings, and halfway through the fade between them. */
+    /** Two themes (Ocean, Forest) on Home and Settings, and halfway through the fade between them. */
     @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun themeWalls() {
         assumeTrue(out != null)
         val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
         vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
         vm.addOffline("Xeno_F1")
-        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AppTheme, "Aqua")
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AppTheme, "Ocean")
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
-        save("theme_aqua_home")
-        rule.runOnUiThread { vm.settings.set(com.xenoorigin.xenion.ui.Setting.AppTheme, "Crimson") }
+        save("theme_ocean_home")
+        rule.runOnUiThread { vm.settings.set(com.xenoorigin.xenion.ui.Setting.AppTheme, "Forest") }
         rule.mainClock.advanceTimeBy(300)
         save("theme_fade")
         rule.mainClock.advanceTimeBy(2_000)
-        save("theme_crimson_home")
+        save("theme_forest_home")
         rule.runOnUiThread { vm.tab = Tab.SETTINGS }
         rule.mainClock.advanceTimeBy(2_000)
-        save("theme_crimson_settings")
+        save("theme_forest_settings")
     }
 
     /** Quick join at 1600x720 and 2400x1080: the "Where" line, the picker sheet, then Home with a world picked. */
@@ -264,7 +325,7 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(2_000)
         save("shop")
         rule.onNodeWithContentDescription("Get Vampire gloves for free").assertExists()
-        rule.onNodeWithContentDescription("Price: 600 Aqua Coins").assertExists()
+        rule.onNodeWithContentDescription("Price: 600 Fenix Coins").assertExists()
         rule.onNodeWithContentDescription("Show my stuff").performClick()
         rule.mainClock.advanceTimeBy(2_000)
         save("shop_mine")
@@ -296,37 +357,23 @@ class ScreenShots {
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
         save("home")
-        // with some play time and the violet accent, to see the charts filled in
-        rule.runOnUiThread {
-            val today = java.time.LocalDate.now()
-            val days = (0 until 120).filter { it % 3 != 1 }.associate { today.minusDays(it.toLong()).toString() to ((it * 37) % 140 + 5) * 60L }
-            File(RuntimeEnvironment.getApplication().filesDir, "playstats.txt").writeText(
-                com.xenoorigin.xenion.ui.PlayStats(totalSeconds = days.values.sum(), lastPlayedMs = System.currentTimeMillis(), lastVersion = "1.21.11",
-                    perVersion = mapOf("1.21.11" to com.xenoorigin.xenion.ui.VersionPlay(System.currentTimeMillis(), 50_000), "fabric-loader-0.16.14-1.21.11" to com.xenoorigin.xenion.ui.VersionPlay(1, 90_000)),
-                    days = days, sessions = 41).serialize(),
-            )
-            vm.settings.set(com.xenoorigin.xenion.ui.Setting.PlayRecap, true)
-            vm.settings.set(com.xenoorigin.xenion.ui.Setting.AccentColor, "Violet")
-            vm.tab = Tab.STATS
-        }
-        rule.mainClock.advanceTimeBy(2_000)
-        save("stats_filled")
+        rule.runOnUiThread { vm.settings.set(com.xenoorigin.xenion.ui.Setting.AccentColor, "Violet") }
         rule.runOnUiThread { vm.tab = Tab.HOME }
         rule.mainClock.advanceTimeBy(3_000)
         save("home_violet")
-        Tab.entries.filter { it != Tab.HOME }.forEach { t ->
-            rule.runOnUiThread { vm.tab = t }
+        Tab.entries.filter { it != Tab.HOME && it != Tab.SPACE }.forEach { t ->
+            act { vm.tab = t }
             rule.mainClock.advanceTimeBy(2_000)
             save(t.name.lowercase())
         }
         rule.runOnUiThread { vm.tab = Tab.SETTINGS }
         rule.mainClock.advanceTimeBy(1_000)
-        rule.onNodeWithText("Graphics").performClick()
+        rule.onNodeWithContentDescription("Graphics").performClick()
         rule.mainClock.advanceTimeBy(1_000)
         save("settings_graphics")
         // the update card, as it opens on launch and while it downloads
         rule.runOnUiThread {
-            vm.update = com.xenoorigin.xenion.update.UpdateInfo(68, "Aqualis 2.4.0", "## What's new\n- Updates pop up with what's new and a download bar\n- Settings only lists what works\n- Renderer: Auto, MobileGlues or Zink (Vulkan)", "https://github.com/x.apk", 54_000_000)
+            vm.update = com.xenoorigin.xenion.update.UpdateInfo(68, "Fenix 2.4.0", "## What's new\n- Updates pop up with what's new and a download bar\n- Settings only lists what works\n- Renderer: Auto, MobileGlues or Zink (Vulkan)", "https://github.com/x.apk", 54_000_000)
             vm.updatePrompt = true
         }
         rule.mainClock.advanceTimeBy(2_000)

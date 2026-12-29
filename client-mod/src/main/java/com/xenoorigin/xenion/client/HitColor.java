@@ -41,7 +41,7 @@ public final class HitColor {
             for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) img.setPixel(x, y, c);
             tex.upload();
         } catch (Throwable t) {
-            System.out.println("[Aqualis Client] hit colour: " + t);
+            System.out.println("[Fenix Client] hit colour: " + t);
         }
     }
 }

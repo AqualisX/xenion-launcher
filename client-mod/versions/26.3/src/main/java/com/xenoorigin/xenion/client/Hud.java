@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Aqualis HUD: each tool is a block the player can move and resize in the launcher's HUD editor.
+ * Fenix HUD: each tool is a block the player can move and resize in the launcher's HUD editor.
  * A block without a saved place stacks down the top-left corner. Places are "x,y,scale" with x and y
  * as fractions of the screen, so they fit any screen size and GUI scale.
  */

@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * The Java runtimes Aqualis installs (Android arm64 builds from AngelAuraMC's openjdk-build releases),
+ * The Java runtimes Fenix installs (Android arm64 builds from AngelAuraMC's openjdk-build releases),
  * each pinned to the SHA-256 of the file we checked. If the published file changes, the install stops
  * with a clear message instead of running something we haven't seen; then the pin is updated here.
  */

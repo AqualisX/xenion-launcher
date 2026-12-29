@@ -8,10 +8,10 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Packs a game into a .zip that GameImport reads back (e.g. in Aqualis Test):
+ * Packs a game into a .zip that GameImport reads back (e.g. in Fenix Test):
  * mods, config, resource/shader packs, the worlds the player picked, and a small
  * versions/ marker so the import knows the game version even with no mods.
- * Never included: options.txt, logs, accounts, launcher files, the Aqualis Client jar.
+ * Never included: options.txt, logs, accounts, launcher files, the Fenix Client jar.
  */
 object GameExport {
     data class World(val name: String, val bytes: Long)
@@ -61,7 +61,7 @@ object GameExport {
             }
         }
         for (name in FOLDERS) File(gameDir, name).takeIf { it.isDirectory }?.let { tree(it, "$name/") }
-        // Aqualis Client settings travel only in aqualis-settings/, when the player picks them
+        // Fenix Client settings travel only in aqualis-settings/, when the player picks them
         out.removeAll { (_, path) -> SettingsBundle.CLIENT_FILES.any { path == "config/$it" } }
         val saves = File(gameDir, "saves")
         for (w in worlds.sorted()) {

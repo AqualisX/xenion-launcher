@@ -178,7 +178,7 @@ object Packs {
 
     fun parseIndex(json: String): PackIndex {
         val o = JSONObject(json)
-        if (o.optInt("formatVersion") != 1 || o.optString("game") != "minecraft") throw IllegalStateException("This isn't a Minecraft modpack Aqualis can read")
+        if (o.optInt("formatVersion") != 1 || o.optString("game") != "minecraft") throw IllegalStateException("This isn't a Minecraft modpack Fenix can read")
         val deps = o.optJSONObject("dependencies") ?: JSONObject()
         val arr = o.optJSONArray("files") ?: JSONArray()
         var skipped = 0
@@ -190,7 +190,7 @@ object Packs {
             if (!sha.matches(Regex("^[0-9a-f]{128}$"))) throw IllegalStateException("The modpack has no SHA-512 for $path")
             val urls = f.optJSONArray("downloads")?.let { d -> (0 until d.length()).map { d.getString(it) } }.orEmpty()
                 .filter { u -> runCatching { URL(u) }.getOrNull()?.let { it.protocol == "https" && it.host in MRPACK_HOSTS } == true }
-            if (urls.isEmpty()) throw IllegalStateException("$path isn't hosted on Modrinth, so Aqualis won't download it")
+            if (urls.isEmpty()) throw IllegalStateException("$path isn't hosted on Modrinth, so Fenix won't download it")
             PackFile(path, urls, sha, f.optLong("fileSize"))
         }
         return PackIndex(o.optString("name"), o.optString("versionId"), deps.optString("minecraft").ifEmpty { null },

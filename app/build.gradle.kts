@@ -132,20 +132,19 @@ android.sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("r
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
     .configureEach { dependsOn(copyRustCore) }
 
-// ---- Xenion Client (Fabric mod, client-mod/): build with its own Gradle build, ship inside the APK as an asset ----
+// ---- Fenix Client in the game (Fabric mod, client-mod/): its own Gradle build and wrapper, shipped inside the APK ----
+val clientModGames = listOf("1.21.11", "26.3", "26.4.1")
 val buildClientMod = tasks.register<Exec>("buildClientMod") {
-    workingDir = rootProject.projectDir
-    commandLine(rootProject.file(if (System.getProperty("os.name").startsWith("Windows")) "gradlew.bat" else "gradlew").absolutePath,
-        "-p", "client-mod", ":v1_21_11:build", ":v26_3:build", "--console=plain", "-q",
-        // the 26.3 jar needs JDK 25: CI installs it next to 21 (setup-java sets JAVA_HOME_25_X64)
-        "-Porg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64,JAVA_HOME_25_ARM64")
+    // the 26.x jars need JDK 25: CI installs it next to 21 (see client-mod/gradle.properties)
+    workingDir = rootProject.file("client-mod")
+    commandLine(listOf(rootProject.file("client-mod/" + if (System.getProperty("os.name").startsWith("Windows")) "gradlew.bat" else "gradlew").absolutePath) +
+        clientModGames.map { ":v${it.replace('.', '_')}:build" } + listOf("--console=plain", "-q"))
     inputs.dir(rootProject.file("client-mod/src"))
     inputs.dir(rootProject.file("client-mod/versions")).withPropertyName("versions")
         .ignoreEmptyDirectories()
     inputs.files(rootProject.file("client-mod/build.gradle"), rootProject.file("client-mod/settings.gradle"),
-        rootProject.file("client-mod/gradle.properties"))
-    outputs.dir(rootProject.file("client-mod/versions/1.21.11/build/libs"))
-    outputs.dir(rootProject.file("client-mod/versions/26.3/build/libs"))
+        rootProject.file("client-mod/gradle.properties"), rootProject.file("client-mod/gradle/wrapper/gradle-wrapper.properties"))
+    for (v in clientModGames) outputs.dir(rootProject.file("client-mod/versions/$v/build/libs"))
 }
 
 // only the jars for the version in client-mod/gradle.properties: older builds may still sit in build/libs
@@ -155,13 +154,10 @@ val clientModVersion = Regex("""(?m)^mod_version=(\S+)""")
 // one jar per game version; engine/ClientMod.kt picks the asset that matches the game
 val copyClientMod = tasks.register<Copy>("copyClientMod") {
     dependsOn(buildClientMod)
-    from(rootProject.file("client-mod/versions/1.21.11/build/libs")) {
-        include("xenion-client-$clientModVersion.jar")
-        rename { "xenion-client.jar" }
-    }
-    from(rootProject.file("client-mod/versions/26.3/build/libs")) {
-        include("xenion-client-26.3-$clientModVersion.jar")
-        rename { "xenion-client-26.3.jar" }
+    for (v in clientModGames) from(rootProject.file("client-mod/versions/$v/build/libs")) {
+        val name = if (v == "1.21.11") "xenion-client" else "xenion-client-$v"
+        include("$name-$clientModVersion.jar")
+        rename { "$name.jar" }
     }
     into(layout.buildDirectory.dir("clientModAssets"))
 }

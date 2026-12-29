@@ -1,4 +1,4 @@
-plugins { id 'fabric-loom' version '1.17.21' }
+plugins { id 'fabric-loom' version '1.19.7' }
 
 base { archivesName = 'xenion-client' }
 

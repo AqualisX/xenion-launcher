@@ -7,12 +7,16 @@ import java.io.File
  * because Minecraft upgrades a world when a newer version opens it and the older one can't open it again.
  * [test] versions are still being tested: they are listed with a "Testing" badge.
  */
-data class GameVersion(val id: String, val java: Int, val folder: String, val name: String, val released: String, val test: Boolean)
+data class GameVersion(val id: String, val java: Int, val folder: String, val name: String, val released: String, val test: Boolean) {
+    /** Can draw with Vulkan by itself (new since 26.x); see [VulkanTrial]. */
+    val vulkan get() = !id.startsWith("1.")
+}
 
 object GameVersions {
     val ALL = listOf(
         GameVersion("1.21.11", 21, ".minecraft", "Mounts of Mayhem", "Dec 9, 2025", test = false),
         GameVersion("26.3", 25, "aqualis-26.3", "Wilderness Bound", "Sep 15, 2026", test = true),
+        GameVersion("26.4.1", 25, "aqualis-26.4.1", "Deep Freeze", "Dec 17, 2026", test = true),
     )
     val DEFAULT = ALL.first()
 

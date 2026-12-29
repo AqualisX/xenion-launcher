@@ -31,7 +31,20 @@ class ClientModTest {
     @Test fun onlyVersionsWithABuildGetTheMod() {
         org.junit.Assert.assertEquals(ClientMod.FILE, ClientMod.assetFor("1.21.11"))
         org.junit.Assert.assertEquals("xenion-client-26.3.jar", ClientMod.assetFor("26.3"))
-        org.junit.Assert.assertNull(ClientMod.assetFor("1.21.10"))
+        org.junit.Assert.assertEquals("xenion-client-26.4.1.jar", ClientMod.assetFor("26.4.1"))
+        org.junit.Assert.assertNull(ClientMod.assetFor("1.21.10")); org.junit.Assert.assertNull(ClientMod.assetFor("26.4"))
+    }
+
+    @Test fun everyVersionInTheAppHasItsFenixClientInTheApk() {
+        for (v in com.xenoorigin.xenion.ui.GameVersions.ALL) {
+            val name = ClientMod.assetFor(v.id)!!
+            val jar = File("build/clientModAssets/$name")
+            assertTrue("$name isn't built", jar.isFile)
+            java.util.zip.ZipFile(jar).use { z ->
+                val json = z.getInputStream(z.getEntry("fabric.mod.json")).reader().readText()
+                assertTrue("$name is made for another game", Regex(""""minecraft"\s*:\s*"[^"]*${Regex.escape(v.id)}""").containsMatchIn(json))
+            }
+        }
     }
 
     @Test fun aVersionWithoutABuildHasNoFenixClientInItsMods() {

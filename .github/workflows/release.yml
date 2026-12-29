@@ -42,7 +42,7 @@ jobs:
           echo "SRC=$SRC" >> "$GITHUB_ENV"
           echo "ENGINE_COMMIT=$ec" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
-        # 25 builds the 26.3 client mod; 21 (listed last) stays the default for everything else
+        # 25 builds the client mod; 21 (listed last) stays the default for everything else
         with: { distribution: temurin, java-version: "25\n21" }
       - uses: android-actions/setup-android@v3
         with:

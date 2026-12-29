@@ -63,7 +63,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var settingsRev by mutableStateOf(0)
         private set
 
-    // ---- which Minecraft: 1.21.11, or 26.3 (marked Testing; see GameVersions) ----
+    // ---- which Minecraft (see GameVersions; the new ones are marked Testing) ----
     var testVersions by mutableStateOf(prefs.getString("test_versions", null) == "true")
         private set
     var version by mutableStateOf(GameVersions.pick(prefs.getString("selected_version", null)))
@@ -1089,8 +1089,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     com.xenoorigin.xenion.engine.ClientTools.saveLook(dataDir, settings.choice(Setting.UiMode) == "Light",
                         Xc.pick.top.toArgb())
                 }
-                // 26.3: OpenGL, or Vulkan as a test that turns itself off if it doesn't start (VulkanTrial)
-                if (version.id == "26.3") runCatching { VulkanTrial.prepare(dataDir, settings.bool(Setting.Vulkan263)) }.getOrNull()?.let { plan ->
+                // OpenGL, or Vulkan, which turns itself off if the game doesn't start with it (VulkanTrial)
+                if (version.vulkan) runCatching { VulkanTrial.prepare(dataDir, version.id, settings.bool(Setting.Vulkan263)) }.getOrNull()?.let { plan ->
                     if (plan.turnOff) settings.set(Setting.Vulkan263, false)
                     plan.note?.let { n -> withContext(Dispatchers.Main) { notice = n } }
                 }

@@ -33,7 +33,7 @@
     "SkyRendererMixin",
     "GameRendererBlurMixin",
     "FogRendererMixin",
-    "AbstractContainerScreenMixin",
+    "ItemTooltipMixin",
     "GuiGraphicsAccessor",
     "MouseHandlerAccessor",
     "PackRepositoryMixin", "DebugRendererMixin", "OverlayTextureAccessor", "ItemEntityRenderStateMixin", "ItemEntityRendererMixin", "ItemInHandRendererMixin"

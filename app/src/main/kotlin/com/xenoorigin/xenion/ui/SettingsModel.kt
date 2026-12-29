@@ -46,8 +46,8 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val Renderer = Choice("renderer", Tab2.GRAPHICS, "Renderer", "How Minecraft's graphics run on your phone. Auto uses MobileGlues, the fastest for most phones. Zink (Vulkan) can help when the game shows black or broken pictures; if your phone can't run it, Auto is used.", listOf("Auto", "MobileGlues", "Zink (Vulkan)"), "Auto", live = false)
         val ResolutionScale = Slider("res_scale", Tab2.GRAPHICS, "Resolution", "Lower renders faster and runs cooler.", 25, 100, 75, "%", 5, live = false)
         val FullScreen = Toggle("full_screen", Tab2.GRAPHICS, "Use the whole screen", "Draw the game next to the camera hole too, so there is no black bar on one side. Turn off if part of the game hides behind the camera.", true, live = false)
-        /** 26.3 only, shown with test versions on; see VulkanTrial. */
-        val Vulkan263 = Toggle("vulkan_263", Tab2.GRAPHICS, "26.3 with Vulkan (test)", "Minecraft 26.3 draws with Vulkan instead of OpenGL. Only for testing: if your phone can't run it, the game uses OpenGL and this turns itself off.", false, live = false)
+        /** Minecraft 26 and newer; see VulkanTrial. */
+        val Vulkan263 = Toggle("vulkan_263", Tab2.GRAPHICS, "Vulkan", "Minecraft 26 and newer. Often faster on newer phones. If the game can't start with it, it goes back to OpenGL.", false, live = false)
         val FpsLimit = Choice("fps", Tab2.GRAPHICS, "Frame rate limit", "Cap the frame rate to save battery and heat.", listOf("30", "60", "Unlimited"), "60", live = false)
         val ButtonSize = Slider("btn_size", Tab2.TOUCH, "Button size", "Size of the on-screen game buttons.", 50, 200, 100, "%", 5, live = false)
         val ButtonOpacity = Slider("btn_alpha", Tab2.TOUCH, "Button opacity", "How see-through the game buttons are.", 10, 100, 60, "%", 5, live = false)
@@ -71,12 +71,9 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val all: List<Setting> by lazy {
             // Only settings that really change something. FpsLimit, ButtonSize, ButtonOpacity, LookSensitivity
             // and Vibrate are not wired to the game yet, so they stay hidden (saved values are kept).
-            listOf(AppTheme, AccentColor, UiMode, GlassStyle, BlurStrength, GlassTint, Corners, ButtonLook, FontSet, TabsPlace, PanelSide, PanelWidth, UiSize, WorldPlace, WorldTime, WorldBlocks, SimpleWorld, ShowCoins, PlayerGlow, ReduceMotion, ButtonSounds, ButtonParticles, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
-                LowMemory, JavaMemory, Vulkan263)
+            listOf(AppTheme, AccentColor, UiMode, GlassStyle, BlurStrength, GlassTint, Corners, ButtonLook, FontSet, TabsPlace, PanelSide, PanelWidth, UiSize, WorldPlace, WorldTime, WorldBlocks, SimpleWorld, ShowCoins, PlayerGlow, ReduceMotion, ButtonSounds, ButtonParticles, AutoUpdate, KeepOpen, Renderer, Vulkan263, ResolutionScale, FullScreen,
+                LowMemory, JavaMemory)
         }
-
-        /** The settings listed in Settings: test-only ones only while test versions are on. */
-        fun shown(testVersions: Boolean): List<Setting> = all.filter { it != Vulkan263 || testVersions }
 
         /**
          * ขนาด UI: Auto คิดจากความสูงจอ (แอปออกแบบให้พอดีจอแนวนอนสูง ~380dp)

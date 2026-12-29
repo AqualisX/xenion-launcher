@@ -5,7 +5,9 @@ pluginManagement {
     }
 }
 rootProject.name = 'xenion-client'
-// One source tree, one jar per game version. Shared code: src/main. Version-only code: versions/<v>/src/main.
-include 'v1_21_11', 'v26_3'
+// One source tree, one jar per game version. Shared code: src/main. Shared by the 26 versions: versions/26.x.
+// Version-only code: versions/<v>/src/main.
+include 'v1_21_11', 'v26_3', 'v26_4_1'
 project(':v1_21_11').projectDir = file('versions/1.21.11')
 project(':v26_3').projectDir = file('versions/26.3')
+project(':v26_4_1').projectDir = file('versions/26.4.1')

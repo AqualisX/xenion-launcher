@@ -49,10 +49,11 @@ import com.xenoorigin.xenion.ui.pixel.XenionButton
 
 /** เวอร์ชันที่ Fenix รองรับตอนนี้ (ทดสอบบนมือถือแล้ว) */
 object MainVersion {
-    /** The picture on a version's card. */
+    /** The picture on a version's card: one of our own islands. */
     fun art(v: GameVersion) = when (v.id) {
-        "26.3" -> R.drawable.version_wilderness_bound
-        else -> R.drawable.version_mounts_of_mayhem
+        "26.4.1" -> R.drawable.world_pines_night
+        "26.3" -> R.drawable.world_autumn_sunset
+        else -> R.drawable.world_meadow_day
     }
 }
 

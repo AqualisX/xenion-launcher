@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          # 25 builds the 26.3 client mod; 21 (listed last) stays the default for everything else
+          # 25 builds the client mod; 21 (listed last) stays the default for everything else
           java-version: |
             25
             21

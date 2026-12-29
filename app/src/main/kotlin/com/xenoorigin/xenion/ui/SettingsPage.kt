@@ -147,7 +147,7 @@ fun SettingsPage(vm: LauncherViewModel) {
                 ) { key ->
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (key == "?") {
-                            val hits = Setting.shown(vm.testVersions).filter { (it.title + " " + it.help).lowercase().contains(q) }
+                            val hits = Setting.all.filter { (it.title + " " + it.help).lowercase().contains(q) }
                             val extraHits = extras.filter { it.words.contains(q) }
                             if (hits.isEmpty() && extraHits.isEmpty()) BasicText("Nothing matches \"${query.trim()}\".", style = Type.Small.copy(fontSize = 13.sp), modifier = Modifier.padding(top = 8.dp))
                             if (hits.isNotEmpty()) SettingsGroup { hits.forEachIndexed { i, s -> if (i > 0) Divider(); SettingRow(vm, s, totalRamMb) } }
@@ -156,7 +156,7 @@ fun SettingsPage(vm: LauncherViewModel) {
                             val sec = SettingsSection.valueOf(key)
                             BasicText(sec.label, style = Type.Title.copy(fontSize = 20.sp))
                             if (sec == SettingsSection.APPEARANCE) AppearancePage(vm)
-                            val rows = if (sec == SettingsSection.APPEARANCE) emptyList() else Setting.shown(vm.testVersions).filter { SettingsSection.of(it) == sec }
+                            val rows = if (sec == SettingsSection.APPEARANCE) emptyList() else Setting.all.filter { SettingsSection.of(it) == sec }
                             if (rows.isNotEmpty()) SettingsGroup { rows.forEachIndexed { i, s -> if (i > 0) Divider(); SettingRow(vm, s, totalRamMb) } }
                             val more = extras.filter { it.section == sec }
                             if (more.isNotEmpty()) SettingsGroup { more.forEachIndexed { i, e -> if (i > 0) Divider(); e.content() } }
@@ -244,7 +244,7 @@ private fun UpdateRow(vm: LauncherViewModel) {
     val u = vm.update
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // tapping here 7 times turns "Test versions" on or off (versions still being tested, like 26.3)
+            // tapping here 7 times turns "Test versions" on or off (places and versions still being tested)
             var taps by remember { mutableStateOf(0) }
             Column(Modifier.weight(1f).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
                 taps++

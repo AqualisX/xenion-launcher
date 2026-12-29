@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 
 class GameVersionsTest {
-    @Test fun twoVersionsOldestFirst() = assertEquals(listOf("1.21.11", "26.3"), GameVersions.ALL.map { it.id })
+    @Test fun versionsOldestFirst() = assertEquals(listOf("1.21.11", "26.3", "26.4.1"), GameVersions.ALL.map { it.id })
 
     @Test fun oneTwentyOneElevenIsTheDefaultInItsOldFolder() {
         val v = GameVersions.DEFAULT
@@ -21,9 +21,19 @@ class GameVersionsTest {
         assertEquals("Wilderness Bound", v.name)
     }
 
-    @Test fun bothVersionsAreAlwaysOfferedAndTwentySixThreeIsMarkedTesting() {
-        assertEquals(listOf("1.21.11", "26.3"), GameVersions.offered().map { it.id })
-        assertEquals(listOf("26.3"), GameVersions.offered().filter { it.test }.map { it.id })
+    @Test fun theNewestHasItsOwnFolderSoOlderWorldsStayOpenable() {
+        val v = GameVersions.byId("fabric-loader-0.20.1-26.4.1")!!
+        assertEquals("26.4.1", v.id); assertEquals(25, v.java); assertEquals("aqualis-26.4.1", v.folder); assertEquals("Deep Freeze", v.name)
+        assertEquals("no two versions share a folder", GameVersions.ALL.size, GameVersions.ALL.map { it.folder }.toSet().size)
+    }
+
+    @Test fun allAreOfferedAndTheNewOnesAreMarkedTesting() {
+        assertEquals(GameVersions.ALL, GameVersions.offered())
+        assertEquals(listOf("26.3", "26.4.1"), GameVersions.offered().filter { it.test }.map { it.id })
+    }
+
+    @Test fun vulkanIsForTheNewGamesOnly() {
+        assertEquals(listOf("26.3", "26.4.1"), GameVersions.ALL.filter { it.vulkan }.map { it.id })
     }
 
     @Test fun fabricIdsFindTheirGame() {

@@ -1,0 +1,16 @@
+// 26.4.1 ships unobfuscated, so this uses the non-remapping Loom plugin.
+plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
+
+base { archivesName = 'xenion-client-26.4.1' }
+
+dependencies {
+    minecraft "com.mojang:minecraft:26.4.1"
+    implementation "net.fabricmc:fabric-loader:${rootProject.property('loader_version')}"
+}
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+
+// what 26.3 and 26.4.1 share; this folder only has what differs
+sourceSets.main.java.srcDirs += rootProject.file('versions/26.x/src/main/java')
+sourceSets.main.resources.srcDirs += rootProject.file('versions/26.x/src/main/resources')

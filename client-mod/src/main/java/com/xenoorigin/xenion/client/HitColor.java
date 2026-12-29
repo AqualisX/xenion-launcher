@@ -1,14 +1,11 @@
 package com.xenoorigin.xenion.client;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.xenoorigin.xenion.client.mixin.OverlayTextureAccessor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 
 /**
  * Hit Color: the tint a mob or player flashes when it is hurt, in the colour you pick instead of red.
- * The game keeps that tint in a tiny 16 × 16 texture (the top half is the hurt colour); this
- * repaints the top half and uploads it again.
+ * The game keeps that tint in a tiny 16 × 16 texture (the top half is the hurt colour), which
+ * {@link Compat} repaints for this game version.
  */
 public final class HitColor {
     private HitColor() {}
@@ -34,12 +31,7 @@ public final class HitColor {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameRenderer == null) return;
         try {
-            DynamicTexture tex = ((OverlayTextureAccessor) mc.gameRenderer.overlayTexture()).aqualis$texture();
-            NativeImage img = tex.getPixels();
-            if (img == null) return;
-            int c = chosen();
-            for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) img.setPixel(x, y, c);
-            tex.upload();
+            Compat.hurtColor(mc.gameRenderer.overlayTexture(), chosen());
         } catch (Throwable t) {
             System.out.println("[Fenix Client] hit colour: " + t);
         }

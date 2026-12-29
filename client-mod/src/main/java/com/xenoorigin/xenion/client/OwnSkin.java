@@ -4,7 +4,6 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
@@ -43,7 +42,7 @@ public final class OwnSkin {
             NativeImage img;
             try (InputStream in = Files.newInputStream(f)) { img = NativeImage.read(in); }
             if (img.getWidth() != 64 || img.getHeight() != 64) { img.close(); ready = false; return false; }
-            Minecraft.getInstance().getTextureManager().register(ID, new DynamicTexture(() -> "aqualis own skin", img));
+            Compat.register(ID, "aqualis own skin", img, false);
             ready = true;
         } catch (Exception e) {
             ready = false;

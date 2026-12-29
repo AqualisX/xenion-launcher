@@ -130,10 +130,12 @@ internal fun DrawScope.drawBanner(id: String) {
             drawCircle(Color(0xFFE8EEFF), h * 0.16f, Offset(w * 0.82f, h * 0.3f))
             drawCircle(Color(0xFF05070D), h * 0.15f, Offset(w * 0.79f, h * 0.27f))
         }
-        else -> { // tide
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF0B3A66), Color(0xFF05182E))))
-            glow(Color(0xFF39C6FF).copy(alpha = 0.35f), 0.25f, 0.0f, 0.45f)
-            waves(listOf(Color(0x5539A9FF), Color(0x772078D6), Color(0xAA0B3D78)), 0.06f, 1.6f, 0.45f)
+        else -> { // tide: in the colours of the app
+            val c = Xc.aBase
+            fun dark(k: Float) = androidx.compose.ui.graphics.lerp(Color(0xFF0B0608), c, k)
+            drawRect(Brush.verticalGradient(listOf(dark(0.42f), dark(0.10f))))
+            glow(Xc.Accent.copy(alpha = 0.30f), 0.25f, 0.0f, 0.45f)
+            waves(listOf(dark(0.62f).copy(alpha = 0.55f), dark(0.40f).copy(alpha = 0.75f), dark(0.20f)), 0.06f, 1.6f, 0.45f)
         }
     }
 }

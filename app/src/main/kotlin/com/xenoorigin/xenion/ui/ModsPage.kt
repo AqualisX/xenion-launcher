@@ -73,14 +73,14 @@ import java.io.File
 @Composable
 fun ModsPage(vm: LauncherViewModel) {
     var browse by rememberSaveable { mutableStateOf(false) }
-    var category by rememberSaveable { mutableStateOf("Mods") }
+    val category = vm.modsSection
     val kind = PackKind.entries.firstOrNull { it.label == category }
     var pickTarget by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // one slim row: what to look at, installed or new, and the game it's for
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Chips(listOf("Mods") + PackKind.entries.map { it.label }, category, { category = it })
+                Chips(listOf("Mods") + PackKind.entries.map { it.label }, category, { vm.modsSection = it })
                 if (kind == null && vm.mainFabric() != null) SegTabs(listOf("Installed", "Get mods"), if (browse) "Get mods" else "Installed") { browse = it == "Get mods" }
                 TargetChip(vm) { pickTarget = true }
             }
@@ -113,7 +113,7 @@ fun SegTabs(options: List<String>, selected: String, onSelect: (String) -> Unit)
                     .semantics { stateDescription = if (on) "Selected" else "Not selected" }
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
-            ) { BasicText(o, style = Type.Label.copy(fontSize = 13.sp, color = if (on) Color.White else Xc.Muted)) }
+            ) { BasicText(o, style = Type.Label.copy(fontSize = 13.sp, color = if (on) Xc.OnAccent else Xc.Muted)) }
         }
     }
 }

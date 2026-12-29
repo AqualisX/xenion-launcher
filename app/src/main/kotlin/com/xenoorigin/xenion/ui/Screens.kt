@@ -115,10 +115,12 @@ fun XenionApp(vm: LauncherViewModel) {
     val showPlayer = !vm.launching && !(vm.updatePrompt && vm.update != null)
     val homePlayer = showPlayer && introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
+        val space = rememberSpace(vm)
+        if (introDone) SpaceContents(space, lobby)
         // behind the glass: one world for the whole app; the camera flies to a place of its own for each page
         Box(Modifier.fillMaxSize().glassBackdrop(haze)) {
             LobbyBackdrop(vm, lobby, reduced, showPlayer = showPlayer, modifier = Modifier.fillMaxSize(), onFrame = haze::moved)
-            val shot = lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
+            val shot = if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
             androidx.compose.runtime.SideEffect { if (landing) lobby.world.target = shot }
         }
         val insets = navInsets(Xc.nav)
@@ -130,10 +132,17 @@ fun XenionApp(vm: LauncherViewModel) {
             enter = fadeIn(tween(if (reduced) 120 else 260, delayMillis = if (reduced) 0 else 160)),
             exit = fadeOut(tween(140)),
         ) { HomeScreen(vm, haze, still = reduced, showSkin = homePlayer) }
-        var page by remember { mutableStateOf(vm.tab.takeIf { it != Tab.HOME } ?: Tab.PROFILES) }
-        if (vm.tab != Tab.HOME) page = vm.tab
+        // out in space the panel waits until the camera is nearly there
         AnimatedVisibility(
-            vm.tab != Tab.HOME, Modifier.fillMaxSize().padding(insets),
+            vm.tab == Tab.GAMES && introDone, Modifier.fillMaxSize().padding(insets),
+            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 900)),
+            exit = fadeOut(tween(140)),
+        ) { GamesScreen(vm, haze, space, reduced) }
+        fun paged(t: Tab) = t != Tab.HOME && t != Tab.GAMES
+        var page by remember { mutableStateOf(vm.tab.takeIf(::paged) ?: Tab.SETTINGS) }
+        if (paged(vm.tab)) page = vm.tab
+        AnimatedVisibility(
+            paged(vm.tab), Modifier.fillMaxSize().padding(insets),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(240, delayMillis = 60)) + slideInHorizontally(enter) { side * it / 5 },
             exit = if (reduced) fadeOut(tween(100)) else fadeOut(tween(180)) + androidx.compose.animation.slideOutHorizontally(tween(260)) { side * it / 6 },
         ) { PagePanel(vm, haze, page, reduced) }
@@ -169,7 +178,7 @@ internal val BarH = 46.dp
 
 private data class TabItem(val tab: Tab, val label: String, val glyph: Glyph)
 private val TABS = listOf(
-    TabItem(Tab.HOME, "Home", Glyph.HOME), TabItem(Tab.PROFILES, "Versions", Glyph.PROFILES), TabItem(Tab.MODS, "Mods", Glyph.MODS),
+    TabItem(Tab.HOME, "Home", Glyph.HOME), TabItem(Tab.GAMES, "Games", Glyph.PLANET), TabItem(Tab.MODS, "Mods", Glyph.MODS),
     TabItem(Tab.COSMETICS, "Shop", Glyph.STORE), TabItem(Tab.FRIENDS, "Friends", Glyph.PEOPLE), TabItem(Tab.NEWS, "News", Glyph.NEWS),
     TabItem(Tab.SETTINGS, "Settings", Glyph.SETTINGS),
 )
@@ -256,7 +265,7 @@ private fun TabStrip(vm: LauncherViewModel, vertical: Boolean) {
 
 @Composable
 private fun TabButton(vm: LauncherViewModel, t: TabItem, vertical: Boolean, modifier: Modifier, onSpot: (androidx.compose.ui.geometry.Rect) -> Unit) {
-    val on = vm.tab == t.tab || (t.tab == Tab.HOME && vm.tab == Tab.SPACE)
+    val on = vm.tab == t.tab
     val color by androidx.compose.animation.animateColorAsState(if (on) Xc.Text else Xc.Muted, tween(180), label = "c")
     Row(
         modifier.onGloballyPositioned { c -> val o = c.positionInParent(); onSpot(androidx.compose.ui.geometry.Rect(o, androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat()))) }
@@ -356,14 +365,13 @@ private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, red
             ) { tab ->
                 Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (tab) {
-                        Tab.PROFILES -> { PageTitle("Versions"); VersionsPage(vm) }
                         Tab.COSMETICS -> ShopPage(vm)
                         Tab.SKINS -> { YouTabs(vm); AccountsPage(vm) }
                         Tab.PROFILE -> { YouTabs(vm); ProfilePage(vm) }
                         Tab.MODS -> ModsPage(vm)
                         Tab.NEWS -> { PageTitle("News"); NewsPage(vm) }
                         Tab.FRIENDS -> { PageTitle("Friends"); FriendsPage(vm) }
-                        Tab.SETTINGS, Tab.HOME, Tab.SPACE -> SettingsPage(vm)
+                        Tab.SETTINGS, Tab.HOME, Tab.GAMES -> SettingsPage(vm)
                     }
                 }
             }
@@ -396,10 +404,9 @@ private fun YouTabs(vm: LauncherViewModel) {
 internal fun lobbyShot(tab: Tab, left: Boolean, width: Float): com.xenoorigin.xenion.ui.world.LobbyCamera.Shot {
     val cam = com.xenoorigin.xenion.ui.world.LobbyCamera
     val s = when (tab) {
-        Tab.HOME, Tab.SPACE -> return cam.HOME
+        Tab.HOME, Tab.GAMES -> return cam.HOME
         Tab.SKINS, Tab.PROFILE -> cam.CLOSE
         Tab.COSMETICS -> cam.SHOP
-        Tab.PROFILES -> cam.VERSIONS
         Tab.MODS -> cam.MODS
         Tab.FRIENDS -> cam.FRIENDS
         Tab.NEWS -> cam.NEWS

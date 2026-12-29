@@ -109,5 +109,5 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --clobber
             gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --title "Fenix ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
+            gh release create "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --title "Fenix Client ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi

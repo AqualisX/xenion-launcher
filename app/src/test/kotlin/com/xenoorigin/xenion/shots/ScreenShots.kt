@@ -33,16 +33,13 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi", shadows = [com.xenoorigin.xenion.gl.PcGles20::class, com.xenoorigin.xenion.gl.PcGlUtils::class])
 class ScreenShots {
     @get:Rule val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val out = System.getenv("AQUALIS_SHOTS")
 
     // the graphics library these tests run on can blur but not run the bending program
     @org.junit.Before fun noBending() { com.xenoorigin.xenion.ui.glassBends = false }
-
-    /** the world picture to use for the next pictures; null = by the picture's own name */
-    private var world: String? = null
 
     /** Changes something and makes sure the page hears about it before the clock moves on. */
     private fun act(change: () -> Unit) {
@@ -59,14 +56,12 @@ class ScreenShots {
                 if (x is android.view.ViewGroup) for (i in 0 until x.childCount) hideGl(x.getChildAt(i))
             }
             hideGl(v)
-            // AQUALIS_WORLD = a folder with pictures of the world (<tab>.png), shown where the GL view is
-            System.getenv("AQUALIS_WORLD")?.let { dir ->
-                val f = listOf("${world ?: name.substringBefore('_')}.png", "home.png").map { File(dir, it) }.firstOrNull { it.isFile } ?: return@let
-                val d = android.graphics.drawable.BitmapDrawable(rule.activity.resources, android.graphics.BitmapFactory.decodeFile(f.path))
+            // AQUALIS_WORLD: the 3D world is drawn by the app's own renderer (needs OpenGL ES on this PC) and shown where its view is
+            if (System.getenv("AQUALIS_WORLD") != null) {
                 fun put(x: android.view.View): Boolean {
                     if (x is android.view.ViewGroup) for (i in 0 until x.childCount) {
                         val c = x.getChildAt(i)
-                        if (c is android.view.TextureView && c.width == v.width) { x.foreground = d; return true }
+                        if (c is com.xenoorigin.xenion.ui.skin.GLTextureView && c.width == v.width) { drawn(c)?.let { x.foreground = android.graphics.drawable.BitmapDrawable(rule.activity.resources, it) }; return true }
                         if (put(c)) return true
                     }
                     return false
@@ -77,6 +72,28 @@ class ScreenShots {
             File(out).mkdirs()
             File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+
+    private var started: Any? = null
+
+    /** The world as [view] would show it now, once the camera has arrived. */
+    private fun drawn(view: com.xenoorigin.xenion.ui.skin.GLTextureView): Bitmap? {
+        val r = view.javaClass.getDeclaredField("renderer").apply { isAccessible = true }.get(view) as android.opengl.GLSurfaceView.Renderer
+        if (started !== r) {
+            if (!com.xenoorigin.xenion.gl.PcGl.start(view.width, view.height)) return null
+            r.onSurfaceCreated(null, null); r.onSurfaceChanged(null, view.width, view.height); started = r
+        }
+        repeat(5) { r.onDrawFrame(null); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + 2_500) }
+        r.onDrawFrame(null)
+        val img = com.xenoorigin.xenion.gl.PcGl.picture()
+        val px = img.getRGB(0, 0, img.width, img.height, null, 0, img.width)
+        return Bitmap.createBitmap(px, img.width, img.height, Bitmap.Config.ARGB_8888)
+    }
+
+    /** The world and the planets are made off the main thread: gives them the time. */
+    private fun made(ready: () -> Boolean) {
+        for (i in 0 until 400) { if (ready()) return; Thread.sleep(25); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }
+        error("never made")
     }
 
     /** Draws [v] the way the phone does, through render nodes, so the glass (blur and bending) shows. */
@@ -121,7 +138,6 @@ class ScreenShots {
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(6_000)
         for (l in com.xenoorigin.xenion.ui.LookCode.READY) for (t in listOf(Tab.HOME, Tab.SETTINGS)) {
-            world = if (t == Tab.HOME) "home" else "settings"
             act { com.xenoorigin.xenion.ui.LookCode.use(l.values, vm.settings); vm.tab = t }
             rule.mainClock.advanceTimeBy(2_000)
             save("ap_${l.name.lowercase()}_${t.name.lowercase()}")
@@ -143,7 +159,7 @@ class ScreenShots {
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
-        for (mode in listOf("Dark", "Light")) for (tab in listOf(Tab.HOME, Tab.PROFILES)) {
+        for (mode in listOf("Dark", "Light")) for (tab in listOf(Tab.HOME, Tab.GAMES)) {
             rule.runOnUiThread {
                 vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, mode)
                 vm.tab = tab
@@ -289,23 +305,26 @@ class ScreenShots {
         save("home_quick_world$suffix")
     }
 
-    /** Versions page with Test versions on: 1.21.11 and 26.3 (Wilderness Bound, marked Test). */
-    @Test fun testVersions() {
+    /** Space: a game's planet, the whole shelf, the steps to a new game, and the edit form. */
+    @Test fun games() {
         assumeTrue(out != null)
-        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        val app = RuntimeEnvironment.getApplication() as Application
+        val first = LauncherViewModel(app)
+        com.xenoorigin.xenion.ui.FakeGame.install(first.gameDir, com.xenoorigin.xenion.ui.GameVersions.ALL.first { it.id == "1.21.11" })
+        val vm = LauncherViewModel(app)
         vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
-        vm.switchTestVersions(true)
+        vm.editGame(vm.game, "Mounts of Mayhem", "Everyday world with friends. Shaders on, music on.", listOf("Survival", "SMP"), com.xenoorigin.xenion.ui.world.PlanetKind.GREEN)
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
-        rule.runOnUiThread { vm.tab = Tab.PROFILES }
-        rule.mainClock.advanceTimeBy(2_000)
-        save("versions_test_on")
-        rule.onNodeWithContentDescription("Minecraft 26.3, Wilderness Bound, Fabric, test version").assertExists()
-        // scroll the version list down to the 26.3 card
-        rule.onNodeWithContentDescription("Minecraft 1.21.11, Mounts of Mayhem, Fabric, tested").performTouchInput { swipeUp(startY = bottom - 10f, endY = top + 10f) }
-        rule.mainClock.advanceTimeBy(2_000)
-        save("versions_test_on_26_3")
+        fun shot(name: String) { rule.mainClock.advanceTimeBy(3_000); repeat(60) { Thread.sleep(25); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("games_$name") }
+        act { vm.tab = Tab.GAMES }; shot("1_one")
+        act { vm.showGame(vm.games.first { !it.ready }) }; shot("2_not_downloaded")
+        act { vm.addGame() }; shot("3_new")
+        act { vm.addGame(vm.version) }; shot("4_kind")
+        act { vm.newGame = vm.newGame!!.copy(step = com.xenoorigin.xenion.ui.NewGame.Step.BRING, kind = com.xenoorigin.xenion.ui.GameKind.IMPORTED) }; shot("5_bring")
+        act { vm.newGame = vm.newGame!!.copy(step = com.xenoorigin.xenion.ui.NewGame.Step.DETAILS, kind = com.xenoorigin.xenion.ui.GameKind.FENIX) }; shot("6_details")
+        act { vm.leaveNewGame(); vm.showGame(vm.games.first()); vm.editing = true }; shot("7_edit")
     }
 
     /** The Shop (wings on sale, free gloves) and My stuff (the cape). */
@@ -361,19 +380,19 @@ class ScreenShots {
         rule.runOnUiThread { vm.tab = Tab.HOME }
         rule.mainClock.advanceTimeBy(3_000)
         save("home_violet")
-        Tab.entries.filter { it != Tab.HOME && it != Tab.SPACE }.forEach { t ->
+        Tab.entries.filter { it != Tab.HOME }.forEach { t ->
             act { vm.tab = t }
             rule.mainClock.advanceTimeBy(2_000)
             save(t.name.lowercase())
         }
-        rule.runOnUiThread { vm.tab = Tab.SETTINGS }
-        rule.mainClock.advanceTimeBy(1_000)
+        act { vm.tab = Tab.SETTINGS }
+        rule.mainClock.advanceTimeBy(2_000)
         rule.onNodeWithContentDescription("Graphics").performClick()
         rule.mainClock.advanceTimeBy(1_000)
         save("settings_graphics")
         // the update card, as it opens on launch and while it downloads
         rule.runOnUiThread {
-            vm.update = com.xenoorigin.xenion.update.UpdateInfo(68, "Fenix 2.4.0", "## What's new\n- Updates pop up with what's new and a download bar\n- Settings only lists what works\n- Renderer: Auto, MobileGlues or Zink (Vulkan)", "https://github.com/x.apk", 54_000_000)
+            vm.update = com.xenoorigin.xenion.update.UpdateInfo(68, "Fenix Client 2.4.0", "## What's new\n- Updates pop up with what's new and a download bar\n- Settings only lists what works\n- Renderer: Auto, MobileGlues or Zink (Vulkan)", "https://github.com/x.apk", 54_000_000)
             vm.updatePrompt = true
         }
         rule.mainClock.advanceTimeBy(2_000)

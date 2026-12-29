@@ -219,7 +219,7 @@ val MonoFont = FontFamily(Font(R.font.jetbrains_mono_medium, FontWeight.Medium))
 object Type {
     val Title get() = TextStyle(fontFamily = HeadFont, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, letterSpacing = 0.sp, color = Xc.Text)
     val Label get() = TextStyle(fontFamily = HeadFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Xc.Text)
-    val Body get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Xc.Text)
+    val Body get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.Normal, fontSize = 13.sp, color = Xc.Text)
     val Mono get() = TextStyle(fontFamily = MonoFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Xc.Text)
     val Small get() = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.Normal, fontSize = 12.sp, color = Xc.Muted)
 }

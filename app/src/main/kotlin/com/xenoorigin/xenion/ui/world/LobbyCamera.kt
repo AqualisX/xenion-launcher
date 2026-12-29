@@ -29,17 +29,26 @@ object LobbyCamera {
 
     /** The other pages: the same island from other sides, each a little further or higher than the next. */
     val SHOP = Shot(Islands.FEET[0], Islands.FEET_Y + 16f, Islands.FEET[2], yaw = 24f, pitch = 5f, dist = 92f)
-    val VERSIONS = Shot(Islands.FEET[0], Islands.FEET_Y + 22f, Islands.FEET[2], yaw = 22f, pitch = 15f, dist = 190f)
     val MODS = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -62f, pitch = 11f, dist = 150f)
     val FRIENDS = Shot(Islands.FEET[0], Islands.FEET_Y + 18f, Islands.FEET[2], yaw = -10f, pitch = 9f, dist = 165f)
     val NEWS = Shot(Islands.FEET[0], Islands.FEET_Y + 24f, Islands.FEET[2], yaw = 58f, pitch = 20f, dist = 235f)
     val SETTINGS = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -98f, pitch = 13f, dist = 170f)
 
     /** In space, looking at planet [i], with room for its details beside it. */
-    fun planet(i: Int, shift: Float = -0.42f): Shot { val p = Planets.place(i); return Shot(p[0], p[1], p[2], yaw = 0f, pitch = 7f, dist = 400f, shift = shift) }
+    fun planet(i: Int, shift: Float = -0.42f): Shot { val p = Planets.place(i); return Shot(p[0], p[1], p[2], yaw = 0f, pitch = 7f, dist = 500f, shift = shift) }
+
+    /** The planets at once (the first six), from further off, while you choose what to add. */
+    fun fleet(n: Int, shift: Float = -0.42f): Shot {
+        val m = n.coerceIn(2, 6); val last = Planets.place(m - 1); val first = Planets.place(0)
+        val (yaw, pitch, dist) = FLEET[m - 2]
+        val k = if (m == 2) 0.35f else 0.25f
+        return Shot(first[0] + (last[0] - first[0]) * k, first[1] + (last[1] - first[1]) * k, first[2] + (last[2] - first[2]) * k, yaw, pitch, dist, shift)
+    }
+    /** yaw, pitch and distance that fit 2, 3, 4, 5 and 6 planets beside the panel without one hiding another */
+    private val FLEET = listOf(Triple(-38f, 22f, 1100f), Triple(-18f, 10f, 1300f), Triple(-14f, 6f, 1500f), Triple(-14f, 14f, 2000f), Triple(-14f, 14f, 2600f))
 
     /** Cameras near the player: nothing tall may grow between them and you. */
-    val CLOSE_ONES get() = listOf(CLOSE, SHOP, MODS, FRIENDS, SETTINGS, VERSIONS)
+    val CLOSE_ONES get() = listOf(CLOSE, SHOP, MODS, FRIENDS, SETTINGS)
 
     /** How long the camera takes to fly between pages, and down to you when the app opens. */
     const val FLY_SECONDS = 1.05

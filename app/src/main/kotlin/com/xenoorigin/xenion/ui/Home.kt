@@ -179,11 +179,13 @@ fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, st
             if (!places) Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze) }
             if (!places) Entrance(3, still, Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).width(side)) {
                 PlayPanel(vm, haze, Modifier.fillMaxWidth(), onAll = { places = true }) {
-                    val r = vm.quickResolved
-                    // a world last played in another version can be damaged by this one: ask first
-                    if (ServerModes.joinAddress(vm.serverMode) == null && r.target is QuickTarget.World &&
-                        r.worldVersion != null && r.worldVersion != vm.version.id && vm.selected.state == InstallState.INSTALLED) oldWorld = r
-                    else vm.play()
+                    val r = riskyWorld(vm)
+                    when {
+                        r != null -> oldWorld = r
+                        // no world or server picked: out to space, to choose the game
+                        vm.quickResolved.target == QuickTarget.MainMenu && ServerModes.joinAddress(vm.serverMode) == null && vm.selected.state == InstallState.INSTALLED -> { vm.showGame(vm.game); vm.tab = Tab.GAMES }
+                        else -> vm.play()
+                    }
                 }
             }
         }
@@ -472,10 +474,10 @@ private fun PlayPanel(vm: LauncherViewModel, haze: GlassBackdrop, modifier: Modi
                 else -> null
             }
             BasicText(
-                "Minecraft $game" + (if (p.loader == "Fabric") " · Fabric" else "") + (line?.let { " · $it" } ?: ""),
+                vm.game.name + " · $game" + (line?.let { " · $it" } ?: ""),
                 style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clip(soft(6.dp)).pressable(role = Role.Button) { vm.tab = Tab.PROFILES }
-                    .semantics { contentDescription = "Minecraft $game. Tap for versions." }.padding(vertical = 6.dp),
+                modifier = Modifier.weight(1f).clip(soft(6.dp)).pressable(role = Role.Button) { vm.tab = Tab.GAMES }
+                    .semantics { contentDescription = "${vm.game.name}, Minecraft $game. Tap for your games." }.padding(vertical = 6.dp),
             )
             if (!fixed) BasicText(
                 "All  ›", style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Xc.Text),

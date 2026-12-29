@@ -20,7 +20,7 @@ internal object WorldShaders {
     """
 
     const val WORLD_VERTEX = """
-        uniform mat4 uProj; uniform mat4 uView; uniform mat4 uModel; uniform float uTime; uniform vec3 uSpin; uniform float uGrow;
+        uniform mat4 uProj; uniform mat4 uView; uniform mat4 uModel; uniform float uTime; uniform vec3 uSpin; uniform float uGrow; uniform float uBuilt;
         attribute vec3 aPos; attribute vec2 aUv; attribute vec2 aLight; attribute float aFace; attribute float aSway;
         uniform float uTiles; uniform vec2 uLightSize; uniform vec4 uBall;
         varying vec2 vUv; varying vec2 vLight; varying vec3 vPos; varying vec3 vNormal; varying float vSoft; varying float vFar; varying vec4 vHome;
@@ -41,6 +41,14 @@ internal object WorldShaders {
             if (f > 7.5) { f -= 8.0; vSoft = 1.0; }
             vec3 n = f < 0.5 ? vec3(0.0, 1.0, 0.0) : f < 1.5 ? vec3(0.0, -1.0, 0.0) : f < 2.5 ? vec3(0.0, 0.0, 1.0) : f < 3.5 ? vec3(0.0, 0.0, -1.0) : f < 4.5 ? vec3(1.0, 0.0, 0.0) : f < 5.5 ? vec3(-1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
             if (f > 5.5) vSoft = 2.0;
+            // a planet still being downloaded has only some of its blocks; the next ones drop onto it one by one
+            float missing = 0.0;
+            if (uBuilt < 1.0) {
+                float turn = fract(sin(dot(vHome.zw, vec2(127.1, 311.7))) * 43758.5453);
+                float g = clamp((uBuilt * 1.12 - turn) * 9.0, 0.0, 1.0);
+                p += n * (1.0 - g) * (1.0 - g) * 90.0;
+                missing = step(g, 0.0);
+            }
             vec4 w4 = uModel * vec4(p, 1.0);
             vNormal = normalize((uModel * vec4(n, 0.0)).xyz);
             // planets are lit as the round things they are, with only a hint of each block's own sides
@@ -48,7 +56,7 @@ internal object WorldShaders {
             vPos = w4.xyz; vUv = aUv; vLight = aLight;
             vec4 e = uView * w4;
             vFar = -e.z;
-            gl_Position = uProj * e;
+            gl_Position = missing > 0.5 ? vec4(0.0, 0.0, -9.0, 1.0) : uProj * e;
         }
     """
 

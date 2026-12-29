@@ -32,13 +32,13 @@ import androidx.compose.ui.unit.sp
 internal fun AqButton(label: String, filled: Boolean, enabled: Boolean = true, said: String = label, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
     Box(
         modifier.height(42.dp).clip(soft(11.dp))
-            .then(if (filled && enabled) Modifier.background(Xc.Accent) else Modifier.glassChip(11.dp, false))
+            .then(if (filled && enabled) Modifier.background(Xc.aBase) else Modifier.glassChip(11.dp, false))
             .pressable(enabled = enabled, onClick = onClick).semantics { contentDescription = said },
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             label, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                color = if (filled && enabled) Color(0xFF06121F) else if (enabled) Xc.Text else Xc.Muted),
+                color = if (filled && enabled) Xc.OnAccent else if (enabled) Xc.Text else Xc.Muted),
         )
     }
 }

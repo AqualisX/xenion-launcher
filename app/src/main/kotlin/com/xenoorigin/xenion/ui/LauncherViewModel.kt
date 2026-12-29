@@ -31,8 +31,8 @@ import com.xenoorigin.xenion.quick.ServerRead
 import com.xenoorigin.xenion.quick.WorldEntry
 import com.xenoorigin.xenion.quick.Worlds
 
-/** SPACE is the view Play opens: your games as planets (see SpaceScreen). */
-enum class Tab { HOME, PROFILES, MODS, COSMETICS, FRIENDS, NEWS, SKINS, SETTINGS, PROFILE, SPACE }
+/** GAMES is out in space: every game is a planet (see [GamesPage]). */
+enum class Tab { HOME, GAMES, MODS, COSMETICS, FRIENDS, NEWS, SKINS, SETTINGS, PROFILE }
 
 data class Profile(
     val id: String,
@@ -229,82 +229,24 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var selectedVersion by mutableStateOf(prefs.getString("selected_version", null) ?: GameVersions.DEFAULT.id)
         private set
 
-    fun installVersion(id: String) {
-        if (installingId != null) return
-        installingId = id
-        statusFile.delete()
-        progress = InstallProgress("Starting…", null)
-        val poll = viewModelScope.launch {
-            while (isActive) {
-                val text = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
-                ProgressParser.parse(text)?.let { progress = it }
-                delay(300)
-            }
-        }
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                fun free() = StatFs(files.path).availableBytes / 1_000_000
-                val g = XenionCore.downloadGame(id, gameDir.absolutePath, free(), statusFile.absolutePath)
-                if (!g.startsWith("OK:")) return@withContext g
-                val major = g.substringAfterLast(':').toIntOrNull() ?: 21
-                installJavaFor(major)?.let { return@withContext it }
-                InstalledVersions.markInstalled(gameDir, id, major)
-                "OK:$id"
-            }
-            poll.cancel()
-            progress = null
-            installingId = null
-            installedRev++
-            profiles = scanProfiles()
-            notice = if (result.startsWith("OK:")) "$id is installed." else result.removePrefix("ERR:")
-            if (result.startsWith("OK:")) selectVersion(id)
-        }
-    }
-
-    /** ติดตั้ง Fabric ให้ vanilla `id` ที่ติดตั้งแล้ว (แถวของ id นั้นแสดงความคืบหน้า) แล้วเลือกเวอร์ชัน Fabric ให้เลย */
-    fun installFabric(id: String) {
-        if (installingId != null || !isInstalled(id)) return
-        installingId = fabricKey(id)
-        statusFile.delete()
-        progress = InstallProgress("Starting…", null)
-        val poll = viewModelScope.launch {
-            while (isActive) {
-                val text = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
-                ProgressParser.parse(text)?.let { progress = it }
-                delay(300)
-            }
-        }
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                val free = StatFs(files.path).availableBytes / 1_000_000
-                val r = XenionCore.installFabric(id, gameDir.absolutePath, free, statusFile.absolutePath)
-                if (!r.startsWith("OK:")) return@withContext r
-                val fid = r.removePrefix("OK:")
-                if (!InstalledVersions.ensureClientJar(gameDir, fid)) return@withContext "ERR:Couldn't copy the game for Fabric. Check free space and try again."
-                InstalledVersions.markInstalled(gameDir, fid, InstalledVersions.javaFor(gameDir, id) ?: 21)
-                r
-            }
-            poll.cancel()
-            progress = null
-            installingId = null
-            installedRev++
-            profiles = scanProfiles()
-            if (result.startsWith("OK:")) {
-                val fid = result.removePrefix("OK:")
-                selectVersion(fid)
-                notice = "Fabric is installed for $id. Put mods in the Mods tab."
-            } else notice = result.removePrefix("ERR:")
-        }
-    }
-
     // ---- เวอร์ชันหลัก: Fabric 1.21.11 (ตอนนี้ Fenix รองรับเวอร์ชันเดียว) ----
     /** id ของ Fabric 1.21.11 ที่ติดตั้งแล้ว; null = ยังไม่ได้ติดตั้ง */
     fun mainFabric(v: GameVersion = version): String? = fabricFor(v.id)
 
     /** ติดตั้งในครั้งเดียว: เกม 1.21.11 (+ Java) ถ้ายังไม่มี แล้วต่อด้วย Fabric และเลือกให้เลย */
-    fun installMain(v: GameVersion = version) {
+    fun installMain(v: GameVersion = version, then: () -> Unit = {}) = installing(mainKey(v), { fabricNow(v) }) { fid ->
+        selectVersion(fid)
+        notice = "${v.name} is ready."
+        then()
+    }
+
+    /** Downloads [v] and its Java, and nothing else: what it becomes is picked after (see [makeGame]). */
+    private fun installBase(v: GameVersion, failed: () -> Unit = {}, then: () -> Unit = {}) = installing(mainKey(v), { baseNow(v) }, failed) { then() }
+
+    /** Runs [work] (a download that writes its progress to [statusFile]) and shows it as [key] being installed. */
+    private fun installing(key: String, work: () -> String, failed: () -> Unit = {}, done: (String) -> Unit) {
         if (installingId != null) return
-        installingId = mainKey(v)
+        installingId = key
         statusFile.delete()
         progress = InstallProgress("Starting…", null)
         val poll = viewModelScope.launch {
@@ -315,34 +257,157 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                fun free() = StatFs(files.path).availableBytes / 1_000_000
-                if (!isInstalled(v.id)) {
-                    val g = XenionCore.downloadGame(v.id, gameDir.absolutePath, free(), statusFile.absolutePath)
-                    if (!g.startsWith("OK:")) return@withContext g
-                    val major = g.substringAfterLast(':').toIntOrNull() ?: v.java
-                    installJavaFor(major)?.let { return@withContext it }
-                    InstalledVersions.markInstalled(gameDir, v.id, major)
-                }
-                InstalledVersions.fabricFor(gameDir, v.id, javaOk)?.let { return@withContext "OK:$it" }
-                statusFile.delete()
-                val r = XenionCore.installFabric(v.id, gameDir.absolutePath, free(), statusFile.absolutePath)
-                if (!r.startsWith("OK:")) return@withContext r
-                val fid = r.removePrefix("OK:")
-                if (!InstalledVersions.ensureClientJar(gameDir, fid)) return@withContext "ERR:Couldn't copy the game for Fabric. Check free space and try again."
-                InstalledVersions.markInstalled(gameDir, fid, InstalledVersions.javaFor(gameDir, v.id) ?: v.java)
-                r
-            }
+            val result = withContext(Dispatchers.IO) { runCatching { work() }.getOrElse { "ERR:${it.message ?: "The download stopped."}" } }
             poll.cancel()
             progress = null
             installingId = null
             installedRev++
             profiles = scanProfiles()
-            if (result.startsWith("OK:")) {
-                selectVersion(result.removePrefix("OK:"))
-                notice = "Fabric ${v.id} is ready. Tap Play."
-            } else notice = result.removePrefix("ERR:")
+            if (result.startsWith("OK:")) done(result.removePrefix("OK:")) else { notice = result.removePrefix("ERR:"); failed() }
         }
+    }
+
+    private fun freeMb() = StatFs(files.path).availableBytes / 1_000_000
+
+    /** The game and its Java, on this thread. "OK:<id>" or "ERR:<why>". */
+    private fun baseNow(v: GameVersion): String {
+        if (isInstalled(v.id)) return "OK:${v.id}"
+        val g = XenionCore.downloadGame(v.id, gameDir.absolutePath, freeMb(), statusFile.absolutePath)
+        if (!g.startsWith("OK:")) return g
+        val major = g.substringAfterLast(':').toIntOrNull() ?: v.java
+        installJavaFor(major)?.let { return it }
+        InstalledVersions.markInstalled(gameDir, v.id, major)
+        return "OK:${v.id}"
+    }
+
+    /** [baseNow] and Fabric on top. "OK:<fabric id>" or "ERR:<why>". */
+    private fun fabricNow(v: GameVersion): String {
+        baseNow(v).let { if (!it.startsWith("OK:")) return it }
+        InstalledVersions.fabricFor(gameDir, v.id, javaOk)?.let { return "OK:$it" }
+        statusFile.delete()
+        val r = XenionCore.installFabric(v.id, gameDir.absolutePath, freeMb(), statusFile.absolutePath)
+        if (!r.startsWith("OK:")) return r
+        val fid = r.removePrefix("OK:")
+        if (!InstalledVersions.ensureClientJar(gameDir, fid)) return "ERR:Couldn't copy the game for Fabric. Check free space and try again."
+        InstalledVersions.markInstalled(gameDir, fid, InstalledVersions.javaFor(gameDir, v.id) ?: v.java)
+        return r
+    }
+
+    // ---- your games: every version and mod set there is to play, each a planet in space ----
+    private val shelf = GameShelf(File(files, "games.json"))
+    private var gamesRev by mutableStateOf(0)
+    private var gamesKept: Pair<List<Int>, List<Game>>? = null
+
+    val games: List<Game> get() {
+        val now = listOf(installedRev, modsRev, gamesRev, packs.rev)
+        gamesKept?.let { (at, l) -> if (at == now) return l }
+        return shelf.list(GameVersions.offered(), { mainFabric(it) != null }, { isInstalled(it.id) }, { Packs.modpacks(GameVersions.dataDir(gameHome, it)) })
+            .also { gamesKept = now to it }
+    }
+
+    /** The game Play opens. */
+    val game: Game get() = shelf.picked(games, version)
+
+    /** The game on the Games page. Looking at one that is ready also picks it for Play. */
+    private var shownId by mutableStateOf<String?>(null)
+    val shownGame: Game get() = games.firstOrNull { it.id == shownId } ?: game
+    fun showGame(g: Game) { shownId = g.id; editing = false; planetDraft = null; if (g.ready) pickGame(g) }
+
+    /** Changing the shown game's name, text, tags and planet. */
+    var editing by mutableStateOf(false)
+    /** The planet being tried on in that form (or for a new game), so space shows it at once. */
+    var planetDraft by mutableStateOf<com.xenoorigin.xenion.ui.world.PlanetKind?>(null)
+    /** The new game being made; null = none. */
+    var newGame by mutableStateOf<NewGame?>(null)
+
+    /** Which part of the Mods page is open: "Mods" or a [PackKind]'s label. */
+    var modsSection by mutableStateOf("Mods")
+    fun openPacks(k: PackKind) { modsSection = k.label; tab = Tab.MODS }
+
+    /** Starts a new game: of [v], or first asking which version. */
+    fun addGame(v: GameVersion? = null) {
+        editing = false; planetDraft = null
+        if (v == null) { newGame = NewGame(NewGame.Step.VERSION); return }
+        if (isInstalled(v.id)) { newGame = NewGame(NewGame.Step.KIND, v); return }
+        if (installingId != null) { notice = "One download at a time. This one can start after."; return }
+        newGame = NewGame(NewGame.Step.LOADING, v)
+        installBase(v, failed = { if (newGame?.version == v) newGame = null }) {
+            if (newGame == NewGame(NewGame.Step.LOADING, v)) newGame = NewGame(NewGame.Step.KIND, v)
+            if (tab != Tab.GAMES) notice = "Minecraft ${v.id} is downloaded. Pick what to make of it in Games."
+        }
+    }
+    fun leaveNewGame() { newGame = null; planetDraft = null }
+    fun isDownloaded(v: GameVersion): Boolean { installedRev.let { }; return isInstalled(v.id) }
+
+    fun pickGame(g: Game) {
+        if (launching || installingId != null && g.version != version) return
+        shelf.pick(g); gamesRev++
+        val switching = g.version != version
+        if (switching) selectGame(g.version)
+        val id = if (g.kind == GameKind.VANILLA) g.version.id else mainFabric(g.version) ?: g.version.id
+        if (selectedVersion != id) selectVersion(id)
+        if (g.kind != GameKind.VANILLA && ModSets.activeKey(dataDir, g.version.id) != g.set) {
+            runCatching { ModSets.setActive(dataDir, g.version.id, g.set) }
+            modsRev++; packs.rev++
+        }
+        if (switching) searchMods()
+    }
+
+    fun editGame(g: Game, name: String, about: String, tags: List<String>, planet: com.xenoorigin.xenion.ui.world.PlanetKind) {
+        shelf.edit(g, if (name.trim() == defaultName(g)) "" else name, about, tags, planet); gamesRev++
+    }
+
+    private fun defaultName(g: Game) = when { g.kind == GameKind.VANILLA -> "Vanilla ${g.version.id}"; g.set == g.version.id -> g.version.name; else -> null }
+
+    /** A new game from a downloaded version: Fenix Client (with Fabric, and a mod set of its own when there is one already) or plain. */
+    fun makeGame(v: GameVersion, kind: GameKind, name: String, about: String, tags: List<String>, planet: com.xenoorigin.xenion.ui.world.PlanetKind?, then: (Game) -> Unit = {}) {
+        fun finish(id: String) {
+            modsRev++; gamesRev++
+            val g = games.firstOrNull { it.id == id } ?: return
+            editGame(g, name, about, tags, planet ?: g.planet)
+            val made = games.first { it.id == id }
+            leaveNewGame(); showGame(made); then(made)
+        }
+        if (kind == GameKind.VANILLA) { shelf.addVanilla(v); finish("vanilla:${v.id}"); return }
+        val second = mainFabric(v) != null
+        installing(mainKey(v), { fabricNow(v) }) {
+            if (!second) { finish("fenix:${v.id}"); return@installing }
+            val dir = GameVersions.dataDir(gameHome, v)
+            val set = GameShelf.freeSet(v.id, name) { k -> Packs.modpacks(dir).any { it.key == k } || ModSets.parked(dir, k).exists() }
+            runCatching { ModSets.dirFor(dir, set).mkdirs(); Packs.putModpack(dir, Packs.Modpack(set, name.trim().ifEmpty { v.name }, null, GameShelf.OWN)) }
+                .onSuccess { finish("pack:$set") }.onFailure { notice = "Couldn't make that game: ${it.message ?: "file error"}" }
+        }
+    }
+
+    /** Takes a game away. A modpack's mods go with it; worlds, packs and the downloaded version stay. */
+    fun removeGame(g: Game) {
+        if (launching) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { if (g.kind != GameKind.VANILLA) Packs.removeModpack(GameVersions.dataDir(gameHome, g.version), g.version.id, g.set) }
+            }
+            if (g.kind == GameKind.VANILLA) shelf.removeVanilla(g.version) else shelf.forget(g.id)
+            modsRev++; packs.rev++; gamesRev++
+            showGame(game)
+            notice = "${g.name} is gone. Your worlds are still there."
+        }
+    }
+    /** The main game of a version can't be taken away, only the ones made from it. */
+    fun canRemove(g: Game) = g.kind == GameKind.VANILLA || g.set != g.version.id
+
+    /** What a game's page shows about it. */
+    data class GameFacts(val mods: Int, val worlds: Int, val lastPlayed: Long)
+    suspend fun gameFacts(g: Game): GameFacts = withContext(Dispatchers.IO) {
+        val dir = GameVersions.dataDir(gameHome, g.version)
+        val mods = if (g.kind == GameKind.VANILLA) 0 else ModSets.dirFor(dir, g.set).list()?.count { it.endsWith(".jar") } ?: 0
+        val worlds = runCatching { Worlds.list(dir) }.getOrDefault(emptyList())
+        GameFacts(mods, worlds.size, worlds.maxOfOrNull { it.lastPlayed } ?: 0L)
+    }
+
+    /** After something else changed the mods a version runs (an install, an import), the picked game follows. */
+    private fun followSet() {
+        val key = ModSets.activeKey(dataDir, version.id)
+        games.firstOrNull { it.version == version && it.set == key && it.kind != GameKind.VANILLA }?.let { if (it.id != game.id) { shelf.pick(it); gamesRev++; mainFabric()?.let(::selectVersion) }; shownId = it.id }
     }
 
     // ---- โหลดม็อดจาก Modrinth ----
@@ -390,7 +455,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Texture packs, shaders and modpacks */
-    val packs = PacksModel(viewModelScope, { dataDir }, app.cacheDir, { modGameVersion() }, { modsRev++ })
+    val packs = PacksModel(viewModelScope, { dataDir }, app.cacheDir, { modGameVersion() }, { modsRev++; followSet() })
 
     /** Title of the modpack the game plays with now; null = the player's own mods. */
     fun activeModpackTitle(): String? {
@@ -420,15 +485,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Switches the Mods page, and the game Play opens, to [t]. Not while the game is starting or installing. */
     fun pickModTarget(t: ModTarget) {
         if (launching || installingId != null) { notice = "Wait until the game has started or finished installing."; return }
-        val game = GameVersions.offered().firstOrNull { it.id == t.gameVersion } ?: return
-        val switchingGame = game != version
-        if (switchingGame) selectGame(game)
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { ModSets.setActive(dataDir, t.gameVersion, t.key) }
-            modsRev++
-            packs.rev++
-            if (switchingGame) searchMods()
-        }
+        games.firstOrNull { it.version.id == t.gameVersion && it.set == t.key && it.kind != GameKind.VANILLA }?.let(::pickGame)
     }
 
     // ---- import a game from another launcher (folder, .zip or .mrpack) ----
@@ -738,14 +795,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (importStatus != null || launching || installingId != null) return
         importStatus = "Reading…"
         viewModelScope.launch {
-            val importer = GameImporter(getApplication(), gameHome, GameVersions.offered(), { mainFabric(it) }, ::post) { g, files ->
+            val importer = GameImporter(getApplication(), gameHome, GameVersions.offered(), { v ->
+                InstalledVersions.fabricFor(gameDir, v.id, javaOk) ?: fabricNow(v).let { if (it.startsWith("OK:")) it.removePrefix("OK:") else throw GameImport.ImportError(it.removePrefix("ERR:")) }
+            }, ::post) { g, files ->
                 viewModelScope.launch { pendingSettings = PendingSettings(g, files) }
             }
             val r = withContext(Dispatchers.IO) { runCatching { importer.run(uri, tree) } }
             importStatus = null
-            r.onSuccess { (game, msg) -> if (game != version) selectGame(game); notice = msg }
+            installedRev++; modsRev++; packs.rev++
+            r.onSuccess { (v, msg) -> if (v != version) selectGame(v); followSet(); leaveNewGame(); editing = tab == Tab.GAMES; notice = msg }
                 .onFailure { e -> notice = (e as? GameImport.ImportError)?.message ?: "Couldn't import that: ${e.message ?: "unknown error"}" }
-            modsRev++; packs.rev++
         }
     }
 
@@ -873,7 +932,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { splitSharedMods() }
             modsRev++
-            mainFabric()?.let { if (it != selectedVersion) selectVersion(it) }
+            if (game.kind != GameKind.VANILLA) mainFabric()?.let { if (it != selectedVersion) selectVersion(it) }
         }
     }
 
@@ -924,8 +983,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             modBusy = null; modsRev++
-            // ม็อดทำงานเฉพาะตอนเล่นเวอร์ชัน Fabric: ถ้าเลือก vanilla อยู่ ให้สลับไป Fabric ของเกมเวอร์ชันเดียวกัน
-            if (r.isSuccess && !VersionLabel.isFabric(selectedVersion)) fabricFor(gv)?.let { selectVersion(it) }
             modStatus = r.fold(
                 onSuccess = { res ->
                     when {
@@ -1115,7 +1172,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelLogin() { loginJob?.cancel(); deviceLogin = null; loginStatus = "" }
     var profiles by mutableStateOf(scanProfiles())
         private set
-    var selectedId by mutableStateOf(profiles.first().id)
     var progress by mutableStateOf<InstallProgress?>(null)
         private set
     var notice by mutableStateOf<String?>(null)
@@ -1203,8 +1259,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** The version to play: Fabric for the chosen game version (not installed yet = Play becomes Install). */
-    val selected: Profile get() = profileFor(version)
+    /** What Play opens: the picked game's version, with Fabric or (Vanilla) without. */
+    val selected: Profile get() = profileFor(game)
+
+    fun profileFor(g: Game): Profile {
+        if (g.kind != GameKind.VANILLA) return profileFor(g.version)
+        val v = g.version
+        val state = when { installingId == mainKey(v) -> InstallState.INSTALLING; isInstalled(v.id) -> InstallState.INSTALLED; else -> InstallState.NOT_INSTALLED }
+        return Profile(v.id, "${v.id} Vanilla", "Vanilla", v.id, InstalledVersions.javaFor(gameDir, v.id) ?: v.java, state)
+    }
 
     /** Play/Install state of [v]'s Fabric install. */
     fun profileFor(v: GameVersion): Profile {
@@ -1229,17 +1292,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    private fun setState(id: String, s: InstallState) {
-        profiles = profiles.map { if (it.id == id) it.copy(state = s) else it }
-    }
-
     fun play(p: Profile = selected) {
         if (importStatus != null) { notice = "Importing a game — Play is back when it's done."; return }
         notice = when (p.state) {
             InstallState.INSTALLED -> { checkModsThenLaunch(); return }
             InstallState.INSTALLING -> "Still installing — hang on."
             InstallState.UNAVAILABLE -> "${p.loader} profiles are coming with the mods update."
-            InstallState.NOT_INSTALLED -> { installMain(); return }
+            InstallState.NOT_INSTALLED -> { tab = Tab.GAMES; shownId = game.id; addGame(version); return }
         }
     }
 
@@ -1253,6 +1312,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Looks at the mods (Modrinth + ModScan) before the game starts; files matching known malware are moved out. */
     private fun checkModsThenLaunch() {
         if (checkingMods || launching) return
+        if (game.kind == GameKind.VANILLA) { launching = true; return }
         checkingMods = true
         val dir = dataDir
         val md = Mods.dir(dir, version.id)
@@ -1297,35 +1357,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun modCheckCancel() { modCheck = null }
-
-    fun install(p: Profile) {
-        if (installing || p.state != InstallState.NOT_INSTALLED) return
-        setState(p.id, InstallState.INSTALLING)
-        statusFile.delete()
-        progress = InstallProgress("Starting…", null)
-        val poll = viewModelScope.launch {
-            while (isActive) {
-                val text = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
-                ProgressParser.parse(text)?.let { progress = it }
-                delay(300)
-            }
-        }
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                fun free() = StatFs(files.path).availableBytes / 1_000_000
-                val g = XenionCore.downloadGame(p.versionId, gameDir.absolutePath, free(), statusFile.absolutePath)
-                if (!g.startsWith("OK:")) return@withContext g
-                val major = g.substringAfterLast(':').toIntOrNull() ?: p.javaMajor
-                installJavaFor(major)?.let { return@withContext it }
-                InstalledVersions.markInstalled(gameDir, p.versionId, major)
-                "OK:${p.versionId}"
-            }
-            poll.cancel()
-            progress = null
-            profiles = scanProfiles()
-            notice = if (result.startsWith("OK:")) "${p.title} is installed." else result.removePrefix("ERR:")
-        }
-    }
 
     companion object {
         /** The owned item ids the server gave last, comma-separated (shown while offline). */

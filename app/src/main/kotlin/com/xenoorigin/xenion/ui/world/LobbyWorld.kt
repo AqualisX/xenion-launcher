@@ -31,7 +31,7 @@ val LocalLobby = staticCompositionLocalOf<LobbyStage?> { null }
 /** Islands, planets and block pictures, made once (off the main thread) and kept while the app runs. */
 internal object WorldShop {
     private val meshes = HashMap<Island, Islands.Meshes>()
-    private val planets = HashMap<PlanetKind, PlanetScene>()
+    private val planets = java.util.concurrent.ConcurrentHashMap<PlanetKind, PlanetScene>()
     private var pictures: List<Pixels>? = null
     private var picturesFor: String? = null
     private var last: Pair<String, Scene>? = null
@@ -50,10 +50,14 @@ internal object WorldShop {
         return Scene(island, sky, m, solid, water, pics).also { last = id to it }
     }
 
-    @Synchronized fun planet(kind: PlanetKind): PlanetScene = planets.getOrPut(kind) {
-        val b = Planets.build(kind)
-        PlanetScene(kind, b.mesh, Bake.light(Bake.Space(b.blocks), b.lit, null, threads))
+    fun planet(kind: PlanetKind, cacheDir: File? = null): PlanetScene = planets[kind] ?: synchronized(planets) {
+        planets.getOrPut(kind) {
+            val b = Planets.build(kind)
+            PlanetScene(kind, b.mesh, kept(cacheDir, "planet-$kind", b.lit.size) { Bake.light(Bake.Space(b.blocks), b.lit, null, threads) })
+        }
     }
+    /** [kind] if it has been made already. */
+    fun readyPlanet(kind: PlanetKind): PlanetScene? = planets[kind]
 
     /** A light map from the cache, or made now and kept there: following the rays takes a moment on a phone. */
     private fun kept(dir: File?, name: String, slots: Int, make: () -> LightMap): LightMap {

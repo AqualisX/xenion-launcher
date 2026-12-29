@@ -72,20 +72,16 @@ fun AccountsPage(vm: LauncherViewModel) {
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.accounts.isEmpty()) {
                 BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
-                BasicText("Add the Microsoft account that owns Minecraft: Java Edition, or an offline account.", style = Type.Small)
+                BasicText("Add the Microsoft account that owns Minecraft: Java Edition.", style = Type.Small)
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 list.accounts.forEach { acc -> key(acc.uuid) { AccountItem(vm, acc, acc.uuid == list.activeAccount?.uuid) { skinFor = acc } } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigButton("Add Microsoft account", primary = true) { vm.startMicrosoftLogin() }
-                BigButton("Add offline account", primary = false) { addingOffline = true }
+                BigButton("Microsoft", primary = true, said = "Add a Microsoft account") { vm.startMicrosoftLogin() }
+                BigButton("Offline", primary = false, said = "Add an offline account") { addingOffline = true }
             }
             if (vm.loginStatus.isNotEmpty() && vm.deviceLogin == null) BasicText(vm.loginStatus, style = Type.Small)
-            BasicText(
-                "Capes and stands are in Cosmetics", style = Type.Body.copy(fontSize = 14.sp),
-                modifier = Modifier.glassChip(10.dp).pressable { vm.tab = Tab.COSMETICS }.padding(horizontal = 14.dp, vertical = 8.dp),
-            )
         }
     }
     if (addingOffline) OfflineDialog(vm) { addingOffline = false }
@@ -190,20 +186,20 @@ private fun AccountItem(vm: LauncherViewModel, acc: com.xenoorigin.xenion.accoun
             )
         }
         if (acc.type == com.xenoorigin.xenion.account.AccountType.OFFLINE) com.xenoorigin.xenion.ui.pixel.XenionButton(
-            "SKIN", Modifier.padding(end = 6.dp).semantics { contentDescription = "Skin for ${acc.name}" },
+            "Skin", Modifier.padding(end = 6.dp).semantics { contentDescription = "Skin for ${acc.name}" },
             variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
         ) { onSkin() }
         com.xenoorigin.xenion.ui.pixel.XenionButton(
-            "X", Modifier.padding(end = 6.dp).semantics { contentDescription = "Remove ${acc.name}" },
+            "Remove", Modifier.padding(end = 6.dp).semantics { contentDescription = "Remove ${acc.name}" },
             variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.REDSTONE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
         ) { vm.removeAccount(acc.uuid) }
     }
 }
 
 @Composable
-private fun BigButton(label: String, primary: Boolean, onClick: () -> Unit) =
+private fun BigButton(label: String, primary: Boolean, said: String = label, onClick: () -> Unit) =
     com.xenoorigin.xenion.ui.pixel.XenionButton(
-        label.uppercase(),
+        label, Modifier.semantics { contentDescription = said },
         variant = if (primary) com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD else com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE,
         size = com.xenoorigin.xenion.ui.pixel.ButtonSize.MD, onClick = onClick,
     )
@@ -233,9 +229,8 @@ private fun OwnSkinDialog(vm: LauncherViewModel, acc: com.xenoorigin.xenion.acco
         } }
     }
     Dialog(close) {
-        BasicText("~/skin", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
-        BasicText("Skin for ${acc.name}", style = Type.Body.copy(fontSize = 16.sp))
-        BasicText("Pick a skin and you see it in the launcher and in the game. Other players don't see it.", style = Type.Small)
+        BasicText("Skin for ${acc.name}", style = Type.Title.copy(fontSize = 20.sp))
+        BasicText("Only you see it, here and in the game.", style = Type.Small)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigButton("Choose PNG file", primary = true) { if (!busy) pick.launch(arrayOf("image/png")) }
             if (has) BigButton("Remove", primary = false) {
@@ -285,8 +280,7 @@ private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     Dialog(close) {
-        BasicText("~/offline", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
-        BasicText("Player name", style = Type.Body.copy(fontSize = 16.sp))
+        BasicText("Player name", style = Type.Title.copy(fontSize = 20.sp))
         androidx.compose.foundation.text.BasicTextField(
             name, { name = it.take(16); error = null },
             singleLine = true,
@@ -308,7 +302,6 @@ private fun OfflineDialog(vm: LauncherViewModel, close: () -> Unit) {
 private fun MicrosoftCodeDialog(vm: LauncherViewModel, d: com.xenoorigin.xenion.account.DeviceLogin) {
     val ctx = LocalContext.current
     Dialog({ vm.cancelLogin() }) {
-        BasicText("~/microsoft", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
         BasicText("Sign in on the Microsoft page and enter this code:", style = Type.Body)
         BasicText(d.userCode, style = Type.Mono.copy(fontSize = 34.sp, letterSpacing = 4.sp))
         BasicText(vm.loginStatus, style = Type.Small)

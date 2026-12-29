@@ -36,7 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, NEWS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN, PEOPLE }
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, NEWS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN, PEOPLE, PLANET, PENCIL, LEFT }
 
 /** ไอคอนเส้นเรียบของ Fenix */
 @Composable
@@ -92,6 +92,13 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             drawArc(c, 200f, 160f, false, Offset(ox + 13.5f * u, oy + 14.8f * u), Size(8.5f * u, 8f * u), style = st)
         }
         Glyph.DOWNLOAD -> { line(12f, 3.5f, 12f, 15f); line(7f, 10.5f, 12f, 15.5f, 17f, 10.5f); line(4.5f, 20f, 19.5f, 20f) }
+        Glyph.LEFT -> line(15f, 5f, 8f, 12f, 15f, 19f)
+        Glyph.PENCIL -> { shape(4f, 20f, 5f, 15.5f, 16.5f, 4f, 20f, 7.5f, 8.5f, 19f); line(13.8f, 6.7f, 17.3f, 10.2f) }
+        Glyph.PLANET -> {
+            ring(12f, 12f, 5.6f)
+            drawPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M6.9 9.6 C3.6 12.6 1.9 15.4 2.7 16.5 C3.9 18.2 9.4 16.3 14.4 12.8 C19.4 9.3 22.4 5.5 21.2 3.9 C20.4 2.8 17.4 3.5 13.9 5.4").toPath()
+                .apply { transform(androidx.compose.ui.graphics.Matrix().apply { translate(ox, oy); scale(u, u) }) }, c, style = st)
+        }
         Glyph.RIGHT -> line(9f, 5f, 16f, 12f, 9f, 19f)
         Glyph.IMAGE -> { shape(3f, 4.5f, 21f, 4.5f, 21f, 19.5f, 3f, 19.5f); ring(8.5f, 9.5f, 1.6f); line(3.5f, 17f, 9f, 12f, 13f, 16f, 16f, 13.5f, 20.5f, 17.5f) }
         Glyph.CLOCK -> { ring(12f, 12f, 9f); line(12f, 7f, 12f, 12f, 15.5f, 14f) }

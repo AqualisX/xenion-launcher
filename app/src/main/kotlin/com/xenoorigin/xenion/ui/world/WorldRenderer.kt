@@ -51,6 +51,10 @@ class WorldRenderer : SkinRenderer.Backdrop {
     @Volatile var planets: List<PlanetScene?> = emptyList()
     /** Which planet is picked: it turns to face you and stands out. */
     @Volatile var picked = 0
+    /** How much of each planet is there (1 = all of it): one being downloaded comes together block by block. */
+    @Volatile var built: List<Float> = emptyList()
+    private val builtNow = HashMap<Int, Float>()
+    private var builtAt = 0.0
     /** Turning the picked planet with a finger (degrees). */
     @Volatile var planetTurn = 0f
     /** What is in the gallery, and which one the camera is at. */
@@ -214,7 +218,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
         p.set("uTiles", Atlas.COLS.toFloat()); p.size("uLightSize", Bake.WIDTH.toFloat(), lightHigh(lightMap))
         p.set("uTex", 0); p.set("uLightMap", 1); Gpu.bind(1, lightMap)
         p.matrix("uProj", lens.m); p.matrix("uView", view.m)
-        p.set("uBall", NO_BALL); p.set("uTime", time); p.set("uGrow", grow); p.set("uBaked", if (baked) 1f else 0f); p.set("uGlow", 1f)
+        p.set("uBall", NO_BALL); p.set("uTime", time); p.set("uGrow", grow); p.set("uBuilt", 1f); p.set("uBaked", if (baked) 1f else 0f); p.set("uGlow", 1f)
         p.set("uSun", light.sun); p.set("uSunC", light.sunColour); p.set("uAbove", light.above); p.set("uBelow", light.below); p.set("uLamps", light.lamps)
         // the haze starts behind what the camera looks at, however far that is
         p.set("uFogStart", if (space > 0.5f) 4000f else maxOf(330f, shot.dist * 1.05f)); p.set("uFogEnd", if (space > 0.5f) 9000f else maxOf(1100f, shot.dist * 3f))
@@ -241,10 +245,11 @@ class WorldRenderer : SkinRenderer.Backdrop {
     // ------------------------------------------------------------------ space
 
     /** The planets near the camera: the one behind it (while flying), the picked one and the next few. */
-    private fun seen(): IntRange { val n = Math.round(shot.tx / Planets.place(1)[0]); return (n - 1).coerceAtLeast(0)..(n + 4).coerceAtMost(planets.size - 1) }
+    private fun seen(): IntRange { if (shot.dist > 600f) return 0..minOf(5, planets.size - 1); val n = Math.round(shot.tx / Planets.place(1)[0]); return (n - 1).coerceAtLeast(0)..(n + 4).coerceAtMost(planets.size - 1) }
 
     private fun drawPlanets(t: Double) {
         val p = world!!
+        val dt = (t - builtAt).toFloat().coerceIn(0f, 0.1f); builtAt = t
         for (i in seen()) {
             val pl = planets[i]
             val d = planetsUp[pl?.kind ?: continue] ?: continue
@@ -252,6 +257,9 @@ class WorldRenderer : SkinRenderer.Backdrop {
             Gpu.bind(0, planetAtlas.getValue(pl.kind.island))
             val at = Planets.place(i)
             p.set("uBall", floatArrayOf(at[0], at[1], at[2], 0.62f))
+            val aim = built.getOrElse(i) { 1f }; val was = builtNow[i] ?: aim
+            val now = if (reducedMotion || kotlin.math.abs(aim - was) < 0.002f) aim else was + (aim - was) * (1f - kotlin.math.exp(-dt * 1.8f))
+            builtNow[i] = now; p.set("uBuilt", now)
             val spin = (time * 6f) % 360f + i * 70f + if (i == picked) planetTurn else 0f
             val c = 8f // blocks are centred on their middle, not their corner
             mesh(p, d, Mat4.translate(at[0], at[1], at[2]) * Mat4.rotZ(14f - 5f * (i % 3)) * Mat4.rotY(spin) * Mat4.scale(Planets.SCALE) * Mat4.translate(-c, -c, -c))

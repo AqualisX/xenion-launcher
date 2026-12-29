@@ -18,6 +18,9 @@ enum class PlanetKind(val island: Island, val halo: FloatArray) {
     METEOR(Island.AUTUMN, floatArrayOf(1f, 0.42f, 0.14f));
 
     companion object {
+        /** The ones a game can be. */
+        val PICKS get() = entries - METEOR
+
         /** A planet for the [n]th game, never the meteor. */
         fun nth(n: Int): PlanetKind = entries[Math.floorMod(n, entries.size - 1)]
     }

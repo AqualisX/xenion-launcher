@@ -51,7 +51,7 @@ internal class GameImporter(
                 ?: GameImport.versionFromMods(staged.listFiles()?.toList().orEmpty(), supported)
                 ?: throw GameImport.ImportError("That game isn't Minecraft ${supported.joinToString(" or ")} with Fabric, so Fenix can't play it.")
             val game = offered.first { it.id == gv }
-            if (mainFabric(game) == null) throw GameImport.ImportError("Install Fabric $gv first (Versions page), then import again.")
+            if (mainFabric(game) == null) throw GameImport.ImportError("Install Fabric $gv first, then import again.")
             val dir = GameVersions.dataDir(gameHome, game)
             val key = freeKey(dir, gv, "import-$name")
             val modsDir = ModSets.dirFor(dir, key)
@@ -85,7 +85,7 @@ internal class GameImporter(
         }
         val gv = idx.minecraft?.takeIf { it in supported } ?: throw GameImport.ImportError("This modpack is for Minecraft ${idx.minecraft ?: "an unknown version"}; Fenix plays ${supported.joinToString(" or ")}.")
         val game = offered.first { it.id == gv }
-        if (mainFabric(game) == null) throw GameImport.ImportError("Install Fabric $gv first (Versions page), then import again.")
+        if (mainFabric(game) == null) throw GameImport.ImportError("Install Fabric $gv first, then import again.")
         val dir = GameVersions.dataDir(gameHome, game)
         val title = idx.name.take(40).ifBlank { "Modpack" }
         val key = freeKey(dir, gv, title)

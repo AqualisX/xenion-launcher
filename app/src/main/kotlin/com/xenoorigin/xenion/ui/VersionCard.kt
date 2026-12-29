@@ -56,8 +56,6 @@ object MainVersion {
     }
 }
 
-private val TestedGreen = Color(0xFF4ADE80)
-
 /** ไอคอน loader Fabric (จาก Modrinth) */
 @Composable
 fun FabricIcon(size: Dp, tint: Color = Color.White, modifier: Modifier = Modifier) {
@@ -82,73 +80,14 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, icon: @Compo
 fun FabricPill(modifier: Modifier = Modifier) =
     Pill("Fabric", Color(0xFFDBD0B4), modifier) { FabricIcon(13.dp, Color(0xFFF1E9D2)) }
 
-@Composable
-fun TestedPill(modifier: Modifier = Modifier) =
-    Pill("Tested", TestedGreen, modifier) { GlyphIcon(Glyph.CHECK, TestedGreen, Modifier.size(12.dp)) }
-
 /** A version still being tested. */
 @Composable
 fun TestPill(modifier: Modifier = Modifier) =
     Pill("Testing", Color(0xFFFFB26B), modifier) { GlyphIcon(Glyph.INFO, Color(0xFFFFB26B), Modifier.size(12.dp)) }
 
-/**
- * การ์ดเวอร์ชันหลัก: ภาพอัปเดต + ชื่อ + ป้าย Tested/Fabric; แบบเต็มมีปุ่มติดตั้งและแถบความคืบหน้า
- * compact = การ์ดเล็กบนหน้า Home (แตะเพื่อไปหน้า Versions)
- */
-@Composable
-fun MainVersionCard(vm: LauncherViewModel, compact: Boolean, modifier: Modifier = Modifier, v: GameVersion = vm.version) {
-    val p = vm.profileFor(v)
-    val installing = p.state == InstallState.INSTALLING
-    val ready = p.state == InstallState.INSTALLED
-    val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
-    var exporting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    Column(
-        modifier.clip(shape).background(Xc.faint(0.05f)).border(1.dp, Xc.faint(0.12f), shape)
-            .then(if (compact) Modifier.pressable { vm.tab = Tab.PROFILES } else Modifier)
-            .semantics { contentDescription = "Minecraft ${v.id}, ${v.name}, Fabric, " + if (v.test) "test version" else "tested" },
-    ) {
-        Box(Modifier.fillMaxWidth().height(if (compact) 96.dp else 190.dp)) {
-            Image(painterResource(MainVersion.art(v)), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE6050A17))))
-            Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (v.test) TestPill() else TestedPill(); FabricPill()
-            }
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 10.dp)) {
-                BasicText(
-                    v.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = Type.Title.copy(fontSize = if (compact) 17.sp else 24.sp, color = Color.White),
-                )
-                BasicText(
-                    "Minecraft ${v.id}" + if (compact) "" else "  ·  Released ${v.released}",
-                    style = Type.Small.copy(color = Color.White.copy(alpha = 0.78f)),
-                )
-            }
-        }
-        val status = when {
-            installing -> vm.progress?.label ?: "Installing…"
-            ready -> "Installed and ready to play"
-            else -> "Not installed yet"
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (ready) GlyphIcon(Glyph.CHECK, TestedGreen, Modifier.size(14.dp))
-                BasicText(status, Modifier.weight(1f), style = Type.Body.copy(color = if (ready) Xc.Text else Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!compact && ready) XenionButton("Export", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false, enabled = vm.exportStatus == null && !vm.launching) { exporting = true }
-                if (!compact) when {
-                    ready -> XenionButton("Play", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false) { vm.selectGame(v); vm.tab = Tab.HOME; vm.play() }
-                    !installing -> XenionButton("Install", variant = ButtonVariant.EMERALD, size = ButtonSize.SM, enableParticles = false, enabled = vm.installingId == null) { vm.selectGame(v); vm.installMain(v) }
-                }
-            }
-            if (installing) ExpBar(vm.progress?.fraction)
-            if (!compact) vm.exportStatus?.let { BasicText(it, style = Type.Small.copy(color = Xc.Text), modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
-        }
-    }
-    if (exporting) ExportDialog(vm, v) { exporting = false }
-}
-
 /** Pick which worlds go in, then where the .zip goes. Mods, mod settings and packs always go. */
 @Composable
-private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Unit) {
+internal fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Unit) {
     var worlds by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GameExport.World>?>(null) }
     var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptySet<String>()) }
     var parts by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(SettingsBundle.Part.entries.toSet()) }
@@ -166,7 +105,7 @@ private fun ExportDialog(vm: LauncherViewModel, v: GameVersion, close: () -> Uni
         ) {
             BasicText("Export Minecraft ${v.id}", style = Type.Label.copy(fontSize = 17.sp))
             BasicText(
-                "Makes a .zip you can import in Fenix Test or another launcher. Your mods, mod settings, resource packs and shaders go in. " +
+                "Makes a .zip you can import in Fenix or another launcher. Your mods, mod settings, resource packs and shaders go in. " +
                     "Pick the worlds and settings to bring. Your account and coins never go in.",
                 style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
             )
@@ -260,90 +199,4 @@ private fun sizeText(b: Long): String = when {
     b >= 1L shl 30 -> String.format(java.util.Locale.US, "%.1f GB", b / 1073741824.0)
     b >= 1L shl 20 -> String.format(java.util.Locale.US, "%.0f MB", b / 1048576.0)
     else -> "${(b / 1024).coerceAtLeast(1)} KB"
-}
-
-/** หน้า Versions: ตอนนี้มีแค่ Fabric 1.21.11 */
-@Composable
-fun VersionsPage(vm: LauncherViewModel) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth > 620.dp
-        val cardW = if (wide) (maxWidth * 0.48f).coerceAtMost(440.dp) else maxWidth * 0.86f
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // the games side by side; slide sideways for more
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                val games = GameVersions.offered()
-                games.forEachIndexed { i, gv ->
-                    Box(Modifier.width(cardW).staggerIn(i)) { MainVersionCard(vm, compact = false, Modifier.fillMaxWidth(), v = gv) }
-                }
-                if (wide) Box(Modifier.width(cardW * 0.62f).staggerIn(games.size)) { AboutVersions(tall = true) }
-            }
-            if (!wide) AboutVersions()
-            ImportGame(vm)
-            ImportedSettingsDialog(vm)
-        }
-    }
-}
-
-@Composable
-private fun AboutVersions(tall: Boolean = false) {
-    val shape = RoundedCornerShape(if (tall) 20.dp else 14.dp)
-    val body = "Fenix is tuned for Minecraft ${GameVersions.DEFAULT.id} with Fabric, so mods and the in-game tools work out of the box. " +
-        "Install downloads the game from Mojang, then Java and the Fabric loader, in one go."
-    if (tall) Column(
-        Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).border(1.dp, Xc.faint(0.06f), shape).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        GlyphIcon(Glyph.INFO, Xc.Accent, Modifier.size(22.dp))
-        BasicText("One version, done well", style = Type.Label.copy(fontSize = 16.sp))
-        BasicText(body, style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp))
-        BasicText("More versions come after we test them on phones.", style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp, color = Xc.Accent))
-    } else Row(
-        Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        GlyphIcon(Glyph.INFO, Xc.Accent, Modifier.size(18.dp))
-        BasicText("$body More versions come after we test them on phones.", style = Type.Small.copy(fontSize = 12.sp, lineHeight = 17.sp), modifier = Modifier.weight(1f))
-    }
-}
-
-/** Bring a game in from another launcher: its mods become a mod set of their own, worlds and packs come along. */
-@Composable
-private fun ImportGame(vm: LauncherViewModel) {
-    val folder = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) vm.importGame(uri, tree = true)
-    }
-    val file = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.importGame(uri, tree = false)
-    }
-    val shape = soft(14.dp)
-    val busy = vm.importStatus
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.035f)).border(1.dp, Xc.faint(0.06f), shape).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlyphIcon(Glyph.DOWNLOAD, Xc.Accent, Modifier.size(20.dp))
-            BasicText("Import a game", style = Type.Label.copy(fontSize = 16.sp))
-        }
-        BasicText(
-            "Bring your game over from PojavLauncher, Amethyst, Zalith, FCL or any .minecraft folder. Its mods become their own set, " +
-                "and its worlds, resource packs, shaders and mod settings come too. Your own mods and options stay as they are.",
-            style = Type.Small.copy(fontSize = 12.sp, lineHeight = 18.sp),
-        )
-        if (busy != null) {
-            com.xenoorigin.xenion.ui.pixel.ExpBar(null)
-            BasicText(busy, style = Type.Small.copy(color = Xc.Text), modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
-        } else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            XenionButton("Pick a folder", size = ButtonSize.SM, enableParticles = false, enabled = !vm.launching) { folder.launch(null) }
-            XenionButton("Pick a .zip or .mrpack", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false, enabled = !vm.launching) {
-                file.launch(arrayOf("application/zip", "application/x-modrinth-modpack+zip", "application/octet-stream"))
-            }
-        }
-        BasicText(
-            "Minecraft ${GameVersions.offered().joinToString(" or ") { it.id }} with Fabric only. CurseForge packs aren't supported. " +
-                "Android 11 and newer don't let apps open Android/data, so if your launcher keeps the game there, export a .zip from it first. " +
-                "From Fenix, use Export on the game's card above.",
-            style = Type.Small.copy(fontSize = 11.sp, lineHeight = 16.sp, color = Xc.Muted),
-        )
-    }
 }

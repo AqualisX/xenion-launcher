@@ -9,8 +9,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.xenoorigin.xenion.ui.skin.SkinView
+import com.xenoorigin.xenion.ui.world.Island
 import com.xenoorigin.xenion.ui.world.LobbyStage
 import com.xenoorigin.xenion.ui.world.LobbyWorld
+import com.xenoorigin.xenion.ui.world.Sky
 
 /**
  * Home's world: a small floating island in a cherry grove, drawn in 3D, with you standing on it in
@@ -27,7 +29,8 @@ fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, show
         val cape = rememberCape(vm)
         val stand = standPin(vm)
         val glow = if (vm.settings.bool(Setting.PlayerGlow)) Xc.Accent.toArgb() else 0
-        LobbyWorld(stage, Modifier.fillMaxSize(), still, night = !light, showPlayer = showPlayer, gameDir = vm.gameDir, refresh = vm.installedRev) { renderer, m ->
+        LobbyWorld(stage, Modifier.fillMaxSize(), still, island = Island.of(vm.settings.choice(Setting.WorldPlace)), sky = Sky.of(vm.settings.choice(Setting.WorldTime)).resolve(dark = !light),
+            gameBlocks = vm.settings.choice(Setting.WorldBlocks) == "Game", rich = !vm.settings.bool(Setting.SimpleWorld), showPlayer = showPlayer, gameDir = vm.gameDir, refresh = vm.installedRev) { renderer, m ->
             SkinView(
                 m, skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still,
                 cape = cape, gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = stand,

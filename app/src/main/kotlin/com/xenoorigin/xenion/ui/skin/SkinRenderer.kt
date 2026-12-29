@@ -23,9 +23,16 @@ class SkinRenderer : GLSurfaceView.Renderer {
         fun drawAfter(t: Double)
         /** True while something moves fast (the camera flying) and wants every screen frame. */
         fun busy(): Boolean = false
+        /** Told before drawing whether the player is there (they cast a shadow). */
+        var playerShown: Boolean
     }
     fun busy(): Boolean = backdrop?.busy() == true
-    class Stage(val lens: Mat4, val base: Mat4)
+    class Stage(val lens: Mat4, val base: Mat4, val lit: Lit? = null)
+    /**
+     * The light where the player stands: which way the sun and the sky are (as the camera sees them)
+     * and how much light each gives. Without one, sides have the game's fixed shades.
+     */
+    class Lit(val sun: FloatArray, val up: FloatArray, val sunColour: FloatArray, val above: FloatArray, val below: FloatArray)
 
     @Volatile var backdrop: Backdrop? = null
     /** With a [backdrop]: draw only the world, not the player (e.g. while a sheet covers them). */
@@ -173,6 +180,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         }
         val t = now()
         val bd = backdrop
+        bd?.playerShown = !hidePlayer && hasSkin
         val stage = bd?.draw(t)
         if (!hasSkin || (bd != null && hidePlayer)) { bd?.drawAfter(t); return }
         val a = action; val st = actionStart
@@ -183,13 +191,15 @@ class SkinRenderer : GLSurfaceView.Renderer {
         }
         val busy = a != null && st != null && t - st <= a.seconds
         val stand = stands.at(t, busy, reducedMotion, standPin)
-        val pose = Pose.at(t, action, actionStart, reducedMotion, stand)
-        val root = Pose.root(t, action, actionStart, stand)
+        val alive = if (reducedMotion) 0f else Idle.amount(t, action, actionStart)
+        val pose = Idle.over(Pose.at(t, action, actionStart, reducedMotion, stand), t, alive)
+        val idle = Idle.root(t, alive)
+        val root = Pose.root(t, action, actionStart, stand).let { it.copy(yaw = it.yaw + idle.yaw, side = idle.side) }
         val lens = stage?.lens ?: projection(aspect)
         val far = maxOf(if (fitMoves) fitDistance(aspect) else 80f, if (wingBuffers.isNotEmpty()) wingsDistance(aspect) else 80f)
         // in a world the finger turns the player where they stand, a little to the side when at rest
         val place = stage?.base?.let { it * Mat4.rotY(yaw - SkinSpin.REST_YAW + 18f) } ?: cameraMatrix(yaw, pitch, far)
-        val camera = place * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw)
+        val camera = place * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw) * Mat4.translate(root.side, 0f, 0f)
         val global = lens * camera
 
         val glow = outline
@@ -203,8 +213,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val aPos = GLES20.glGetAttribLocation(program, "aPos")
         val aUv = GLES20.glGetAttribLocation(program, "aUv")
         val aShade = GLES20.glGetAttribLocation(program, "aShade")
+        turnBy = GLES20.glGetUniformLocation(program, "uTurn")
+        lightUp(stage?.lit)
         if (!itemOnly) for (part in model.parts) {
             val (buf, count) = buffers.getValue(part.name)
+            GLES20.glUniformMatrix4fv(turnBy, 1, false, partMatrix(camera, part, pose.getValue(part.name)).m, 0)
             GLES20.glUniformMatrix4fv(uMvp, 1, false, partMatrix(global, part, pose.getValue(part.name)).m, 0)
             buf.position(0); GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aPos)
             buf.position(3); GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aUv)
@@ -214,7 +227,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val cb = capeBuffer
         if (hasCape && cb != null && !itemOnly) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, capeTexture)
-            draw(cb, partMatrix(global, capePart, Pose.cape(t, action, actionStart, reducedMotion)), uMvp, aPos, aUv, aShade)
+            val swing = Pose.cape(t, action, actionStart, reducedMotion)
+            GLES20.glUniformMatrix4fv(turnBy, 1, false, partMatrix(camera, capePart, swing).m, 0)
+            draw(cb, partMatrix(global, capePart, swing), uMvp, aPos, aUv, aShade)
         }
         val wings = wingBuffers
         if (wings.isNotEmpty()) {
@@ -240,10 +255,21 @@ class SkinRenderer : GLSurfaceView.Renderer {
         }
         if (hasGloves) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, gloveTexture)
-            for (g in gloveParts) gloveBuffers[g.name]?.let { draw(it, partMatrix(global, g, pose.getValue(g.name)), uMvp, aPos, aUv, aShade) }
+            for (g in gloveParts) gloveBuffers[g.name]?.let { GLES20.glUniformMatrix4fv(turnBy, 1, false, partMatrix(camera, g, pose.getValue(g.name)).m, 0); draw(it, partMatrix(global, g, pose.getValue(g.name)), uMvp, aPos, aUv, aShade) }
             if (aura) drawAura(t, lens, camera, pose)
         }
         bd?.drawAfter(t)
+    }
+
+    private var turnBy = 0
+
+    /** Hands the scene's light to the player's shader (none = the game's fixed shades). */
+    private fun lightUp(l: Lit?) {
+        fun at(n: String) = GLES20.glGetUniformLocation(program, n)
+        GLES20.glUniform1f(at("uLit"), if (l != null) 1f else 0f)
+        if (l == null) return
+        GLES20.glUniform3fv(at("uSun"), 1, l.sun, 0); GLES20.glUniform3fv(at("uUp"), 1, l.up, 0)
+        GLES20.glUniform3fv(at("uSunC"), 1, l.sunColour, 0); GLES20.glUniform3fv(at("uAbove"), 1, l.above, 0); GLES20.glUniform3fv(at("uBelow"), 1, l.below, 0)
     }
 
     /**
@@ -360,7 +386,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
                 val c = f.corners[k]; val (u, v) = f.uv[k]
                 val iu = u + (cu - u).coerceIn(-1f, 1f) * INSET; val iv = v + (cv - v).coerceIn(-1f, 1f) * INSET
                 data[i++] = c.x; data[i++] = c.y; data[i++] = c.z
-                data[i++] = iu / texW; data[i++] = iv / texH; data[i++] = f.side.shade
+                // the side is kept with its shade (+10 a side), so the shader knows which way it faces
+                data[i++] = iu / texW; data[i++] = iv / texH; data[i++] = f.side.shade + 10f * (f.side.ordinal + 1)
             }
         }
         val fb = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -423,8 +450,14 @@ class SkinRenderer : GLSurfaceView.Renderer {
         const val VERTEX = """
             uniform mat4 uMvp;
             attribute vec3 aPos; attribute vec2 aUv; attribute float aShade;
-            varying vec2 vUv; varying float vShade;
-            void main() { vUv = aUv; vShade = aShade; gl_Position = uMvp * vec4(aPos, 1.0); }
+            varying vec2 vUv; varying float vShade; varying vec3 vNormal; uniform mat4 uTurn;
+            void main() {
+                vUv = aUv;
+                float side = floor(aShade / 10.0); vShade = aShade - side * 10.0;
+                vec3 n = side < 0.5 ? vec3(0.0) : side < 1.5 ? vec3(0.0, 0.0, 1.0) : side < 2.5 ? vec3(0.0, 0.0, -1.0) : side < 3.5 ? vec3(-1.0, 0.0, 0.0) : side < 4.5 ? vec3(1.0, 0.0, 0.0) : side < 5.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, -1.0, 0.0);
+                vNormal = (uTurn * vec4(n, 0.0)).xyz;
+                gl_Position = uMvp * vec4(aPos, 1.0);
+            }
         """
         // the wings' glowing rim: the picture's colour times its alpha, added as light
         const val GLOW_FRAGMENT = """
@@ -437,13 +470,24 @@ class SkinRenderer : GLSurfaceView.Renderer {
             }
         """
         const val FRAGMENT = """
-            precision mediump float;
-            uniform sampler2D uTex;
-            varying vec2 vUv; varying float vShade;
+            precision highp float;
+            uniform sampler2D uTex; uniform float uLit; uniform vec3 uSun; uniform vec3 uUp; uniform vec3 uSunC; uniform vec3 uAbove; uniform vec3 uBelow;
+            varying vec2 vUv; varying float vShade; varying vec3 vNormal;
             void main() {
                 vec4 c = texture2D(uTex, vUv);
                 if (c.a < 0.1) discard;
-                gl_FragColor = vec4(c.rgb * vShade, 1.0);
+                if (uLit < 0.5) { gl_FragColor = vec4(c.rgb * vShade, 1.0); return; }
+                vec3 base = c.rgb * c.rgb * (0.35 + 0.65 * c.rgb);
+                float has = dot(vNormal, vNormal);
+                vec3 n = has > 0.01 ? normalize(vNormal) : vec3(0.0);
+                float sun = has > 0.01 ? max(dot(n, uSun), 0.0) : 0.45 * vShade;
+                float up = has > 0.01 ? dot(n, uUp) : 0.2;
+                // a soft light from the camera's side so a face is never lost in shade, and a thin edge of sky light
+                float edge = has > 0.01 ? pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0) : 0.0;
+                vec3 light = uSunC * sun + mix(uBelow, uAbove, 0.5 + 0.5 * up) * 1.15 + (uSunC * 0.16 + uAbove * 0.5) * max(n.z, 0.0) + uAbove * edge * 0.35;
+                vec3 col = base * light * 0.8;
+                col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+                gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(0.4545)), 1.0);
             }
         """
     }

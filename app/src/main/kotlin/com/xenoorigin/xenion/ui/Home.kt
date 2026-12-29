@@ -243,7 +243,7 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
     ) {
         // where the camera shows your feet and the top of your head, in this box
         val shot = com.xenoorigin.xenion.ui.world.LobbyCamera.HOME
-        val f = com.xenoorigin.xenion.ui.world.Grove.FEET
+        val f = com.xenoorigin.xenion.ui.world.Islands.FEET
         val aspect = if (root.height > 0f) root.width / root.height else 2f
         fun at(y: Float): Offset? = com.xenoorigin.xenion.ui.world.LobbyCamera.onScreen(shot, aspect, f[0], y, f[2])
             ?.let { (x, yy) -> if (root.width > 0f) Offset(x * root.width - origin.x, yy * root.height - origin.y) else null }

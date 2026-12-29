@@ -10,7 +10,7 @@ import com.xenoorigin.xenion.ui.skin.Vec3
 object LobbyCamera {
     const val FOV = 38f
     const val NEAR = 12f
-    const val FAR = 1800f
+    const val FAR = 9000f
 
     /**
      * A camera place: looking at (tx, ty, tz) from [dist] away, turned [yaw] round and [pitch] down.
@@ -19,29 +19,38 @@ object LobbyCamera {
     data class Shot(val tx: Float, val ty: Float, val tz: Float, val yaw: Float, val pitch: Float, val dist: Float, val shift: Float = 0f)
 
     /** Opening the app: the whole island from far up, before the camera comes down to you. */
-    val OPENING = Shot(Grove.FEET[0], Grove.FEET_Y - 6f, Grove.FEET[2], yaw = -112f, pitch = 40f, dist = 760f)
+    val OPENING = Shot(Islands.FEET[0], Islands.FEET_Y - 6f, Islands.FEET[2], yaw = -112f, pitch = 40f, dist = 760f)
 
     /** Home: high up in front of you and a little to the side, the island and its trees all round. */
-    val HOME = Shot(Grove.FEET[0], Grove.FEET_Y + 20f, Grove.FEET[2], yaw = -22f, pitch = 28f, dist = 330f)
+    val HOME = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -22f, pitch = 28f, dist = 330f)
 
     /** Up close, for the pages about you: at eye level, you on the left third, the page on the right. */
-    val CLOSE = Shot(Grove.FEET[0], Grove.FEET_Y + 17f, Grove.FEET[2], yaw = -30f, pitch = 7f, dist = 100f, shift = -0.42f)
+    val CLOSE = Shot(Islands.FEET[0], Islands.FEET_Y + 17f, Islands.FEET[2], yaw = -30f, pitch = 7f, dist = 100f, shift = -0.42f)
 
     /** The other pages: the same island from other sides, each a little further or higher than the next. */
-    val SHOP = Shot(Grove.FEET[0], Grove.FEET_Y + 16f, Grove.FEET[2], yaw = 24f, pitch = 5f, dist = 92f)
-    val VERSIONS = Shot(Grove.FEET[0], Grove.FEET_Y + 22f, Grove.FEET[2], yaw = 22f, pitch = 15f, dist = 190f)
-    val MODS = Shot(Grove.FEET[0], Grove.FEET_Y + 20f, Grove.FEET[2], yaw = -62f, pitch = 11f, dist = 150f)
-    val FRIENDS = Shot(Grove.FEET[0], Grove.FEET_Y + 18f, Grove.FEET[2], yaw = -10f, pitch = 9f, dist = 165f)
-    val NEWS = Shot(Grove.FEET[0], Grove.FEET_Y + 24f, Grove.FEET[2], yaw = 58f, pitch = 20f, dist = 235f)
-    val SETTINGS = Shot(Grove.FEET[0], Grove.FEET_Y + 20f, Grove.FEET[2], yaw = -98f, pitch = 13f, dist = 170f)
+    val SHOP = Shot(Islands.FEET[0], Islands.FEET_Y + 16f, Islands.FEET[2], yaw = 24f, pitch = 5f, dist = 92f)
+    val VERSIONS = Shot(Islands.FEET[0], Islands.FEET_Y + 22f, Islands.FEET[2], yaw = 22f, pitch = 15f, dist = 190f)
+    val MODS = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -62f, pitch = 11f, dist = 150f)
+    val FRIENDS = Shot(Islands.FEET[0], Islands.FEET_Y + 18f, Islands.FEET[2], yaw = -10f, pitch = 9f, dist = 165f)
+    val NEWS = Shot(Islands.FEET[0], Islands.FEET_Y + 24f, Islands.FEET[2], yaw = 58f, pitch = 20f, dist = 235f)
+    val SETTINGS = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -98f, pitch = 13f, dist = 170f)
+
+    /** In space, looking at planet [i], with room for its details beside it. */
+    fun planet(i: Int, shift: Float = -0.42f): Shot { val p = Planets.place(i); return Shot(p[0], p[1], p[2], yaw = 0f, pitch = 7f, dist = 400f, shift = shift) }
+
+    /** Cameras near the player: nothing tall may grow between them and you. */
+    val CLOSE_ONES get() = listOf(CLOSE, SHOP, MODS, FRIENDS, SETTINGS, VERSIONS)
 
     /** How long the camera takes to fly between pages, and down to you when the app opens. */
     const val FLY_SECONDS = 1.05
     const val OPENING_SECONDS = 2.9
+    /** Up to the planets and back, and out to the gallery and back. */
+    const val SPACE_SECONDS = 2.2
+    const val AWAY_SECONDS = 1.7
 
     /** How long a flight from [a] to [b] takes: the opening is long, turning far round takes a little more. */
     fun seconds(a: Shot, b: Shot): Double =
-        if (a.dist > 600f) OPENING_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
+        if (a.dist > 600f) OPENING_SECONDS else if (kotlin.math.abs(a.ty - b.ty) > 1000f) SPACE_SECONDS else if (kotlin.math.abs(a.tx - b.tx) > 900f) AWAY_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
 
     fun lens(aspect: Float, shift: Float = 0f): Mat4 = Mat4.translate(shift, 0f, 0f) * Mat4.perspective(FOV, aspect, NEAR, FAR)
 
@@ -59,6 +68,12 @@ object LobbyCamera {
 
     fun view(s: Shot): Mat4 =
         Mat4.translate(0f, 0f, -s.dist) * Mat4.rotX(s.pitch) * Mat4.rotY(s.yaw) * Mat4.translate(-s.tx, -s.ty, -s.tz)
+
+    /** Where the camera itself is. */
+    fun eye(s: Shot): Vec3 { val p = unturn(s).transform(Vec3(0f, 0f, s.dist)); return Vec3(p[0] + s.tx, p[1] + s.ty, p[2] + s.tz) }
+
+    /** The camera's directions turned back into the world's. */
+    fun unturn(s: Shot): Mat4 = Mat4.rotY(-s.yaw) * Mat4.rotX(-s.pitch)
 
     /** How the player turns to face this camera (they face +z before turning). */
     fun facing(s: Shot): Float = -s.yaw

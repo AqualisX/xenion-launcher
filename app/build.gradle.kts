@@ -97,6 +97,9 @@ dependencies {
     testImplementation("org.json:json:20240303") // org.json จริงสำหรับเทสต์ (ของ Android ใน unit test เป็นแค่ stub)
     // screen pictures of the app in unit tests (Robolectric draws Compose on the JVM); only run with AQUALIS_SHOTS=dir
     testImplementation("org.robolectric:robolectric:4.14.1")
+    // real OpenGL ES on the PC (Mesa), so tests can draw the 3D world and the player with the app's own code
+    for (m in listOf("lwjgl", "lwjgl-opengles", "lwjgl-egl")) testImplementation("org.lwjgl:$m:3.3.6")
+    for (m in listOf("lwjgl", "lwjgl-opengles")) testRuntimeOnly("org.lwjgl:$m:3.3.6:natives-linux")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

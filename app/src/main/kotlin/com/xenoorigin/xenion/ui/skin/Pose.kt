@@ -9,8 +9,8 @@ import kotlin.random.Random
 /** มุมหมุน (องศา) รอบจุดหมุนของแต่ละส่วน ลำดับ: z แล้ว x แล้ว y */
 data class Rot(val x: Float = 0f, val y: Float = 0f, val z: Float = 0f)
 
-/** การขยับทั้งตัว: ยกขึ้น/ลง (พิกเซลของโมเดล) และหมุนรอบแกนตั้ง (องศา) */
-data class Root(val lift: Float = 0f, val yaw: Float = 0f)
+/** The whole body: lifted and moved sideways (model pixels), and turned (degrees). */
+data class Root(val lift: Float = 0f, val yaw: Float = 0f, val side: Float = 0f)
 
 /**
  * The standing pose, as made in the pose editor (tools/pose-editor) and saved as aqualis-pose.json:

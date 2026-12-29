@@ -23,6 +23,7 @@ class Mat4(val m: FloatArray = FloatArray(16).also { it[0] = 1f; it[5] = 1f; it[
 
     companion object {
         fun translate(x: Float, y: Float, z: Float) = Mat4().also { it.m[12] = x; it.m[13] = y; it.m[14] = z }
+        fun scale(k: Float) = Mat4().also { it.m[0] = k; it.m[5] = k; it.m[10] = k }
         private fun rad(d: Float) = Math.toRadians(d.toDouble())
         fun rotX(d: Float): Mat4 { val a = rad(d); val c = cos(a).toFloat(); val s = sin(a).toFloat()
             return Mat4().also { it.m[5] = c; it.m[6] = s; it.m[9] = -s; it.m[10] = c } }

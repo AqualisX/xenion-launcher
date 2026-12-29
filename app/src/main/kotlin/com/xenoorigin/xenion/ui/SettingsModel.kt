@@ -31,6 +31,10 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val ButtonLook = Choice("btn_style", Tab2.APPEARANCE, "Buttons", "", ButtonKind.entries.map { it.label }, ButtonKind.FILLED.label)
         val FontSet = Choice("font_set", Tab2.APPEARANCE, "Font", "", FontKind.entries.map { it.label }, FontKind.FENIX.label)
         val TabsPlace = Choice("nav_place", Tab2.APPEARANCE, "Tabs", "Where the tabs sit.", NavPlace.entries.map { it.label }, NavPlace.TOP.label)
+        val WorldPlace = Choice("world_place", Tab2.APPEARANCE, "World", "", com.xenoorigin.xenion.ui.world.Island.entries.map { it.label }, com.xenoorigin.xenion.ui.world.Island.CHERRY.label)
+        val WorldTime = Choice("world_time", Tab2.APPEARANCE, "Time of day", "Auto follows light and dark mode.", com.xenoorigin.xenion.ui.world.Sky.entries.map { it.label }, com.xenoorigin.xenion.ui.world.Sky.AUTO.label)
+        val WorldBlocks = Choice("world_blocks", Tab2.APPEARANCE, "Blocks", "Game uses the pictures from the Minecraft on this phone.", listOf("Smooth", "Game"), "Smooth")
+        val SimpleWorld = Toggle("world_simple", Tab2.APPEARANCE, "Simple world", "No drifting leaves or glow. Lighter on your phone.", false)
         val PanelSide = Choice("panel_side", Tab2.APPEARANCE, "Panels", "Which side pages and Play open on.", listOf("Right", "Left"), "Right")
         val PanelWidth = Slider("panel_width", Tab2.APPEARANCE, "Page width", "", 46, 76, 58, "%", 2)
         val ShowCoins = Toggle("show_coins", Tab2.APPEARANCE, "Coins in the bar", "", true)
@@ -67,7 +71,7 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         val all: List<Setting> by lazy {
             // Only settings that really change something. FpsLimit, ButtonSize, ButtonOpacity, LookSensitivity
             // and Vibrate are not wired to the game yet, so they stay hidden (saved values are kept).
-            listOf(AppTheme, AccentColor, UiMode, GlassStyle, BlurStrength, GlassTint, Corners, ButtonLook, FontSet, TabsPlace, PanelSide, PanelWidth, UiSize, ShowCoins, PlayerGlow, ReduceMotion, ButtonSounds, ButtonParticles, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
+            listOf(AppTheme, AccentColor, UiMode, GlassStyle, BlurStrength, GlassTint, Corners, ButtonLook, FontSet, TabsPlace, PanelSide, PanelWidth, UiSize, WorldPlace, WorldTime, WorldBlocks, SimpleWorld, ShowCoins, PlayerGlow, ReduceMotion, ButtonSounds, ButtonParticles, AutoUpdate, KeepOpen, Renderer, ResolutionScale, FullScreen,
                 LowMemory, JavaMemory, Vulkan263)
         }
 

@@ -28,27 +28,66 @@ class LobbyStage {
 
 val LocalLobby = staticCompositionLocalOf<LobbyStage?> { null }
 
-/** The island's triangles and the block pictures, made once and kept while the app runs. */
-internal object GroveMemo {
-    @Volatile var meshes: Grove.Meshes? = null
-    @Volatile var pictures: Pair<Pixels, Pixels>? = null
-    @Volatile var picturesFrom: String? = null
+/** Islands, planets and block pictures, made once (off the main thread) and kept while the app runs. */
+internal object WorldShop {
+    private val meshes = HashMap<Island, Islands.Meshes>()
+    private val planets = HashMap<PlanetKind, PlanetScene>()
+    private var pictures: List<Pixels>? = null
+    private var picturesFor: String? = null
+    private var last: Pair<String, Scene>? = null
 
-    fun meshes(): Grove.Meshes = meshes ?: Grove.meshes().also { meshes = it }
+    private val threads get() = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(1, 4)
+
+    /** Everything to draw [island] at [sky]. [game]: use the block pictures of the game in [gameDir] where there are any. */
+    @Synchronized fun scene(island: Island, sky: Sky, game: Boolean, gameDir: File?, cacheDir: File?): Scene {
+        val pics = pictures(island, if (game) gameDir else null)
+        val id = "$island $sky"
+        last?.let { (k, s) -> if (k == id && s.pictures === pics) return s }
+        val m = meshes.getOrPut(island) { Islands.meshes(Islands.build(island)) }
+        val space by lazy { Bake.Space(m.world.blocks, m.world.lamps) }
+        val solid = kept(cacheDir, "$island-$sky", m.solidLit.size) { Bake.light(space, m.solidLit, sky.light.sun, threads) }
+        val water = kept(cacheDir, "$island-$sky-water", m.waterLit.size) { Bake.light(space, m.waterLit, sky.light.sun, threads) }
+        return Scene(island, sky, m, solid, water, pics).also { last = id to it }
+    }
+
+    @Synchronized fun planet(kind: PlanetKind): PlanetScene = planets.getOrPut(kind) {
+        val b = Planets.build(kind)
+        PlanetScene(kind, b.mesh, Bake.light(Bake.Space(b.blocks), b.lit, null, threads))
+    }
+
+    /** A light map from the cache, or made now and kept there: following the rays takes a moment on a phone. */
+    private fun kept(dir: File?, name: String, slots: Int, make: () -> LightMap): LightMap {
+        val h = Bake.height(slots); val size = Bake.WIDTH * h * 4
+        val f = dir?.let { File(it, "light-$VERSION-${name.lowercase()}.bin") } ?: return make()
+        runCatching {
+            if (f.isFile) java.util.zip.InflaterInputStream(f.inputStream().buffered()).use { i ->
+                val b = com.xenoorigin.xenion.core.Streams.readUpTo(i, size + 1)
+                if (b.size == size) return LightMap(Bake.WIDTH, h, b)
+            }
+        }
+        val l = make()
+        runCatching {
+            dir.listFiles()?.forEach { if (it.name.startsWith("light-") && !it.name.startsWith("light-$VERSION-")) it.delete() }
+            val tmp = File(dir, f.name + ".part")
+            java.util.zip.DeflaterOutputStream(tmp.outputStream().buffered(), java.util.zip.Deflater(1)).use { it.write(l.rgba) }
+            tmp.renameTo(f)
+        }
+        return l
+    }
 
     /**
-     * The block pictures from the newest game installed in [gameDir] (versions/<id>/<id>.jar);
-     * ours for anything not found. Nothing from the game is kept on disk or sent anywhere.
+     * The block pictures and their smaller copies: ours, or those of the newest game installed in
+     * [gameDir] (versions/<id>/<id>.jar). Nothing from the game is kept on disk or sent anywhere.
      */
-    fun pictures(gameDir: File?): Pair<Pixels, Pixels> {
+    private fun pictures(island: Island, gameDir: File?): List<Pixels> {
         val jar = gameDir?.let { gameJar(it) }
-        val key = jar?.let { it.path + ":" + it.lastModified() } ?: ""
-        pictures?.let { if (picturesFrom == key) return it }
+        val id = "$island " + (jar?.let { it.path + ":" + it.lastModified() } ?: "")
+        pictures?.let { if (picturesFor == id) return it }
         val found = HashMap<String, Pixels>()
         if (jar != null) runCatching {
             ZipFile(jar).use { z ->
-                for (name in GroveTextures.FILES) {
-                    val e = z.getEntry(GroveTextures.path(name)) ?: continue
+                for (name in BlockPictures.FILES) {
+                    val e = z.getEntry(BlockPictures.path(name)) ?: continue
                     val opts = BitmapFactory.Options().apply { inScaled = false; inPremultiplied = false }
                     val bmp = z.getInputStream(e).use { BitmapFactory.decodeStream(it, null, opts) } ?: continue
                     if (bmp.width == 16 && bmp.height in 16..1024) {
@@ -60,17 +99,21 @@ internal object GroveMemo {
                 }
             }
         }
-        return (GroveTextures.atlas(found) to GroveTextures.water(found)).also { pictures = it; picturesFrom = key }
+        val a = BlockPictures.atlas(found, island)
+        return (listOf(a) + BlockPictures.smaller(a)).also { pictures = it; picturesFor = id }
     }
 
     /** The game jar of the newest version (by number) that has block pictures in it. */
     private fun gameJar(gameDir: File): File? {
         val jars = File(gameDir, "versions").listFiles()?.mapNotNull { d -> File(d, d.name + ".jar").takeIf { it.isFile } }
-            ?.filter { j -> runCatching { ZipFile(j).use { it.getEntry(GroveTextures.path("dirt")) != null } }.getOrDefault(false) }
+            ?.filter { j -> runCatching { ZipFile(j).use { it.getEntry(BlockPictures.path("dirt")) != null } }.getOrDefault(false) }
             .orEmpty()
-        val best = GroveTextures.newest(jars.map { it.nameWithoutExtension }) ?: return null
+        val best = BlockPictures.newest(jars.map { it.nameWithoutExtension }) ?: return null
         return jars.first { it.nameWithoutExtension == best }
     }
+
+    /** Goes up when the islands or their light change, so old light maps aren't used with new blocks. */
+    const val VERSION = 1
 }
 
 /**
@@ -82,22 +125,24 @@ fun LobbyWorld(
     stage: LobbyStage,
     modifier: Modifier,
     still: Boolean,
-    night: Boolean,
+    island: Island,
+    sky: Sky,
+    gameBlocks: Boolean,
+    rich: Boolean,
     showPlayer: Boolean,
     gameDir: File?,
     refresh: Any?,
     skin: @Composable (SkinRenderer, Modifier) -> Unit,
 ) {
+    val cache = androidx.compose.ui.platform.LocalContext.current.cacheDir
     SideEffect {
-        stage.world.night = night
         stage.world.reducedMotion = still
+        stage.world.rich = rich
         stage.player.hidePlayer = !showPlayer
         if (stage.player.yaw.isNaN()) stage.player.yaw = SkinSpin.REST_YAW
     }
-    LaunchedEffect(Unit) { stage.world.setMeshes(withContext(Dispatchers.Default) { GroveMemo.meshes() }) }
-    LaunchedEffect(gameDir?.path, refresh) {
-        val (atlas, water) = withContext(Dispatchers.IO) { GroveMemo.pictures(gameDir) }
-        stage.world.setPictures(atlas, water)
+    LaunchedEffect(island, sky, gameBlocks, gameDir?.path, refresh) {
+        stage.world.scene = withContext(Dispatchers.Default) { WorldShop.scene(island, sky, gameBlocks, gameDir, cache) }
     }
     skin(stage.player, modifier)
 }

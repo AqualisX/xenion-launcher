@@ -18,16 +18,17 @@ object LookCode {
     /** What a look is made of. Size, motion and sounds stay out: they belong to the phone and the player. */
     val PARTS: List<Setting> by lazy {
         listOf(Setting.AppTheme, Setting.AccentColor, Setting.UiMode, Setting.GlassStyle, Setting.BlurStrength, Setting.GlassTint, Setting.Corners,
-            Setting.ButtonLook, Setting.FontSet, Setting.TabsPlace, Setting.PanelSide, Setting.PanelWidth, Setting.ShowCoins, Setting.PlayerGlow)
+            Setting.ButtonLook, Setting.FontSet, Setting.TabsPlace, Setting.PanelSide, Setting.PanelWidth, Setting.ShowCoins, Setting.PlayerGlow,
+            Setting.WorldPlace, Setting.WorldTime, Setting.WorldBlocks)
     }
 
     val READY = listOf(
         Ready("Fenix", emptyMap()),
-        Ready("Tide", mapOf("theme" to "Ocean", "glass_style" to "Clear", "glass_blur" to "8", "corners" to "Round", "btn_style" to "Glass", "font_set" to "Clean")),
-        Ready("Grove", mapOf("theme" to "Forest", "glass_style" to "Frosted", "glass_tint" to "50", "nav_place" to "Side")),
+        Ready("Tide", mapOf("theme" to "Ocean", "glass_style" to "Clear", "glass_blur" to "8", "corners" to "Round", "btn_style" to "Glass", "font_set" to "Clean", "world_place" to "Oasis", "world_time" to "Day")),
+        Ready("Grove", mapOf("theme" to "Forest", "glass_style" to "Frosted", "glass_tint" to "50", "nav_place" to "Side", "world_place" to "Snowy pines", "world_time" to "Morning")),
         Ready("Paper", mapOf("theme" to "Sakura", "ui_mode" to "Light", "corners" to "Round", "font_set" to "Clean", "glass_tint" to "71")),
-        Ready("Blocks", mapOf("theme" to "Steel", "glass_style" to "Solid", "corners" to "Sharp", "btn_style" to "Outline", "font_set" to "Pixel", "nav_place" to "Bottom")),
-        Ready("Dusk", mapOf("theme" to "Midnight", "accent" to "Pink", "panel_side" to "Left", "font_set" to "Wide")),
+        Ready("Blocks", mapOf("theme" to "Steel", "glass_style" to "Solid", "corners" to "Sharp", "btn_style" to "Outline", "font_set" to "Pixel", "nav_place" to "Bottom", "world_place" to "Autumn woods", "world_time" to "Day")),
+        Ready("Dusk", mapOf("theme" to "Midnight", "accent" to "Pink", "panel_side" to "Left", "font_set" to "Wide", "world_place" to "Flower meadow", "world_time" to "Night")),
     )
 
     private const val MARK = "FENIX1-"

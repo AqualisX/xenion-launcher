@@ -30,7 +30,7 @@ class WorldShots {
         assumeTrue(out != null)
         assumeTrue(PcGl.start(w, h))
         val world = WorldRenderer(); val player = SkinRenderer().also { it.backdrop = world; it.yaw = SkinSpin.REST_YAW }
-        System.getenv("WORLD_SKIN")?.let { player.setSkin(android.graphics.BitmapFactory.decodeFile(it, android.graphics.BitmapFactory.Options().apply { inScaled = false })) }
+        System.getenv("WORLD_SKIN")?.takeIf { File(it).isFile }?.let { player.setSkin(android.graphics.BitmapFactory.decodeFile(it, android.graphics.BitmapFactory.Options().apply { inScaled = false })) }
         player.onSurfaceCreated(null, null); player.onSurfaceChanged(null, w, h)
         fun draw(name: String) {
             // long enough for the island to have come together
@@ -39,7 +39,9 @@ class WorldShots {
             File(out).mkdirs(); ImageIO.write(PcGl.picture(), "png", File(out, "$name.png"))
         }
         val shots = mapOf("HOME" to LobbyCamera.HOME, "CLOSE" to LobbyCamera.CLOSE, "OPENING" to LobbyCamera.OPENING, "SHOP" to LobbyCamera.SHOP, "VERSIONS" to LobbyCamera.VERSIONS,
-            "MODS" to LobbyCamera.MODS, "FRIENDS" to LobbyCamera.FRIENDS, "NEWS" to LobbyCamera.NEWS, "SETTINGS" to LobbyCamera.SETTINGS)
+            "MODS" to LobbyCamera.MODS, "FRIENDS" to LobbyCamera.FRIENDS, "NEWS" to LobbyCamera.NEWS, "SETTINGS" to LobbyCamera.SETTINGS,
+            // the small pictures of the islands in Appearance (res/drawable-nodpi/world_*.webp)
+            "THUMB" to LobbyCamera.HOME.copy(ty = Islands.FEET_Y + 30f, yaw = -28f, pitch = 20f, dist = 540f))
         for (job in System.getenv("WORLD_SHOTS").orEmpty().split(',').filter { it.isNotBlank() }) {
             val p = job.split(':')
             when (p[0]) {
@@ -49,7 +51,7 @@ class WorldShots {
                     println("$job: ${s.meshes.solid.count / 3} triangles, light ${s.light.w}x${s.light.h}, ${(System.nanoTime() - t0) / 1_000_000} ms")
                     world.scene = s; world.startAt(shots.getValue(p[3]))
                 }
-                "planet" -> { world.planets = PlanetKind.entries.map { WorldShop.planet(it) }; world.picked = p[1].toInt(); world.startAt(LobbyCamera.planet(p[1].toInt(), p.getOrNull(2)?.toFloat() ?: -0.42f)) }
+                "planet" -> { val solo = p.getOrNull(3) == "solo"; world.planets = PlanetKind.entries.map { if (solo && it.ordinal != p[1].toInt()) null else WorldShop.planet(it) }; world.picked = p[1].toInt(); world.startAt(LobbyCamera.planet(p[1].toInt(), p.getOrNull(2)?.toFloat() ?: -0.42f)) }
                 "gallery" -> {
                     if (world.exhibits.isEmpty()) world.exhibits = List(6) { i ->
                         val b = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)

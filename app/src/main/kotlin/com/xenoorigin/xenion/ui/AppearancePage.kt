@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -38,7 +39,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +53,9 @@ import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.ui.pixel.ButtonSize
 import com.xenoorigin.xenion.ui.pixel.ButtonVariant
 import com.xenoorigin.xenion.ui.pixel.XenionButton
+import com.xenoorigin.xenion.ui.world.Island
+import com.xenoorigin.xenion.ui.world.Sky
+import com.xenoorigin.xenion.ui.world.WorldArt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,6 +107,21 @@ internal fun AppearancePage(vm: LauncherViewModel) {
                 drawRoundRect(if (light) Color.White else Color(0xFF241A1D), Offset(size.width * 0.18f, size.height * 0.26f), Size(size.width * 0.64f, size.height * 0.74f), CornerRadius(5.dp.toPx()))
                 bars(size.width * 0.27f, size.height * 0.48f, size.width * 0.3f, if (light) Color(0xFF17131A) else Color.White, 2)
             }
+        }
+
+        Part("World") {
+            val place = s.choice(Setting.WorldPlace); val time = s.choice(Setting.WorldTime)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Island.entries.forEach { i ->
+                    Tile(i.label, i.label == place, Modifier.width(112.dp), { s.set(Setting.WorldPlace, i.label) }) { Scenery(i.label, time, light = Xc.light, Modifier.fillMaxWidth().height(64.dp)) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Sky.entries.forEach { t ->
+                    Tile(t.label, t.label == time, Modifier.weight(1f), { s.set(Setting.WorldTime, t.label) }) { Scenery(place, t.label, light = Xc.light, Modifier.fillMaxWidth().height(46.dp)) }
+                }
+            }
+            Line(Setting.WorldBlocks.title) { Picks(Setting.WorldBlocks.options, s.choice(Setting.WorldBlocks)) { s.set(Setting.WorldBlocks, it) } }
         }
 
         Part("Glass") {
@@ -158,7 +179,7 @@ internal fun AppearancePage(vm: LauncherViewModel) {
         }
 
         Part("Motion and details") {
-            Switches(vm, listOf(Setting.PlayerGlow, Setting.ReduceMotion, Setting.ButtonSounds, Setting.ButtonParticles))
+            Switches(vm, listOf(Setting.PlayerGlow, Setting.SimpleWorld, Setting.ReduceMotion, Setting.ButtonSounds, Setting.ButtonParticles))
         }
         Box(Modifier.height(2.dp))
     }
@@ -213,6 +234,11 @@ private fun ShareRow(vm: LauncherViewModel, before: Map<String, String>?, onWear
 @Composable
 private fun Small(label: String, onClick: () -> Unit) = XenionButton(label, variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false, onClick = onClick)
 
+/** A small picture of the world [place] at [time]. */
+@Composable
+private fun Scenery(place: String?, time: String?, light: Boolean, modifier: Modifier) =
+    Image(painterResource(WorldArt.of(Island.of(place), Sky.of(time), dark = !light)), null, modifier, contentScale = ContentScale.Crop)
+
 /** A look as a tiny drawing of the app wearing it. */
 @Composable
 internal fun LookPicture(look: Map<String, String>, modifier: Modifier, on: Boolean) {
@@ -226,11 +252,10 @@ internal fun LookPicture(look: Map<String, String>, modifier: Modifier, on: Bool
     val wide = (look[Setting.PanelWidth.key]?.toIntOrNull() ?: Setting.PanelWidth.default) / 100f
     val kind = ButtonKind.of(look[Setting.ButtonLook.key])
     val shape = soft(10.dp)
-    Canvas(modifier.aspectRatio(1.72f).clip(shape).border(if (on) 2.dp else 1.dp, if (on) Xc.aTop else Xc.faint(0.14f), shape)) {
+    Box(modifier.aspectRatio(1.72f).clip(shape)) {
+    Scenery(look[Setting.WorldPlace.key], look[Setting.WorldTime.key], light, Modifier.fillMaxSize())
+    Canvas(Modifier.fillMaxSize().border(if (on) 2.dp else 1.dp, if (on) Xc.aTop else Xc.faint(0.14f), shape)) {
         val w = size.width; val h = size.height
-        // the world behind: sky, far hill, grass
-        drawRect(Brush.verticalGradient(if (light) listOf(Color(0xFF9CC7F2), Color(0xFFE9F1F8)) else listOf(t.ground, t.accent.lip)))
-        drawRect(if (light) Color(0xFF8CC06A) else Color(0xFF24351F), Offset(0f, h * 0.7f), Size(w, h * 0.3f))
         // you
         val px = if (left) w * 0.8f else w * 0.2f
         val skin = if (light) Color(0xFF3B2A1E) else Color(0xFF110B0C)
@@ -261,6 +286,7 @@ internal fun LookPicture(look: Map<String, String>, modifier: Modifier, on: Bool
             ButtonKind.GLASS -> drawRoundRect(a.base.copy(alpha = 0.45f), Offset(x + pw * 0.1f, by), bs, r)
             ButtonKind.OUTLINE -> drawRoundRect(a.top, Offset(x + pw * 0.1f, by), bs, r, style = Stroke(1.5f))
         }
+    }
     }
 }
 

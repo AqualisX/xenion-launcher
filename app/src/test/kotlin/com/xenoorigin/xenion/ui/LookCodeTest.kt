@@ -60,9 +60,14 @@ class LookCodeTest {
         assertEquals(LookCode.READY.size, LookCode.READY.map { it.values }.toSet().size)
     }
 
+    @Test fun everyReadyMadeLookHasAPlaceOfItsOwn() {
+        val places = LookCode.READY.map { it.values["world_place"] to (it.values["world_time"] ?: it.values["ui_mode"]) }
+        assertEquals(places.size, places.toSet().size)
+    }
+
     @Test fun coversEverythingInAppearanceExceptWhatFitsOnePhone() {
         val left = Setting.all.filter { SettingsSection.of(it) == SettingsSection.APPEARANCE && it !in LookCode.PARTS }
-        assertEquals(setOf(Setting.UiSize, Setting.ReduceMotion, Setting.ButtonSounds, Setting.ButtonParticles), left.toSet())
+        assertEquals(setOf(Setting.UiSize, Setting.SimpleWorld, Setting.ReduceMotion, Setting.ButtonSounds, Setting.ButtonParticles), left.toSet())
         assertFalse(LookCode.PARTS.any { SettingsSection.of(it) != SettingsSection.APPEARANCE })
     }
 }

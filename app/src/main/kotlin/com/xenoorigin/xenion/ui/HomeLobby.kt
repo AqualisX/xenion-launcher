@@ -29,6 +29,8 @@ fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, show
         val cape = rememberCape(vm)
         val stand = standPin(vm)
         val glow = if (vm.settings.bool(Setting.PlayerGlow)) Xc.Accent.toArgb() else 0
+        val dust = Xc.aBase
+        androidx.compose.runtime.SideEffect { stage.world.tint = floatArrayOf(dust.red * 0.62f, dust.green * 0.62f, dust.blue * 0.62f) }
         LobbyWorld(stage, Modifier.fillMaxSize(), still, island = Island.of(vm.settings.choice(Setting.WorldPlace)), sky = Sky.of(vm.settings.choice(Setting.WorldTime)).resolve(dark = !light),
             gameBlocks = vm.settings.choice(Setting.WorldBlocks) == "Game", rich = !vm.settings.bool(Setting.SimpleWorld), showPlayer = showPlayer, gameDir = vm.gameDir, refresh = vm.installedRev) { renderer, m ->
             SkinView(

@@ -108,19 +108,23 @@ class GLTextureView(context: Context, private val renderer: GLSurfaceView.Render
         display = d
         val v = IntArray(2)
         if (!EGL14.eglInitialize(d, v, 0, v, 1)) return false
-        val attrs = intArrayOf(
-            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
-            EGL14.EGL_DEPTH_SIZE, 16, EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_NONE,
-        )
-        val configs = arrayOfNulls<EGLConfig>(1)
-        val n = IntArray(1)
-        if (!EGL14.eglChooseConfig(d, attrs, 0, configs, 0, 1, n, 0) || n[0] == 0) return false
-        val config = configs[0] ?: return false
+        // smooth edges and a fine depth where the phone has them; a plain picture where it doesn't
+        val config = config(d, depth = 24, samples = 4) ?: config(d, depth = 16, samples = 4) ?: config(d, depth = 24, samples = 0) ?: config(d, depth = 16, samples = 0) ?: return false
         eglContext = EGL14.eglCreateContext(d, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
         if (eglContext == null || eglContext == EGL14.EGL_NO_CONTEXT) { eglContext = null; return false }
         surface = EGL14.eglCreateWindowSurface(d, config, st, intArrayOf(EGL14.EGL_NONE), 0)
         if (surface == null || surface == EGL14.EGL_NO_SURFACE) { surface = null; return false }
         return EGL14.eglMakeCurrent(d, surface, surface, eglContext)
+    }
+
+    private fun config(d: EGLDisplay, depth: Int, samples: Int): EGLConfig? {
+        val attrs = intArrayOf(
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_DEPTH_SIZE, depth,
+            EGL14.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0, EGL14.EGL_SAMPLES, samples,
+            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_NONE,
+        )
+        val found = arrayOfNulls<EGLConfig>(1); val n = IntArray(1)
+        return if (EGL14.eglChooseConfig(d, attrs, 0, found, 0, 1, n, 0) && n[0] > 0) found[0] else null
     }
 
     private fun stopGl() {

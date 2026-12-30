@@ -779,13 +779,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- Fenix account (optional): the coins, items, profile and friends follow it ----
-    /** The signed-in Fenix account, or null (never in the test app). */
+    /** The signed-in Fenix account, or null. Nothing to do with the Minecraft account you play with ([accounts]). */
     var account by mutableStateOf<com.xenoorigin.xenion.cloud.Session?>(null)
         private set
     var profile by mutableStateOf<com.xenoorigin.xenion.cloud.MyProfile?>(null)
         private set
     /** The sign-in sheet is open. */
     var signInOpen by mutableStateOf(false)
+    /** The Fenix ID has no name yet: the profile page asks for one. */
+    var nameFenixId by mutableStateOf(false)
     val cloudOn: Boolean get() = com.xenoorigin.xenion.cloud.Cloud.enabled
 
     /** Your profile's look and your achievements. */
@@ -820,7 +822,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** How many have Fenix open right now, or null when that isn't known. */
     var openNow by mutableStateOf<Int?>(null)
         private set
-    private val openKey by lazy { if (com.xenoorigin.xenion.BuildConfig.SANDBOX) null else com.xenoorigin.xenion.cloud.Lobbies.newKey(getApplication<Application>().cacheDir) }
+    private val openKey by lazy { com.xenoorigin.xenion.cloud.Lobbies.newKey(getApplication<Application>().cacheDir) }
     suspend fun countOpen() { withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Lobbies.online(openKey) }?.let { openNow = it } }
     internal fun previewOpen(n: Int) { openNow = n }
 
@@ -850,7 +852,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Just signed in: moves this phone's coins and items into the account, loads the account's wallet
-     * and profile, and gives the profile your Minecraft name if it has none yet (when that name is free).
+     * and profile, and asks for a name if the Fenix ID has none yet (it is not taken from Minecraft).
      */
     fun afterSignIn() {
         signInOpen = false
@@ -859,13 +861,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             account = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.current(files) }
             wallet = null; shopState = ShopState.IDLE
             refreshWallet()
-            var p = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.me(files) }
-            val mc = accounts.activeAccount?.name
-            if (p != null && p.name == null && mc != null && com.xenoorigin.xenion.cloud.Profiles.validName(mc)) {
-                val r = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.update(files, mc, p.banner, p.showActivity) }
-                if (r == "ok") p = p.copy(name = mc)
-            }
+            val p = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.me(files) }
             profile = p
+            if (p != null && p.name == null) { nameFenixId = true; tab = Tab.PROFILE }
             syncSettings()
             val back = cameBack; cameBack = false
             me.sync()
@@ -1020,7 +1018,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             if (party.ready) withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Lobbies.leave(files) }
             withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.signOut(files) }
             keeping = Keeping.OFF; cameBack = false
-            account = null; profile = null; friends = null; me.signedOut(); party.clear(); friendShown = null
+            account = null; profile = null; nameFenixId = false; friends = null; me.signedOut(); party.clear(); friendShown = null
             wallet = null; shopState = ShopState.IDLE
             prefs.edit().remove(OWNED_CACHE).apply()
             refreshWallet()

@@ -339,10 +339,8 @@ private fun CoinChip(vm: LauncherViewModel) {
 /** You, at the right of the bar: your profile picture; tap for your profile. */
 @Composable
 private fun AccountButton(vm: LauncherViewModel) {
-    val acc = vm.accounts.activeAccount
-    val name = acc?.name ?: "Add account"
     Box(
-        Modifier.size(44.dp).pressable { vm.tab = Tab.PROFILE }.semantics { contentDescription = "Profile: ${vm.profile?.name ?: name}" },
+        Modifier.size(44.dp).pressable { vm.tab = Tab.PROFILE }.semantics { contentDescription = "Profile: ${profileName(vm)}" },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -405,7 +403,7 @@ internal fun PageTitle(name: String) = BasicText(name, style = Type.Title.copy(f
 @Composable
 private fun YouTabs(vm: LauncherViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        listOf(Tab.PROFILE to "Fenix ID", Tab.SKINS to "Minecraft").forEach { (t, name) ->
+        listOf(Tab.PROFILE to "Fenix ID", Tab.SKINS to "Minecraft account").forEach { (t, name) ->
             val on = vm.tab == t
             val c by androidx.compose.animation.animateColorAsState(if (on) Xc.Text else Xc.Muted.copy(alpha = 0.75f), tween(160), label = "you")
             BasicText(
@@ -414,6 +412,7 @@ private fun YouTabs(vm: LauncherViewModel) {
             )
         }
     }
+    BasicText(if (vm.tab == Tab.SKINS) "The player you join worlds and servers with." else "Your ID in this app. Friends know you by it.", style = Type.Small)
 }
 
 /**

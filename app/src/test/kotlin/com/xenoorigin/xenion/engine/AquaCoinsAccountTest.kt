@@ -70,6 +70,16 @@ class AquaCoinsAccountTest {
         assertFalse("no device key is made while signed in", AquaCoins.keyFile(dir).exists())
     }
 
+    @Test fun theTestAppLeavesTheAccountsWalletAlone() {
+        signIn(); urls.clear(); AquaCoins.sandbox = true
+        try {
+            assertEquals(AquaCoins.SANDBOX_BALANCE, AquaCoins.open(dir)!!.balance)
+            assertEquals(AquaCoins.Buy.OK, AquaCoins.buy(dir, "vampire_wings").first)
+            AquaCoins.redeem(dir, "vampire_gloves"); AquaCoins.beat(dir); AquaCoins.lineup(); AquaCoins.linkAfterSignIn(dir); AquaCoins.deleteMyData(dir)
+            assertEquals(emptyList<String>(), urls.toList())
+        } finally { AquaCoins.sandbox = false }
+    }
+
     @Test fun signedOutKeepsTheDeviceWallet() {
         AquaCoins.secret(dir)
         AquaCoins.buy(dir, "vampire_wings")

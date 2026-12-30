@@ -14,11 +14,11 @@ import java.net.URL
  * session, and calling the account's server functions with its token. The server checks the token and
  * only ever acts for that user, so nothing here can touch anyone else's coins or items.
  *
- * Not in the test app ("Fenix Test"): its coins are pretend and stay on the phone.
+ * The test app ("Fenix Test") has them too; only its coins are pretend and stay on the phone (see AquaCoins).
  * Call everything here off the main thread.
  */
 object Cloud {
-    enum class Result { OK, CHECK_EMAIL, WRONG, TAKEN, WEAK, OFFLINE, SLOW }
+    enum class Result { OK, CHECK_EMAIL, WRONG, TAKEN, WEAK, OFFLINE, SLOW, NO_MAIL, BAD_MAIL }
 
     /** Where the refresh token is kept (the Keystore one on a phone; a stand-in in JVM tests). */
     interface Store {
@@ -30,8 +30,7 @@ object Cloud {
     private val URL_BASE = BuildConfig.AQUALIS_URL.trimEnd('/')
     private val KEY = BuildConfig.AQUALIS_KEY
 
-    internal fun enabledFor(sandbox: Boolean, configured: Boolean) = !sandbox && configured
-    val enabled: Boolean get() = enabledFor(BuildConfig.SANDBOX, AqualisList.configured)
+    val enabled: Boolean get() = AqualisList.configured
 
     @Volatile internal var store: Store = SessionStore
     @Volatile internal var clock: () -> Long = System::currentTimeMillis
@@ -230,6 +229,9 @@ object Cloud {
         return when (err) {
             "user_already_exists", "email_exists" -> Result.TAKEN
             "weak_password" -> Result.WEAK
+            // the server's own mail service only writes to the project's team until another one is set up
+            "email_address_not_authorized" -> Result.NO_MAIL
+            "email_address_invalid", "validation_failed" -> Result.BAD_MAIL
             "email_not_confirmed" -> Result.CHECK_EMAIL
             "over_request_rate_limit", "over_email_send_rate_limit" -> Result.SLOW
             else -> if (code >= 500) Result.OFFLINE else Result.WRONG

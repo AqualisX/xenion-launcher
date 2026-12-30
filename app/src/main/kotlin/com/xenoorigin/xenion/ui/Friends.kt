@@ -85,7 +85,7 @@ private fun SignedOutFriends(vm: LauncherViewModel) = Column(
     BasicText("Play together", style = Type.Title.copy(fontSize = 20.sp))
     BasicText(
         if (vm.cloudOn) "Sign in with a Fenix ID to add friends and bring them into your lobby."
-        else if (com.xenoorigin.xenion.BuildConfig.SANDBOX) "Friends are only in the real app." else "Friends aren't set up in this build.",
+        else "Friends aren't set up in this build.",
         style = Type.Body.copy(color = Xc.Muted),
     )
     if (vm.cloudOn) AqButton("Sign in", filled = true, said = "Sign in or create a Fenix ID", modifier = Modifier.width(160.dp)) { vm.signInOpen = true }

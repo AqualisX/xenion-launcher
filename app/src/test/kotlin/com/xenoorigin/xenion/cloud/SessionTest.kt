@@ -132,10 +132,10 @@ class SessionTest {
         assertEquals("r9", store.saved)
     }
 
-    @Test fun sandboxHasNoCloud() {
-        assertFalse(Cloud.enabledFor(sandbox = true, configured = true))
-        assertFalse(Cloud.enabledFor(sandbox = false, configured = false))
-        assertTrue(Cloud.enabledFor(sandbox = false, configured = true))
+    @Test fun aRefusedAddressIsNotCalledAWrongPassword() {
+        assertEquals(Cloud.Result.NO_MAIL, Cloud.resultOf(400, """{"error_code":"email_address_not_authorized"}"""))
+        assertEquals(Cloud.Result.BAD_MAIL, Cloud.resultOf(400, """{"error_code":"email_address_invalid"}"""))
+        assertEquals(Cloud.Result.BAD_MAIL, Cloud.resultOf(422, """{"error_code":"validation_failed"}"""))
     }
 
     @Test fun errorCodesMapToResult() {

@@ -62,8 +62,8 @@ internal fun itemTitle(id: String): String = when (id) {
     else -> id.split('_').joinToString(" ").replaceFirstChar { it.uppercase() }
 }
 
-/** The name on your profile: the one friends know, or your Minecraft name. */
-internal fun profileName(vm: LauncherViewModel) = vm.profile?.name ?: vm.accounts.activeAccount?.name ?: "Player"
+/** The name of your Fenix ID. Never the Minecraft one: that is another account. */
+internal fun profileName(vm: LauncherViewModel) = if (vm.account == null) "Guest" else vm.profile?.name ?: "No name yet"
 
 /**
  * Your profile, with or without a Fenix ID: how you look to friends, what you have achieved and what you own.
@@ -71,7 +71,7 @@ internal fun profileName(vm: LauncherViewModel) = vm.profile?.name ?: vm.account
 @Composable
 fun ProfilePage(vm: LauncherViewModel, head: @Composable () -> Unit = {}) {
     var editing by remember { mutableStateOf(false) }
-    if (editing) { EditProfile(vm) { editing = false }; return }
+    if (editing || vm.nameFenixId) { EditProfile(vm) { editing = false; vm.nameFenixId = false }; return }
     head()
     LaunchedEffect(vm.account?.userId) { vm.me.badges() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -108,8 +108,7 @@ private fun IdRow(vm: LauncherViewModel) {
         if (s == null) {
             BasicText(
                 when {
-                    vm.cloudOn -> "Sign in to keep your profile, settings and items, and to add friends."
-                    com.xenoorigin.xenion.BuildConfig.SANDBOX -> "Fenix ID is only in the real app. Here everything stays on this phone."
+                    vm.cloudOn -> "Not signed in. A Fenix ID keeps your profile, settings and items, and lets you add friends."
                     else -> "Fenix ID isn't set up in this build."
                 }, style = Type.Body.copy(color = Xc.Muted), modifier = Modifier.weight(1f),
             )
@@ -189,10 +188,10 @@ private fun EditProfile(vm: LauncherViewModel, onClose: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val p = vm.profile
     var look by remember { mutableStateOf(vm.me.look) }
-    var name by remember { mutableStateOf(p?.name ?: vm.accounts.activeAccount?.name?.takeIf(Profiles::validName).orEmpty()) }
+    var name by remember { mutableStateOf(p?.name.orEmpty()) }
     var show by remember { mutableStateOf(p?.showActivity ?: true) }
     var busy by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var msg by remember { mutableStateOf(if (vm.nameFenixId) "Pick a name for your Fenix ID. Friends find you by it, and it can differ from your Minecraft name." else null) }
     var forBanner by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {

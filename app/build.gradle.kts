@@ -47,8 +47,8 @@ android {
             if (ks != null) signingConfig = signingConfigs.getByName("release")
         }
         // "Fenix Test": a separate app (its own id and game folder, installs next to Fenix Client) for trying
-        // the Shop: unlimited Aqua Coins and free buys, kept on the phone only. It never touches the
-        // server wallet, so nothing bought here is real or shown to other players.
+        // the Shop: unlimited coins and free buys, kept on the phone only. It never touches the
+        // server wallet, so nothing bought here is real or shown to other players. All the rest works as in the real app.
         create("sandbox") {
             initWith(getByName("release"))
             applicationIdSuffix = ".sandbox"

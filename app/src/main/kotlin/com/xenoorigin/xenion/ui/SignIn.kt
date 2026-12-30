@@ -51,6 +51,8 @@ internal fun signInMessage(r: Cloud.Result): String? = when (r) {
     Cloud.Result.TAKEN -> "That email already has an account. Sign in instead."
     Cloud.Result.WEAK -> "Pick a stronger password: at least 8 characters, with letters and numbers."
     Cloud.Result.OFFLINE -> "Couldn't reach Fenix. Check your connection."
+    Cloud.Result.NO_MAIL -> "Fenix can't send mail to that address yet, so the account wasn't made."
+    Cloud.Result.BAD_MAIL -> "That email address doesn't work. Check it, or try another."
     Cloud.Result.SLOW -> "Too many tries. Wait a minute and try again."
 }
 
@@ -100,10 +102,10 @@ fun SignInSheet(vm: LauncherViewModel, googleClientId: String = BuildConfig.GOOG
                 }
             }
             if (!vm.cloudOn) {
-                AqNote(if (BuildConfig.SANDBOX) "Not in the test app. Accounts are only in the real Fenix app." else "Accounts aren't set up in this build.")
+                AqNote("Accounts aren't set up in this build.")
                 return@Column
             }
-            AqNote("Optional. Keeps your Fenix Coins, items, profile and friends if you change or reset your phone.")
+            AqNote("Your ID in this app, for friends, your profile and your items. It is not your Minecraft account.")
             if (googleClientId.isNotBlank()) {
                 AqButton("Continue with Google", filled = false, enabled = !busy) {
                     val act = ctx.activity() ?: return@AqButton

@@ -205,13 +205,14 @@ object Cloud {
     }
 
     /**
-     * "Delete my Fenix data" while signed in: the profile banner picture, then the account (its
+     * "Delete my Fenix data" while signed in: the profile banner and picture, then the account (its
      * wallet, items, profile and friends go with it), then signs out here. true done, false refused,
      * null no network.
      */
     fun deleteAccount(filesDir: File): Boolean? {
         val s = current(filesDir) ?: return false
         call(filesDir, "DELETE", "/storage/v1/object/banners/${s.userId}/banner.webp", "") ?: return null
+        call(filesDir, "DELETE", "/storage/v1/object/avatars/${s.userId}/avatar.webp", "") ?: return null
         val r = call(filesDir, "POST", "/rest/v1/rpc/account_delete", "{}") ?: return null
         if (r.first !in 200..299) return false
         synchronized(lock) { store.clear(filesDir); set(null); loaded = true }

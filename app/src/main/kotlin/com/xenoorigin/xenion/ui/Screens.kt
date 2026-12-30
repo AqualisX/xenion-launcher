@@ -328,7 +328,7 @@ private fun CoinChip(vm: LauncherViewModel) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(18.dp))
-        LaunchedEffect(vm.launching) { if (!vm.launching) vm.refreshWallet() }
+        LaunchedEffect(vm.launching) { if (!vm.launching) { vm.refreshWallet(); vm.keepSettings(0) } }
         BasicText("${vm.wallet?.balance ?: 0}", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
     }
 }
@@ -409,11 +409,11 @@ private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, red
 @Composable
 internal fun PageTitle(name: String) = BasicText(name, style = Type.Title.copy(fontSize = 22.sp))
 
-/** The two pages about you: the name you play with, and your Fenix profile. */
+/** The two pages about you, and the two kinds of ID: your Fenix ID (this app) and the Minecraft account you play with. */
 @Composable
 private fun YouTabs(vm: LauncherViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        listOf(Tab.SKINS to "Accounts", Tab.PROFILE to "Profile").forEach { (t, name) ->
+        listOf(Tab.PROFILE to "Fenix ID", Tab.SKINS to "Minecraft").forEach { (t, name) ->
             val on = vm.tab == t
             val c by androidx.compose.animation.animateColorAsState(if (on) Xc.Text else Xc.Muted.copy(alpha = 0.75f), tween(160), label = "you")
             BasicText(

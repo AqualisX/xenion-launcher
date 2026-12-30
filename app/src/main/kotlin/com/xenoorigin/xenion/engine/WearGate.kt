@@ -96,6 +96,8 @@ object Wear {
     val AURA = WearSlot("aura_", "aura_choice", "shop_aura", listOf("aura_embers", "aura_petals", "aura_fireflies", "aura_frost"))
     val SLOTS = listOf(CAPE, AURA)
     private val GATES = listOf(GlovesGate, WingsGate)
+    /** Where the player's picks are kept in the app. */
+    val PICKS: List<String> = GATES.map { it.choiceKey } + SLOTS.map { it.choiceKey }
     /** What others may see on you besides gloves (the server checks you own it). */
     val SHARED: Set<String> = setOf(WingsGate.ITEM) + CAPE.items + AURA.items
 

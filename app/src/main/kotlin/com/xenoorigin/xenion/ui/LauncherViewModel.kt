@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import com.xenoorigin.xenion.quick.AddResult
@@ -57,7 +58,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("xenion", 0)
     val settings = Settings(ObservableKeyValue(object : KeyValue {
         override fun get(key: String) = prefs.getString(key, null)
-        override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply(); settingsRev++ }
+        override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply(); settingsRev++; keepSettings() }
     }))
     var settingsRev by mutableStateOf(0)
         private set
@@ -771,9 +772,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshCloud() {
         if (!cloudOn) return
         viewModelScope.launch {
-            val s = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.current(files) }
+            // asked again after coming back: someone may have signed in while the first answer was on its way
+            val s = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.current(files) } ?: com.xenoorigin.xenion.cloud.Cloud.state.value
             account = s
             profile = if (s != null) withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.me(files) } else null
+            if (s != null) syncSettings()
         }
     }
 
@@ -795,12 +798,96 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 if (r == "ok") p = p.copy(name = mc)
             }
             profile = p
+            val back = syncSettings()
             notice = when (linked) {
                 "merged" -> "Signed in. This phone's coins and items were added to your account."
                 "linked" -> "Signed in. Your coins and items are saved to your account now."
-                else -> "Signed in."
+                else -> if (back) "Signed in. Your settings are back." else "Signed in."
             }
         }
+    }
+
+    // ---- your settings, kept with the Fenix ID (see SettingsSync) ----
+    enum class Keeping { OFF, BUSY, KEPT, OFFLINE }
+    /** Whether this phone's settings are safe with your Fenix ID right now. */
+    var keeping by mutableStateOf(Keeping.OFF)
+        private set
+    private var keepJob: kotlinx.coroutines.Job? = null
+    /** Two of these at once could each send half a change. */
+    private val keepLock = kotlinx.coroutines.sync.Mutex()
+
+    /** After something changed (or a game ended): once it has been quiet for a few seconds, both sides are made the same. */
+    fun keepSettings(quietMs: Long = 6_000) {
+        if (account == null) return
+        keepJob?.cancel()
+        keepJob = viewModelScope.launch { delay(quietMs); syncSettings() }
+    }
+
+    /** Makes this phone and the account hold the same settings. True when settings came down to this phone. */
+    internal suspend fun syncSettings(): Boolean {
+        val user = account?.userId ?: return false
+        val sync = com.xenoorigin.xenion.cloud.SettingsSync
+        return keepLock.withLock {
+            keeping = Keeping.BUSY
+            val a = withContext(Dispatchers.IO) { sync.get(files) }
+            if (!a.ok) { keeping = Keeping.OFFLINE; return@withLock false }
+            val here = withContext(Dispatchers.IO) { keptHere() }
+            var came = false
+            val ok = when (sync.decide(sync.readMark(files), user, a.kept?.rev, sync.hash(here))) {
+                com.xenoorigin.xenion.cloud.SettingsSync.Do.NOTHING -> true
+                com.xenoorigin.xenion.cloud.SettingsSync.Do.PUSH -> withContext(Dispatchers.IO) { sync.put(files, here) }
+                    ?.also { sync.writeMark(files, com.xenoorigin.xenion.cloud.SettingsSync.Mark(user, it, sync.hash(here))) } != null
+                com.xenoorigin.xenion.cloud.SettingsSync.Do.PULL -> {
+                    useKept(a.kept!!.files); came = true
+                    val now = withContext(Dispatchers.IO) { keptHere() }
+                    sync.writeMark(files, com.xenoorigin.xenion.cloud.SettingsSync.Mark(user, a.kept.rev, sync.hash(now))); true
+                }
+            }
+            keeping = if (ok) Keeping.KEPT else Keeping.OFFLINE
+            came
+        }
+    }
+
+    private val model = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+
+    /** Everything that is kept, as it is on this phone. Background thread. */
+    private fun keptHere(): Map<String, String> = buildMap {
+        val sync = com.xenoorigin.xenion.cloud.SettingsSync
+        val (phone, all) = launcherValues().entries.partition { e -> SettingsBundle.PHONE_ONLY.any { it.key == e.key } }
+        put(sync.LAUNCHER, org.json.JSONObject(all.associate { it.key to it.value }.toSortedMap() as Map<*, *>).toString())
+        put(sync.PHONE, sync.phoneText(model, phone.associate { it.key to it.value }))
+        put(sync.WEAR, org.json.JSONObject(com.xenoorigin.xenion.engine.Wear.PICKS.associateWith { prefs.getString(it, null).orEmpty() }.toSortedMap() as Map<*, *>).toString())
+        runCatching { GameBridge.exportControls(getApplication()) }.getOrNull()?.forEach { (k, v) -> put(k, String(v)) }
+        for (v in GameVersions.offered()) GameVersions.dataDir(gameHome, v).let { d ->
+            if (com.xenoorigin.xenion.engine.ClientTools.file(d).isFile) put(sync.CLIENT + v.id, sync.clientText(com.xenoorigin.xenion.engine.ClientTools.read(d)))
+        }
+    }
+
+    /** Puts settings from the account in place. What they replace is backed up on the phone first. */
+    private suspend fun useKept(kept: Map<String, String>) {
+        val sync = com.xenoorigin.xenion.cloud.SettingsSync
+        val launcher = SettingsBundle.parseLauncher(kept[sync.LAUNCHER].orEmpty()).filterKeys { k -> SettingsBundle.PHONE_ONLY.none { it.key == k } }
+        val phone = SettingsBundle.parseLauncher(org.json.JSONObject(sync.phoneValues(kept[sync.PHONE], model)).toString())
+        val wear = runCatching { sync.texts(org.json.JSONObject(kept[sync.WEAR].orEmpty())) }.getOrDefault(emptyMap())
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val backup = File(files, "settings-backup/before-sign-in").apply { deleteRecursively(); mkdirs() }
+                keptHere().forEach { (n, t) -> File(backup, n).apply { parentFile?.mkdirs() }.writeText(t) }
+            }
+            runCatching {
+                val now = GameBridge.exportControls(getApplication())
+                fun news(n: String) = kept[n]?.takeIf { it != now[n]?.let { b -> String(b) } }?.toByteArray()
+                val layout = news(sync.LAYOUT); val style = news(sync.STYLE)
+                if (layout != null || style != null) GameBridge.applyControls(getApplication(), layout, style)
+            }
+            for (v in GameVersions.offered()) kept[sync.CLIENT + v.id]?.let { t ->
+                runCatching { com.xenoorigin.xenion.engine.ClientTools.saveAll(GameVersions.dataDir(gameHome, v), sync.clientValues(t)) }
+            }
+            prefs.edit().apply { for (k in com.xenoorigin.xenion.engine.Wear.PICKS) wear[k]?.takeIf { it.isNotEmpty() }?.let { putString(k, it) } }.apply()
+        }
+        useLauncherValues(launcher + phone)
+        clientRev++
+        syncGloves()
     }
 
     fun saveProfile(name: String, banner: String, show: Boolean, onDone: (String?) -> Unit) {
@@ -877,12 +964,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signOut() {
         viewModelScope.launch {
+            keepJob?.cancel(); syncSettings() // the last changes go along
             withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.signOut(files) }
+            keeping = Keeping.OFF
             account = null; profile = null; friends = null
             wallet = null; shopState = ShopState.IDLE
             prefs.edit().remove(OWNED_CACHE).apply()
             refreshWallet()
-            notice = "Signed out. Your coins and items stay in your account."
+            notice = "Signed out. Your coins, items and settings stay with your Fenix ID."
         }
     }
 
@@ -956,7 +1045,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return out
     }
 
-    private fun launcherValues(): Map<String, String> = Setting.all.filter { settings.has(it) }.associate { s ->
+    private fun useLauncherValues(values: Map<String, String>) {
+        for ((k, v) in values) when (val s = SettingsBundle.portable.first { it.key == k }) {
+            is Setting.Toggle -> settings.set(s, v.toBoolean())
+            is Setting.Slider -> settings.set(s, v.toInt())
+            is Setting.Choice -> settings.set(s, v)
+        }
+    }
+
+    private fun launcherValues(): Map<String, String> = SettingsBundle.portable.filter { settings.has(it) }.associate { s ->
         s.key to when (s) {
             is Setting.Toggle -> settings.bool(s).toString()
             is Setting.Slider -> settings.int(s).toString()
@@ -1000,13 +1097,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             r.onSuccess { launcher ->
-                if (launcher) p.files[SettingsBundle.LAUNCHER]?.let { b ->
-                    for ((k, v) in SettingsBundle.parseLauncher(String(b))) when (val s = Setting.all.first { it.key == k }) {
-                        is Setting.Toggle -> settings.set(s, v.toBoolean())
-                        is Setting.Slider -> settings.set(s, v.toInt())
-                        is Setting.Choice -> settings.set(s, v)
-                    }
-                }
+                if (launcher) p.files[SettingsBundle.LAUNCHER]?.let { b -> useLauncherValues(SettingsBundle.parseLauncher(String(b))) }
                 notice = "Imported settings are in. Your old ones are saved in a backup."
             }.onFailure { notice = "Couldn't use the imported settings: ${it.message ?: "unknown error"}" }
         }

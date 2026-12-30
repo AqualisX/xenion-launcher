@@ -297,6 +297,9 @@ object ClientTools {
         return true
     }
 
+    /** Saves many values at once; unknown keys and bad values are left out. */
+    fun saveAll(gameDir: File, values: Map<String, String>) = write(gameDir, read(gameDir) + values.filter { valid(it.key, it.value) }, token(gameDir))
+
     fun save(gameDir: File, key: String, on: Boolean) = save(gameDir, key, if (on) "1" else "0")
 
     /** Forgets every HUD place, so the tools stack in the top-left corner again. */

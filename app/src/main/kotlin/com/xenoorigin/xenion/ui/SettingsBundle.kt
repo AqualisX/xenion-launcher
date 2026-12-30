@@ -6,7 +6,7 @@ import org.json.JSONObject
  * The settings that can travel inside an exported game (.minecraft/aqualis-settings/):
  *  - controls/layout.json + controls/style.json: the on-screen button layout and button look
  *  - client/…: Fenix Client tool settings, HUD places and waypoints
- *  - launcher.json: the launcher's own settings, only the ones listed in Setting.all
+ *  - launcher.json: the launcher's own settings, only the ones in [portable]
  * Never: accounts, coins, player ids or anything else stored next to them.
  */
 object SettingsBundle {
@@ -19,6 +19,11 @@ object SettingsBundle {
     /** Fenix Client files in a game's config folder, and their place in the bundle. */
     val CLIENT_FILES = listOf("aqualis-client.properties", "aqualis-waypoints.txt")
     private const val MAX_FILE = 2 shl 20
+
+    /** Every setting that can leave this phone. */
+    val portable: List<Setting> by lazy { Setting.all + Setting.HomeStand }
+    /** Those that only make sense on the phone they were made on. */
+    val PHONE_ONLY: List<Setting> by lazy { listOf(Setting.Renderer, Setting.Vulkan263, Setting.ResolutionScale, Setting.FullScreen, Setting.LowMemory, Setting.JavaMemory, Setting.UiSize) }
 
     private val allowed: Set<String> get() = (CLIENT_FILES.map { "client/$it" } + LAYOUT + STYLE + LAUNCHER).toSet()
 
@@ -47,15 +52,15 @@ object SettingsBundle {
 
     fun launcherJson(values: Map<String, String>): String {
         val o = JSONObject()
-        for (s in Setting.all) values[s.key]?.takeIf { valid(s, it) }?.let { o.put(s.key, it) }
+        for (s in portable) values[s.key]?.takeIf { valid(s, it) }?.let { o.put(s.key, it) }
         return o.toString(2)
     }
 
-    /** Launcher settings from [json]: only keys of Setting.all, and only values that setting accepts. */
+    /** Launcher settings from [json]: only keys of [portable], and only values that setting accepts. */
     fun parseLauncher(json: String): Map<String, String> {
         val o = runCatching { JSONObject(json) }.getOrNull() ?: return emptyMap()
         val out = linkedMapOf<String, String>()
-        for (s in Setting.all) {
+        for (s in portable) {
             val v = o.opt(s.key)?.toString() ?: continue
             if (valid(s, v)) out[s.key] = v
         }

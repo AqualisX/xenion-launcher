@@ -5,6 +5,7 @@ import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.os.SystemClock
+import com.xenoorigin.xenion.ui.world.Program
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -97,7 +98,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var wingBuffers: List<WingBuffers> = emptyList()
     /** Whether the wings' mist and bats show. */
     @Volatile var wingAura = true
-    private var glowProgram = 0
+    private var glowProgram: Program? = null
     /** How the wings move with the player's moves and turns (WingMotion). */
     private val wingMotion = WingMotion.State()
     private var lastLift = 0f
@@ -105,7 +106,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var aura = true
     /** The glow outline round the player, as ARGB (0 = none); it breathes softly unless motion is reduced. */
     @Volatile var outline = 0
-    private var outlineProgram = 0
+    private var outlineProgram: Program? = null
     private var hullParts: List<Part> = SkinModel.hull(false).parts
     private val hullBuffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
     private var gloveTexture = 0
@@ -113,11 +114,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var slim = false
     private var gloveParts: List<Part> = GloveModel.parts(false)
     private val gloveBuffers = HashMap<PartName, Pair<FloatBuffer, Int>>()
-    private var auraProgram = 0
+    private var auraProgram: Program? = null
     private var auraData = FloatArray(0)
     private var auraBuffer: FloatBuffer? = null
     private val start = SystemClock.uptimeMillis()
-    private var program = 0
+    private var program: Program? = null
     private var texture = 0
     private var hasSkin = false
     private var aspect = 1f
@@ -136,13 +137,17 @@ class SkinRenderer : GLSurfaceView.Renderer {
     fun play(a: Action) { action = a; actionStart = now(); last = a }
     /** A move other than the last one. */
     fun playRandom() = play(Pose.next(random, last))
+    /** When the picture being drawn will be seen (the screen's own clock, ns); 0 = now. */
+    @Volatile var frameNanos = 0L
     private fun now() = (SystemClock.uptimeMillis() - start) / 1000.0
+    /** The time for a picture: even steps, so nothing that moves stutters. */
+    private fun frameTime() = if (frameNanos == 0L) now() else frameNanos / 1e9 - start / 1000.0
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        program = link(VERTEX, FRAGMENT)
-        auraProgram = link(AURA_VERTEX, AURA_FRAGMENT)
-        outlineProgram = link(VERTEX, OUTLINE_FRAGMENT)
-        glowProgram = link(VERTEX, GLOW_FRAGMENT)
+        program = Program(VERTEX, FRAGMENT)
+        auraProgram = Program(AURA_VERTEX, AURA_FRAGMENT)
+        outlineProgram = Program(VERTEX, OUTLINE_FRAGMENT)
+        glowProgram = Program(VERTEX, GLOW_FRAGMENT)
         hullParts.forEach { hullBuffers[it.name] = build(it) }
         val ids = IntArray(5); GLES20.glGenTextures(5, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]; wingTexture = ids[3]; wingBatTexture = ids[4]
         wingBuffers = emptyList(); wingsDirty = true
@@ -184,7 +189,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
             hasWingBats = w?.bats != null
             w?.bats?.let { upload(it, wingBatTexture) }
         }
-        val t = now()
+        val t = frameTime()
         val bd = backdrop
         bd?.playerShown = !hidePlayer && hasSkin
         val stage = bd?.draw(t)
@@ -215,31 +220,20 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val most = stage?.glow ?: 1f
         if (glow != 0 && most > 0f) drawOutline(glow, most, t, global, pose)
 
-        GLES20.glUseProgram(program)
+        val prog = program!!
+        prog.use()
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uTex"), 0)
-        val uMvp = GLES20.glGetUniformLocation(program, "uMvp")
-        val aPos = GLES20.glGetAttribLocation(program, "aPos")
-        val aUv = GLES20.glGetAttribLocation(program, "aUv")
-        val aShade = GLES20.glGetAttribLocation(program, "aShade")
-        turnBy = GLES20.glGetUniformLocation(program, "uTurn")
-        lightUp(stage?.lit)
-        if (!itemOnly) for (part in model.parts) {
-            val (buf, count) = buffers.getValue(part.name)
-            GLES20.glUniformMatrix4fv(turnBy, 1, false, partMatrix(camera, part, pose.getValue(part.name)).m, 0)
-            GLES20.glUniformMatrix4fv(uMvp, 1, false, partMatrix(global, part, pose.getValue(part.name)).m, 0)
-            buf.position(0); GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aPos)
-            buf.position(3); GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aUv)
-            buf.position(5); GLES20.glVertexAttribPointer(aShade, 1, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aShade)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
-        }
+        prog.set("uTex", 0)
+        lightUp(prog, stage?.lit)
+        // each part, where the camera sees it (for the light) and through the lens (for the picture)
+        fun put(b: Pair<FloatBuffer, Int>, part: Part, turn: Rot) { val at = partMatrix(camera, part, turn); prog.matrix("uTurn", at.m); draw(b, lens * at, prog) }
+        if (!itemOnly) for (part in model.parts) put(buffers.getValue(part.name), part, pose.getValue(part.name))
         val cb = capeBuffer
         if (hasCape && cb != null) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, capeTexture)
             val swing = Pose.cape(t, action, actionStart, reducedMotion)
-            GLES20.glUniformMatrix4fv(turnBy, 1, false, partMatrix(camera, capePart, swing).m, 0)
-            draw(cb, partMatrix(global, capePart, swing), uMvp, aPos, aUv, aShade)
+            put(cb, capePart, swing)
         }
         val wings = wingBuffers
         if (wings.isNotEmpty()) {
@@ -253,33 +247,29 @@ class SkinRenderer : GLSurfaceView.Renderer {
                 val (sw, li) = if (reducedMotion) WingMotion.still(left) else WingMotion.pose(wingMotion, left)
                 w.piece to WingModel.motion(w.piece, sw, li)
             }
-            for (w in wings) draw(w.solid, bodyAt * swing.getValue(w.piece), uMvp, aPos, aUv, aShade)
+            for (w in wings) draw(w.solid, bodyAt * swing.getValue(w.piece), prog)
             drawWingGlow(wings, t, bodyAt, swing)
-            GLES20.glUseProgram(program)
+            prog.use()
             if (wingAura && hasWingBats) {
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wingBatTexture)
                 val bits = WingAura.at(t, wings.map { it.piece }, reducedMotion) { swing.getValue(it) }
                 drawBits(bits, lens, mapOf(PartName.BODY to partMatrix(camera, body, pose.getValue(PartName.BODY))), camera)
-                GLES20.glUseProgram(program)
+                prog.use()
             }
         }
         if (hasGloves) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, gloveTexture)
-            for (g in gloveParts) gloveBuffers[g.name]?.let { GLES20.glUniformMatrix4fv(turnBy, 1, false, partMatrix(camera, g, pose.getValue(g.name)).m, 0); draw(it, partMatrix(global, g, pose.getValue(g.name)), uMvp, aPos, aUv, aShade) }
+            for (g in gloveParts) gloveBuffers[g.name]?.let { put(it, g, pose.getValue(g.name)) }
             if (aura) drawAura(t, lens, camera, pose)
         }
         bd?.drawAfter(t)
     }
 
-    private var turnBy = 0
-
     /** Hands the scene's light to the player's shader (none = the game's fixed shades). */
-    private fun lightUp(l: Lit?) {
-        fun at(n: String) = GLES20.glGetUniformLocation(program, n)
-        GLES20.glUniform1f(at("uLit"), if (l != null) 1f else 0f)
+    private fun lightUp(p: Program, l: Lit?) {
+        p.set("uLit", if (l != null) 1f else 0f)
         if (l == null) return
-        GLES20.glUniform3fv(at("uSun"), 1, l.sun, 0); GLES20.glUniform3fv(at("uUp"), 1, l.up, 0)
-        GLES20.glUniform3fv(at("uSunC"), 1, l.sunColour, 0); GLES20.glUniform3fv(at("uAbove"), 1, l.above, 0); GLES20.glUniform3fv(at("uBelow"), 1, l.below, 0)
+        p.set("uSun", l.sun); p.set("uUp", l.up); p.set("uSunC", l.sunColour); p.set("uAbove", l.above); p.set("uBelow", l.below)
     }
 
     /**
@@ -299,17 +289,12 @@ class SkinRenderer : GLSurfaceView.Renderer {
      */
     private fun drawWingGlow(wings: List<WingBuffers>, t: Double, bodyAt: Mat4, swing: Map<WingModel.Piece, Mat4>) {
         val strength = if (reducedMotion) 0.7f else 0.55f + 0.25f * kotlin.math.sin(t * 4.4).toFloat()
-        GLES20.glUseProgram(glowProgram)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(glowProgram, "uTex"), 0)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(glowProgram, "uStrength"), strength)
-        val uMvp = GLES20.glGetUniformLocation(glowProgram, "uMvp")
-        val aPos = GLES20.glGetAttribLocation(glowProgram, "aPos")
-        val aUv = GLES20.glGetAttribLocation(glowProgram, "aUv")
-        val aShade = GLES20.glGetAttribLocation(glowProgram, "aShade")
+        val p = glowProgram!!
+        p.use(); p.set("uTex", 0); p.set("uStrength", strength)
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
         GLES20.glDepthMask(false)
-        for (w in wings) draw(w.glow, bodyAt * swing.getValue(w.piece), uMvp, aPos, aUv, aShade)
+        for (w in wings) draw(w.glow, bodyAt * swing.getValue(w.piece), p)
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
     }
@@ -325,12 +310,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val bats = bits.count { it.kind == GloveAura.Kind.BAT }
         val buf = auraBuffer ?: return
         buf.position(0); buf.put(auraData, 0, i)
-        GLES20.glUseProgram(auraProgram)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(auraProgram, "uTex"), 0)
-        val names = listOf("aClip" to 4, "aUv" to 2, "aColor" to 4, "aKind" to 1)
+        val p = auraProgram!!
+        p.use(); p.set("uTex", 0)
         var off = 0
-        for ((n, size) in names) {
-            val loc = GLES20.glGetAttribLocation(auraProgram, n)
+        for ((n, size) in AURA_PARTS) {
+            val loc = p.input(n)
             buf.position(off); GLES20.glVertexAttribPointer(loc, size, GLES20.GL_FLOAT, false, GloveAura.FLOATS * 4, buf); GLES20.glEnableVertexAttribArray(loc)
             off += size
         }
@@ -351,27 +335,27 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val breathe = if (reducedMotion) 1f else 0.78f + 0.22f * kotlin.math.sin(t * 2.2).toFloat()
         val a = ((argb ushr 24) and 0xFF) / 255f * breathe * most
         val r = ((argb shr 16) and 0xFF) / 255f; val g = ((argb shr 8) and 0xFF) / 255f; val b = (argb and 0xFF) / 255f
-        GLES20.glUseProgram(outlineProgram)
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(outlineProgram, "uColor"), r * a, g * a, b * a, a)
-        val uMvp = GLES20.glGetUniformLocation(outlineProgram, "uMvp")
-        val aPos = GLES20.glGetAttribLocation(outlineProgram, "aPos")
-        val aUv = GLES20.glGetAttribLocation(outlineProgram, "aUv")
-        val aShade = GLES20.glGetAttribLocation(outlineProgram, "aShade")
+        val p = outlineProgram!!
+        p.use(); p.set("uColor", floatArrayOf(r * a, g * a, b * a, a))
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glDepthMask(false)
-        for (h in hullParts) hullBuffers[h.name]?.let { draw(it, partMatrix(global, h, pose.getValue(h.name)), uMvp, aPos, aUv, aShade) }
+        for (h in hullParts) hullBuffers[h.name]?.let { draw(it, partMatrix(global, h, pose.getValue(h.name)), p) }
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
     }
 
-    private fun draw(b: Pair<FloatBuffer, Int>, mvp: Mat4, uMvp: Int, aPos: Int, aUv: Int, aShade: Int) {
+    private fun draw(b: Pair<FloatBuffer, Int>, mvp: Mat4, p: Program) {
         val (buf, count) = b
-        GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp.m, 0)
-        buf.position(0); GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aPos)
-        buf.position(3); GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aUv)
-        buf.position(5); GLES20.glVertexAttribPointer(aShade, 1, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(aShade)
+        p.matrix("uMvp", mvp.m)
+        give(p, "aPos", 3, buf, 0); give(p, "aUv", 2, buf, 3); give(p, "aShade", 1, buf, 5)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
+    }
+
+    private fun give(p: Program, name: String, size: Int, buf: FloatBuffer, from: Int) {
+        val at = p.input(name)
+        if (at < 0) return
+        buf.position(from); GLES20.glVertexAttribPointer(at, size, GLES20.GL_FLOAT, false, STRIDE, buf); GLES20.glEnableVertexAttribArray(at)
     }
 
     /** [smooth]: a painted, high-resolution picture (the wings), filtered instead of kept pixel-sharp. */
@@ -412,20 +396,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
         return fb to count
     }
 
-    private fun compile(type: Int, src: String) = GLES20.glCreateShader(type).also {
-        GLES20.glShaderSource(it, src); GLES20.glCompileShader(it)
-    }
-
-    private fun link(vs: String, fs: String) = GLES20.glCreateProgram().also {
-        GLES20.glAttachShader(it, compile(GLES20.GL_VERTEX_SHADER, vs))
-        GLES20.glAttachShader(it, compile(GLES20.GL_FRAGMENT_SHADER, fs))
-        GLES20.glLinkProgram(it)
-    }
-
     private companion object {
         const val FLOATS = 6
         const val STRIDE = FLOATS * 4
         const val INSET = 0.01f
+        val AURA_PARTS = listOf("aClip" to 4, "aUv" to 2, "aColor" to 4, "aKind" to 1)
         const val AURA_VERTEX = """
             attribute vec4 aClip; attribute vec2 aUv; attribute vec4 aColor; attribute float aKind;
             varying vec2 vUv; varying vec4 vColor; varying float vKind;

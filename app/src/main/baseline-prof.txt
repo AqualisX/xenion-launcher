@@ -1,0 +1,5 @@
+# The app's own code that runs while it opens and while pages change: compiled ahead of time on the
+# phone instead of being worked out the first time each part is shown.
+HSPLcom/xenoorigin/xenion/MainActivity;->**(**)**
+HSPLcom/xenoorigin/xenion/ui/**->**(**)**
+Lcom/xenoorigin/xenion/ui/**;

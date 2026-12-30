@@ -260,10 +260,7 @@ private fun PlanetStrip(vm: LauncherViewModel, haze: GlassBackdrop) {
 @Composable
 internal fun PlanetPicture(k: PlanetKind, on: Boolean, faded: Boolean, modifier: Modifier) {
     val ring by animateColorAsState(if (on) Xc.Accent else Color.Transparent, tween(180), label = "ring")
-    Image(
-        painterResource(WorldArt.of(k)), null, modifier.border(2.dp, ring, CircleShape).padding(3.dp).clip(CircleShape),
-        contentScale = ContentScale.Crop, alpha = if (faded) 0.45f else 1f,
-    )
+    ArtImage(WorldArt.of(k), modifier.border(2.dp, ring, CircleShape).padding(3.dp).clip(CircleShape), alpha = if (faded) 0.45f else 1f)
 }
 
 // ------------------------------------------------------------------------------------------------ one game
@@ -431,7 +428,7 @@ private fun ColumnScope.NewGameSteps(vm: LauncherViewModel, step: NewGame.Step) 
             Options {
                 GameVersions.offered().forEach { gv ->
                     val here = vm.isDownloaded(gv)
-                    Option(gv.name, "Minecraft ${gv.id}" + if (gv.test) " · Testing" else "", { Image(painterResource(MainVersion.art(gv)), null, Modifier.size(80.dp, 46.dp).clip(soft(8.dp)), contentScale = ContentScale.Crop) },
+                    Option(gv.name, "Minecraft ${gv.id}" + if (gv.test) " · Testing" else "", { ArtImage(MainVersion.art(gv), Modifier.size(80.dp, 46.dp).clip(soft(8.dp))) },
                         end = { if (!here) GlyphIcon(Glyph.DOWNLOAD, Xc.Muted, Modifier.size(18.dp)) }) { vm.addGame(gv) }
                 }
             }

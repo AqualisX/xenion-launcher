@@ -53,6 +53,37 @@ class WorldTest {
         assertEquals("two cubes side by side show ten faces", 10, two.lit.size)
     }
 
+    /** Whole blocks come first and may be drawn from the front only; leaves and plants have holes and come after them. */
+    @Test fun wholeBlocksComeFirstAndLookOutwards() {
+        for ((i, w) in worlds) {
+            val m = Islands.meshes(w).solid; val f = Mesh.FLOATS
+            assertTrue("$i", m.whole in 1 until m.count); assertEquals(0, m.whole % 6)
+            for (v in 0 until m.whole step 3) {
+                val face = m.data[v * f + 7].toInt()
+                assertTrue("$i: $face has holes", face < 6)
+                fun p(k: Int, c: Int) = m.data[(v + k) * f + c]
+                val a = FloatArray(3) { p(1, it) - p(0, it) }; val b = FloatArray(3) { p(2, it) - p(0, it) }
+                // clockwise as you look at it
+                val n = floatArrayOf(b[1] * a[2] - b[2] * a[1], b[2] * a[0] - b[0] * a[2], b[0] * a[1] - b[1] * a[0]); val d = FACES[face]
+                assertTrue("$i: side $face looks inwards", n[0] * d[0] + n[1] * d[1] + n[2] * d[2] > 0f)
+            }
+            for (v in m.whole until m.count step 6) assertTrue("$i", m.data[v * f + 7] > 5.5f || holes(m, v))
+        }
+    }
+    /** Whether the picture on the side that starts at [v] is one with holes. */
+    private fun holes(m: Mesh, v: Int): Boolean {
+        val u = m.data[v * Mesh.FLOATS + 3]; val w = m.data[v * Mesh.FLOATS + 4]
+        return Tile.entries.first { it.col == (u * Atlas.COLS).toInt() && it.row == (w * Atlas.COLS).toInt() }.let { it.holes || it == Tile.SNOW }
+    }
+
+    /** Our own pictures say which tiles have holes; the list the renderer uses must agree. */
+    @Test fun weKnowWhichPicturesHaveHoles() {
+        for (i in Island.entries) {
+            val a = BlockPictures.atlas(emptyMap(), i)
+            for (t in Tile.entries) if ((0 until 256).any { a[t.col * 16 + it % 16, t.row * 16 + it / 16] ushr 24 < 255 }) assertTrue("$t has holes", t.holes)
+        }
+    }
+
     @Test fun thePondIsFullUpToJustUnderTheGrass() {
         for (i in listOf(Island.CHERRY, Island.OASIS)) { val m = Islands.meshes(worlds.getValue(i)).water; for (v in 0 until m.count) assertEquals(Islands.FEET_Y - 2f, m.data[v * Mesh.FLOATS + 1], 0.001f) }
     }

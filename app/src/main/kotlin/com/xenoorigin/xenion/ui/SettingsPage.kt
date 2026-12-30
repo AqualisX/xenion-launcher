@@ -145,6 +145,7 @@ fun SettingsPage(vm: LauncherViewModel) {
                     },
                     label = "section",
                 ) { key ->
+                    val made = inSteps(8).let { if (it == 8) Int.MAX_VALUE else it * 3 } // three rows a frame, whatever is left in the last
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (key == "?") {
                             val hits = Setting.all.filter { (it.title + " " + it.help).lowercase().contains(q) }
@@ -157,9 +158,9 @@ fun SettingsPage(vm: LauncherViewModel) {
                             BasicText(sec.label, style = Type.Title.copy(fontSize = 20.sp))
                             if (sec == SettingsSection.APPEARANCE) AppearancePage(vm)
                             val rows = if (sec == SettingsSection.APPEARANCE) emptyList() else Setting.all.filter { SettingsSection.of(it) == sec }
-                            if (rows.isNotEmpty()) SettingsGroup { rows.forEachIndexed { i, s -> if (i > 0) Divider(); SettingRow(vm, s, totalRamMb) } }
+                            if (rows.isNotEmpty()) SettingsGroup { rows.take(made).forEachIndexed { i, s -> if (i > 0) Divider(); SettingRow(vm, s, totalRamMb) } }
                             val more = extras.filter { it.section == sec }
-                            if (more.isNotEmpty()) SettingsGroup { more.forEachIndexed { i, e -> if (i > 0) Divider(); e.content() } }
+                            if (more.isNotEmpty() && made > rows.size) SettingsGroup { more.take(made - rows.size).forEachIndexed { i, e -> if (i > 0) Divider(); e.content() } }
                             if (sec == SettingsSection.ABOUT) BasicText(
                                 "Fenix Client ${com.xenoorigin.xenion.BuildConfig.VERSION_NAME}  ·  Fonts: Chakra Petch, Kanit, Poppins, Sora, Jersey 20, JetBrains Mono (SIL Open Font License 1.1)",
                                 style = Type.Small, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),

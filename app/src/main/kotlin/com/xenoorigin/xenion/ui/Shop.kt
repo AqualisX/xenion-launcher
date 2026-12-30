@@ -241,7 +241,7 @@ private fun ItemPicture(id: String, on: Boolean, modifier: Modifier) {
     Box(modifier.padding(top = 10.dp, start = 10.dp, end = 10.dp), contentAlignment = Alignment.Center) {
         val art = itemArt(id)
         val m = Modifier.fillMaxSize().graphicsLayer { val s = 0.92f + 0.08f * near; scaleX = s; scaleY = s; translationY = -4.dp.toPx() * near }
-        if (art != null) Image(painterResource(art), null, m, contentScale = ContentScale.Fit) else GlyphIcon(Glyph.STORE, Color.White.copy(alpha = 0.7f), Modifier.size(40.dp))
+        if (art != null) ArtImage(art, m, ContentScale.Fit) else GlyphIcon(Glyph.STORE, Color.White.copy(alpha = 0.7f), Modifier.size(40.dp))
     }
 }
 
@@ -291,7 +291,7 @@ private fun ColumnScope.Wardrobe(vm: LauncherViewModel, look: GlovesLook, worn: 
         val items = shopItems(vm.offers, vm.ownedItems, worn).filter { it.owned }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val tiles: List<@Composable () -> Unit> = CapeArt.PRESETS.map<_, @Composable () -> Unit> { p ->
-                { Tile(p.name + " cape", capes.worn == p.id, w, { capes.wear(p.id.takeIf { capes.worn != p.id }); onTurn() }) { CapePicture(painterResource(p.art)) } }
+                { Tile(p.name + " cape", capes.worn == p.id, w, { capes.wear(p.id.takeIf { capes.worn != p.id }); onTurn() }) { CapePicture { ArtImage(p.art, it) } } }
             } + items.map<_, @Composable () -> Unit> { i ->
                 {
                     Tile(i.title, i.worn, w, {
@@ -303,7 +303,7 @@ private fun ColumnScope.Wardrobe(vm: LauncherViewModel, look: GlovesLook, worn: 
                 Tile(if (own == null) "Your cape" else "Your picture", capes.worn == "custom", w, {
                     if (own == null) capes.pick() else { capes.wear("custom".takeIf { capes.worn != "custom" }); onTurn() }
                 }, onEdit = if (own == null) null else capes.pick) {
-                    if (own != null) CapePicture(androidx.compose.ui.graphics.painter.BitmapPainter(own)) else GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(20.dp))
+                    if (own != null) CapePicture { Image(own, null, it, contentScale = ContentScale.Crop) } else GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(20.dp))
                 }
             }
             tiles.chunked(n).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it() } } }
@@ -343,6 +343,5 @@ private fun Tile(name: String, on: Boolean, width: Dp, onClick: () -> Unit, onEd
 
 /** A cape hanging a little turned, so it reads as cloth and not as a card. */
 @Composable
-private fun CapePicture(art: androidx.compose.ui.graphics.painter.Painter) = Image(
-    art, null, Modifier.fillMaxHeight(0.76f).width(56.dp).graphicsLayer { rotationY = -24f; rotationZ = 3f; cameraDistance = 7f * density }.clip(soft(3.dp)), contentScale = ContentScale.Crop,
-)
+private fun CapePicture(art: @Composable (Modifier) -> Unit) =
+    art(Modifier.fillMaxHeight(0.76f).width(56.dp).graphicsLayer { rotationY = -24f; rotationZ = 3f; cameraDistance = 7f * density }.clip(soft(3.dp)))

@@ -27,6 +27,12 @@ enum class Tile(val file: String, val tint: Tint = Tint.NONE) {
 
     val col get() = ordinal % Atlas.COLS
     val row get() = ordinal / Atlas.COLS
+    /** The picture has holes you see through; the others are whole and can be drawn the quick way. */
+    val holes get() = file.endsWith("_leaves") || file.startsWith("cactus") || this in PLANTS
+
+    private companion object {
+        val PLANTS = setOf(PETALS, SHORT_GRASS, DAISY, ALLIUM, DANDELION, BLUET, POPPY, CORNFLOWER, FERN, DEAD_BUSH, LEAF_LITTER, MUSHROOM, LILY, LANTERN)
+    }
 }
 
 object Atlas {
@@ -71,9 +77,10 @@ enum class Block(val top: Tile, val side: Tile, val bottom: Tile, val leaf: Bool
 /**
  * A finished mesh: [FLOATS] floats a vertex, drawn as triangles: x y z, u v in the block pictures,
  * u v in the light map, which way it faces (0–5 up, down, south, north, east, west; 6 = a plant;
- * +8 = leaves, which light shines through), and how much the wind moves it.
+ * +8 = leaves, which light shines through), and how much the wind moves it. The first [whole]
+ * vertices are sides without holes, seen from the front only; what has holes comes after them.
  */
-class Mesh(val data: FloatArray, val count: Int) {
+class Mesh(val data: FloatArray, val count: Int, val whole: Int) {
     companion object { const val FLOATS = 9 }
 }
 
@@ -96,6 +103,8 @@ class MeshBuilder {
     private var data = FloatArray(1 shl 16)
     private var n = 0
     val lit = ArrayList<Lit>()
+    /** For each side, whether its picture has holes. */
+    private val holes = ArrayList<Boolean>()
 
     private fun put(x: Float, y: Float, z: Float, u: Float, v: Float, lu: Float, lv: Float, face: Float, sway: Float) {
         if (n + Mesh.FLOATS > data.size) data = data.copyOf(data.size * 2)
@@ -106,8 +115,8 @@ class MeshBuilder {
      * Two triangles from four corners in order round the quad (left top, right top, right bottom, left
      * bottom), with their picture places. The light map place is worked out when the mesh is finished.
      */
-    private fun quad(p: Array<FloatArray>, uv: Array<FloatArray>, face: Int, flag: Int, sway: FloatArray, l: Lit) {
-        val slot = lit.size; lit.add(l)
+    private fun quad(p: Array<FloatArray>, uv: Array<FloatArray>, face: Int, flag: Int, sway: FloatArray, l: Lit, open: Boolean) {
+        val slot = lit.size; lit.add(l); holes.add(open)
         for (i in ORDER) put(p[i][0], p[i][1], p[i][2], uv[i][0], uv[i][1], (slot * 4 + i).toFloat(), 0f, (face + flag).toFloat(), sway[i])
     }
 
@@ -135,7 +144,7 @@ class MeshBuilder {
         val p = side(x * 16f + i, y * 16f, z * 16f + i, x * 16f + 16 - i, y * 16f + 16, z * 16f + 16 - i, dir)
         val leaf = b.leaf && tile != Tile.SNOW
         val sway = if (b.leaf) 0.5f else 0f
-        quad(p, corners(Atlas.uv(tile)), dir, if (leaf) 8 else 0, FloatArray(4) { sway }, litOf(p, dir, b.glow))
+        quad(p, corners(Atlas.uv(tile)), dir, if (leaf) 8 else 0, FloatArray(4) { sway }, litOf(p, dir, b.glow), b.leaf || tile.holes)
     }
 
     /** Short grass or a flower: two crossed pictures; the tops sway in the wind. */
@@ -146,8 +155,8 @@ class MeshBuilder {
         val uv = corners(Atlas.uv(tile))
         val sway = floatArrayOf(1.6f, 1.6f, 0f, 0f)
         val l = Lit(cx / 16f, y + 0.4f, cz / 16f, 0f, 0f, 0f, 0f, 0f, 0f, 0, plant = true)
-        quad(arrayOf(floatArrayOf(cx - r, y1, cz - r), floatArrayOf(cx + r, y1, cz + r), floatArrayOf(cx + r, y0, cz + r), floatArrayOf(cx - r, y0, cz - r)), uv, 6, 0, sway, l)
-        quad(arrayOf(floatArrayOf(cx - r, y1, cz + r), floatArrayOf(cx + r, y1, cz - r), floatArrayOf(cx + r, y0, cz - r), floatArrayOf(cx - r, y0, cz + r)), uv, 6, 0, sway, l)
+        quad(arrayOf(floatArrayOf(cx - r, y1, cz - r), floatArrayOf(cx + r, y1, cz + r), floatArrayOf(cx + r, y0, cz + r), floatArrayOf(cx - r, y0, cz - r)), uv, 6, 0, sway, l, true)
+        quad(arrayOf(floatArrayOf(cx - r, y1, cz + r), floatArrayOf(cx + r, y1, cz - r), floatArrayOf(cx + r, y0, cz - r), floatArrayOf(cx - r, y0, cz + r)), uv, 6, 0, sway, l, true)
     }
 
     /** Something lying flat on the block at height [h] (petals, fallen leaves, a lily pad), turned one of four ways. */
@@ -155,7 +164,7 @@ class MeshBuilder {
         val x0 = x * 16f; val z0 = z * 16f; val y = h + 0.15f
         val c = corners(Atlas.uv(tile))
         val p = arrayOf(floatArrayOf(x0, y, z0), floatArrayOf(x0 + 16, y, z0), floatArrayOf(x0 + 16, y, z0 + 16), floatArrayOf(x0, y, z0 + 16))
-        quad(p, Array(4) { c[(it + turn) % 4] }, 0, 0, FloatArray(4), litOf(p, 0))
+        quad(p, Array(4) { c[(it + turn) % 4] }, 0, 0, FloatArray(4), litOf(p, 0), true)
     }
 
     /** A box of any size in world units, each side showing the part of [tile] given in pixels (u0 v0 u1 v1). */
@@ -165,7 +174,7 @@ class MeshBuilder {
         for (d in 0..5) {
             if (d == 1 && skipBottom) continue
             val p = side(x0, y0, z0, x1, y1, z1, d)
-            quad(p, part(if (d < 2) ends else sides), d, 0, FloatArray(4), litOf(p, d, glow))
+            quad(p, part(if (d < 2) ends else sides), d, 0, FloatArray(4), litOf(p, d, glow), tile.holes)
         }
     }
 
@@ -173,13 +182,13 @@ class MeshBuilder {
     fun water(x: Int, y: Float, z: Int) {
         val x0 = x * 16f; val z0 = z * 16f
         val p = arrayOf(floatArrayOf(x0, y, z0), floatArrayOf(x0 + 16, y, z0), floatArrayOf(x0 + 16, y, z0 + 16), floatArrayOf(x0, y, z0 + 16))
-        quad(p, corners(floatArrayOf(0f, 0f, 1f, 1f)), 0, 0, FloatArray(4), litOf(p, 0))
+        quad(p, corners(floatArrayOf(0f, 0f, 1f, 1f)), 0, 0, FloatArray(4), litOf(p, 0), true)
     }
 
     /** Water falling down the side [dir] of column (x, z) from height [top], fading out at [bottom]. */
     fun fall(x: Int, z: Int, dir: Int, top: Float, bottom: Float) {
         val p = side(x * 16f, bottom, z * 16f, x * 16f + 16, top, z * 16f + 16, dir)
-        quad(p, corners(floatArrayOf(0f, 0f, 1f, 1f)), dir, 0, floatArrayOf(0f, 0f, 1f, 1f), litOf(p, dir))
+        quad(p, corners(floatArrayOf(0f, 0f, 1f, 1f)), dir, 0, floatArrayOf(0f, 0f, 1f, 1f), litOf(p, dir), true)
     }
 
     /** The mesh, with every surface's place in a light map [Bake.width] wide. */
@@ -192,7 +201,10 @@ class MeshBuilder {
             val (u, v) = Bake.corner(slot, c)
             data[i * s + 5] = u / Bake.WIDTH; data[i * s + 6] = v / h
         }
-        return Mesh(data.copyOf(n), n / s)
+        // the sides without holes first, each kind in the order it was added
+        val side = 6 * s; val out = FloatArray(n); var o = 0
+        for (open in booleanArrayOf(false, true)) for (q in holes.indices) if (holes[q] == open) { System.arraycopy(data, q * side, out, o, side); o += side }
+        return Mesh(out, n / s, holes.count { !it } * 6)
     }
 
     private companion object { val ORDER = intArrayOf(0, 1, 2, 0, 2, 3) }

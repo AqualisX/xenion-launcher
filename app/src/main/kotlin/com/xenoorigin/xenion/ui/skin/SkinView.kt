@@ -66,6 +66,8 @@ fun SkinView(
     interactive: Boolean = true,
     /** draw at most once every this many ms (0 = every screen frame) */
     minFrameMs: Long = 0L,
+    /** draw only as finely and as often as the phone manages (the lobby world); null = always at the view's own size */
+    pace: FramePace? = null,
     /** called on the main thread after each new picture */
     onFrame: (() -> Unit)? = null,
 ) {
@@ -126,7 +128,7 @@ fun SkinView(
             factory = { ctx ->
                 // a TextureView, not a SurfaceView on top: it stays inside its box, under the UI around it
                 GLTextureView(ctx, renderer).apply {
-                    this.minFrameMs = minFrameMs
+                    this.minFrameMs = minFrameMs; this.pace = pace
                     this.onFrame = onFrame
                     if (!interactive) { view = this; return@apply }
                     var lastX = 0f; var lastY = 0f; var moved = 0f

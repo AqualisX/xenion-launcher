@@ -56,6 +56,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.animation.core.VectorConverter
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -103,6 +106,8 @@ fun XenionApp(vm: LauncherViewModel) {
     // the camera waits at the far view until the world is there, then comes down
     var landing by remember { mutableStateOf(introDone || reduced) }
     LaunchedEffect(Unit) { if (!landing) { delay(750); landing = true } }
+    // once the app stands still, the pictures of the pages you haven't opened yet are unpacked
+    LaunchedEffect(introDone) { if (introDone) { delay(400); Art.readAhead(context.applicationContext) } }
     // ขนาด UI ตามจอ: ปรับ density ของทั้งแอป (จอเตี้ยย่อลง แท็บเล็ตขยายขึ้น)
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -118,7 +123,8 @@ fun XenionApp(vm: LauncherViewModel) {
         val space = rememberSpace(vm)
         if (introDone) { SpaceContents(space, lobby) }
         // behind the glass: one world for the whole app; the camera flies to a place of its own for each page
-        Box(Modifier.fillMaxSize().glassBackdrop(haze)) {
+        // a layer of its own: a new picture of the world draws nothing else again
+        Box(Modifier.fillMaxSize().graphicsLayer { }.glassBackdrop(haze)) {
             LobbyBackdrop(vm, lobby, reduced, showPlayer = showPlayer, modifier = Modifier.fillMaxSize(), onFrame = haze::moved)
             val shot = if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.Orrery.shot(Xc.panelLeft) else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
             androidx.compose.runtime.SideEffect { if (landing) lobby.world.target = shot }
@@ -131,25 +137,25 @@ fun XenionApp(vm: LauncherViewModel) {
             vm.tab == Tab.HOME && introDone, Modifier.fillMaxSize().padding(insets),
             enter = fadeIn(tween(if (reduced) 120 else 260, delayMillis = if (reduced) 0 else 160)),
             exit = fadeOut(tween(140)),
-        ) { HomeScreen(vm, haze, still = reduced, showSkin = homePlayer) }
+        ) { Later { HomeScreen(vm, haze, still = reduced, showSkin = homePlayer) } }
         // out in space the panel waits until the camera is nearly there
         AnimatedVisibility(
             vm.tab == Tab.GAMES && !vm.choosing && introDone, Modifier.fillMaxSize().padding(insets),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 900)),
             exit = fadeOut(tween(140)),
-        ) { GamesScreen(vm, haze, space, reduced) }
+        ) { Later(2) { GamesScreen(vm, haze, space, reduced) } }
         // choosing a world has the whole screen: the tabs step out too
         LaunchedEffect(vm.tab) { if (vm.tab != Tab.GAMES) vm.choosing = false }
         AnimatedVisibility(
             vm.tab == Tab.GAMES && vm.choosing && introDone, Modifier.fillMaxSize(),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 800)),
             exit = fadeOut(tween(140)),
-        ) { WorldsScreen(vm, haze, reduced) }
+        ) { Later(2) { WorldsScreen(vm, haze, reduced) } }
         AnimatedVisibility(
             vm.tab == Tab.MODS && introDone, Modifier.fillMaxSize().padding(insets),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 700)),
             exit = fadeOut(tween(140)),
-        ) { ModsPage(vm, haze, reduced) }
+        ) { Later(2) { ModsPage(vm, haze, reduced) } }
         fun paged(t: Tab) = t != Tab.HOME && t != Tab.GAMES && t != Tab.MODS
         var page by remember { mutableStateOf(vm.tab.takeIf(::paged) ?: Tab.SETTINGS) }
         if (paged(vm.tab)) page = vm.tab
@@ -256,22 +262,27 @@ private fun NavBar(vm: LauncherViewModel, haze: GlassBackdrop) {
 
 @Composable
 private fun TabStrip(vm: LauncherViewModel, vertical: Boolean) {
+    // where each tab is, and the light that slides under the open one. Its place is only read when things are placed and
+    // drawn, so it can move for half a second without the tabs being made again.
     val spots = remember(vertical) { mutableStateMapOf<Tab, androidx.compose.ui.geometry.Rect>() }
-    val sel = spots[vm.tab]
-    val move = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.78f, stiffness = 420f)
-    val x by androidx.compose.animation.core.animateFloatAsState(if (vertical) sel?.top ?: 0f else sel?.left ?: 0f, move, label = "x")
-    val w by androidx.compose.animation.core.animateFloatAsState(if (vertical) sel?.height ?: 0f else sel?.width ?: 0f, move, label = "w")
-    val shape = soft(12.dp)
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    Box(if (vertical) Modifier.width(42.dp) else Modifier.height(36.dp)) {
-        // the lit piece slides under the open page's icon
-        if (sel != null) with(density) {
-            Box(
-                (if (vertical) Modifier.offset { androidx.compose.ui.unit.IntOffset(0, x.toInt()) }.height(w.toDp()).fillMaxWidth()
-                else Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }.width(w.toDp()).fillMaxHeight())
-                    .clip(shape).background(Xc.aBase.copy(alpha = if (Xc.light) 0.16f else 0.34f)).border(1.dp, Xc.Accent.copy(alpha = 0.34f), shape),
-            )
+    val lit = remember(vertical) { androidx.compose.animation.core.Animatable(androidx.compose.ui.geometry.Rect.Zero, androidx.compose.ui.geometry.Rect.VectorConverter) }
+    LaunchedEffect(vertical) {
+        androidx.compose.runtime.snapshotFlow { spots[vm.tab] }.collectLatest { to ->
+            if (to == null) lit.snapTo(androidx.compose.ui.geometry.Rect.Zero)
+            else if (lit.value.isEmpty) lit.snapTo(to)
+            else lit.animateTo(to, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f))
         }
+    }
+    val shape = soft(12.dp)
+    val fill = Xc.aBase.copy(alpha = if (Xc.light) 0.16f else 0.34f); val line = Xc.Accent.copy(alpha = 0.34f)
+    Box(if (vertical) Modifier.width(42.dp) else Modifier.height(36.dp)) {
+        Box(
+            Modifier.layout { m, _ ->
+                val r = lit.value
+                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(r.width.toInt().coerceAtLeast(0), r.height.toInt().coerceAtLeast(0)))
+                layout(0, 0) { p.place(r.left.toInt(), r.top.toInt()) } // takes no room of its own
+            }.clip(shape).background(fill).border(1.dp, line, shape),
+        )
         val items: @Composable (Modifier) -> Unit = { m -> TABS.forEach { t -> TabButton(vm, t, vertical, m) { spots[t.tab] = it } } }
         if (vertical) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { items(Modifier.width(42.dp).height(38.dp)) }
         else Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) { items(Modifier.fillMaxHeight()) }
@@ -281,7 +292,7 @@ private fun TabStrip(vm: LauncherViewModel, vertical: Boolean) {
 @Composable
 private fun TabButton(vm: LauncherViewModel, t: TabItem, vertical: Boolean, modifier: Modifier, onSpot: (androidx.compose.ui.geometry.Rect) -> Unit) {
     val on = vm.tab == t.tab
-    val color by androidx.compose.animation.animateColorAsState(if (on) Xc.Text else Xc.Muted, tween(180), label = "c")
+    val color = androidx.compose.animation.animateColorAsState(if (on) Xc.Text else Xc.Muted, tween(180), label = "c")
     Row(
         modifier.onGloballyPositioned { c -> val o = c.positionInParent(); onSpot(androidx.compose.ui.geometry.Rect(o, androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat()))) }
             .clip(soft(12.dp))
@@ -291,7 +302,7 @@ private fun TabButton(vm: LauncherViewModel, t: TabItem, vertical: Boolean, modi
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         Box {
-            GlyphIcon(t.glyph, color, Modifier.size(20.dp))
+            GlyphIcon(t.glyph, Modifier.size(20.dp)) { color.value }
             if (t.tab == Tab.SETTINGS && vm.update != null) Box(
                 Modifier.align(Alignment.TopEnd).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Xc.aTop),
             )
@@ -300,7 +311,7 @@ private fun TabButton(vm: LauncherViewModel, t: TabItem, vertical: Boolean, modi
             on, enter = fadeIn(tween(200, delayMillis = 60)) + androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(0.85f, 420f)),
             exit = fadeOut(tween(90)) + androidx.compose.animation.shrinkHorizontally(tween(200)),
         ) {
-            BasicText(t.label, style = Type.Label.copy(fontSize = 13.sp, color = color), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics { })
+            BasicText(t.label, style = Type.Label.copy(fontSize = 13.sp), color = { color.value }, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics { })
         }
     }
 }
@@ -378,7 +389,7 @@ private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, red
                 },
                 label = "page",
             ) { tab ->
-                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Later { Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (tab) {
                         Tab.COSMETICS -> ShopPage(vm)
                         Tab.SKINS -> { YouTabs(vm); AccountsPage(vm) }
@@ -387,7 +398,7 @@ private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, red
                         Tab.FRIENDS -> { PageTitle("Friends"); FriendsPage(vm) }
                         Tab.SETTINGS, Tab.HOME, Tab.GAMES, Tab.MODS -> SettingsPage(vm)
                     }
-                }
+                } }
             }
         }
     }

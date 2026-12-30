@@ -39,7 +39,11 @@ class ScreenShots {
     private val out = System.getenv("AQUALIS_SHOTS")
 
     // the graphics library these tests run on can blur but not run the bending program
-    @org.junit.Before fun noBending() { com.xenoorigin.xenion.ui.glassBends = false }
+    @org.junit.Before fun noBending() {
+        com.xenoorigin.xenion.ui.glassBends = false
+        // no picture may still be on its way when a screen is kept
+        kotlinx.coroutines.runBlocking { com.xenoorigin.xenion.ui.Art.readAhead(org.robolectric.RuntimeEnvironment.getApplication()) }
+    }
 
     /** Changes something and makes sure the page hears about it before the clock moves on. */
     private fun act(change: () -> Unit) {
@@ -408,7 +412,7 @@ class ScreenShots {
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
         rule.runOnUiThread { vm.tab = Tab.COSMETICS }
-        rule.mainClock.advanceTimeBy(6_000)
+        repeat(60) { Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100) } // what you try on is read from files
         save("shop")
         rule.onNodeWithContentDescription("Get Vampire gloves for free").assertExists()
         rule.onNodeWithContentDescription("Price: 600 Fenix Coins").assertExists()

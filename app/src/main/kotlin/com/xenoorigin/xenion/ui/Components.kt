@@ -44,6 +44,12 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier.size(22.
     Canvas(modifier) { drawGlyph(glyph, color) }
 }
 
+/** For a colour that changes over time: only the icon is drawn again, nothing is made again. */
+@Composable
+fun GlyphIcon(glyph: Glyph, modifier: Modifier, color: () -> Color) {
+    Canvas(modifier) { drawGlyph(glyph, color()) }
+}
+
 private const val PUZZLE = "M3.5 6.5 h4.5 a2.5 2.5 0 1 1 5 0 H17.5 v4.5 a2.5 2.5 0 1 1 0 5 V19.5 H3.5 Z"
 
 /** ไอคอนเส้นเรียบ (วาดบนตาราง 24 หน่วย เส้นหนา 2 ปลายมน) */

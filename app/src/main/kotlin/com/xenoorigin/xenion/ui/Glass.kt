@@ -3,14 +3,20 @@ package com.xenoorigin.xenion.ui
 import androidx.compose.foundation.background
 
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,17 +55,33 @@ fun Modifier.glassChip(radius: Dp = 10.dp, selected: Boolean = false): Modifier 
 }
 
 /** ปุ่มกดแล้วยุบนิดๆ แบบสปริง (ลื่นและนุ่ม) */
-fun Modifier.pressable(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier = composed {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (pressed && enabled) 0.95f else 1f,
-        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
-        label = "press",
-    )
-    this
-        .graphicsLayer { scaleX = scale; scaleY = scale }
-        .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = onClick)
+fun Modifier.pressable(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier =
+    // no interaction source of its own: Compose then makes one, and the dip below, only when a finger comes down
+    clickable(interactionSource = null, indication = Dip, enabled = enabled, role = role, onClick = onClick)
+
+/** The dip of a pressed button: a little smaller while the finger is down, springing back after. Costs nothing until it is touched. */
+private object Dip : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = DipNode(interactionSource)
+    override fun hashCode() = 1
+    override fun equals(other: Any?) = other === this
+}
+
+private class DipNode(private val source: InteractionSource) : Modifier.Node(), DrawModifierNode {
+    private val dip = Animatable(1f)
+    override fun onAttach() {
+        coroutineScope.launch {
+            var down = 0
+            source.interactions.collect { i ->
+                when (i) { is PressInteraction.Press -> down++; is PressInteraction.Release, is PressInteraction.Cancel -> down--; else -> return@collect }
+                val to = if (down > 0) 0.95f else 1f
+                launch { dip.animateTo(to, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
+            }
+        }
+    }
+    override fun ContentDrawScope.draw() {
+        val s = dip.value
+        if (s == 1f) drawContent() else scale(s) { this@draw.drawContent() }
+    }
 }
 
 /**

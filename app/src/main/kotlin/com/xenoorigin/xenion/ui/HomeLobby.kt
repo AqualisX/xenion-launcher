@@ -4,10 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import com.xenoorigin.xenion.ui.skin.FramePace
 import com.xenoorigin.xenion.ui.skin.SkinView
 import com.xenoorigin.xenion.ui.world.Island
 import com.xenoorigin.xenion.ui.world.LobbyStage
@@ -30,14 +33,17 @@ fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, show
         val stand = standPin(vm)
         val glow = if (vm.settings.bool(Setting.PlayerGlow)) Xc.Accent.toArgb() else 0
         val dust = Xc.aBase
-        androidx.compose.runtime.SideEffect { stage.world.tint = floatArrayOf(dust.red * 0.62f, dust.green * 0.62f, dust.blue * 0.62f) }
+        val ctx = LocalContext.current
+        val pace = remember { FramePace.kept(ctx.applicationContext) }
+        val easy = vm.settings.bool(Setting.SimpleWorld) || vm.settings.bool(Setting.LowMemory)
+        androidx.compose.runtime.SideEffect { pace.easy = easy; stage.world.tint = floatArrayOf(dust.red * 0.62f, dust.green * 0.62f, dust.blue * 0.62f) }
         LobbyWorld(stage, Modifier.fillMaxSize(), still, island = Island.of(vm.settings.choice(Setting.WorldPlace)), sky = Sky.of(vm.settings.choice(Setting.WorldTime)).resolve(dark = !light),
             gameBlocks = vm.settings.choice(Setting.WorldBlocks) == "Game", rich = !vm.settings.bool(Setting.SimpleWorld), showPlayer = showPlayer, gameDir = vm.gameDir, refresh = vm.installedRev) { renderer, m ->
             SkinView(
                 m, skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still,
                 cape = cape, gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = stand,
                 gloves = gl.on, glovesAura = gl.aura, wings = gl.wings, wingsAura = gl.wingsMist, outline = glow,
-                renderer = renderer, interactive = false, minFrameMs = 33L, onFrame = onFrame,
+                renderer = renderer, interactive = false, pace = pace, onFrame = onFrame,
             )
         }
         Box(

@@ -77,6 +77,7 @@ internal fun AppearancePage(vm: LauncherViewModel) {
     var before by remember { mutableStateOf<Map<String, String>?>(null) }
     fun wear(look: Map<String, String>) { before = LookCode.changed(s); LookCode.use(look, s) }
 
+    val parts = inSteps(7) // what is below the edge of the screen comes in the next frames
     Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
         Part("Looks") {
             val now = LookCode.changed(s)
@@ -89,7 +90,7 @@ internal fun AppearancePage(vm: LauncherViewModel) {
             ShareRow(vm, before, onWear = ::wear, onUndo = { before?.let { LookCode.use(it, s) }; before = null })
         }
 
-        Part("Colour") {
+        if (parts >= 2) Part("Colour") {
             val theme = s.choice(Setting.AppTheme)
             XTheme.entries.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -108,7 +109,7 @@ internal fun AppearancePage(vm: LauncherViewModel) {
             }
         }
 
-        Part("World") {
+        if (parts >= 3) Part("World") {
             val place = s.choice(Setting.WorldPlace); val time = s.choice(Setting.WorldTime)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Island.entries.forEach { i ->
@@ -123,14 +124,14 @@ internal fun AppearancePage(vm: LauncherViewModel) {
             Line(Setting.WorldBlocks.title) { Picks(Setting.WorldBlocks.options, s.choice(Setting.WorldBlocks)) { s.set(Setting.WorldBlocks, it) } }
         }
 
-        Part("Glass") {
+        if (parts >= 4) Part("Glass") {
             Tiles(vm, Setting.GlassStyle, 60.dp) { name, _ -> glassSample(GlassKind.of(name)) }
             AnimatedVisibility(Xc.glass != GlassKind.SOLID) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Dial(vm, Setting.BlurStrength, "Blur"); Dial(vm, Setting.GlassTint, "Colour") }
             }
         }
 
-        Part("Shapes") {
+        if (parts >= 5) Part("Shapes") {
             Tiles(vm, Setting.Corners, 46.dp) { name, on ->
                 val r = 14.dp.toPx() * CornerKind.of(name).times
                 val w = 34.dp.toPx()
@@ -158,7 +159,7 @@ internal fun AppearancePage(vm: LauncherViewModel) {
             }
         }
 
-        Part("Layout") {
+        if (parts >= 6) Part("Layout") {
             Tiles(vm, Setting.TabsPlace, 52.dp) { name, on ->
                 screen { w, h ->
                     val c = if (on) Xc.aTop else Xc.Muted
@@ -177,7 +178,7 @@ internal fun AppearancePage(vm: LauncherViewModel) {
             Switches(vm, listOf(Setting.ShowCoins))
         }
 
-        Part("Motion and details") {
+        if (parts >= 7) Part("Motion and details") {
             Switches(vm, listOf(Setting.PlayerGlow, Setting.SimpleWorld, Setting.ReduceMotion, Setting.ButtonSounds, Setting.ButtonParticles))
         }
         Box(Modifier.height(2.dp))
@@ -195,7 +196,7 @@ private fun LookCard(l: LookCode.Ready, on: Boolean, onWear: () -> Unit) {
             .pressable(role = Role.RadioButton, onClick = onWear)
             .semantics(mergeDescendants = true) { contentDescription = l.name; stateDescription = if (on) "Selected" else "Not selected" },
     ) {
-        Image(painterResource(lookArt(l.name)), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        ArtImage(lookArt(l.name), Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
         // the name stands where the picture has no card
         val right = l.values[Setting.PanelSide.key] == "Left"
@@ -207,7 +208,7 @@ private fun LookCard(l: LookCode.Ready, on: Boolean, onWear: () -> Unit) {
 }
 
 /** Home in each ready-made look (ScreenShots.lookPictures and art/look_pictures.py). */
-private fun lookArt(name: String) = when (name) {
+internal fun lookArt(name: String) = when (name) {
     "Tide" -> R.drawable.look_tide; "Grove" -> R.drawable.look_grove; "Paper" -> R.drawable.look_paper
     "Blocks" -> R.drawable.look_blocks; "Dusk" -> R.drawable.look_dusk; else -> R.drawable.look_fenix
 }
@@ -266,7 +267,7 @@ private fun Small(label: String, onClick: () -> Unit) = XenionButton(label, vari
 /** A small picture of the world [place] at [time]. */
 @Composable
 private fun Scenery(place: String?, time: String?, light: Boolean, modifier: Modifier) =
-    Image(painterResource(WorldArt.of(Island.of(place), Sky.of(time), dark = !light)), null, modifier, contentScale = ContentScale.Crop)
+    ArtImage(WorldArt.of(Island.of(place), Sky.of(time), dark = !light), modifier)
 
 /** A look someone made, as a small picture of the app wearing it: its world, its glass and where things go. */
 @Composable
@@ -283,13 +284,14 @@ private fun LookPicture(look: Map<String, String>, modifier: Modifier) {
     val shape = soft(10.dp)
     Box(modifier.aspectRatio(1.72f).clip(shape)) {
     Scenery(look[Setting.WorldPlace.key], look[Setting.WorldTime.key], light, Modifier.fillMaxSize())
-    val you = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.look_you)
+    val ctx = LocalContext.current
+    val you by androidx.compose.runtime.produceState(Art.ready(R.drawable.look_you)) { value = Art.read(ctx.applicationContext, R.drawable.look_you) }
     Canvas(Modifier.fillMaxSize().border(1.dp, Xc.faint(0.14f), shape)) {
         val w = size.width; val h = size.height
         // you
         val px = if (left) w * 0.8f else w * 0.2f
-        val yh = h * 0.5f; val yw = yh * you.width / you.height
-        drawImage(you, dstOffset = androidx.compose.ui.unit.IntOffset((px - yw / 2).toInt(), (h * 0.36f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(yw.toInt(), yh.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
+        val yh = h * 0.5f
+        you?.let { you -> val yw = yh * you.width / you.height; drawImage(you, dstOffset = androidx.compose.ui.unit.IntOffset((px - yw / 2).toInt(), (h * 0.36f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(yw.toInt(), yh.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) }
         val glass = (if (light) Color.White else t.panel).copy(alpha = if (solid) 1f else 0.74f)
         val edge = (if (light) Color.Black else Color.White).copy(alpha = 0.18f)
         val r = CornerRadius(h * 0.045f * round)

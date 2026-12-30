@@ -64,7 +64,7 @@ internal object WorldShaders {
      * Blocks: the picture lit by the sun (with the shadows and spots of light from the light map, and
      * the player's own moving shadow), the sky, light bounced from below, and lanterns.
      */
-    const val WORLD_FRAGMENT = GRADE + """
+    private const val BLOCKS = GRADE + """
         uniform sampler2D uTex; uniform sampler2D uLightMap;
         uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAbove; uniform vec3 uBelow; uniform vec3 uFog; uniform vec4 uPlayer;
         uniform float uLamps; uniform float uFogStart; uniform float uFogEnd; uniform float uBaked; uniform float uGlow; uniform float uTiles; uniform vec2 uLightSize; uniform vec3 uEmit;
@@ -83,7 +83,7 @@ internal object WorldShaders {
         void main() {
             float hair = 0.03 / uTiles;
             vec4 c = texture2D(uTex, clamp(vUv, vHome.xy + hair, vHome.xy + 1.0 / uTiles - hair));
-            if (c.a < 0.5) discard;
+            HOLES
             vec3 base = c.rgb * c.rgb * (0.35 + 0.65 * c.rgb);
             base = mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 0.86);
             vec3 lm = texture2D(uLightMap, clamp(vLight, vHome.zw + 0.5 / uLightSize, vHome.zw + 7.5 / uLightSize)).rgb;
@@ -103,9 +103,15 @@ internal object WorldShaders {
         }
     """
 
+    /** For pictures with holes. */
+    val WORLD_FRAGMENT = BLOCKS.replace("HOLES", "if (c.a < 0.5) discard;")
+    /** For whole pictures: without holes the graphics chip can skip what is hidden behind something else. */
+    val WHOLE_FRAGMENT = BLOCKS.replace("HOLES", "")
+
+    /** As far away as things can be: drawn last, only where nothing else is. */
     const val SKY_VERTEX = """
         attribute vec2 aP; varying vec2 vP;
-        void main() { vP = aP; gl_Position = vec4(aP, 0.9999, 1.0); }
+        void main() { vP = aP; gl_Position = vec4(aP, 1.0, 1.0); }
     """
 
     /** The whole background: sky, sun, stars, the sea of clouds under the island, and deep space higher up. */

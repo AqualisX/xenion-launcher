@@ -131,6 +131,7 @@ fun ModsPage(vm: LauncherViewModel, haze: GlassBackdrop, still: Boolean) {
             Spacer(Modifier.width(10.dp))
             Tools(vm, haze)
         }
+        val cards = inSteps(3) // one card a frame
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val high = minOf(maxHeight, 380.dp)
             val wide = minOf((maxWidth - YOU) / 2, high * 1.04f, 360.dp)
@@ -138,8 +139,8 @@ fun ModsPage(vm: LauncherViewModel, haze: GlassBackdrop, still: Boolean) {
             val all = minOf(maxWidth, wide * 2 + maxOf(YOU, wide * 1.15f))
             Turner(vm, still) { at ->
                 Box(Modifier.width(all).height(high)) {
-                    for (i in 0..1) Side(vm, haze, i, at, still, Modifier.align(if (i == 0) Alignment.CenterStart else Alignment.CenterEnd).width(wide).fillMaxHeight()) { look = it }
-                    Below(vm, haze, Modifier.align(Alignment.BottomCenter).widthIn(max = all - wide * 2 - 16.dp))
+                    for (i in 0..1) if (cards > i) Side(vm, haze, i, at, still, Modifier.align(if (i == 0) Alignment.CenterStart else Alignment.CenterEnd).width(wide).fillMaxHeight()) { look = it }
+                    if (cards > 2) Below(vm, haze, Modifier.align(Alignment.BottomCenter).widthIn(max = all - wide * 2 - 16.dp))
                 }
             }
         }

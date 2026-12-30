@@ -23,7 +23,7 @@ import java.io.File
 class SignUpInAppTest {
     @get:Rule(order = -1) val apps = TestApps()
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
-    private val calls = mutableListOf<String>()
+    private val calls = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     private class MemStore : Cloud.Store {
         var saved: String? = null

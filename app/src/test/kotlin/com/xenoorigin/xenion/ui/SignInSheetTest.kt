@@ -72,7 +72,7 @@ class SignInSheetTest {
     }
 
     @Test fun createAccountSendsSignUp() {
-        val calls = mutableListOf<String>()
+        val calls = java.util.concurrent.CopyOnWriteArrayList<String>()
         Cloud.transport = { _, url, _, _ ->
             calls += url
             if (url.endsWith("/auth/v1/signup")) 200 to """{"id":"x","email":"a@b.co"}""" else 404 to ""

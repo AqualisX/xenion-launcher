@@ -5,22 +5,26 @@ import com.xenoorigin.xenion.ui.skin.Vec3
 
 /**
  * Where you choose the world to play: a small block sun out in space, your worlds (or servers) as
- * little cube planets round it, and you beside them, looking on.
+ * little square planets round it, and you beside them, looking on.
  */
 object Orrery {
     /** Worlds shown at once; the rest are on the next pages. */
     const val SLOTS = 6
     /** Far to the side of the games' own planets. */
     val SUN = floatArrayOf(-3000f, Planets.HEIGHT + 340f, -900f)
-    /** Small worlds' blocks, next to the island's. */
-    const val SCALE = 0.29f
+    /** From a world's middle to its sides, and the sun's (world units). */
+    const val HALF = 25f
+    const val SUN_HALF = 27f
     const val PICKED = 1.24f
-    /** From a small world's middle to its corner on screen, about (world units). */
-    const val REACH = Planets.SMALL * 16f * SCALE * 1.3f
+    /** Not all the same size: the [i]th from its middle to its sides. */
+    fun size(i: Int) = HALF * SIZES[i % SIZES.size]
+    /** From its middle to its corner on screen, about. */
+    fun reach(i: Int) = size(i) * 1.5f
+    private val SIZES = floatArrayOf(1.16f, 0.92f, 0.84f, 1.06f, 0.96f, 1f)
 
     /** Right, up and towards the camera from the sun. The first is nearest: the world played last. */
     private val PLACES = arrayOf(
-        floatArrayOf(-130f, -18f, 70f), floatArrayOf(98f, 70f, -20f), floatArrayOf(-50f, 80f, -60f),
+        floatArrayOf(-130f, -18f, 70f), floatArrayOf(98f, 70f, -20f), floatArrayOf(-74f, 92f, -60f),
         floatArrayOf(136f, -52f, 40f), floatArrayOf(4f, -107f, 10f), floatArrayOf(-315f, 83f, -170f),
     )
 
@@ -50,10 +54,10 @@ object Orrery {
 
     /** A look for each of [ids] that stays the same while the list does, whatever order or page it is shown in. */
     fun looks(ids: Collection<String>): Map<String, PlanetKind> {
-        val used = HashMap<PlanetKind, Int>(); val n = PlanetKind.PICKS.size
+        val used = HashMap<PlanetKind, Int>(); val n = PlanetKind.entries.size
         return ids.distinct().sorted().associateWith { id ->
             val first = Math.floorMod(id.hashCode(), n)
-            (0 until n).map { PlanetKind.PICKS[(first + it) % n] }.minBy { used[it] ?: 0 }.also { used[it] = (used[it] ?: 0) + 1 }
+            (0 until n).map { PlanetKind.entries[(first + it) % n] }.minBy { used[it] ?: 0 }.also { used[it] = (used[it] ?: 0) + 1 }
         }
     }
 }

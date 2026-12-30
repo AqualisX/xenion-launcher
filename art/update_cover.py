@@ -47,7 +47,7 @@ def fade(size, stops, across=False):
 
 
 def card():
-    """The app in short: its bar, your games as planets and Play."""
+    """The app in short: its bar, your games as square planets and Play."""
     cw, ch, p = 860 * K, 470 * K, 24 * K
     im = rounded((cw, ch), 44 * K, fade((cw, ch), [(0, '2A1318'), (0.5, '16090D'), (1, '0D0608')]))
     d = ImageDraw.Draw(im)
@@ -60,7 +60,6 @@ def card():
         t = rounded((tw, th), 28 * K, fade((tw, th), [(0, '5A1520'), (1, '2A0A10')] if on else [(0, '2B171C'), (1, '1B0E12')]))
         e = ImageDraw.Draw(t); e.rounded_rectangle((K, K, tw - K, th - K), 27 * K, outline=(255, 92, 100, 255) if on else (70, 50, 55, 255), width=(3 if on else 2) * K)
         s = round(th * (0.80 if on else 0.68)); pl = art(name + '.webp').resize((s, s), Image.LANCZOS)
-        disc = Image.new('L', (s * 2, s * 2), 0); ImageDraw.Draw(disc).ellipse((6, 6, s * 2 - 6, s * 2 - 6), fill=255); pl.putalpha(disc.resize((s, s), Image.LANCZOS))
         t.alpha_composite(pl, ((tw - s) // 2, (th - s) // 2)); im.alpha_composite(t, (x, y))
     # Play, with the app's cut corners
     y += th + g; bw, bh = cw - 2 * p, ch - p - y; c = 34 * K

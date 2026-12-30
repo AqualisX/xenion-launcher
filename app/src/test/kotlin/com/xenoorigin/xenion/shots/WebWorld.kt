@@ -84,11 +84,10 @@ class WebWorld {
             p.save(File(dir, "${sky.name.lowercase()}.bin"))
         }
         val p = Pack()
-        for (k in listOf(PlanetKind.GREEN, PlanetKind.EMBER, PlanetKind.FROST, PlanetKind.METEOR)) {
-            val s = WorldShop.planet(k); val n = k.name.lowercase()
-            mesh(p, n, s.mesh); light(p, "$n-light", s.light)
-            if (k.island != island) pictures(p, "$n-blocks", k.island)
-        }
+        fun map(name: String, m: Pixels) { val b = ByteArray(m.argb.size * 4); for ((n, c) in m.argb.withIndex()) { b[n * 4] = (c shr 16).toByte(); b[n * 4 + 1] = (c shr 8).toByte(); b[n * 4 + 2] = c.toByte(); b[n * 4 + 3] = (c ushr 24).toByte() }; p.add(name, b, ",\"w\":${m.w},\"h\":${m.h}") }
+        for (k in PlanetKind.entries) map(k.name.lowercase(), Planets.map(k))
+        map("sun", Planets.sun())
+        val rock = WorldShop.meteor(); mesh(p, "meteor", rock.mesh); light(p, "meteor-light", rock.light); if (Meteor.LOOK != island) pictures(p, "meteor-blocks", Meteor.LOOK)
         p.save(File(dir, "space.bin"))
     }
 }

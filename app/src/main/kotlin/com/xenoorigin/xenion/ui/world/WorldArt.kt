@@ -19,7 +19,7 @@ object WorldArt {
         PlanetKind.BLOSSOM -> R.drawable.planet_blossom
         PlanetKind.DESERT -> R.drawable.planet_desert
         PlanetKind.FROST -> R.drawable.planet_frost
-        PlanetKind.EMBER, PlanetKind.METEOR -> R.drawable.planet_ember
+        PlanetKind.EMBER -> R.drawable.planet_ember
         PlanetKind.CRYSTAL -> R.drawable.planet_crystal
         PlanetKind.COPPER -> R.drawable.planet_copper
         PlanetKind.END -> R.drawable.planet_end

@@ -246,14 +246,51 @@ class WorldTest {
 
     // ---------------------------------------------------------------- space and the Mods page
 
-    @Test fun everyPlanetIsRoundAndDifferent() {
+    @Test fun everyPlanetIsASquareWithAMapOfItsOwn() {
         val seen = HashSet<Int>()
         for (k in PlanetKind.entries) {
-            val b = Planets.build(k)
-            assertTrue("$k", b.mesh.count > 1500); assertTrue(seen.add(b.mesh.data.contentHashCode()))
-            for (d in FACES) assertTrue("$k has ground on every side", (3..9).any { b.blocks[key(d[0] * it, d[1] * it, d[2] * it)] != null })
+            val m = Planets.map(k)
+            assertEquals(Planets.SIDE * 4, m.w); assertEquals(Planets.SIDE * 4, m.h)
+            assertTrue("$k looks like no other", seen.add(m.argb.contentHashCode()))
+            for (f in 0 until 6) {
+                val colours = (0 until Planets.SIDE * Planets.SIDE).map { i -> val (x, y) = Planets.cell(f, i % Planets.SIDE, i / Planets.SIDE); m[x, y] }
+                assertTrue("$k side $f is painted", colours.none { it == 0 }); assertTrue("$k side $f has ground of many kinds", colours.toSet().size >= 5)
+            }
         }
-        assertTrue((0..20).none { PlanetKind.nth(it) == PlanetKind.METEOR })
+        assertEquals("the same every time", Planets.map(PlanetKind.GREEN).argb.contentHashCode(), Planets.map(PlanetKind.GREEN).argb.contentHashCode())
+    }
+
+    /** What is ground, water or glowing goes on over an edge onto the next side. */
+    @Test fun thePlanetsMapsGoOnRoundTheCorners() {
+        val n = Planets.SIDE
+        for (f in 0..3) {
+            val a = Planets.point(f, 1f, 0.3f); val b = Planets.point((f + 1) % 4, 0f, 0.3f)
+            for (i in 0..2) assertEquals(a[i], b[i], 0.0001f)
+            for (i in 0..2) assertEquals(1f, maxOf(kotlin.math.abs(a[0]), kotlin.math.abs(a[1]), kotlin.math.abs(a[2])), 0.0001f)
+        }
+        // the top's near edge is the front's top edge, and the bottom's is its lowest
+        assertEquals(Planets.point(0, 0.2f, 0f).toList(), Planets.point(4, 0.2f, 1f).toList()); assertEquals(Planets.point(0, 0.2f, 1f).toList(), Planets.point(5, 0.2f, 0f).toList())
+        val m = Planets.map(PlanetKind.GREEN)
+        fun wet(f: Int, x: Int, y: Int): Boolean { val (u, v) = Planets.cell(f, x, y); return (m[u, v] ushr 24) == Planets.WET }
+        val same = (0 until 4 * n).count { i -> wet(i / n, n - 1, i % n) == wet((i / n + 1) % 4, 0, i % n) }
+        assertTrue("$same of ${4 * n}", same > 4 * n * 0.85)
+    }
+
+    @Test fun aPlanetsBoxIsABoxAndItsPictureStaysOnItsSide() {
+        val d = Planets.box(); val s = Planets.BOX
+        assertEquals(6 * Planets.PIECES * Planets.PIECES * 6 * s, d.size)
+        for (i in d.indices step s) {
+            val p = floatArrayOf(d[i], d[i + 1], d[i + 2]); val normal = floatArrayOf(d[i + 7], d[i + 8], d[i + 9])
+            assertEquals("on the side it says", 1f, p[0] * normal[0] + p[1] * normal[1] + p[2] * normal[2], 0.0001f)
+            assertTrue(d[i + 3] in 0f..Planets.SIDE.toFloat() && d[i + 4] in 0f..Planets.SIDE.toFloat())
+        }
+        // seen from outside every triangle turns the same way, so the backs can be left out
+        for (i in d.indices step 3 * s) {
+            val a = floatArrayOf(d[i], d[i + 1], d[i + 2]); fun e(o: Int) = floatArrayOf(d[i + o * s] - a[0], d[i + o * s + 1] - a[1], d[i + o * s + 2] - a[2])
+            val u = e(1); val v = e(2)
+            val out = (u[1] * v[2] - u[2] * v[1]) * d[i + 7] + (u[2] * v[0] - u[0] * v[2]) * d[i + 8] + (u[0] * v[1] - u[1] * v[0]) * d[i + 9]
+            assertTrue(out < 0f)
+        }
     }
 
     @Test fun thePickedPlanetIsBesideItsDetails() {
@@ -263,16 +300,9 @@ class WorldTest {
         }
     }
 
-    @Test fun yourWorldsAreCubesWithGroundOnEverySide() {
-        val seen = HashSet<Int>()
-        for (k in PlanetKind.PICKS) {
-            val b = Planets.build(k, small = true); val s = Planets.SMALL
-            assertTrue(seen.add(b.mesh.data.contentHashCode()))
-            for (d in FACES) assertTrue("$k has ground on every side", (s - 2..s + 1).any { b.blocks[key(d[0] * it, d[1] * it, d[2] * it)] != null })
-            // far out towards the edges too, where a ball would be empty
-            assertTrue("$k is a cube", b.blocks[key(s - 1, s - 1, 0)] != null)
-            assertTrue("$k has soft corners", b.blocks[key(s + 1, s + 1, s + 1)] == null)
-        }
+    @Test fun theMeteorIsARockWithFireInIt() {
+        val b = Meteor.rock()
+        assertTrue(b.mesh.count > 1500); assertTrue(b.blocks.values.any { it == Block.MAGMA } && b.blocks.values.any { it == Block.BLACKSTONE })
     }
 
     @Test fun everyWorldCanBeSeenAndTouchedOnItsOwn() {
@@ -288,7 +318,7 @@ class WorldTest {
         val ids = (1..20).map { "World $it" }
         val a = Orrery.looks(ids)
         assertEquals(a, Orrery.looks(ids.reversed()))
-        assertTrue("all of them are used", a.values.toSet().size == PlanetKind.PICKS.size)
+        assertTrue("all of them are used", a.values.toSet().size == PlanetKind.entries.size)
     }
 
     @Test fun betweenTheModCardsYouStandInTheMiddle() {

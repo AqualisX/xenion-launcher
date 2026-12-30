@@ -65,6 +65,16 @@ internal object Gpu {
         }
     }
 
+    /** A planet's map: every number as it is, since how see-through a colour is means something else here. */
+    fun map(id: Int, p: Pixels) {
+        val b = ByteArray(p.argb.size * 4)
+        for ((i, c) in p.argb.withIndex()) { b[i * 4] = (c shr 16).toByte(); b[i * 4 + 1] = (c shr 8).toByte(); b[i * 4 + 2] = c.toByte(); b[i * 4 + 3] = (c ushr 24).toByte() }
+        light(id, LightMap(p.w, p.h, b))
+        // smaller copies too, so a side seen from almost edge on doesn't flicker as it turns
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
+        GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+    }
+
     fun light(id: Int, l: LightMap) {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
         options(GLES20.GL_LINEAR, GLES20.GL_LINEAR, GLES20.GL_CLAMP_TO_EDGE)

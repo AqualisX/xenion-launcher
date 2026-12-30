@@ -179,11 +179,11 @@ internal fun WorldsScreen(vm: LauncherViewModel, haze: GlassBackdrop, still: Boo
         if (shown.isEmpty()) { lobby?.world?.worlds = emptyList(); return@LaunchedEffect }
         if (!still) arrive.snapTo(0f)
         val from = android.os.SystemClock.uptimeMillis()
-        for (p in shown) if (WorldShop.readySmallWorld(p.look) == null) withContext(Dispatchers.Default) { WorldShop.smallWorld(p.look, cache) }
+        for (p in shown) if (WorldShop.readyPlanet(p.look) == null) withContext(Dispatchers.Default) { WorldShop.planet(p.look) }
         // the first ones come out as the camera gets there
         if (first && !still) delay((950 - (android.os.SystemClock.uptimeMillis() - from)).coerceAtLeast(0))
         first = false
-        lobby?.world?.let { w -> w.worlds = shown.map { WorldShop.readySmallWorld(it.look) }; w.worldsRound++ }
+        lobby?.world?.let { w -> w.worlds = shown.map { WorldShop.readyPlanet(it.look) }; w.worldsRound++ }
         if (!still) arrive.animateTo(1f, tween(1150, easing = androidx.compose.animation.core.LinearEasing)) else arrive.snapTo(1f)
     }
 
@@ -293,7 +293,7 @@ private fun BoxScope.Planets(vm: LauncherViewModel, haze: GlassBackdrop, shown: 
 private fun spotOf(i: Int, left: Boolean, root: Size): Pair<Offset, Float>? {
     val shot = Orrery.shot(left); val aspect = root.width / root.height; val p = Orrery.place(i, aspect, left)
     val (x, y) = LobbyCamera.onScreen(shot, aspect, p[0], p[1], p[2]) ?: return null
-    val up = LobbyCamera.unturn(shot).transform(Vec3(0f, Orrery.REACH, 0f))
+    val up = LobbyCamera.unturn(shot).transform(Vec3(0f, Orrery.reach(i), 0f))
     val (_, top) = LobbyCamera.onScreen(shot, aspect, p[0] + up[0], p[1] + up[1], p[2] + up[2]) ?: return null
     return Offset(x * root.width, y * root.height) to kotlin.math.abs(y - top) * root.height
 }

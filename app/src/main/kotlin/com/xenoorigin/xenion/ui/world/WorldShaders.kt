@@ -20,7 +20,7 @@ internal object WorldShaders {
     """
 
     const val WORLD_VERTEX = """
-        uniform mat4 uProj; uniform mat4 uView; uniform mat4 uModel; uniform float uTime; uniform vec3 uSpin; uniform float uGrow; uniform float uBuilt;
+        uniform mat4 uProj; uniform mat4 uView; uniform mat4 uModel; uniform float uTime; uniform vec3 uSpin; uniform float uGrow;
         attribute vec3 aPos; attribute vec2 aUv; attribute vec2 aLight; attribute float aFace; attribute float aSway;
         uniform float uTiles; uniform vec2 uLightSize; uniform vec4 uBall;
         varying vec2 vUv; varying vec2 vLight; varying vec3 vPos; varying vec3 vNormal; varying float vSoft; varying float vFar; varying vec4 vHome;
@@ -41,14 +41,6 @@ internal object WorldShaders {
             if (f > 7.5) { f -= 8.0; vSoft = 1.0; }
             vec3 n = f < 0.5 ? vec3(0.0, 1.0, 0.0) : f < 1.5 ? vec3(0.0, -1.0, 0.0) : f < 2.5 ? vec3(0.0, 0.0, 1.0) : f < 3.5 ? vec3(0.0, 0.0, -1.0) : f < 4.5 ? vec3(1.0, 0.0, 0.0) : f < 5.5 ? vec3(-1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
             if (f > 5.5) vSoft = 2.0;
-            // a planet still being downloaded has only some of its blocks; the next ones drop onto it one by one
-            float missing = 0.0;
-            if (uBuilt < 1.0) {
-                float turn = fract(sin(dot(vHome.zw, vec2(127.1, 311.7))) * 43758.5453);
-                float g = clamp((uBuilt * 1.12 - turn) * 9.0, 0.0, 1.0);
-                p += n * (1.0 - g) * (1.0 - g) * 90.0;
-                missing = step(g, 0.0);
-            }
             vec4 w4 = uModel * vec4(p, 1.0);
             vNormal = normalize((uModel * vec4(n, 0.0)).xyz);
             // planets are lit as the round things they are, with only a hint of each block's own sides
@@ -56,7 +48,7 @@ internal object WorldShaders {
             vPos = w4.xyz; vUv = aUv; vLight = aLight;
             vec4 e = uView * w4;
             vFar = -e.z;
-            gl_Position = missing > 0.5 ? vec4(0.0, 0.0, -9.0, 1.0) : uProj * e;
+            gl_Position = uProj * e;
         }
     """
 
@@ -107,6 +99,47 @@ internal object WorldShaders {
     val WORLD_FRAGMENT = BLOCKS.replace("HOLES", "if (c.a < 0.5) discard;")
     /** For whole pictures: without holes the graphics chip can skip what is hidden behind something else. */
     val WHOLE_FRAGMENT = BLOCKS.replace("HOLES", "")
+
+    /**
+     * The square planets (see [Planets.box]). [uBuilt]: how many of its pieces are there; the next ones
+     * drop onto it one by one. [uRound] lets each side catch a little light like the round thing it stands for.
+     */
+    const val BOX_VERTEX = """
+        uniform mat4 uProj; uniform mat4 uView; uniform mat4 uModel; uniform float uBuilt; uniform float uRound;
+        attribute vec3 aPos; attribute vec2 aOn; attribute vec2 aSide; attribute vec3 aFace; attribute float aTurn;
+        varying vec2 vOn; varying vec2 vSide; varying vec3 vNormal; varying vec3 vPos;
+        void main() {
+            float g = uBuilt >= 1.0 ? 1.0 : clamp((uBuilt * 1.12 - aTurn) * 9.0, 0.0, 1.0);
+            vec4 w = uModel * vec4(aPos + aFace * (1.0 - g) * (1.0 - g) * 0.45, 1.0);
+            vNormal = (uModel * vec4(mix(aFace, aPos, uRound), 0.0)).xyz;
+            vOn = aOn; vSide = aSide; vPos = w.xyz;
+            gl_Position = g <= 0.0 ? vec4(0.0, 0.0, -9.0, 1.0) : uProj * uView * w;
+        }
+    """
+
+    /** Its map: squares with clean edges at any size ([uSharp]: how many dots of the screen one covers), water that mirrors the sun, and fire. */
+    const val BOX_FRAGMENT = GRADE + """
+        uniform sampler2D uTex; uniform float uSharp; uniform float uSquares; uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAbove; uniform vec3 uBelow;
+        uniform vec3 uCam; uniform vec3 uAir; uniform float uGlow; uniform float uDim;
+        varying vec2 vOn; varying vec2 vSide; varying vec3 vNormal; varying vec3 vPos;
+        void main() {
+            // between two squares the colours meet within one dot of the screen instead of jumping
+            vec2 t = vOn - 0.5; vec2 f = floor(t);
+            t = clamp(f + 0.5 + clamp((t - f - 0.5) * uSharp + 0.5, 0.0, 1.0), 0.5, uSquares - 0.5);
+            vec4 c = texture2D(uTex, vSide + t / (uSquares * 4.0));
+            vec3 base = c.rgb * c.rgb * (0.35 + 0.65 * c.rgb);
+            vec3 n = normalize(vNormal); vec3 v = normalize(uCam - vPos);
+            float wet = clamp(1.0 - abs(c.a - 0.75) * 5.0, 0.0, 1.0); float fire = clamp(1.0 - c.a * 2.2, 0.0, 1.0);
+            vec3 light = uSunC * max(dot(n, uSun), 0.0) + mix(uBelow, uAbove, 0.5 + 0.5 * n.y);
+            vec3 col = base * light * uDim;
+            col += uSunC * pow(max(dot(n, normalize(uSun + v)), 0.0), 46.0) * wet * 0.35 * uDim;
+            col += base * fire * uGlow;
+            // thin air along its edges
+            vec2 e = abs(vOn / uSquares * 2.0 - 1.0);
+            col += uAir * pow(max(e.x, e.y), 9.0);
+            gl_FragColor = vec4(grade(col), 1.0);
+        }
+    """
 
     /** As far away as things can be: drawn last, only where nothing else is. */
     const val SKY_VERTEX = """

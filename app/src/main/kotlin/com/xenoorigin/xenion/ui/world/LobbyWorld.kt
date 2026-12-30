@@ -52,23 +52,15 @@ internal object WorldShop {
         return Scene(island, sky, m, solid, water, pics).also { last = id to it }
     }
 
-    fun planet(kind: PlanetKind, cacheDir: File? = null): PlanetScene = planets[kind] ?: synchronized(planets) {
-        planets.getOrPut(kind) {
-            val b = Planets.build(kind)
-            PlanetScene(kind, b.mesh, kept(cacheDir, "planet-$kind", b.lit.size) { Bake.light(Bake.Space(b.blocks), b.lit, null, threads) })
-        }
-    }
-    private val small = java.util.concurrent.ConcurrentHashMap<PlanetKind, PlanetScene>()
-    /** One of the little cube planets your worlds are. */
-    fun smallWorld(kind: PlanetKind, cacheDir: File? = null): PlanetScene = small[kind] ?: synchronized(small) {
-        small.getOrPut(kind) {
-            val b = Planets.build(kind, small = true)
-            PlanetScene(kind, b.mesh, kept(cacheDir, "small-$kind", b.lit.size) { Bake.light(Bake.Space(b.blocks), b.lit, null, threads) })
-        }
-    }
-    fun readySmallWorld(kind: PlanetKind): PlanetScene? = small[kind]
+    /** The square planet of a game or one of your worlds. */
+    fun planet(kind: PlanetKind): PlanetScene = planets.getOrPut(kind) { PlanetScene(kind, Planets.map(kind)) }
     /** [kind] if it has been made already. */
     fun readyPlanet(kind: PlanetKind): PlanetScene? = planets[kind]
+
+    private var rock: RockScene? = null
+    @Synchronized fun meteor(cacheDir: File? = null): RockScene = rock ?: Meteor.rock().let { b ->
+        RockScene(b.mesh, kept(cacheDir, "meteor", b.lit.size) { Bake.light(Bake.Space(b.blocks), b.lit, null, threads) })
+    }.also { rock = it }
 
     /** A light map from the cache, or made now and kept there: following the rays takes a moment on a phone. */
     private fun kept(dir: File?, name: String, slots: Int, make: () -> LightMap): LightMap {

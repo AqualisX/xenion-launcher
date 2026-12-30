@@ -97,6 +97,12 @@ class WorldShots {
             // or yourself in our own skin (look_you.webp): "item:you:25:6"
             if (p[0] == "item") { File(out).mkdirs(); ImageIO.write(item(p[1], p[2].toFloat(), p[3].toFloat()), "png", File(out, job.replace(':', '_') + ".png")); continue }
             if (p[0] == "hero") { File(out).mkdirs(); ImageIO.write(hero(p[1].toFloat(), p[2].toFloat(), p[3], p.getOrElse(4) { "" }, p.getOrNull(5)), "png", File(out, job.replace(':', '_') + ".png")); continue }
+            // the maps of all square planets as they are painted, for art/planet_pictures.py: "maps"
+            if (p[0] == "maps") {
+                File(out).mkdirs()
+                for (k in PlanetKind.entries) { val m = com.xenoorigin.xenion.ui.world.Planets.map(k); val im = java.awt.image.BufferedImage(m.w, m.h, java.awt.image.BufferedImage.TYPE_INT_ARGB); im.setRGB(0, 0, m.w, m.h, m.argb, 0, m.w); ImageIO.write(im, "png", File(out, "map_${k.name.lowercase()}.png")) }
+                continue
+            }
             when (p[0]) {
                 "island" -> {
                     val t0 = System.nanoTime()
@@ -110,12 +116,12 @@ class WorldShots {
                 "planet" -> { val solo = p.getOrNull(3) == "solo"; world.planets = PlanetKind.entries.map { if (solo && it.ordinal != p[1].toInt()) null else WorldShop.planet(it) }; world.picked = p[1].toInt(); world.startAt(LobbyCamera.planet(p[1].toInt(), p.getOrNull(2)?.toFloat() ?: -0.42f)) }
                 // your worlds round their sun: "worlds:<how many>[:<picked>]"
                 "worlds" -> {
-                    val n = p[1].toInt(); world.worlds = PlanetKind.PICKS.take(n).map { WorldShop.smallWorld(it) }; world.worldPicked = p.getOrNull(2)?.toInt() ?: 0
+                    val n = p[1].toInt(); world.worlds = PlanetKind.entries.take(n).map { WorldShop.planet(it) }; world.worldPicked = p.getOrNull(2)?.toInt() ?: 0
                     world.worldsRound++; world.playerShown = true; world.startAt(com.xenoorigin.xenion.ui.world.Orrery.shot(false)); repeat(9) { player.onDrawFrame(null) }
                 }
                 // the meteor while the game loads: "meteor:<how far, 0..100>[:<ms since the game got ready>]"
                 "meteor" -> {
-                    world.meteor = WorldShop.planet(PlanetKind.METEOR); world.heat = p[1].toInt() / 100f; world.leaving = false; world.startAt(com.xenoorigin.xenion.ui.world.Meteor.SHOT)
+                    world.meteor = WorldShop.meteor(); world.heat = p[1].toInt() / 100f; world.leaving = false; world.startAt(com.xenoorigin.xenion.ui.world.Meteor.SHOT)
                     repeat(6) { player.onDrawFrame(null); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + 1_370) }
                     p.getOrNull(2)?.let { world.leaving = true; player.onDrawFrame(null); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + it.toLong()) }
                     player.onDrawFrame(null)

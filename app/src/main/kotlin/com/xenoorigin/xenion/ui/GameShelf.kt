@@ -113,7 +113,7 @@ class GameShelf(private val file: File) {
         /** Tags to tap; the player can write others. */
         val IDEAS = listOf("PvP", "Survival", "SMP", "Building", "Minigames", "Redstone", "Hardcore", "Creative")
         /** The planet fewest of [taken] are. */
-        fun fresh(taken: List<PlanetKind>): PlanetKind = PlanetKind.PICKS.minBy { k -> taken.count { it == k } }
+        fun fresh(taken: List<PlanetKind>): PlanetKind = PlanetKind.entries.minBy { k -> taken.count { it == k } }
 
         /** Marks a mod set the player made here, not a modpack (see [Packs.Modpack.projectId]). */
         const val OWN = "fenix"

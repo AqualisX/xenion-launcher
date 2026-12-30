@@ -53,7 +53,6 @@ import com.xenoorigin.xenion.ui.skin.FramePace
 import com.xenoorigin.xenion.ui.skin.GLTextureView
 import com.xenoorigin.xenion.ui.world.LobbyStage
 import com.xenoorigin.xenion.ui.world.Meteor
-import com.xenoorigin.xenion.ui.world.PlanetKind
 import com.xenoorigin.xenion.ui.world.WorldShop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -72,7 +71,7 @@ internal fun MeteorView(heat: Float, leaving: Boolean, still: Boolean, modifier:
         stage.world.heat = heat; stage.world.leaving = leaving; stage.world.reducedMotion = still
         stage.world.tint = floatArrayOf(dust.red * 0.62f, dust.green * 0.62f, dust.blue * 0.62f)
     }
-    LaunchedEffect(Unit) { stage.world.meteor = withContext(Dispatchers.Default) { WorldShop.planet(PlanetKind.METEOR, ctx.cacheDir) } }
+    LaunchedEffect(Unit) { stage.world.meteor = withContext(Dispatchers.Default) { WorldShop.meteor(ctx.cacheDir) } }
     // out of the dark once the first picture is there
     val seen = remember { Animatable(0f) }
     var drawn by remember { mutableStateOf(false) }

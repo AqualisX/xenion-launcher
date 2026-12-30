@@ -51,7 +51,7 @@ object LobbyCamera {
         return Shot(first[0] + (last[0] - first[0]) * k, first[1] + (last[1] - first[1]) * k, first[2] + (last[2] - first[2]) * k, yaw, pitch, dist, shift)
     }
     /** yaw, pitch and distance that fit 2, 3, 4, 5 and 6 planets beside the panel without one hiding another */
-    private val FLEET = listOf(Triple(-38f, 22f, 1100f), Triple(-18f, 10f, 1300f), Triple(-14f, 6f, 1500f), Triple(-14f, 14f, 2000f), Triple(-14f, 14f, 2600f))
+    private val FLEET = listOf(Triple(-38f, 22f, 1180f), Triple(-18f, 10f, 1430f), Triple(-14f, 6f, 1700f), Triple(-14f, 14f, 2200f), Triple(-14f, 14f, 2800f))
 
     /** Cameras near the player: nothing tall may grow between them and you. */
     val CLOSE_ONES get() = listOf(CLOSE, SHOP, PROFILE, FRIENDS, SETTINGS, MODS)

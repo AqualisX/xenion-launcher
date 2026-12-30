@@ -12,10 +12,28 @@ import kotlin.math.sqrt
  */
 object Meteor {
     val PLACE = floatArrayOf(300f, Planets.HEIGHT + 2600f, 1700f)
-    /** Its size on screen: planet blocks, a little smaller. */
-    const val SCALE = Planets.SCALE * 0.94f
+    /** Its size on screen, next to the island's blocks. */
+    const val SCALE = 0.583f
+    private const val RADIUS = 10
+    /** Whose block pictures it wears. */
+    val LOOK = Island.AUTUMN
     /** From its middle to its edge, about. */
-    const val EDGE = Planets.RADIUS * 16f * SCALE
+    const val EDGE = RADIUS * 16f * SCALE
+
+    class Rock(val mesh: Mesh, val lit: List<Lit>, val blocks: Map<Long, Block>)
+
+    /** The rock itself: a rough ball of dark blocks with fire in its cracks. */
+    fun rock(): Rock {
+        val blocks = HashMap<Long, Block>(); val seed = 204; val r = kotlin.random.Random(seed); val n = RADIUS + 3
+        for (x in -n..n) for (y in -n..n) for (z in -n..n) {
+            val d = sqrt((x * x + y * y + z * z).toFloat()); if (d > n) continue
+            val hill = (Planets.noise(x * 0.21f, y * 0.21f, z * 0.21f, seed) + 0.5f * Planets.noise(x * 0.42f, y * 0.42f, z * 0.42f, seed + 1)) * 1.15f
+            val top = RADIUS * (1f + 0.16f * hill - 0.05f * kotlin.math.abs(y) / n) + 2.6f * hill
+            if (d <= top) blocks[key(x, y, z)] = if (hill < -0.22f || (d > top - 1.6f && r.nextInt(9) == 0)) Block.MAGMA else if (r.nextInt(3) == 0) Block.DEEPSLATE else Block.BLACKSTONE
+        }
+        val out = MeshBuilder(); Islands.shell(blocks, out)
+        return Rock(out.mesh(), out.lit, blocks)
+    }
 
     val SHOT = LobbyCamera.Shot(PLACE[0], PLACE[1], PLACE[2], yaw = 24f, pitch = 5f, dist = 640f, shift = 0.10f)
 

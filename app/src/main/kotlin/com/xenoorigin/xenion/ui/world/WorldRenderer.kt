@@ -14,8 +14,10 @@ class Scene(
     val island: Island, val sky: Sky, val meshes: Islands.Meshes, val light: LightMap, val waterLight: LightMap, val pictures: List<Pixels>,
 )
 
-/** A planet ready to draw. */
-class PlanetScene(val kind: PlanetKind, val mesh: Mesh, val light: LightMap)
+/** A square planet ready to draw. */
+class PlanetScene(val kind: PlanetKind, val map: Pixels)
+/** The meteor ready to draw. */
+class RockScene(val mesh: Mesh, val light: LightMap)
 
 /**
  * Draws everything behind the player (who is drawn by [SkinRenderer] in the same scene): the sky, the
@@ -40,13 +42,13 @@ class WorldRenderer : SkinRenderer.Backdrop {
     /** The app's colour, for the dust between the stars. */
     @Volatile var tint: FloatArray = floatArrayOf(0.5f, 0.06f, 0.07f)
 
-    /** The island to show; a new one comes together block by block. */
+    /** The island to show; a new one comes together piece by piece. */
     @Volatile var scene: Scene? = null
     /** The planets in space, by place; null = not built yet. */
     @Volatile var planets: List<PlanetScene?> = emptyList()
     /** Which planet is picked: it turns to face you and stands out. */
     @Volatile var picked = 0
-    /** How much of each planet is there (1 = all of it): one being downloaded comes together block by block. */
+    /** How much of each planet is there (1 = all of it): one being downloaded comes together piece by piece. */
     @Volatile var built: List<Float> = emptyList()
     private val builtNow = HashMap<Int, Float>()
     private var builtAt = 0.0
@@ -60,7 +62,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
     /** You stand on the left of them instead of the right. */
     @Volatile var worldsLeft = false
     /** The burning rock you watch while the game loads (see [Meteor]); null = not built yet. */
-    @Volatile var meteor: PlanetScene? = null
+    @Volatile var meteor: RockScene? = null
     /** How far the loading is (0..1): the further, the hotter it burns and the longer its tail. */
     @Volatile var heat = 0f
     private var heatNow = 0f
@@ -71,18 +73,18 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private class Drawn(val buffer: Int, val texture: Int, var count: Int, var whole: Int)
 
     /** For sides without holes, and for those with. */
-    private var whole: Program? = null; private var world: Program? = null; private var skyP: Program? = null; private var waterP: Program? = null; private var bits: Program? = null
+    private var whole: Program? = null; private var world: Program? = null; private var skyP: Program? = null; private var waterP: Program? = null; private var bits: Program? = null; private var boxes: Program? = null
     private var up: Scene? = null
     private var solid = Drawn(0, 0, 0, 0); private var pond = Drawn(0, 0, 0, 0)
     private var atlas = 0; private var noise = 0; private var quad = 0; private var white = 0
-    private val planetsUp = HashMap<PlanetKind, Drawn>()
+    /** The one cube all planets and the sun are, and each one's map. */
+    private var cube = 0; private var sunMap = 0
+    private val maps = HashMap<PlanetKind, Int>()
     private val planetAtlas = HashMap<Island, Int>()
-    private val smallUp = HashMap<PlanetKind, Drawn>()
     private var rockUp: Drawn? = null
-    private var sunUp: Drawn? = null
     private var roundSeen = 0; private var roundAt = -10.0
     private val worldSize = FloatArray(Orrery.SLOTS) { 1f }
-    private var aspect = 1f
+    private var aspect = 1f; private var tall = 1080f
     private var light = Sky.SUNSET.light
     private var lightFrom = light; private var lightTo = light; private var lightStart = -10.0
     private var growStart = -10.0
@@ -100,12 +102,14 @@ class WorldRenderer : SkinRenderer.Backdrop {
         waterP = Program(WorldShaders.WORLD_VERTEX, WorldShaders.WATER_FRAGMENT)
         skyP = Program(WorldShaders.SKY_VERTEX, WorldShaders.SKY_FRAGMENT)
         bits = Program(WorldShaders.BIT_VERTEX, WorldShaders.BIT_FRAGMENT)
+        boxes = Program(WorldShaders.BOX_VERTEX, WorldShaders.BOX_FRAGMENT)
+        cube = Gpu.buffer(); Gpu.fill(cube, Planets.box()); sunMap = Gpu.texture(); Gpu.map(sunMap, Planets.sun())
         quad = Gpu.buffer(); Gpu.fill(quad, floatArrayOf(-1f, -1f, 1f, -1f, 1f, 1f, -1f, -1f, 1f, 1f, -1f, 1f))
         noise = Gpu.texture(); Gpu.grey(noise, 256, cloudShapes)
         white = Gpu.texture(); Gpu.light(white, LightMap(2, 2, ByteArray(16) { if (it % 4 == 2) 0 else -1 }))
         atlas = Gpu.texture()
         solid = Drawn(Gpu.buffer(), Gpu.texture(), 0, 0); pond = Drawn(Gpu.buffer(), Gpu.texture(), 0, 0)
-        up = null; planetsUp.clear(); planetAtlas.clear(); smallUp.clear(); sunUp = null; rockUp = null
+        up = null; maps.clear(); planetAtlas.clear(); rockUp = null
     }
 
     /** The place the camera is on its way to, or at. */
@@ -114,7 +118,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
 
     override fun busy() = flying || target != after || worldsRound != roundSeen || before - roundAt < 1.6
 
-    override fun sized(w: Int, h: Int) { aspect = w.toFloat() / h.coerceAtLeast(1) }
+    override fun sized(w: Int, h: Int) { aspect = w.toFloat() / h.coerceAtLeast(1); tall = h.toFloat() }
 
     override fun draw(t: Double): SkinRenderer.Stage {
         upload(t)
@@ -206,19 +210,17 @@ class WorldRenderer : SkinRenderer.Backdrop {
         meteor?.let { p ->
             if (rockUp == null) {
                 rockUp = Drawn(Gpu.buffer(), Gpu.texture(), p.mesh.count, p.mesh.whole).also { Gpu.fill(it.buffer, p.mesh.data); light(it.texture, p.light) }
-                blocksOf(p.kind.island)
+                blocksOf(Meteor.LOOK)
             }
         }
-        for (p in planets) if (p != null && p.kind !in planetsUp) {
-            planetsUp[p.kind] = Drawn(Gpu.buffer(), Gpu.texture(), p.mesh.count, p.mesh.whole).also { Gpu.fill(it.buffer, p.mesh.data); light(it.texture, p.light) }
-            blocksOf(p.kind.island)
-            return // one a frame, so nothing stutters
-        }
-        for (p in worlds) if (p != null && p.kind !in smallUp) {
-            smallUp[p.kind] = Drawn(Gpu.buffer(), Gpu.texture(), p.mesh.count, p.mesh.whole).also { Gpu.fill(it.buffer, p.mesh.data); light(it.texture, p.light) }
-            blocksOf(p.kind.island)
-            return
-        }
+        for (p in planets) if (up(p)) return // one a frame, so nothing stutters
+        for (p in worlds) if (up(p)) return
+    }
+
+    private fun up(p: PlanetScene?): Boolean {
+        if (p == null || p.kind in maps) return false
+        maps[p.kind] = Gpu.texture().also { Gpu.map(it, p.map) }
+        return true
     }
 
     /** Our own block pictures in [i]'s colours. */
@@ -249,7 +251,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
         p.set("uTiles", Atlas.COLS.toFloat()); p.size("uLightSize", Bake.WIDTH.toFloat(), lightHigh(lightMap))
         p.set("uTex", 0); p.set("uLightMap", 1); Gpu.bind(1, lightMap)
         p.matrix("uProj", lens.m); p.matrix("uView", view.m)
-        p.set("uBall", NO_BALL); p.set("uEmit", NO_LIGHT); p.set("uTime", time); p.set("uGrow", grow); p.set("uBuilt", 1f); p.set("uBaked", if (baked) 1f else 0f); p.set("uGlow", 1f)
+        p.set("uBall", NO_BALL); p.set("uEmit", NO_LIGHT); p.set("uTime", time); p.set("uGrow", grow); p.set("uBaked", if (baked) 1f else 0f); p.set("uGlow", 1f)
         p.set("uSun", light.sun); p.set("uSunC", light.sunColour); p.set("uAbove", light.above); p.set("uBelow", light.below); p.set("uLamps", light.lamps)
         // the haze starts behind what the camera looks at, however far that is
         p.set("uFogStart", if (space > 0.5f) 4000f else maxOf(330f, shot.dist * 1.05f)); p.set("uFogEnd", if (space > 0.5f) 9000f else maxOf(1100f, shot.dist * 3f))
@@ -298,27 +300,56 @@ class WorldRenderer : SkinRenderer.Backdrop {
     /** The planets near the camera: the one behind it (while flying), the picked one and the next few. */
     private fun seen(): IntRange { if (shot.dist > 600f) return 0..minOf(5, planets.size - 1); val n = Math.round(shot.tx / Planets.place(1)[0]); return (n - 1).coerceAtLeast(0)..(n + 4).coerceAtMost(planets.size - 1) }
 
+    /** Everything that is the same for all of them; then [box] for each. */
+    private fun boxes(): Program {
+        val p = boxes!!
+        p.use(); p.matrix("uProj", lens.m); p.matrix("uView", view.m); p.set("uTex", 0); p.set("uSquares", Planets.SIDE.toFloat())
+        p.set("uCam", floatArrayOf(cam.x, cam.y, cam.z)); p.set("uSun", light.sun); p.set("uSunC", light.sunColour); p.set("uAbove", light.above); p.set("uBelow", light.below)
+        p.set("uBuilt", 1f); p.set("uRound", 0.16f); p.set("uGlow", 2.4f); p.set("uDim", 1f); p.set("uAir", NO_LIGHT)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, cube)
+        for ((name, size, off) in BOX) {
+            val l = p.input(name); if (l < 0) continue
+            GLES20.glVertexAttribPointer(l, size, GLES20.GL_FLOAT, false, Planets.BOX * 4, off * 4); GLES20.glEnableVertexAttribArray(l)
+        }
+        GLES20.glCullFace(GLES20.GL_BACK); GLES20.glFrontFace(GLES20.GL_CW)
+        return p
+    }
+
+    /** One cube, [half] from its middle at [at] to its sides, turned by [turn]. [all]: nothing missing, so its inside can't be seen. */
+    private fun box(p: Program, map: Int, at: FloatArray, lift: Float, turn: Mat4, half: Float, all: Boolean = true) {
+        val x = at[0] - cam.x; val y = at[1] + lift - cam.y; val z = at[2] - cam.z
+        // how many dots of the screen a square of its map covers here
+        val dots = tall * half / Planets.SIDE / (kotlin.math.sqrt(x * x + y * y + z * z).coerceAtLeast(1f) * LENS)
+        p.set("uSharp", dots.coerceAtLeast(1f))
+        p.matrix("uModel", (Mat4.translate(at[0], at[1] + lift, at[2]) * turn * Mat4.scale(half)).m)
+        Gpu.bind(0, map)
+        if (all) GLES20.glEnable(GLES20.GL_CULL_FACE) else GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6 * Planets.PIECES * Planets.PIECES * 6)
+    }
+
+    private fun boxesDone(p: Program) { GLES20.glDisable(GLES20.GL_CULL_FACE); for ((name, _, _) in BOX) { val l = p.input(name); if (l >= 0) GLES20.glDisableVertexAttribArray(l) } }
+
     private fun drawPlanets(t: Double) {
         val dt = (t - builtAt).toFloat().coerceIn(0f, 0.1f); builtAt = t
+        if (planets.isEmpty()) return
+        val p = boxes()
         for (i in seen()) {
-            val pl = planets[i]
-            val d = planetsUp[pl?.kind ?: continue] ?: continue
-            val at = Planets.place(i)
-            val ball = floatArrayOf(at[0], at[1], at[2], 0.62f)
+            val kind = planets[i]?.kind ?: continue; val map = maps[kind] ?: continue
             val aim = built.getOrElse(i) { 1f }; val was = builtNow[i] ?: aim
             val now = if (reducedMotion || kotlin.math.abs(aim - was) < 0.002f) aim else was + (aim - was) * (1f - kotlin.math.exp(-dt * 1.8f))
             builtNow[i] = now
-            val spin = (time * 6f) % 360f + i * 70f + if (i == picked) planetTurn else 0f
-            val c = 8f // blocks are centred on their middle, not their corner
-            val model = Mat4.translate(at[0], at[1], at[2]) * Mat4.rotZ(14f - 5f * (i % 3)) * Mat4.rotY(spin) * Mat4.scale(Planets.SCALE) * Mat4.translate(-c, -c, -c)
-            blocks(d, d.texture, planetAtlas.getValue(pl.kind.island), model, baked = false, all = now >= 1f) { it.set("uBall", ball); it.set("uBuilt", now) }
+            val spin = (time * 5f) % 360f + 32f + i * 70f + if (i == picked) planetTurn else 0f; val lean = LEANS[i % LEANS.size]
+            p.set("uBuilt", now); p.set("uAir", FloatArray(3) { kind.halo[it] * 0.10f })
+            box(p, map, Planets.place(i), 0f, Mat4.rotX(lean[0]) * Mat4.rotZ(lean[1]) * Mat4.rotY(spin), Planets.HALF, all = now >= 1f)
         }
+        boxesDone(p)
     }
 
+    /** The light of a planet on the dust behind it. */
     private fun halo(i: Int, k: PlanetKind) {
         val at = Planets.place(i)
-        val strong = (if (i == picked) 1.15f else 0.7f) * space
-        bit(at[0], at[1], at[2], Planets.AIR, 0f, k.halo[0] * strong, k.halo[1] * strong, k.halo[2] * strong, 1f, 2f)
+        val strong = (if (i == picked) 0.34f else 0.18f) * space
+        bit(at[0], at[1], at[2], Planets.HALF * 2.9f, 0f, k.halo[0] * strong, k.halo[1] * strong, k.halo[2] * strong, 1f, 1f)
     }
 
     // ------------------------------------------------------------------ your worlds round their sun
@@ -329,26 +360,25 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private fun drawWorlds(t: Double, dt: Float) {
         if (worldsRound != roundSeen) { roundSeen = worldsRound; roundAt = t }
         val sun = Orrery.SUN
-        val s = sunUp ?: MeshBuilder().also { b -> val c = HashMap<Long, Block>(); for (x in -3..3) for (y in -3..3) for (z in -3..3) c[key(x, y, z)] = if ((x * 7 + y * 3 + z * 5 and 3) == 0) Block.SANDSTONE else Block.SAND; Islands.shell(c, b) }
-            .mesh().let { m -> Drawn(Gpu.buffer(), white, m.count, m.whole).also { Gpu.fill(it.buffer, m.data) } }.also { sunUp = it }
-        val c = 8f
-        val turning = Mat4.translate(sun[0], sun[1], sun[2]) * Mat4.rotZ(12f) * Mat4.rotY((time * 9f) % 360f) * Mat4.scale(Orrery.SCALE * (1f + 0.02f * sin(time * 1.3f))) * Mat4.translate(-c, -c, -c)
-        blocks(s, white, blocksOf(Island.OASIS), turning, baked = false) { it.set("uEmit", SUN_GLOW) }
+        val p = boxes()
+        p.set("uGlow", 2.3f); p.set("uDim", 0f); p.set("uAir", SUN_AIR)
+        box(p, sunMap, sun, 0f, Mat4.rotX(16f) * Mat4.rotZ(12f) * Mat4.rotY((time * 7f) % 360f + 30f), Orrery.SUN_HALF * (1f + 0.02f * sin(time * 1.3f)))
+        p.set("uGlow", 2.4f); p.set("uDim", 1f); p.set("uSunC", SUNLIGHT); p.set("uAir", NO_LIGHT); p.set("uAbove", WORLDS_ABOVE); p.set("uBelow", WORLDS_BELOW)
         for ((i, w) in worlds.withIndex()) {
             if (i >= Orrery.SLOTS) break
             val aim = if (i == worldPicked) Orrery.PICKED else 1f
             worldSize[i] += (aim - worldSize[i]) * if (reducedMotion) 1f else 1f - kotlin.math.exp(-dt * 9f)
-            val d = smallUp[w?.kind ?: continue] ?: continue
+            val map = maps[w?.kind ?: continue] ?: continue
             val o = out(i, t); if (o <= 0f) continue
             val at = Orrery.place(i, aspect, worldsLeft, o)
             // lit from its sun, and a little from beside the camera so its face is never black
             val x = sun[0] - at[0]; val y = sun[1] - at[1]; val z = sun[2] - at[2]; val far = kotlin.math.sqrt(x * x + y * y + z * z).coerceAtLeast(1f)
             val v = FloatArray(3) { floatArrayOf(x, y, z)[it] / far * 0.62f + WORLDS_SUN[it] * 0.75f }; val n = kotlin.math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
-            val from = FloatArray(3) { v[it] / n }; val ball = floatArrayOf(at[0], at[1], at[2], 0.22f)
-            val turn = (time * 11f) % 360f + i * 47f; val lean = if (i % 2 == 0) 16f else -13f
-            val model = Mat4.translate(at[0], at[1] + (if (reducedMotion) 0f else 2.2f * sin(time * 0.8f + i * 1.9f)), at[2]) * Mat4.rotX(14f) * Mat4.rotZ(lean) * Mat4.rotY(turn) * Mat4.scale(Orrery.SCALE * worldSize[i] * o.coerceAtMost(1f)) * Mat4.translate(-c, -c, -c)
-            blocks(d, d.texture, blocksOf(w.kind.island), model, baked = false) { it.set("uSun", from); it.set("uSunC", SUNLIGHT); it.set("uBall", ball) }
+            p.set("uSun", FloatArray(3) { v[it] / n })
+            val lean = LEANS[(i + 2) % LEANS.size]; val turn = (time * 8f) % 360f + 25f + i * 47f
+            box(p, map, at, if (reducedMotion) 0f else 2.2f * sin(time * 0.8f + i * 1.9f), Mat4.rotX(lean[0]) * Mat4.rotZ(lean[1]) * Mat4.rotY(turn), Orrery.size(i) * worldSize[i] * o.coerceAtMost(1f))
         }
+        boxesDone(p)
     }
 
     /** The sun's light in big squares, the glow rising from below, and dust going round. */
@@ -358,8 +388,8 @@ class WorldRenderer : SkinRenderer.Backdrop {
         val low = a.transform(Vec3(0f, -330f, -260f))
         bit(s[0] + low[0], s[1] + low[1], s[2] + low[2], 620f, 0f, (0.10f + 0.30f * tint[0]) * on, (0.02f + 0.30f * tint[1]) * on, (0.02f + 0.30f * tint[2]) * on, 1f, 3f)
         val b = 1f + 0.05f * sin(time * 1.3f)
-        bit(s[0], s[1], s[2], 128f * b, 0f, 0.50f * on, 0.17f * on, 0.05f * on, 1f, 3f)
-        bit(s[0], s[1], s[2], 74f * b, 0f, 0.95f * on, 0.42f * on, 0.12f * on, 1f, 1f)
+        bit(s[0], s[1], s[2], 165f * b, 0f, 0.62f * on, 0.22f * on, 0.06f * on, 1f, 3f)
+        bit(s[0], s[1], s[2], 100f * b, 0f, 1.1f * on, 0.52f * on, 0.16f * on, 1f, 1f)
         if (worldPicked in worlds.indices && worldPicked < Orrery.SLOTS) {
             val at = Orrery.place(worldPicked, aspect, worldsLeft, out(worldPicked, t))
             bit(at[0], at[1], at[2], 78f, 0f, 0.9f * on, 0.22f * on, 0.14f * on, 1f, 1f)
@@ -392,7 +422,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
         val sun = floatArrayOf(2.9f * fire, 1.35f * fire, 0.66f * fire)
         val below = floatArrayOf(0.62f * fire, 0.15f * fire, 0.06f * fire)
         val hot = 1.1f + 1.7f * heatNow + if (reducedMotion) 0f else 0.25f * sin(time * 5.3f) * sin(time * 2.1f)
-        val pictures = blocksOf(meteor!!.kind.island)
+        val pictures = blocksOf(Meteor.LOOK)
         fun rock(x: Float, y: Float, z: Float, size: Float, model: Mat4) = blocks(d, d.texture, pictures, Mat4.translate(x, y, z) * model * Mat4.scale(Meteor.SCALE * size) * Mat4.translate(-c, -c, -c), baked = false) {
             it.set("uSun", Meteor.FIRE); it.set("uSunC", sun); it.set("uBelow", below); it.set("uAbove", STARLIGHT); it.set("uGlow", hot)
             it.set("uBall", floatArrayOf(x, y, z, 0.55f))
@@ -527,7 +557,13 @@ class WorldRenderer : SkinRenderer.Backdrop {
         val STARLIGHT = floatArrayOf(0.20f, 0.19f, 0.30f)
         /** Its pieces: how far behind, how far from the middle, where round it, and how big. */
         val PIECES = listOf(floatArrayOf(205f, 74f, 0.08f, 0.15f), floatArrayOf(290f, 118f, 0.52f, 0.10f), floatArrayOf(150f, 128f, 0.30f, 0.075f), floatArrayOf(380f, 50f, 0.78f, 0.12f), floatArrayOf(110f, 140f, 0.70f, 0.06f))
-        val SUN_GLOW = floatArrayOf(2.6f, 0.95f, 0.22f)
+        val SUN_AIR = floatArrayOf(0.9f, 0.42f, 0.14f)
+        val WORLDS_ABOVE = floatArrayOf(0.62f, 0.50f, 0.56f); val WORLDS_BELOW = floatArrayOf(0.40f, 0.24f, 0.28f)
+        /** How each planet is tipped over: towards you and to the side. */
+        val LEANS = arrayOf(floatArrayOf(24f, 14f), floatArrayOf(-20f, 24f), floatArrayOf(30f, -18f), floatArrayOf(14f, -30f), floatArrayOf(-26f, -12f), floatArrayOf(20f, 34f))
+        /** Half of what the camera sees at distance 1, top to middle. */
+        val LENS = kotlin.math.tan(Math.toRadians(LobbyCamera.FOV / 2.0)).toFloat()
+        val BOX = listOf(Triple("aPos", 3, 0), Triple("aOn", 2, 3), Triple("aSide", 2, 5), Triple("aFace", 3, 7), Triple("aTurn", 1, 10))
         val SUNLIGHT = floatArrayOf(2.5f, 1.75f, 1.35f)
         /** From above and beside the camera that looks at your worlds. */
         val WORLDS_SUN = LobbyCamera.unturn(Orrery.shot(false)).transform(Vec3(-0.35f, 0.55f, 0.76f)).copyOf(3)

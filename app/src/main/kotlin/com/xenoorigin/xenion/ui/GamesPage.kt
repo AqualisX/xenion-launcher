@@ -116,11 +116,11 @@ internal fun SpaceContents(space: GameSpace, stage: LobbyStage) {
         fun show() { stage.world.planets = space.planets.map { WorldShop.readyPlanet(it) } }
         show()
         for (k in (listOf(space.planets[space.at]) + space.planets).distinct()) if (WorldShop.readyPlanet(k) == null) {
-            withContext(Dispatchers.Default) { WorldShop.planet(k, cache) }
+            withContext(Dispatchers.Default) { WorldShop.planet(k) }
             show()
         }
         // and the meteor you fly to when you press Launch
-        if (stage.world.meteor == null) stage.world.meteor = withContext(Dispatchers.Default) { WorldShop.planet(PlanetKind.METEOR, cache) }
+        if (stage.world.meteor == null) stage.world.meteor = withContext(Dispatchers.Default) { WorldShop.meteor(cache) }
     }
 }
 
@@ -227,7 +227,7 @@ private fun planetOnScreen(shot: LobbyCamera.Shot, aspect: Float, i: Int): Pair<
     val p = Planets.place(i)
     val (x, y) = LobbyCamera.onScreen(shot, aspect, p[0], p[1], p[2]) ?: return null
     val up = LobbyCamera.unturn(shot).transform(com.xenoorigin.xenion.ui.skin.Vec3(0f, 1f, 0f))
-    val r = Planets.RADIUS * 16f * Planets.SCALE * 1.1f
+    val r = Planets.HALF * 1.35f
     val (_, top) = LobbyCamera.onScreen(shot, aspect, p[0] + up[0] * r, p[1] + up[1] * r, p[2] + up[2] * r) ?: return null
     return Offset(x, y) to kotlin.math.abs(y - top)
 }
@@ -262,7 +262,7 @@ private fun PlanetStrip(vm: LauncherViewModel, haze: GlassBackdrop) {
 @Composable
 internal fun PlanetPicture(k: PlanetKind, on: Boolean, faded: Boolean, modifier: Modifier) {
     val ring by animateColorAsState(if (on) Xc.Accent else Color.Transparent, tween(180), label = "ring")
-    ArtImage(WorldArt.of(k), modifier.border(2.dp, ring, CircleShape).padding(3.dp).clip(CircleShape), alpha = if (faded) 0.45f else 1f)
+    ArtImage(WorldArt.of(k), modifier.border(2.dp, ring, soft(10.dp)).padding(4.dp), alpha = if (faded) 0.45f else 1f)
 }
 
 // ------------------------------------------------------------------------------------------------ one game
@@ -364,7 +364,7 @@ private fun ColumnScope.GameForm(vm: LauncherViewModel, name0: String, about0: S
             if (tags.isEmpty()) OwnTag { own -> tags = GameShelf.tags(listOf(own)) }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            PlanetKind.PICKS.forEach { k ->
+            PlanetKind.entries.forEach { k ->
                 Box(Modifier.size(48.dp).pressable(role = Role.RadioButton) { vm.planetDraft = k }.semantics { contentDescription = "Planet ${k.name.lowercase()}" + if (k == planet) ", picked" else "" }, contentAlignment = Alignment.Center) {
                     PlanetPicture(k, k == planet, faded = false, Modifier.size(46.dp))
                 }

@@ -63,7 +63,15 @@ internal fun PartyBeat(vm: LauncherViewModel) {
             launch { while (true) { vm.loadFriends(); delay(30_000) } }
             // friends see you online while Fenix is open, unless you hide what you play
             launch { while (true) { withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.cloud.Friends.beat(vm.getApplication<android.app.Application>().filesDir, null, null) } }; delay(60_000) } }
-            launch { while (true) { if (vm.party.together) vm.party.read(); delay(2_000) } }
+            launch {
+                try {
+                    while (true) {
+                        val p = vm.party
+                        if (p.together || vm.voice.voice.on) { vm.voice.beat(p.host, p.seats.filterNotNull().associate { it.id to it.name }, p.talks); p.read() }
+                        delay(if (vm.voice.voice.connecting) 1_000 else 2_000)
+                    }
+                } finally { vm.voice.pause() } // off the screen, or the game takes over
+            }
             while (true) { vm.party.beat(); delay(if (vm.party.together) 6_000 else 15_000) }
         }
     }

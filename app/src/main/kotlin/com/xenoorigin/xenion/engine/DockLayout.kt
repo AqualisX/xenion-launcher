@@ -12,12 +12,13 @@ object DockLayout {
     const val DEFAULT_SIZE = 48
 
     /** Every button, top to bottom in the default column. */
-    val KEYS = listOf("menu", "zoom", "freelook", "waypoint", "emote", "music")
+    val KEYS = listOf("menu", "zoom", "freelook", "waypoint", "emote", "music", "voice")
 
     data class Slot(val x: Float, val y: Float, val size: Int)
 
     /** A column on the right edge, the Fenix button on top. */
     fun default(key: String): Slot {
+        if (key == "voice") return Slot(0.915f, 0.04f, DEFAULT_SIZE) // beside the Fenix button: the column is full
         val i = KEYS.indexOf(key).coerceAtLeast(0)
         return Slot(0.985f, 0.04f + 0.184f * i, DEFAULT_SIZE)
     }

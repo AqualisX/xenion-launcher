@@ -124,7 +124,7 @@ internal object CoinBeat {
 internal object FriendBeat {
     private const val EVERY_MS = 60_000L
 
-    fun start(activity: Activity, version: String?, token: String, gameDir: File) {
+    fun start(activity: Activity, version: String?, token: String, gameDir: File, onLobby: (com.xenoorigin.xenion.cloud.Lobby?) -> Unit = {}) {
         if (!com.xenoorigin.xenion.cloud.Cloud.enabled) return
         val dir = activity.filesDir
         val io = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -139,7 +139,7 @@ internal object FriendBeat {
             runCatching {
                 if (com.xenoorigin.xenion.cloud.Cloud.current(dir) == null) return@runCatching
                 com.xenoorigin.xenion.cloud.Friends.beat(dir, version, com.xenoorigin.xenion.cloud.ActivityText.server(where))
-                com.xenoorigin.xenion.cloud.Lobbies.beat(dir, com.xenoorigin.xenion.cloud.Worn.of(ClientTools.read(gameDir)))
+                onLobby(com.xenoorigin.xenion.cloud.Lobbies.beat(dir, com.xenoorigin.xenion.cloud.Worn.of(ClientTools.read(gameDir))))
                 val list = com.xenoorigin.xenion.cloud.Friends.list(dir) ?: return@runCatching
                 val before = known
                 known = list.filter { it.state == "friend" && it.online }.map { it.id }.toSet()

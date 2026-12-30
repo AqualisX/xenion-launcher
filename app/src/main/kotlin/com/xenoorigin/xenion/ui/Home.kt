@@ -55,6 +55,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import com.xenoorigin.xenion.voice.micTouch
 import com.xenoorigin.xenion.ui.pixel.PixelFx
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -92,8 +93,9 @@ fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, st
     // what is open over the lobby: someone's profile (their id), the chat, or nothing
     var open by remember { mutableStateOf<String?>(null) }
     val who = vm.party.seats.firstOrNull { it != null && it.id == open }
-    if (open != null && who == null && !(open == CHAT && vm.party.together)) open = null // they left
+    if (open != null && who == null && !((open == CHAT || open == VOICE) && vm.party.together)) open = null // they left
     LaunchedEffect(open) { vm.party.reading = open == CHAT }
+    val askMic = micAsker(vm)
     // everyone moves over a little for what is open, so it covers nobody
     val beside = if (open == null) 0f else if (Xc.panelLeft) -0.3f else 0.3f
     LaunchedEffect(beside) { vm.lobbyBeside = beside }
@@ -110,8 +112,8 @@ fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, st
                 if (showSkin) AccountReminder(vm, haze, Modifier.fillMaxWidth())
             }
             OpenNow(vm, Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd))
-            Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze, open == CHAT) { open = if (open == CHAT) null else CHAT } }
-            LobbyPanel(vm, haze, open == CHAT, who, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { open = null }
+            Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze, open == CHAT, askMic, { open = if (open == VOICE) null else VOICE }) { open = if (open == CHAT) null else CHAT } }
+            LobbyPanel(vm, haze, open == CHAT, open == VOICE, who, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart), askMic) { open = null }
             Entrance(3, still, Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).width(side)) {
                 PlayPanel(vm, haze, Modifier.fillMaxWidth()) {
                     // out to space: the game first, then the world. A mode with a server of its own goes straight there
@@ -233,9 +235,19 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
     }
 }
 
+/** Asks for the mic, the first time you want to talk. */
+@Composable
+private fun micAsker(vm: LauncherViewModel): () -> Unit {
+    if (androidx.activity.compose.LocalActivityResultRegistryOwner.current == null) return {}
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) vm.notice = "Without the mic you can still listen. Allow it in your phone's settings to talk."
+    }
+    return { ask.launch(android.Manifest.permission.RECORD_AUDIO) }
+}
+
 /** Bottom left: open Friends, and your own chip (head, name, "You") that opens Accounts. */
 @Composable
-private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop, chatOpen: Boolean, onChat: () -> Unit) {
+private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop, chatOpen: Boolean, askMic: () -> Unit, onVoice: () -> Unit, onChat: () -> Unit) {
     val on = vm.friends.orEmpty().count { it.state == "friend" && it.online }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -248,6 +260,10 @@ private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop, chatOpen: Bool
             if (on > 0) { Box(Modifier.size(7.dp).clip(CircleShape).background(ONLINE)); BasicText("$on", style = Type.Body.copy(fontSize = 13.sp, color = Xc.Muted)) }
         }
         if (vm.party.together && vm.party.talks) ChatButton(vm.party.unread, chatOpen, haze, onChat)
+        if (vm.party.together && vm.party.talks) Box(
+            Modifier.size(48.dp).glass(haze, 8.dp).then(if (vm.voice.voice.mic) Modifier.background(Xc.aBase) else Modifier).micTouch(vm.voice, askMic, onVoice),
+            contentAlignment = Alignment.Center,
+        ) { com.xenoorigin.xenion.voice.MicFace(vm.voice, Modifier.size(20.dp)) }
         if (vm.party.together) Box(
             Modifier.height(48.dp).glass(haze, 8.dp).pressable(role = Role.Button) { vm.party.leave() }
                 .semantics(mergeDescendants = true) { contentDescription = if (vm.party.hosting) "Close your lobby" else "Leave the lobby" }.padding(horizontal = 14.dp),
@@ -257,14 +273,14 @@ private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop, chatOpen: Bool
         val name = acc?.name ?: "Add account"
         Row(
             Modifier.height(48.dp).glass(haze, 8.dp).pressable(role = Role.Button) { vm.tab = Tab.SKINS }
-                .semantics(mergeDescendants = true) { contentDescription = "$name, you. Opens Accounts." }.padding(start = 7.dp, end = 14.dp),
+                .semantics(mergeDescendants = true) { contentDescription = "$name, you. Opens Accounts." }.padding(start = 8.dp, end = if (vm.party.together) 8.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             com.xenoorigin.xenion.ui.skin.SkinFaceImage(
                 com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), acc?.uuid, vm.gameDir,
                 Modifier.size(32.dp).clip(soft(8.dp)), refresh = vm.installedRev to vm.skinRev,
             )
-            Column {
+            if (!vm.party.together) Column { // the bar has more on it with friends here
                 BasicText(name, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
                 BasicText("You", style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted))
             }
@@ -274,14 +290,16 @@ private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop, chatOpen: Bool
 
 /** "Name  You" over the player's head, like the game's own name tag. */
 @Composable
-private fun NameTag(name: String, you: Boolean = true) {
+private fun NameTag(name: String, you: Boolean = true, talk: com.xenoorigin.xenion.voice.Voice.Person? = null) {
     Row(
         Modifier.clip(soft(8.dp)).background(OnStage.bg)
-            .border(1.dp, OnStage.rim, soft(8.dp))
+            .border(if (talk?.loud == true) 2.dp else 1.dp, if (talk?.loud == true) com.xenoorigin.xenion.voice.TALKING else OnStage.rim, soft(8.dp))
             .padding(start = 8.dp, end = if (you) 4.dp else 8.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         BasicText(name, style = Type.Body.copy(fontSize = 12.sp, color = OnStage.text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = if (you) 110.dp else 88.dp))
+        // in voice with you; the edge goes green while they talk
+        if (talk?.at == com.xenoorigin.xenion.voice.Voice.At.ON) GlyphIcon(if (talk.muted) Glyph.MIC_OFF else Glyph.MIC, OnStage.text, Modifier.size(12.dp))
         if (you) BasicText(
             "You", style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Xc.OnAccent),
             modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Xc.aBase).padding(horizontal = 5.dp, vertical = 1.dp),
@@ -307,7 +325,7 @@ private fun FriendTags(vm: LauncherViewModel, onFriend: (String) -> Unit, quiet:
                         .pointerInput(c.id) { detectTapGestures { onFriend(c.id) } }
                         .semantics { contentDescription = "${c.name}, in your lobby. Opens their profile."; onClick { onFriend(c.id); true } },
                 )
-                Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - 24.dp.toPx()).toInt()) }.width(120.dp), contentAlignment = Alignment.Center) { NameTag(c.name, you = false) }
+                Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - 24.dp.toPx()).toInt()) }.width(120.dp), contentAlignment = Alignment.Center) { NameTag(c.name, you = false, talk = vm.voice.voice.takeIf { it.on }?.people?.firstOrNull { it.id == c.id }) }
                 if (!quiet) SaidOver(vm.party.lines.lastOrNull { it.from == c.id }, false, head.x, head.y - 24.dp.toPx(), lean = if (i == 1) -0.34f else 0.34f)
             } else if (i == free) Box(
                 Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 24.dp.toPx()).toInt(), ((head.y + feet.y) / 2 - 24.dp.toPx()).toInt()) }

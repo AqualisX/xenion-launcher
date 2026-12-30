@@ -803,6 +803,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         Party(viewModelScope, files, { account?.userId }, { com.xenoorigin.xenion.cloud.Worn.of(com.xenoorigin.xenion.engine.ClientTools.read(dataDir)) }, { notice = it }) { loadFriends(); me.badges() }
     }
 
+    /** Voice with them. */
+    val voice: com.xenoorigin.xenion.voice.LobbyVoice by lazy {
+        com.xenoorigin.xenion.voice.LobbyVoice(getApplication<android.app.Application>(), { account?.userId }).also { v -> party.onCall = v.voice::receive }
+    }
+
     /** Tells the Fenix ID who you are in the game, when that changed, so friends see the same player. */
     fun sharePlayer() {
         val u = account?.userId ?: return

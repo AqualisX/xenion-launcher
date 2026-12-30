@@ -36,7 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, NEWS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN, PEOPLE, PLANET, PENCIL, LEFT }
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, NEWS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN, PEOPLE, PLANET, PENCIL, LEFT, MIC, MIC_OFF }
 
 /** ไอคอนเส้นเรียบของ Fenix */
 @Composable
@@ -98,6 +98,12 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             drawArc(c, 200f, 160f, false, Offset(ox + 13.5f * u, oy + 14.8f * u), Size(8.5f * u, 8f * u), style = st)
         }
         Glyph.DOWNLOAD -> { line(12f, 3.5f, 12f, 15f); line(7f, 10.5f, 12f, 15.5f, 17f, 10.5f); line(4.5f, 20f, 19.5f, 20f) }
+        Glyph.MIC, Glyph.MIC_OFF -> {
+            drawRoundRect(c, Offset(ox + 9f * u, oy + 3f * u), Size(6f * u, 11f * u), androidx.compose.ui.geometry.CornerRadius(3f * u), style = st)
+            drawArc(c, 0f, 180f, false, Offset(ox + 5.5f * u, oy + 5f * u), Size(13f * u, 12.5f * u), style = st)
+            line(12f, 17.5f, 12f, 21f); line(8.5f, 21f, 15.5f, 21f)
+            if (g == Glyph.MIC_OFF) line(4f, 4f, 20f, 20f)
+        }
         Glyph.LEFT -> line(15f, 5f, 8f, 12f, 15f, 19f)
         Glyph.PENCIL -> { shape(4f, 20f, 5f, 15.5f, 16.5f, 4f, 20f, 7.5f, 8.5f, 19f); line(13.8f, 6.7f, 17.3f, 10.2f) }
         Glyph.PLANET -> {

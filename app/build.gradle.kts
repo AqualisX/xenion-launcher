@@ -105,6 +105,8 @@ dependencies {
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    // Voice in the lobby: WebRTC (BSD), phone to phone
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
     implementation(project(":engine")) // เครื่องยนต์เกม (Amethyst, LGPLv3)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // org.json จริงสำหรับเทสต์ (ของ Android ใน unit test เป็นแค่ stub)

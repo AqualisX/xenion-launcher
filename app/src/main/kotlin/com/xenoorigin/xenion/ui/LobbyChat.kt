@@ -56,6 +56,7 @@ import com.xenoorigin.xenion.cloud.Talk
 import kotlinx.coroutines.delay
 
 internal const val CHAT = "chat"
+internal const val VOICE = "voice"
 
 /** Opens the chat; a number while there is something new. */
 @Composable
@@ -97,17 +98,19 @@ private const val SHOWN_MS = 7_000L
 
 /** Over the buttons at the bottom: the chat, or the profile of someone in the lobby. */
 @Composable
-internal fun LobbyPanel(vm: LauncherViewModel, haze: GlassBackdrop, chat: Boolean, who: Card?, still: Boolean, modifier: Modifier, onClose: () -> Unit) {
+internal fun LobbyPanel(vm: LauncherViewModel, haze: GlassBackdrop, chat: Boolean, voice: Boolean, who: Card?, still: Boolean, modifier: Modifier, askMic: () -> Unit, onClose: () -> Unit) {
     var last by remember { mutableStateOf<Card?>(null) }
-    if (who != null) last = who else if (chat) last = null
+    var talk by remember { mutableStateOf(false) }
+    if (who != null) last = who else if (chat || voice) last = null
+    if (voice) talk = true else if (chat) talk = false
     AnimatedVisibility(
-        chat || who != null, modifier.imePadding().padding(bottom = 56.dp),
+        chat || voice || who != null, modifier.imePadding().padding(bottom = 56.dp),
         enter = if (still) fadeIn(tween(80)) else slideInVertically(spring(0.85f, 380f)) { it / 6 } + fadeIn(tween(140)),
         exit = if (still) fadeOut(tween(80)) else slideOutVertically(tween(160)) { it / 8 } + fadeOut(tween(140)),
     ) {
         val c = last
         Box(Modifier.width(if (c != null) 270.dp else 300.dp).heightIn(max = 250.dp).glass(haze, 14.dp)) {
-            if (c != null) FriendCard(vm, inLobby(vm, c), Modifier.fillMaxWidth(), onClose) else Chat(vm.party)
+            if (c != null) FriendCard(vm, inLobby(vm, c), Modifier.fillMaxWidth(), onClose) else if (talk) com.xenoorigin.xenion.voice.VoicePanel(vm.voice, askMic) else Chat(vm.party)
         }
     }
 }

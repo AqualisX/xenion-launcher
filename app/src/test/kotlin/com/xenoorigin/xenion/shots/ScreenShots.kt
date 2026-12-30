@@ -1,5 +1,9 @@
 package com.xenoorigin.xenion.shots
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -470,6 +474,12 @@ class ScreenShots {
             }
         }
         try {
+            com.xenoorigin.xenion.voice.LobbyVoice.makeCalls = { object : com.xenoorigin.xenion.voice.Calls {
+                override fun start(offer: String?, ready: (String) -> Unit, state: (Boolean) -> Unit) = object : com.xenoorigin.xenion.voice.Calls.Link {
+                    override val loud = true; override fun answered(sdp: String) {}; override fun mic(on: Boolean) {}; override fun heard(on: Boolean) {}; override fun close() {}
+                }.also { state(true) }
+                override fun end() {}
+            } }
             val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
             vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99); vm.addOffline("Me_1")
             rule.mainClock.autoAdvance = false
@@ -487,6 +497,25 @@ class ScreenShots {
             rule.runOnUiThread { talk = """{"last":3,"mail":[{"id":1,"from":"${id(1)}","kind":"chat","body":"Ready when you are!"},{"id":2,"from":"${id(2)}","kind":"chat","body":"Two minutes, getting my pickaxe"},{"id":3,"from":"$me","kind":"chat","body":"Meet at the castle"}]}""" }; wait(40); save("lobby_said")
             rule.onNodeWithContentDescription("Chat, 2 new").performClick(); wait(20); save("lobby_chat")
             rule.onNodeWithContentDescription("Kim, in your lobby", substring = true).performClick(); wait(20); save("lobby_profile")
+            // voice: before you join, then with Kim talking and Ray muted, the mic open
+            org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+            val noted = java.util.concurrent.ConcurrentHashMap<String, String>(); val plain = com.xenoorigin.xenion.cloud.Cloud.transport
+            com.xenoorigin.xenion.cloud.Cloud.transport = { m, url, h, body ->
+                if (url.endsWith("/lobby_signal")) org.json.JSONObject(body).let { o -> val n = org.json.JSONObject(o.getString("p_body")); if (n.getString("k") == "hi") noted[o.getString("p_to")] = n.getString("s") }
+                plain(m, url, h, body)
+            }
+            rule.onNodeWithContentDescription("Voice").performClick(); wait(20); save("lobby_voice")
+            rule.runOnUiThread { vm.voice.join() }; wait(10)
+            rule.runOnUiThread { noted.forEach { (who, s) -> vm.voice.voice.receive(who, com.xenoorigin.xenion.voice.CallNote("offer", "x", s, "d").text()) }; vm.voice.mute(id(2), true); vm.voice.voice.mic(true) }; wait(20); save("lobby_voice_on")
+            // the same in the game: the button beside the Fenix one, who talks, and the panel
+            val game = com.xenoorigin.xenion.engine.PanelState(statsOn = false, reduceMotion = true).apply { voice = vm.voice }
+            rule.runOnUiThread { rule.activity.setContentView(androidx.compose.ui.platform.ComposeView(rule.activity).apply { setContent {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF5B8A4A))) {
+                    com.xenoorigin.xenion.engine.TalkingNow(vm.voice, androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter))
+                    com.xenoorigin.xenion.engine.VoiceSheet(game, vm.voice)
+                    androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp)) { com.xenoorigin.xenion.engine.DockButton(game, "voice"); com.xenoorigin.xenion.engine.DockButton(game, "menu") }
+                }
+            } }) }; wait(20); save("lobby_voice_game")
         } finally { com.xenoorigin.xenion.cloud.Cloud.resetForTest() }
     }
 

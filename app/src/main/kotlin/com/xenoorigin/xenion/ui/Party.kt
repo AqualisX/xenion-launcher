@@ -49,6 +49,7 @@ class Party(
     /** Someone's phone wants to start a voice call: who, and what it sent. */
     var onCall: ((String, String) -> Unit)? = null
     private var last = 0L
+    private var fresh = true
     private val mail = Mutex()
 
     /** Fetches what was said since the last look. */
@@ -58,7 +59,9 @@ class Party(
         val m = withContext(Dispatchers.IO) { Talk.mail(files, last) } ?: return@withLock
         if (lobby?.host != room) return@withLock // left meanwhile
         talks = true; last = maxOf(last, m.last)
-        val now = android.os.SystemClock.uptimeMillis(); val me = user()
+        val me = user()
+        // what was said before this phone looked goes in the list, not over anyone's head
+        val now = if (fresh) 0L else android.os.SystemClock.uptimeMillis(); fresh = false
         val new = m.notes.filter { !it.call }.map { n -> Line(n.id, n.from, if (n.from == me) "You" else nameOf(n.from), n.body, n.from == me, now) }
         if (new.isNotEmpty()) { lines = (lines + new).takeLast(100); if (!reading) unread += new.count { !it.mine } }
         m.notes.filter { it.call }.forEach { onCall?.invoke(it.from, it.body) }
@@ -72,10 +75,12 @@ class Party(
             done(Talk.message(r)); if (r == "ok") read()
         }
     }
-    private fun hush() { lines = emptyList(); unread = 0 }
+    private fun hush() { lines = emptyList(); unread = 0; fresh = true }
 
     /** The server answered, so there are lobbies. */
     val ready: Boolean get() = lobby != null
+    /** Whose lobby you stand in. */
+    val host: String? get() = lobby?.host
     val together: Boolean get() = seats.any { it != null }
     /** It is your own lobby and there is someone in it. */
     val hosting: Boolean get() = lobby?.hostedBy(user()) == true

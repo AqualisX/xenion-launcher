@@ -131,7 +131,8 @@ object GamePanel {
             state.gameVersion = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION) ?: "")
             state.clientOn = File(dir, "mods/${ClientMod.FILE}").isFile
             state.token = ClientTools.token(dir)
-            FriendBeat.start(activity, state.gameVersion.ifBlank { null }, state.token, dir)
+            val talk = GameTalk(activity, dir).also { state.voice = it.voice; it.start() }
+            FriendBeat.start(activity, state.gameVersion.ifBlank { null }, state.token, dir, talk::heard)
             state.values.putAll(ClientTools.read(dir))
             // the player's own skin, off the main thread (a Microsoft skin may need fetching once)
             Thread {
@@ -318,7 +319,7 @@ internal val TABS = listOf("Play", "Mods", "Graphics", "Controls", "Performance"
 private fun Overlay(state: PanelState, host: GameHost) {
     val dur = if (state.reduceMotion) 0 else 220
     // the engine's on-screen buttons (MENU, SHIFT, LEFT CLICK…) fade away while a menu covers the game
-    val covered = state.booting || state.open || state.menuOpen || state.waypointsOpen || state.musicOpen || state.emotesOpen || state.settingsFor != null
+    val covered = state.booting || state.open || state.menuOpen || state.waypointsOpen || state.musicOpen || state.voiceOpen || state.emotesOpen || state.settingsFor != null
     LaunchedEffect(covered) { host.fadeControls(covered, if (state.reduceMotion) 0L else 240L) }
     CompositionLocalProvider(LocalCineStill provides state.reduceMotion) {
     Box(Modifier.fillMaxSize()) {
@@ -339,6 +340,11 @@ private fun Overlay(state: PanelState, host: GameHost) {
         if (state.buttonsEdit) DockEditor(state)
         if (state.waypointsOpen) WaypointSheet(state)
         AnimatedVisibility(state.musicOpen, enter = fade.first, exit = fade.second) { state.music?.let { MusicSheet(it) { state.musicOpen = false } } }
+        state.voice?.let { v ->
+            if (!state.booting) TalkingNow(v, Modifier.align(Alignment.TopCenter))
+            if (state.voiceOpen && !v.here) state.voiceOpen = false // everyone left
+            AnimatedVisibility(state.voiceOpen, enter = fade.first, exit = fade.second) { VoiceSheet(state, v) }
+        }
         AnimatedVisibility(state.emotesOpen, enter = fade.first, exit = fade.second) {
             EmoteBar(close = { state.emotesOpen = false }, play = { state.playEmote(it) }, still = state.reduceMotion, skin = state.skin?.bitmap, slim = state.skin?.slim ?: false)
         }

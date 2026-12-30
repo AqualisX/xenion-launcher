@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onNodeWithText
 import com.xenoorigin.xenion.cloud.Cloud
 import com.xenoorigin.xenion.cloud.Talk
 import com.xenoorigin.xenion.ui.world.Island
@@ -66,13 +68,73 @@ class LobbyTalkTest {
                     200 to JSONObject().put("last", n.lastOrNull()?.getLong("id") ?: after).put("mail", JSONArray(n)).toString()
                 }
                 fn == "lobby_say" -> { if (saying == "ok") note(me, JSONObject(body).getString("p_text")); 200 to "\"$saying\"" }
+                fn == "lobby_signal" -> 200 to "\"ok\""
                 fn == "friend_request" -> 200 to "\"sent\""
                 fn == "presence_beat" -> 200 to "true"
                 else -> 200 to "null"
             }
         }
     }
-    @After fun tearDown() = Cloud.resetForTest()
+    /** Sound that connects at once. */
+    private class Sound : com.xenoorigin.xenion.voice.Calls {
+        val mics = CopyOnWriteArrayList<Boolean>(); @Volatile var open = 0
+        override fun start(offer: String?, ready: (String) -> Unit, state: (Boolean) -> Unit): com.xenoorigin.xenion.voice.Calls.Link {
+            open++; ready("sdp"); state(true)
+            return object : com.xenoorigin.xenion.voice.Calls.Link {
+                override val loud = true
+                override fun answered(sdp: String) {}
+                override fun mic(on: Boolean) { mics += on }
+                override fun heard(on: Boolean) {}
+                override fun close() { open-- }
+            }
+        }
+        override fun end() {}
+    }
+    private val sound = Sound()
+    @Before fun quiet() { com.xenoorigin.xenion.voice.LobbyVoice.makeCalls = { sound } }
+    @After fun tearDown() { Cloud.resetForTest(); com.xenoorigin.xenion.voice.LobbyVoice.makeCalls = { com.xenoorigin.xenion.voice.WebRtcCalls(it) } }
+    private fun sent(kind: String) = calls.filter { it.first == "lobby_signal" }.map { JSONObject(it.second) }.map { it.getString("p_to") to JSONObject(it.getString("p_body")) }.filter { it.second.getString("k") == kind }
+    private fun allowMic() = org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+    /** Kim joins voice: her phone says hi and, as hers makes the call, sends an offer for our try. */
+    private fun kimCalls() {
+        settle("our hi") { sent("hi").any { it.first == kim } }
+        note(kim, JSONObject().put("k", "offer").put("s", "k1").put("t", sent("hi").last { it.first == kim }.second.getString("s")).put("d", "sdp").toString(), "call")
+    }
+
+    @Test fun joiningVoiceWarnsFirstAndTheMicStaysShut() {
+        allowMic(); val vm = home(); settle("together") { vm.party.together && vm.voice.here }
+        rule.onNodeWithContentDescription("Voice").performClick(); rule.mainClock.advanceTimeBy(800)
+        rule.onNodeWithText("can see your IP address", substring = true).assertIsDisplayed()
+        assertTrue("nothing goes out before you join", !vm.voice.voice.on && sent("hi").isEmpty())
+        rule.onNodeWithContentDescription("Join voice").performClick(); rule.mainClock.advanceTimeBy(300)
+        kimCalls(); settle("connected") { sound.open == 1 && sent("answer").size == 1 }
+        assertEquals(listOf(false), sound.mics.toList())
+        settle("said so") { rule.onAllNodesWithText("Talking").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Your mic is off").performClick(); rule.mainClock.advanceTimeBy(300)
+        assertTrue(vm.voice.voice.mic); assertEquals(true, sound.mics.last()); assertTrue(seen("Your mic is on"))
+        rule.runOnUiThread { vm.voice.leave() }
+        assertTrue(!vm.voice.voice.mic && sound.open == 0); settle("bye") { sent("bye").any { it.first == kim } }
+    }
+
+    @Test fun holdToTalkOnlyWhileHeld() {
+        allowMic(); val vm = home(); settle("together") { vm.party.together && vm.voice.here }
+        rule.runOnUiThread { vm.voice.holdToTalk(true); vm.voice.join() }; rule.mainClock.advanceTimeBy(300)
+        val mic = rule.onNodeWithContentDescription("Your mic is off")
+        mic.performTouchInput { down(center) }; rule.mainClock.advanceTimeBy(600); assertTrue(vm.voice.voice.mic)
+        rule.onNodeWithContentDescription("Your mic is on").performTouchInput { advanceEventTime(600); up() }; rule.mainClock.advanceTimeBy(300); assertTrue(!vm.voice.voice.mic)
+    }
+
+    /** The launcher goes away and the game, a process of its own, goes on; leaving ends it for both. */
+    @Test fun theGameGoesOnWithVoiceUntilYouLeave() {
+        val app = RuntimeEnvironment.getApplication(); val others = mapOf(kim to "Kim")
+        val launcher = com.xenoorigin.xenion.voice.LobbyVoice(app, { me }); val game = com.xenoorigin.xenion.voice.LobbyVoice(app, { me })
+        game.beat(kim, others, true); assertTrue("never by itself", !game.voice.on)
+        launcher.beat(kim, others, true); launcher.join(); launcher.pause(); assertTrue(!launcher.voice.on)
+        game.beat(ray, others, true); assertTrue("another lobby", !game.voice.on)
+        game.beat(kim, others, false); assertTrue("a server without voice", !game.voice.on && !game.here)
+        game.beat(kim, others, true); assertTrue(game.voice.on && !game.voice.mic)
+        game.leave(); launcher.beat(kim, others, true); assertTrue(!launcher.voice.on)
+    }
 
     private fun settle(what: String, ok: () -> Boolean) {
         val end = System.currentTimeMillis() + 30_000

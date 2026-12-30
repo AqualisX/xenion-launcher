@@ -90,7 +90,7 @@ fun FriendsPage(vm: LauncherViewModel) {
     }
 }
 
-private const val WHAT_THEY_SEE = "Friends see your profile and, if you allow it, what you play. Never your email or IP address."
+private const val WHAT_THEY_SEE = "Friends see your profile and, if you allow it, what you play. Never your email. Your IP address is only seen by people you join voice with."
 
 /** Small words that still read well when the glass is nearly clear and the world is bright behind it. */
 private val Quiet get() = Xc.Text.copy(alpha = 0.78f)

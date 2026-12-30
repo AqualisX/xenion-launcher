@@ -84,6 +84,7 @@ import com.xenoorigin.xenion.ui.Type
 import com.xenoorigin.xenion.ui.XSlider
 import com.xenoorigin.xenion.ui.XSwitch
 import com.xenoorigin.xenion.ui.Xc
+import com.xenoorigin.xenion.voice.micTouch
 import com.xenoorigin.xenion.ui.pressable
 import kotlinx.coroutines.delay
 import net.kdt.pojavlaunch.MainActivity as EngineActivity
@@ -116,7 +117,7 @@ internal fun Modifier.dockFace(look: DockLook, size: androidx.compose.ui.unit.Dp
 
 /** Which round buttons show right now. */
 internal fun dockShown(state: PanelState, key: String): Boolean {
-    if (state.booting || state.open || state.menuOpen || state.hudEdit || state.waypointsOpen || state.emotesOpen || state.buttonsEdit || state.musicOpen) return false
+    if (state.booting || state.open || state.menuOpen || state.hudEdit || state.waypointsOpen || state.emotesOpen || state.buttonsEdit || state.musicOpen || state.voiceOpen) return false
     return dockWanted(state, key)
 }
 
@@ -128,6 +129,7 @@ internal fun dockWanted(state: PanelState, key: String): Boolean = when (key) {
     "waypoint" -> state.clientOn && state.isOn("waypoints") && state.values["wp_quick"] != "off"
     "emote" -> state.clientOn && state.isOn("emotes")
     "music" -> state.music != null
+    "voice" -> state.voice?.here == true
     else -> false
 }
 
@@ -144,6 +146,11 @@ internal fun DockButton(state: PanelState, key: String) {
         "waypoint" -> QuickWaypointButton(btn, state)
         "emote" -> EmoteButton(btn, state)
         "music" -> MusicButton(btn, state)
+        "voice" -> state.voice?.let { v ->
+            Box(Modifier.dockFace(state.look, btn, v.voice.mic).micTouch(v, { state.askMic() }) { state.voiceOpen = true }, contentAlignment = Alignment.Center) {
+                com.xenoorigin.xenion.voice.MicFace(v, Modifier.size(btn * 0.46f))
+            }
+        }
     }
 }
 
@@ -154,6 +161,7 @@ internal fun DockFaceIcon(key: String, size: androidx.compose.ui.unit.Dp) {
         "menu" -> XenionMark(size * 0.55f)
         "emote" -> EmoteGlyph("wave", Modifier.size(size * 0.5f))
         "waypoint" -> ToolIcon("waypoints", Xc.Text, Modifier.size(size * 0.46f))
+        "voice" -> GlyphIcon(Glyph.MIC, Xc.Text, Modifier.size(size * 0.46f))
         else -> ToolIcon(key, Xc.Text, Modifier.size(size * 0.46f))
     }
 }

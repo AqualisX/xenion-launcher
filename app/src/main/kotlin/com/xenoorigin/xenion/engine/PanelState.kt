@@ -109,6 +109,9 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var menuOpen by mutableStateOf(false)
     /** The HUD editor is open over the game. */
     var hudEdit by mutableStateOf(false)
+    /** Voice with the lobby you came from. */
+    var voice by mutableStateOf<com.xenoorigin.xenion.voice.LobbyVoice?>(null)
+    var voiceOpen by mutableStateOf(false)
     /** The waypoint list is open. */
     var waypointsOpen by mutableStateOf(false)
     /** Tool whose settings sheet is open. */

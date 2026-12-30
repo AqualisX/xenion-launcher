@@ -130,6 +130,7 @@ object GameBridge {
         activity: Activity, versionId: String, javaMajor: Int, player: Player, settings: EngineSettings,
         joinAddress: String? = null,
         joinWorld: String? = null,
+        scene: MenuScene.Look? = null,
         onModsChecked: (com.xenoorigin.xenion.ui.ModCompat.Reconcile) -> Unit = {}, onStatus: (String) -> Unit,
     ): String? {
         val times = LaunchTimes(activity.filesDir)
@@ -164,14 +165,9 @@ object GameBridge {
                     }
                     for (g in gates) g.sync(prefs, dir, if (g in wanted) owned?.contains(g.item) else null)
                 }
-                // the Fenix title screen's background, downloaded once (the game shows its own if this fails)
-                if (File(dir, "mods/${ClientMod.FILE}").isFile && ClientTools.isOn(ClientTools.read(dir), "title_screen") && !MenuBackground.installed(dir)) {
-                    status("Getting the menu background…")
-                    MenuBackground.install(dir, { url ->
-                        File(activity.cacheDir, "menu-pack.zip").also { com.xenoorigin.xenion.ui.Modrinth.downloadTo(url, MenuBackground.SHA512, it) }
-                    })
-                    File(activity.cacheDir, "menu-pack.zip").delete()
-                }
+                // your island behind the game's own main menu
+                if (scene != null && ClientTools.isOn(ClientTools.read(dir), "title_screen"))
+                    runCatching { MenuScene.prepare(dir, scene.island, scene.sky, scene.dark, scene.still) { key, to -> MenuScene.unpack(activity, key, to) } }
                 status("Checking mods…")
                 runCatching { com.xenoorigin.xenion.ui.ModCompat.reconcile(File(dir, "mods"), gv, javaMajor) }.onSuccess(onModsChecked)
             }

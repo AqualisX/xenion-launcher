@@ -17,12 +17,12 @@ class SnapshotsHeard : ExternalResource() {
     private val sent = AtomicBoolean()
     private var watching: ObserverHandle? = null
 
-    override fun before() {
+    public override fun before() {
         val main = Handler(Looper.getMainLooper())
         watching = Snapshot.registerGlobalWriteObserver {
             if (sent.compareAndSet(false, true)) main.post { sent.set(false); Snapshot.sendApplyNotifications() }
         }
     }
 
-    override fun after() { watching?.dispose() }
+    public override fun after() { watching?.dispose() }
 }

@@ -1,7 +1,6 @@
 package com.xenoorigin.xenion.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -19,7 +18,6 @@ import java.util.Map;
  * the phone.
  */
 public final class FriendToast {
-    private static final int ACCENT = 0xFF36C6FF;
     private static final long SHOW_MS = 3000, SLIDE_MS = 250, EVERY_MS = 10 * 60_000L;
     private static final ArrayDeque<String> queue = new ArrayDeque<>();
     private static final Map<String, Long> last = new HashMap<>();
@@ -68,25 +66,24 @@ public final class FriendToast {
         long age = now - shownAt;
         if (age > SHOW_MS) { current = null; return; }
         if (mc.gui.hud.isHidden()) return;
-        Font font = mc.font;
         String rest = " is online";
-        int w = 30 + font.width(current) + font.width(rest) + 8, h = 24;
+        int nw = Glass.width(current, Glass.Weight.SEMIBOLD), w = 32 + nw + Glass.width(rest, Glass.Weight.REGULAR) + 10, h = 26;
         // slides in from the right, slides out at the end
         float in = Math.min(1f, age / (float) SLIDE_MS), out = Math.min(1f, (SHOW_MS - age) / (float) SLIDE_MS);
         float t = Math.min(in, out);
         float ease = 1f - (1f - t) * (1f - t);
         int x = g.guiWidth() - 6 - Math.round(w * ease), y = 6;
-        g.fill(x, y, x + w, y + h, 0xE60B1220);
-        g.fill(x, y, x + 2, y + h, ACCENT);
+        Glass.box(g, x, y, w, h, 8, 0xE6120609);
+        Glass.rim(g, x, y, w, h, 8, 0x26FFFFFF);
         PlayerInfo info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(current);
-        if (info != null) PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x + 7, y + 4, 16);
+        if (info != null) PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x + 8, y + 5, 16);
         else {
-            // no face to show (they're on another server): a small person mark in the accent colour
-            g.fill(x + 7, y + 4, x + 23, y + 20, 0xFF16233A);
-            g.fill(x + 12, y + 6, x + 18, y + 12, ACCENT);
-            g.fill(x + 10, y + 13, x + 20, y + 19, ACCENT);
+            // no face to show (they're on another server): a small person mark
+            Glass.box(g, x + 8, y + 5, 16, 16, 4, 0xFF2C1C20);
+            Glass.box(g, x + 13, y + 7, 6, 6, 2, GlassTheme.accent());
+            Glass.box(g, x + 11, y + 14, 10, 6, 2, GlassTheme.accent());
         }
-        g.text(font, current, x + 28, y + 8, 0xFFFFFFFF, false);
-        g.text(font, rest, x + 28 + font.width(current), y + 8, 0xFF9DB0CC, false);
+        Glass.draw(g, current, x + 30, y + 9, 0xFFFFFFFF, Glass.Weight.SEMIBOLD);
+        Glass.draw(g, rest, x + 30 + nw, y + 9, 0xFFB0A3A6, Glass.Weight.REGULAR);
     }
 }

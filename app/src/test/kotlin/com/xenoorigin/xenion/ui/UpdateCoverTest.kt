@@ -35,7 +35,7 @@ class UpdateCoverTest {
         assertNull(OfflineSkin.saveFenix(app, "u-1"))
         val s = OfflineSkin.load(app, "u-1")!!
         assertEquals(64, s.bitmap.height)
-        assertFalse("our skin has the 4 px arms", s.slim)
+        assertTrue("our skin has the narrow arms", s.slim)
         assertTrue(s.bitmap.getPixel(10, 12) ushr 24 == 0xFF)
         OfflineSkin.remove(app, "u-1")
     }

@@ -1,10 +1,13 @@
 package com.xenoorigin.xenion.client;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.xenoorigin.xenion.client.mixin.OverlayTextureAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -12,6 +15,15 @@ import net.minecraft.resources.Identifier;
 /** What the shared code needs that this game version does its own way (each version has one of these). */
 final class Compat {
     private Compat() {}
+
+    /** Pictures on screens. */
+    static final RenderPipeline TEXTURED = RenderPipelines.GUI_TEXTURED;
+
+    /** The pointer is on it, or the keyboard picked it. */
+    static boolean lit(AbstractWidget w) { return w.isHoveredOrFocused(); }
+
+    static boolean shown(AbstractWidget w) { return w.visible; }
+    static void show(AbstractWidget w, boolean on) { w.visible = on; }
 
     private static final class Picture extends DynamicTexture {
         Picture(String label, NativeImage img, boolean smooth) {

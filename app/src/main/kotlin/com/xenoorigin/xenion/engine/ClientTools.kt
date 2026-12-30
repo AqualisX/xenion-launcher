@@ -180,9 +180,8 @@ object ClientTools {
         ), note = "Sharing sends your player name, UUID, Fenix cape design (never your own picture) and whether you wear the vampire gloves to the Fenix player list, and checks the names of players near you. Off: nothing is sent.", defaultOn = true),
         Tool("emotes", "Emotes", "A button on the screen opens the emote wheel: wave, dance, cheer, clap, bow, sit, point, shrug, facepalm. Moving ends an emote.", Group.UTILITY,
             note = "Other Fenix players on the same server see your emotes when you share in Fenix mark.", defaultOn = true),
-        Tool("title_screen", "Fenix menu", "The game's main menu in Fenix style: white glass buttons, a beach background with shaders and the Fenix name and version under the logo. Changes show the next time the game starts.", Group.UTILITY, listOf(
-            Setting("title_style", "Buttons", c("frosted", "Frosted glass", "clear", "Clear glass"), "frosted"),
-        ), note = "Background: beach landscape panorama by GAMING_SHORTS(RAMA), CC BY 4.0, downloaded once from Modrinth.", defaultOn = true),
+        Tool("title_screen", "Fenix main menu", "Your island from the app behind the game's main menu, with you standing on it.", Group.UTILITY,
+            note = "Off: the game's own main menu. Changes show the next time the game starts.", defaultOn = true),
         Tool("pause_menu", "Fenix pause menu", "Pause shows the Fenix panel: Client settings, Waypoints, Discord and the game's own buttons.", Group.UTILITY,
             note = "Off: the game's own pause menu.", defaultOn = true),
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),

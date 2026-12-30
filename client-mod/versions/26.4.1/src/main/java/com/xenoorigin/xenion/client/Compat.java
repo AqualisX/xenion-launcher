@@ -42,6 +42,9 @@ public final class Compat {
     /** The pointer is on it, or the keyboard picked it. */
     public static boolean lit(AbstractWidget w) { return w.isHighlighted(); }
 
+    public static boolean shown(AbstractWidget w) { return w.isVisible(); }
+    public static void show(AbstractWidget w, boolean on) { w.setVisible(on); }
+
     public static int mouseX(GuiGraphicsExtractor g) { return g.mouseX(); }
     public static int mouseY(GuiGraphicsExtractor g) { return g.mouseY(); }
 

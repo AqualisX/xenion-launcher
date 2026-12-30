@@ -28,10 +28,12 @@ class WorldShots {
     private val size = (System.getenv("WORLD_SIZE") ?: "1600x760").split('x').map { it.toInt() }
     private val w = size[0]; private val h = size[1]
 
+    private fun slim(b: android.graphics.Bitmap) = com.xenoorigin.xenion.ui.skin.OfflineSkin.isSlim(IntArray(64 * 64).also { b.getPixels(it, 0, 64, 0, 0, 64, 64) })
+
     private fun item(name: String, yaw: Float, pitch: Float): java.awt.image.BufferedImage {
         val r = SkinRenderer(); r.itemOnly = name != "you"; r.reducedMotion = true; r.standPin = 0
         fun res(n: String) = android.graphics.BitmapFactory.decodeFile("src/main/res/drawable-nodpi/$n.png", android.graphics.BitmapFactory.Options().apply { inScaled = false })
-        r.setSkin(res("skin_fenix"))
+        res("skin_fenix").let { r.setSkin(it, slim(it)) }
         if (name == "wings") r.setWings(res("wings_vampire"), com.xenoorigin.xenion.ui.skin.WingModel.parse(File("src/main/res/raw/vampire_wings.txt").readText()), res("gloves_vampire")) else if (name == "gloves") r.setGloves(res("gloves_vampire"))
         r.yaw = yaw; r.pitch = pitch; r.dragging = true
         r.onSurfaceCreated(null, null); r.onSurfaceChanged(null, w, h)
@@ -41,13 +43,14 @@ class WorldShots {
 
     /**
      * Yourself in our own skin for the update pictures (art/update_cover.py), lit by a low red sun:
-     * "hero:<turned>:<from above>:<a move>@<seconds into it, x100>, or a stand 0-3>[:<w = wings, g = gloves>]".
+     * "hero:<turned>:<from above>:<a move>@<seconds into it, x100>, or a stand 0-3>[:<w = wings, g = gloves>[:<a skin in HERO_SKINS>]]".
      */
-    private fun hero(yaw: Float, pitch: Float, move: String, wear: String): java.awt.image.BufferedImage {
+    private fun hero(yaw: Float, pitch: Float, move: String, wear: String, file: String?): java.awt.image.BufferedImage {
         val r = SkinRenderer(); r.reducedMotion = true; r.dragging = true; r.yaw = SkinSpin.REST_YAW - 18f
         r.standPin = move.toIntOrNull() ?: 0
         fun res(n: String) = android.graphics.BitmapFactory.decodeFile("src/main/res/drawable-nodpi/$n.png", android.graphics.BitmapFactory.Options().apply { inScaled = false })
-        r.setSkin(res("skin_fenix"))
+        val skin = file?.let { f -> android.graphics.BitmapFactory.decodeFile(File(System.getenv("HERO_SKINS"), "$f.png").path, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } ?: res("skin_fenix")
+        r.setSkin(skin, slim(skin))
         if ('w' in wear) r.setWings(res("wings_vampire"), com.xenoorigin.xenion.ui.skin.WingModel.parse(File("src/main/res/raw/vampire_wings.txt").readText()), null)
         if ('g' in wear) { r.aura = false; r.setGloves(res("gloves_vampire")) }
         r.wingAura = false
@@ -93,7 +96,7 @@ class WorldShots {
             // a thing from the Shop on its own (res/drawable-nodpi/item_*.webp): "item:<wings|gloves>:<turned>:<from above>",
             // or yourself in our own skin (look_you.webp): "item:you:25:6"
             if (p[0] == "item") { File(out).mkdirs(); ImageIO.write(item(p[1], p[2].toFloat(), p[3].toFloat()), "png", File(out, job.replace(':', '_') + ".png")); continue }
-            if (p[0] == "hero") { File(out).mkdirs(); ImageIO.write(hero(p[1].toFloat(), p[2].toFloat(), p[3], p.getOrElse(4) { "" }), "png", File(out, job.replace(':', '_') + ".png")); continue }
+            if (p[0] == "hero") { File(out).mkdirs(); ImageIO.write(hero(p[1].toFloat(), p[2].toFloat(), p[3], p.getOrElse(4) { "" }, p.getOrNull(5)), "png", File(out, job.replace(':', '_') + ".png")); continue }
             when (p[0]) {
                 "island" -> {
                     val t0 = System.nanoTime()

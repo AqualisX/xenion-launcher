@@ -7,7 +7,7 @@
     "AbstractButtonMixin",
     "LogoRendererMixin",
     "SplashRendererMixin",
-    "TitleScreenMixin",
+    "TitleScreenMixin", "ScreenMixin", "PlayerSkinWidgetAccessor", "AbstractSliderButtonMixin", "EditBoxMixin",
     "GameRendererMixin",
     "MinecraftMixin",
     "WindowMixin",

@@ -1117,7 +1117,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 }.getOrDefault(QuickTarget.MainMenu)
                 val (joinServer, joinWorld) = QuickTargets.extras(serverMode, picked)
                 if (ServerModes.joinAddress(serverMode) == null && picked != QuickTarget.MainMenu) withContext(Dispatchers.Main) { recordRecent(picked) }
-                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, joinAddress = joinServer, joinWorld = joinWorld, onModsChecked = { r ->
+                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, joinAddress = joinServer, joinWorld = joinWorld,
+                    scene = com.xenoorigin.xenion.engine.MenuScene.Look(com.xenoorigin.xenion.ui.world.Island.of(settings.choice(Setting.WorldPlace)),
+                        com.xenoorigin.xenion.ui.world.Sky.of(settings.choice(Setting.WorldTime)), dark = !Xc.light, still = settings.bool(Setting.ReduceMotion)), onModsChecked = { r ->
                     if (r.turnedOff.isNotEmpty()) viewModelScope.launch {
                         notice = "Turned off ${r.turnedOff.size} mod${if (r.turnedOff.size > 1) "s" else ""} made for another game version: ${r.turnedOff.joinToString(", ")}"
                         modsRev++

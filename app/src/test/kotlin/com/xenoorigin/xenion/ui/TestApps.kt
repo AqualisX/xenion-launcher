@@ -15,6 +15,8 @@ import org.robolectric.shadows.ShadowLooper
  */
 class TestApps : ExternalResource() {
     private val open = mutableListOf<LauncherViewModel>()
+    /** Pages hear of what the app changes, whichever tests ran before. */
+    private val heard = SnapshotsHeard()
 
     fun start(): LauncherViewModel = LauncherViewModel(RuntimeEnvironment.getApplication() as Application).also { open += it }
 
@@ -27,5 +29,6 @@ class TestApps : ExternalResource() {
         open.clear()
     }
 
-    override fun after() = stop()
+    override fun before() = heard.before()
+    override fun after() { stop(); heard.after() }
 }

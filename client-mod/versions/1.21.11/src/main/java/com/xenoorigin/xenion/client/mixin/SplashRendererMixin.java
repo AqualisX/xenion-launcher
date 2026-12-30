@@ -1,6 +1,6 @@
 package com.xenoorigin.xenion.client.mixin;
 
-import com.xenoorigin.xenion.client.TitleTheme;
+import com.xenoorigin.xenion.client.TitleMenu;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.SplashRenderer;
@@ -14,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SplashRendererMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void aqualis$noSplash(GuiGraphics g, int w, Font font, float alpha, CallbackInfo ci) {
-        if (TitleTheme.active()) ci.cancel();
+        if (TitleMenu.active()) ci.cancel();
     }
 }

@@ -43,7 +43,7 @@ public final class AqualisPause {
     /** Left edge of the glass sheet. */
     public static int sheetX(int screenW) { return screenW - sheetWidth(screenW); }
 
-    private static String version() {
+    static String version() {
         if (version == null) {
             version = FabricLoader.getInstance().getModContainer("xenion-client")
                 .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");

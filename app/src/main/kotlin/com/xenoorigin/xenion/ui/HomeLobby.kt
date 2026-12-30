@@ -24,7 +24,7 @@ import com.xenoorigin.xenion.ui.world.Sky
 fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, showPlayer: Boolean, modifier: Modifier = Modifier, onFrame: (() -> Unit)? = null) {
     val light = Xc.light
     Box(modifier.background(Xc.Ground)) {
-        val gl = rememberGloves(vm)
+        val gl = rememberGloves(vm).with(vm.trying)
         val acc = vm.accounts.activeAccount
         val cape = rememberCape(vm)
         val stand = standPin(vm)

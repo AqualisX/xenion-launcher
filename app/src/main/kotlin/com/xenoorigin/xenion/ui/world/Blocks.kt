@@ -169,11 +169,6 @@ class MeshBuilder {
         }
     }
 
-    /** A box with the whole picture on each side (for pictures of their own, not from the atlas). */
-    fun picture(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float) {
-        for (d in 0..5) { val p = side(x0, y0, z0, x1, y1, z1, d); quad(p, corners(floatArrayOf(0.001f, 0.001f, 0.999f, 0.999f)), d, 0, FloatArray(4), litOf(p, d)) }
-    }
-
     /** Water: the top at height [y] (world units). The shader moves it, so it needs no picture place. */
     fun water(x: Int, y: Float, z: Int) {
         val x0 = x * 16f; val z0 = z * 16f

@@ -22,6 +22,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
 class SignInSheetTest {
+    @get:Rule(order = -1) val apps = TestApps()
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private class MemStore : Cloud.Store {
@@ -35,7 +36,7 @@ class SignInSheetTest {
     @After fun tearDown() = Cloud.resetForTest()
 
     private fun open(clientId: String): LauncherViewModel {
-        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        val vm = apps.start()
         rule.mainClock.autoAdvance = false
         rule.setContent { SignInSheet(vm, googleClientId = clientId) {} }
         rule.mainClock.advanceTimeBy(1_000)

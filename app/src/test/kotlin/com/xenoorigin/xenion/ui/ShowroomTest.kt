@@ -1,6 +1,5 @@
 package com.xenoorigin.xenion.ui
 
-import com.xenoorigin.xenion.ui.world.Hall
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -10,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What the four halls show, with Modrinth played by a list of 65 made-up projects. */
+/** What the Mods page's four parts show, with Modrinth played by a list of 65 made-up projects. */
 class ShowroomTest {
     private val asked = mutableListOf<String>()
     private var offline = false
@@ -91,29 +90,46 @@ class ShowroomTest {
         assertTrue("from the front, for the new game: $asked", asked.size == 1 && "offset=0" in asked[0] && "versions:26.3" in asked[0])
     }
 
-    @Test fun eachHallKeepsItsPlace() {
+    @Test fun twoAtATime() {
         val r = room(); r.shelf.look()
-        r.choose(7); val seven = r.pieces[7]
-        r.shelf.more(); assertEquals(seven, r.piece)
-        r.open(Hall.SHADERS); assertEquals(0, r.chosen)
-        r.open(Hall.MODS); assertEquals(7, r.chosen)
-        r.shelf.query = "map"; r.shelf.look(); assertEquals("another list starts at its front", 0, r.chosen)
-        r.choose(99); assertEquals("never past the end", 1, r.chosen)
+        assertEquals(16, r.pages); assertEquals(0, r.page)
+        assertEquals("the bundles first", Bundle.ALL, r.pair(0).map { it.bundle })
+        assertEquals(listOf("0", "1"), r.pair(1).map { it.id })
+        r.turn(99); assertEquals("never past the end", 15, r.page); r.turn(-3); assertEquals(0, r.page)
+        assertTrue(r.pair(-1).isEmpty() && r.pair(16).isEmpty())
+        r.yours = true; r.setOwn(Hall.MODS, own("a", "b", "c"))
+        assertEquals(2, r.pages); assertEquals("an odd one stands alone", listOf("c"), r.pair(1).map { it.id })
+    }
+
+    @Test fun eachPartKeepsItsPlace() {
+        val r = room(); r.shelf.look()
+        r.turn(4); val two = r.pair(4)
+        r.shelf.more(); assertEquals(4, r.page); assertEquals(two, r.pair(4))
+        r.open(Hall.SHADERS); assertEquals(0, r.page)
+        r.open(Hall.MODS); assertEquals(4, r.page)
+        r.shelf.query = "map"; r.shelf.look(); assertEquals("another list starts at its front", 0, r.page)
+        assertEquals(1, r.pages)
     }
 
     @Test fun anotherGameVersionKeepsYouWhereYouAre() {
-        val r = room(); r.shelf.look(); r.choose(7); val list = r.shelf.list
+        val r = room(); r.shelf.look(); r.turn(3); val two = r.pair(3).map { it.id }; val list = r.shelf.list
         gv = "26.3"; r.shelf.look()
-        assertEquals("5", r.piece?.id); assertEquals("the same list, for another version", list, r.shelf.list)
+        assertEquals(two, r.pair(r.page).map { it.id }); assertEquals("the same list, for another version", list, r.shelf.list)
     }
 
-    @Test fun takingOneAwayMovesOnToTheNext() {
+    private fun own(vararg n: String) = n.map { Piece(it, it, own = Own(it, on = true)) }
+
+    @Test fun takingSomeAwayStaysAsNearAsItCan() {
         val r = room(); r.yours = true
-        fun own(vararg n: String) = n.map { Piece(it, it, own = Own(it, on = true)) }
-        r.setOwn(Hall.MODS, own("a", "b", "c")); r.choose(1)
-        r.setOwn(Hall.MODS, own("a", "c")); assertEquals("c", r.piece?.id)
-        r.setOwn(Hall.MODS, own("a")); assertEquals("a", r.piece?.id)
-        r.setOwn(Hall.MODS, emptyList()); assertNull(r.piece)
+        r.setOwn(Hall.MODS, own("a", "b", "c", "d", "e")); r.turn(1)
+        r.setOwn(Hall.MODS, own("a", "b", "d", "e")); assertEquals(listOf("d", "e"), r.pair(r.page).map { it.id })
+        r.setOwn(Hall.MODS, own("a")); assertEquals(0, r.page)
+        r.setOwn(Hall.MODS, emptyList()); assertEquals(0, r.page); assertEquals(1, r.pages)
+    }
+
+    @Test fun turningThePageLeavesAQuestion() {
+        val r = room(); r.shelf.look(); r.step = Showroom.Step.GAMES
+        r.turn(1); assertEquals(Showroom.Step.LIST, r.step)
     }
 
     @Test fun aBundleSaysHowMuchOfItIsThere() {

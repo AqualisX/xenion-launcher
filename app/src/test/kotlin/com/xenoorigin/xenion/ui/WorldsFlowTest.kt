@@ -35,19 +35,20 @@ import java.util.zip.GZIPOutputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w900dp-h430dp-land-mdpi")
 class WorldsFlowTest {
+    @get:Rule(order = -1) val apps = TestApps()
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val app get() = RuntimeEnvironment.getApplication() as Application
     private val v = GameVersions.ALL.first { it.id == "1.21.11" }
 
     @org.junit.Before fun phone() {
         app.getSharedPreferences("xenion", 0).edit().clear().commit()
-        val vm = LauncherViewModel(app)
+        val vm = apps.start()
         vm.gameDir.deleteRecursively(); vm.dataDir.deleteRecursively()
         FakeGame.install(vm.gameDir, v)
     }
 
     private fun world(name: String, hoursAgo: Int, version: String = v.id) {
-        val dir = LauncherViewModel(app).dataDir
+        val dir = apps.start().dataDir
         val data = Tag.Compound(linkedMapOf("Data" to Tag.Compound(linkedMapOf(
             "LevelName" to Tag.Str(name), "LastPlayed" to Tag.TLong(System.currentTimeMillis() - hoursAgo * 3_600_000L), "GameType" to Tag.TInt(0),
             "Version" to Tag.Compound(linkedMapOf("Name" to Tag.Str(version))),
@@ -57,7 +58,7 @@ class WorldsFlowTest {
     }
 
     private fun open(): LauncherViewModel {
-        val vm = LauncherViewModel(app)
+        val vm = apps.start()
         vm.pinger = { null }   // no real network in tests
         vm.settings.set(Setting.AcceptedTerms, 99)
         rule.mainClock.autoAdvance = false
@@ -177,7 +178,7 @@ class WorldsFlowTest {
     }
 
     @Test fun aServerSaysWhoIsOnAndOneThatIsAwaySaysSo() {
-        val dir = LauncherViewModel(app).dataDir
+        val dir = apps.start().dataDir
         ServerList.add(dir, "Lobby", "play.example.net"); ServerList.add(dir, "Old box", "old.example.net")
         val vm = open()
         vm.pinger = { a -> if (a.startsWith("play")) ServerStatus(listOf(Run("Welcome to the Lobby", 0xFFAA00, bold = true)), 12, 100, "Paper 1.21.11", null, 42) else null }
@@ -190,7 +191,7 @@ class WorldsFlowTest {
     }
 
     @Test fun theSameServerTwiceIsOnePlanet() {
-        val dir = LauncherViewModel(app).dataDir
+        val dir = apps.start().dataDir
         repeat(2) { ServerList.add(dir, "Home", "10.0.0.5") }
         val vm = open()
         servers(vm)

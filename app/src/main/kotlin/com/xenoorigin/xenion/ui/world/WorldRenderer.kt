@@ -16,27 +16,9 @@ class Scene(
 /** A planet ready to draw. */
 class PlanetScene(val kind: PlanetKind, val mesh: Mesh, val light: LightMap)
 
-/** Something shown floating in the gallery (a mod, a pack…): what shape it is and the picture on it. */
-class GroundScene(val mesh: Mesh, val light: LightMap)
-
-/** One hall of the gallery as it is now. The page sets it; the camera's place along it is the [glide]'s. */
-class HallShow(val hall: Hall) {
-    val glide = Glide()
-    @Volatile var ground: GroundScene? = null
-    @Volatile var exhibits: List<Exhibit> = emptyList()
-    /** Goes up when the hall shows other things (not when their pictures come in): they pop up one after the other. */
-    @Volatile var list = 0
-    /** The one looked at. */
-    @Volatile var chosen = 0
-    /** The chosen one is being installed: it spins. */
-    @Volatile var working = false
-    /** Goes up when something was installed: sparks fly off the chosen one. */
-    @Volatile var cheers = 0
-}
-
 /**
  * Draws everything behind the player (who is drawn by [SkinRenderer] in the same scene): the sky, the
- * island, the planets up in space and the gallery of things to install. The camera stays where [shot]
+ * island, the planets up in space and your worlds round their sun. The camera stays where [shot]
  * says until [target] changes, then flies there; nothing pans by itself.
  */
 class WorldRenderer : SkinRenderer.Backdrop {
@@ -48,7 +30,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private var flyFor = LobbyCamera.FLY_SECONDS
 
     /** Puts the camera at [at] without flying (before the first frame, when the app opens). */
-    fun startAt(at: LobbyCamera.Shot) { shot = at; from = at; target = at; hall = null; after = goal() }
+    fun startAt(at: LobbyCamera.Shot) { shot = at; from = at; target = at; after = at }
     /** Whether the camera is flying right now (for drawing every frame while it moves). */
     @Volatile var flying = false
     @Volatile var reducedMotion = false
@@ -76,9 +58,6 @@ class WorldRenderer : SkinRenderer.Backdrop {
     @Volatile var worldPicked = -1
     /** You stand on the left of them instead of the right. */
     @Volatile var worldsLeft = false
-    /** The gallery's halls. While [hall] is one of them the camera is there, wherever its glide says, moved over by [target]'s shift. */
-    val halls = Hall.entries.map(::HallShow)
-    @Volatile var hall: Hall? = null
 
     private class Drawn(val buffer: Int, val texture: Int, var count: Int)
 
@@ -88,18 +67,10 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private var atlas = 0; private var noise = 0; private var quad = 0; private var white = 0
     private val planetsUp = HashMap<PlanetKind, Drawn>()
     private val planetAtlas = HashMap<Island, Int>()
-    private val pictures = LinkedHashMap<String, Int>()
-    private val uploaded = HashMap<String, Bitmap>()
-    private var shapes: Map<Exhibit.Shape, Pair<Drawn, Drawn>> = emptyMap()
-    private val grounds = HashMap<Hall, Drawn>()
-    private var blank = 0
     private val smallUp = HashMap<PlanetKind, Drawn>()
     private var sunUp: Drawn? = null
     private var roundSeen = 0; private var roundAt = -10.0
     private val worldSize = FloatArray(Orrery.SLOTS) { 1f }
-    /** How each hall looked in the last frame, so changes can be played. */
-    private class Seen { var list = -1; var listAt = -10.0; var chosen = -1; var chosenAt = -10.0; var cheers = 0; var cheerAt = -10.0; var spin = 0f; var turn = 0f }
-    private val seenHalls = Hall.entries.map { Seen() }
     private var aspect = 1f
     private var light = Sky.SUNSET.light
     private var lightFrom = light; private var lightTo = light; private var lightStart = -10.0
@@ -122,29 +93,24 @@ class WorldRenderer : SkinRenderer.Backdrop {
         white = Gpu.texture(); Gpu.light(white, LightMap(2, 2, ByteArray(16) { if (it % 4 == 2) 0 else -1 }))
         atlas = Gpu.texture()
         solid = Drawn(Gpu.buffer(), Gpu.texture(), 0); pond = Drawn(Gpu.buffer(), Gpu.texture(), 0)
-        up = null; planetsUp.clear(); planetAtlas.clear(); smallUp.clear(); sunUp = null; pictures.clear(); shapes = emptyMap(); grounds.clear()
+        up = null; planetsUp.clear(); planetAtlas.clear(); smallUp.clear(); sunUp = null
     }
 
-    /** What the camera is after: a page's place, or a hall. */
-    private data class Goal(val shot: LobbyCamera.Shot?, val hall: Hall?, val shift: Float)
-    private fun goal(): Goal { val h = hall; val a = target; return if (h != null) Goal(null, h, a.shift) else Goal(a, null, 0f) }
-    private fun place(g: Goal) = g.shot ?: Gallery.shot(g.hall!!, halls[g.hall.ordinal].glide.at, g.shift)
-    private var after = Goal(LobbyCamera.HOME, null, 0f)
+    /** The place the camera is on its way to, or at. */
+    private var after = LobbyCamera.HOME
     private var before = -1.0
 
-    override fun busy() = flying || goal() != after || worldsRound != roundSeen || before - roundAt < 1.6 || (hall?.let { halls[it.ordinal].let { h -> h.glide.moving || h.working } } == true)
+    override fun busy() = flying || target != after || worldsRound != roundSeen || before - roundAt < 1.6
 
     override fun sized(w: Int, h: Int) { aspect = w.toFloat() / h.coerceAtLeast(1) }
 
     override fun draw(t: Double): SkinRenderer.Stage {
         upload(t)
         val dt = if (before < 0) 0f else (t - before).toFloat().coerceIn(0f, 0.25f); before = t
-        for (h in halls) if (reducedMotion) h.glide.put(h.glide.aim) else if (h.glide.moving) h.glide.step(dt)
-        val aim = goal()
-        if (aim != after) { from = shot; after = aim; flyStart = t; flyFor = LobbyCamera.seconds(from, place(aim)) }
+        val aim = target
+        if (aim != after) { from = shot; after = aim; flyStart = t; flyFor = LobbyCamera.seconds(from, aim) }
         val p = if (reducedMotion) 1f else ((t - flyStart) / flyFor).toFloat()
-        // the hall may still be gliding while the camera flies to it, so the end is worked out each time
-        shot = if (p >= 1f) place(after) else LobbyCamera.between(from, place(after), LobbyCamera.ease(p))
+        shot = if (p >= 1f) after else LobbyCamera.between(from, after, LobbyCamera.ease(p))
         flying = p < 1f
         lens = LobbyCamera.lens(aspect, shot.shift); view = LobbyCamera.view(shot); cam = LobbyCamera.eye(shot)
         time = if (reducedMotion) 0f else (t % 3600.0).toFloat()
@@ -161,14 +127,13 @@ class WorldRenderer : SkinRenderer.Backdrop {
             Gpu.bind(0, atlas)
             mesh(world!!, solid, Mat4())
         }
-        drawGallery(t, dt)
         val out = Orrery.near(shot)
         if (out) drawWorlds(t, dt) else if (space > 0f) drawPlanets(t)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         // in space you are only beside your worlds
-        if (space > 0.3f) return SkinRenderer.Stage(lens, view * Orrery.you(worldsLeft, aspect), rim(), here = out, close = true)
-        return SkinRenderer.Stage(lens, view * Mat4.translate(feet[0], feet[1], feet[2]) * Mat4.rotY(LobbyCamera.facing(shot)), lit())
+        if (space > 0.3f) return SkinRenderer.Stage(lens, view * Orrery.you(worldsLeft, aspect), rim(), here = out, glow = 0f)
+        return SkinRenderer.Stage(lens, view * Mat4.translate(feet[0], feet[1], feet[2]) * Mat4.rotY(LobbyCamera.facing(shot)), lit(), glow = ((shot.dist - 105f) / 60f).coerceIn(0f, 1f))
     }
 
     /** The light on the player, in the camera's directions. */
@@ -205,7 +170,6 @@ class WorldRenderer : SkinRenderer.Backdrop {
             if (space < 1f) up?.let { drift(t, it) }
             if (Orrery.near(shot)) sunshine(t) else if (space > 0f) for (i in seen().reversed()) planets[i]?.let { halo(i, it.kind) }
         }
-        cheer(t)
         flushBits()
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
@@ -236,15 +200,6 @@ class WorldRenderer : SkinRenderer.Backdrop {
             blocksOf(p.kind.island)
             return
         }
-        val h = halls[(hall ?: return).ordinal]
-        h.ground?.let { g -> if (h.hall !in grounds) { grounds[h.hall] = Drawn(Gpu.buffer(), Gpu.texture(), g.mesh.count).also { Gpu.fill(it.buffer, g.mesh.data); light(it.texture, g.light) }; return } }
-        // the pictures round the camera, nearest first
-        val ex = h.exhibits; val at = h.glide.at
-        val want = ex.indices.filter { it > at - 3f && it < at + 9f }.sortedBy { kotlin.math.abs(it - at) }.map { ex[it] }
-        val e = want.firstOrNull { it.picture != null && uploaded[it.id] !== it.picture } ?: return
-        if (pictures.size >= 32 && e.id !in pictures) pictures.keys.firstOrNull { k -> want.none { it.id == k } }?.let { k -> GLES20.glDeleteTextures(1, intArrayOf(pictures.remove(k)!!), 0); uploaded.remove(k) }
-        pictures.getOrPut(e.id) { Gpu.texture() }.also { Gpu.picture(it, e.picture!!) }
-        uploaded[e.id] = e.picture!!
     }
 
     /** Our own block pictures in [i]'s colours. */
@@ -381,74 +336,8 @@ class WorldRenderer : SkinRenderer.Backdrop {
         }
     }
 
-    // ------------------------------------------------------------------ the gallery
-
-    /** Each hall with something in it that can be seen from here. */
-    private fun drawGallery(t: Double, dt: Float) {
-        if (space > 0.5f || !Gallery.near(shot)) return
-        if (shapes.isEmpty()) {
-            fun up(b: MeshBuilder) = b.mesh().let { m -> Drawn(Gpu.buffer(), white, m.count).also { Gpu.fill(it.buffer, m.data) } }
-            shapes = Exhibit.Shape.entries.associateWith { s -> Gallery.shape(s).let { (a, b) -> up(a) to up(b) } }
-            blank = Gpu.texture(); Gpu.picture(blank, Bitmap.createBitmap(intArrayOf(0xFF3A2E31.toInt()), 1, 1, Bitmap.Config.ARGB_8888))
-        }
-        // the hall looked at, and on the way across the one just left
-        for (h in halls) if (h.hall == hall || flying && h.hall in grounds) drawHall(h, t, dt)
-    }
-
-    private fun drawHall(h: HallShow, t: Double, dt: Float) {
-        val ex = h.exhibits; val seen = seenHalls[h.hall.ordinal]
-        if (h.list != seen.list) { seen.list = h.list; seen.listAt = t; seen.chosenAt = -10.0; seen.chosen = h.chosen }
-        if (h.chosen != seen.chosen) { seen.chosen = h.chosen; seen.chosenAt = t; seen.turn = 0f; seen.spin = 0f }
-        if (h.cheers != seen.cheers) { seen.cheers = h.cheers; seen.cheerAt = t }
-        // installing: spins faster and faster, and rolls on to the front again when it is done
-        seen.spin += ((if (h.working && !reducedMotion) 340f else 0f) - seen.spin) * (1f - kotlin.math.exp(-dt * 3f))
-        if (h.working) seen.turn += seen.spin * dt
-        else seen.turn += (kotlin.math.ceil(seen.turn / 360f - 0.02f) * 360f - seen.turn) * (1f - kotlin.math.exp(-dt * 3.5f))
-        val p = world!!; val at = h.glide.at
-        for (i in kotlin.math.ceil(at - 1.2f).toInt().coerceAtLeast(0)..(at + 8f).toInt().coerceAtMost(maxOf(ex.size, 1) - 1)) {
-            val spot = Gallery.place(h.hall, i.toFloat())
-            if (LobbyCamera.onScreen(shot, aspect, spot[0], spot[1], spot[2])?.let { it.first in -0.5f..1.5f } != true) continue
-            grounds[h.hall]?.let { g ->
-                begin(p, g.texture, baked = false)
-                // the sun's colour, only not so strong: what is shown must keep its own colours
-                p.set("uSunC", FloatArray(3) { 0.42f * (light.sunColour[0] + light.sunColour[1] + light.sunColour[2]) / 3f + 0.42f * light.sunColour[it] })
-                Gpu.bind(0, atlas)
-                mesh(p, g, Mat4.translate(spot[0], spot[1] - Gallery.HOVER - 16f, spot[2]) * Mat4.rotY(-Gallery.YAW + 11f * sin(i * 2.3f)) * Mat4.translate(-8f, 0f, -8f))
-            }
-            // (an empty hall still has its first bit of ground)
-            val e = ex.getOrNull(i) ?: continue
-            val (body, face) = shapes.getValue(e.shape ?: h.hall.shape)
-            // new things come up one after the other from the camera on
-            val since = (t - seen.listAt).toFloat() - 0.07f * (i - at).coerceAtLeast(0f)
-            val grown = if (reducedMotion) 1f else popped(since / 0.5f)
-            if (grown <= 0f) continue
-            val whirl = if (i == seen.chosen && !reducedMotion) (1f - LobbyCamera.ease(((t - seen.chosenAt) / 1.3).toFloat().coerceIn(0f, 1f))) * -180f + seen.turn else 0f
-            val sway = if (reducedMotion) 0f else 8f * sin(time * 0.7f + i)
-            val m = Mat4.translate(spot[0], spot[1] + (if (reducedMotion) 0f else 1.5f * sin(time * 1.1f + i * 1.7f)), spot[2]) * Mat4.rotY(whirl + sway - Gallery.YAW - 14f) * Mat4.scale(grown)
-            begin(p, white, baked = false)
-            // shown like in a shop window: lit softly from beside the camera, whatever the time of day
-            p.set("uSun", GALLERY_SUN); p.set("uSunC", FloatArray(3) { 1.15f + 0.12f * light.sunColour[it] })
-            p.set("uAbove", FloatArray(3) { 0.45f + 0.35f * light.above[it] }); p.set("uBelow", FloatArray(3) { 0.30f + 0.3f * light.below[it] })
-            Gpu.bind(0, atlas); mesh(p, body, m)
-            p.set("uTiles", 1f); Gpu.bind(0, pictures[e.id] ?: blank); mesh(p, face, m)
-        }
-    }
-
     /** 0 to 1 with a little too far on the way, like something popping up. */
     private fun popped(p: Float): Float { val x = p.coerceIn(0f, 1f) - 1f; return if (p <= 0f) 0f else 1f + 2.4f * x * x * x + 1.4f * x * x }
-
-    /** Sparks flying off what was just installed. */
-    private fun cheer(t: Double) {
-        val h = halls[(hall ?: return).ordinal]; val seen = seenHalls[h.hall.ordinal]
-        val p = ((t - seen.cheerAt) / 1.1).toFloat()
-        if (p <= 0f || p >= 1f || reducedMotion) return
-        val c = Gallery.place(h.hall, h.glide.at); val far = 1f - (1f - p) * (1f - p) * (1f - p); val fade = (1f - p) * (1f - p)
-        bit(c[0], c[1], c[2], 60f, 0f, 1f * fade * 0.5f, 0.6f * fade * 0.5f, 0.35f * fade * 0.5f, 1f, 1f)
-        for (i in 0 until 34) {
-            val a = i * 2.399963f; val up = 1f - 2f * (i + 0.5f) / 34f; val r = kotlin.math.sqrt(1f - up * up); val d = (22f + 20f * (i * 7 % 10) / 10f) * far
-            bit(c[0] + cos(a) * r * d, c[1] + up * d - 14f * p * p, c[2] + sin(a) * r * d, 3.2f * (1f - p * 0.6f), 0f, 1f * fade, (0.62f + 0.3f * (i % 3) / 2f) * fade, 0.3f * fade, 1f, 1f)
-        }
-    }
 
     // ------------------------------------------------------------------ small bits
 
@@ -520,8 +409,6 @@ class WorldRenderer : SkinRenderer.Backdrop {
         val SUNLIGHT = floatArrayOf(2.5f, 1.75f, 1.35f)
         /** From above and beside the camera that looks at your worlds. */
         val WORLDS_SUN = LobbyCamera.unturn(Orrery.shot(false)).transform(Vec3(-0.35f, 0.55f, 0.76f)).copyOf(3)
-        /** From above and to the right of a camera turned [Gallery.YAW]. */
-        val GALLERY_SUN = LobbyCamera.unturn(LobbyCamera.Shot(0f, 0f, 0f, Gallery.YAW, 0f, 1f)).transform(Vec3(0.42f, 0.62f, 0.66f)).copyOf(3)
         /** floats a bit vertex: x y z, corner x y, r g b a, place in the bit x y, kind */
         const val BIT = 12
         val BITS = listOf("aPos" to 3, "aCorner" to 2, "aColor" to 4, "aKind" to 3)

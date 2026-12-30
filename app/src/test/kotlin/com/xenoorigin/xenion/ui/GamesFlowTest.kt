@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +20,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class GamesFlowTest {
+    @get:Rule(order = -1) val apps = TestApps()
     private lateinit var vm: LauncherViewModel
     private val a = GameVersions.ALL.first { it.id == "1.21.11" }
     private val fabricA = "fabric-loader-0.20.1-1.21.11"
@@ -27,8 +29,8 @@ class GamesFlowTest {
         val app = RuntimeEnvironment.getApplication() as Application
         app.getSharedPreferences("xenion", 0).edit().clear().commit()
         File(app.filesDir, "games.json").delete()
-        LauncherViewModel(app).gameDir.let { it.deleteRecursively(); FakeGame.install(it, a) }
-        vm = LauncherViewModel(app)
+        apps.start().gameDir.let { it.deleteRecursively(); FakeGame.install(it, a) }
+        vm = apps.start()
     }
 
     private fun settle(done: () -> Boolean) { repeat(200) { ShadowLooper.idleMainLooper(); if (done()) return; Thread.sleep(10) }; throw AssertionError("never finished: ${vm.notice}") }
@@ -42,7 +44,7 @@ class GamesFlowTest {
         vm.makeGame(a, GameKind.VANILLA, "Plain", "", listOf("Survival"), PlanetKind.FROST)
         assertEquals("Plain", vm.game.name); assertEquals(PlanetKind.FROST, vm.game.planet)
         assertEquals("1.21.11", vm.selected.versionId); assertEquals("1.21.11", vm.selectedVersion)
-        val later = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        val later = apps.start()
         assertEquals("vanilla:1.21.11", later.game.id); assertEquals("1.21.11", later.selected.versionId)
         assertEquals("the version Play starts", "1.21.11", later.selectedVersion)
         later.showGame(later.games.first { it.kind == GameKind.FENIX })

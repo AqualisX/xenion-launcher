@@ -34,6 +34,9 @@ object LobbyCamera {
     val NEWS = Shot(Islands.FEET[0], Islands.FEET_Y + 24f, Islands.FEET[2], yaw = 58f, pitch = 20f, dist = 235f)
     val SETTINGS = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -98f, pitch = 13f, dist = 170f)
 
+    /** The Mods page: right before you, in the middle, with room for a card on each side. */
+    val MODS = Shot(Islands.FEET[0], Islands.FEET_Y + 18.5f, Islands.FEET[2], yaw = -14f, pitch = 5f, dist = 74f)
+
     /** Behind the game's own title screen: you stand left of the middle, the buttons go on the right. */
     fun menu(island: Island) = Shot(Islands.FEET[0], Islands.FEET_Y + 21f, Islands.FEET[2], yaw = if (island == Island.OASIS) -58f else -36f, pitch = 9f, dist = 140f, shift = -0.36f)
 
@@ -51,20 +54,18 @@ object LobbyCamera {
     private val FLEET = listOf(Triple(-38f, 22f, 1100f), Triple(-18f, 10f, 1300f), Triple(-14f, 6f, 1500f), Triple(-14f, 14f, 2000f), Triple(-14f, 14f, 2600f))
 
     /** Cameras near the player: nothing tall may grow between them and you. */
-    val CLOSE_ONES get() = listOf(CLOSE, SHOP, PROFILE, FRIENDS, SETTINGS)
+    val CLOSE_ONES get() = listOf(CLOSE, SHOP, PROFILE, FRIENDS, SETTINGS, MODS)
 
     /** How long the camera takes to fly between pages, and down to you when the app opens. */
     const val FLY_SECONDS = 1.05
     const val OPENING_SECONDS = 2.9
-    /** Up to the planets and back, and out to the gallery and back. */
+    /** Up to the planets and back, and out to your worlds and back. */
     const val SPACE_SECONDS = 2.2
     const val AWAY_SECONDS = 1.7
-    /** From one hall of the gallery to the next. */
-    const val ACROSS_SECONDS = 1.35
 
     /** How long a flight from [a] to [b] takes: the opening is long, turning far round takes a little more. */
     fun seconds(a: Shot, b: Shot): Double =
-        if (a.dist > 600f) OPENING_SECONDS else if (kotlin.math.abs(a.ty - b.ty) > 1000f) SPACE_SECONDS else if (Gallery.near(a) != Gallery.near(b) || Orrery.near(a) != Orrery.near(b)) AWAY_SECONDS else if (hop(a, b) > 300f) ACROSS_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
+        if (a.dist > 600f) OPENING_SECONDS else if (kotlin.math.abs(a.ty - b.ty) > 1000f) SPACE_SECONDS else if (Orrery.near(a) != Orrery.near(b)) AWAY_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
 
     fun lens(aspect: Float, shift: Float = 0f): Mat4 = Mat4.translate(shift, 0f, 0f) * Mat4.perspective(FOV, aspect, NEAR, FAR)
 

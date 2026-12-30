@@ -20,12 +20,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
 class HomeModeSwitchTest {
+    @get:Rule(order = -1) val apps = TestApps()
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private fun open(testVersions: Boolean): LauncherViewModel {
         val app = RuntimeEnvironment.getApplication() as Application
         app.getSharedPreferences("xenion", 0).edit().clear().commit()
-        val vm = LauncherViewModel(app)
+        val vm = apps.start()
         vm.settings.set(Setting.AcceptedTerms, 99)
         vm.switchTestVersions(testVersions)
         rule.mainClock.autoAdvance = false

@@ -27,8 +27,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
         var playerShown: Boolean
     }
     fun busy(): Boolean = backdrop?.busy() == true
-    /** [here]: false when the player is somewhere the camera can't see. [close]: so near that the glow outline would be a thick band. */
-    class Stage(val lens: Mat4, val base: Mat4, val lit: Lit? = null, val here: Boolean = true, val close: Boolean = false)
+    /** [here]: false when the player is somewhere the camera can't see. [glow]: how much of the glow outline shows; none up close, where it would be a thick band. */
+    class Stage(val lens: Mat4, val base: Mat4, val lit: Lit? = null, val here: Boolean = true, val glow: Float = 1f)
     /**
      * The light where the player stands: which way the sun and the sky are (as the camera sees them)
      * and how much light each gives. Without one, sides have the game's fixed shades.
@@ -38,7 +38,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var backdrop: Backdrop? = null
     /** With a [backdrop]: draw only the world, not the player (e.g. while a sheet covers them). */
     @Volatile var hidePlayer = false
-    /** Draw only what's worn (wings, gloves), not the player or the cape: the Shop's "on its own" look. */
+    /** Draw only what's worn, not the player: for the Shop's pictures of the things themselves. */
     @Volatile var itemOnly = false
 
     @Volatile var yaw = 25f
@@ -46,6 +46,11 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var reducedMotion = false
     /** Step the camera back in narrow views so big moves stay inside. */
     @Volatile var fitMoves = false
+    /** Something beside the player to look at: -1 on the left of the picture, 1 on the right, 0 nothing. */
+    @Volatile var glance = 0f
+    private var glanced = 0f
+    /** The way the player faces when nobody holds them. */
+    @Volatile var rest = SkinSpin.REST_YAW
     /** Finger on the model: no spin, no settling. */
     @Volatile var dragging = false
     /** Degrees per second left over from a flick. */
@@ -187,13 +192,16 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val a = action; val st = actionStart
         val dt = (t - lastFrame).toFloat().coerceIn(0f, 0.1f); lastFrame = t
         if (!dragging) {
-            val n = SkinSpin.step(SkinSpin.State(yaw, pitch, spin), dt, (t - releasedAt).toFloat(), t, reducedMotion)
+            val n = SkinSpin.step(SkinSpin.State(yaw, pitch, spin), dt, (t - releasedAt).toFloat(), t, reducedMotion, rest)
             yaw = n.yaw; pitch = n.pitch; spin = n.spin
         }
         val busy = a != null && st != null && t - st <= a.seconds
         val stand = stands.at(t, busy, reducedMotion, standPin)
         val alive = if (reducedMotion) 0f else Idle.amount(t, action, actionStart)
-        val pose = Idle.over(Pose.at(t, action, actionStart, reducedMotion, stand), t, alive)
+        glanced += ((if (reducedMotion) 0f else glance) - glanced) * (1f - kotlin.math.exp(-dt * 7f))
+        val pose = Idle.over(Pose.at(t, action, actionStart, reducedMotion, stand), t, alive).let { p ->
+            if (kotlin.math.abs(glanced) < 0.01f) p else p + (PartName.HEAD to p.getValue(PartName.HEAD).let { it.copy(x = it.x + 4f * kotlin.math.abs(glanced), y = it.y * (1f - 0.7f * kotlin.math.abs(glanced)) + GLANCE * glanced) })
+        }
         val idle = Idle.root(t, alive)
         val root = Pose.root(t, action, actionStart, stand).let { it.copy(yaw = it.yaw + idle.yaw, side = idle.side) }
         val lens = stage?.lens ?: projection(aspect)
@@ -204,7 +212,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val global = lens * camera
 
         val glow = outline
-        if (glow != 0 && stage?.close != true) drawOutline(glow, t, global, pose)
+        val most = stage?.glow ?: 1f
+        if (glow != 0 && most > 0f) drawOutline(glow, most, t, global, pose)
 
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -226,7 +235,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
         }
         val cb = capeBuffer
-        if (hasCape && cb != null && !itemOnly) {
+        if (hasCape && cb != null) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, capeTexture)
             val swing = Pose.cape(t, action, actionStart, reducedMotion)
             GLES20.glUniformMatrix4fv(turnBy, 1, false, partMatrix(camera, capePart, swing).m, 0)
@@ -338,9 +347,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
      * Like the Glowing effect in game: the player's shape a little larger in one flat colour, drawn
      * first and without depth, so the player covers all of it but a thin bright rim.
      */
-    private fun drawOutline(argb: Int, t: Double, global: Mat4, pose: Map<PartName, Rot>) {
+    private fun drawOutline(argb: Int, most: Float, t: Double, global: Mat4, pose: Map<PartName, Rot>) {
         val breathe = if (reducedMotion) 1f else 0.78f + 0.22f * kotlin.math.sin(t * 2.2).toFloat()
-        val a = ((argb ushr 24) and 0xFF) / 255f * breathe
+        val a = ((argb ushr 24) and 0xFF) / 255f * breathe * most
         val r = ((argb shr 16) and 0xFF) / 255f; val g = ((argb shr 8) and 0xFF) / 255f; val b = (argb and 0xFF) / 255f
         GLES20.glUseProgram(outlineProgram)
         GLES20.glUniform4f(GLES20.glGetUniformLocation(outlineProgram, "uColor"), r * a, g * a, b * a, a)
@@ -441,6 +450,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
                 }
             }
         """
+        /** how far the head turns to look at something (degrees) */
+        const val GLANCE = 38f
         /** one flat colour (premultiplied), for the glow outline */
         const val OUTLINE_FRAGMENT = """
             precision mediump float;

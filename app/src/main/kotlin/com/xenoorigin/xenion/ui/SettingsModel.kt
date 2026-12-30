@@ -126,7 +126,10 @@ object InstalledVersions {
         val m = marker(gameDir, id); m.parentFile?.mkdirs(); m.writeText(javaMajor.toString()); return true
     }
 
-    fun javaFor(gameDir: File, id: String): Int? = if (SAFE.matches(id)) marker(gameDir, id).takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull() else null
+    fun javaFor(gameDir: File, id: String): Int? = if (SAFE.matches(id)) read(marker(gameDir, id))?.trim()?.toIntOrNull() else null
+
+    /** What a file says, or null when it isn't there (it may be deleted between looking and reading). */
+    private fun read(f: File): String? = runCatching { f.takeIf { it.isFile }?.readText() }.getOrNull()
 
     fun isInstalled(gameDir: File, id: String, javaOk: (Int) -> Boolean): Boolean {
         val j = javaFor(gameDir, id) ?: return false
@@ -134,7 +137,7 @@ object InstalledVersions {
         val json = File(gameDir, "versions/$id/$id.json")
         if (!json.isFile || !javaOk(j)) return false
         // เวอร์ชันม็อด (Fabric) สืบทอดจากเวอร์ชัน vanilla: ตัวแม่ต้องติดตั้งอยู่ด้วย
-        val parent = parentOf(json.readText()) ?: return true
+        val parent = parentOf(read(json) ?: return false) ?: return true
         return parent != id && isInstalled(gameDir, parent, javaOk)
     }
 
@@ -146,8 +149,7 @@ object InstalledVersions {
         if (!SAFE.matches(id)) return false
         val target = File(gameDir, "versions/$id/$id.jar")
         if (target.isFile) return true
-        val json = File(gameDir, "versions/$id/$id.json").takeIf { it.isFile } ?: return false
-        val parent = parentOf(json.readText())?.takeIf { SAFE.matches(it) && it != id } ?: return false
+        val parent = parentOf(read(File(gameDir, "versions/$id/$id.json")) ?: return false)?.takeIf { SAFE.matches(it) && it != id } ?: return false
         val source = File(gameDir, "versions/$parent/$parent.jar").takeIf { it.isFile } ?: return false
         val tmp = File(target.parentFile, "$id.jar.part")
         return runCatching { source.copyTo(tmp, overwrite = true); tmp.renameTo(target) }.getOrDefault(false).also { if (!it) tmp.delete() }

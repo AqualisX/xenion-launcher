@@ -1,5 +1,10 @@
 package com.xenoorigin.xenion.ui
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.imageResource
+import com.xenoorigin.xenion.R
+import androidx.compose.foundation.layout.size
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -75,17 +80,11 @@ internal fun AppearancePage(vm: LauncherViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
         Part("Looks") {
             val now = LookCode.changed(s)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LookCode.READY.forEach { l ->
-                    Column(
-                        Modifier.width(112.dp).pressable(role = Role.RadioButton) { wear(l.values) }
-                            .semantics(mergeDescendants = true) { stateDescription = if (now == l.values) "Selected" else "Not selected" },
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        LookPicture(l.values, Modifier.fillMaxWidth(), on = now == l.values)
-                        BasicText(l.name, style = Type.Small.copy(color = if (now == l.values) Xc.Text else Xc.Muted), modifier = Modifier.padding(start = 2.dp))
-                    }
-                }
+            val along = rememberScrollState()
+            val step = with(androidx.compose.ui.platform.LocalDensity.current) { 214.dp.roundToPx() }
+            LaunchedEffect(Unit) { along.scrollTo(LookCode.READY.indexOfFirst { it.values == now }.coerceAtLeast(0) * step) } // the one you wear is in view
+            Row(Modifier.horizontalScroll(along), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LookCode.READY.forEach { l -> LookCard(l, now == l.values) { wear(l.values) } }
             }
             ShareRow(vm, before, onWear = ::wear, onUndo = { before?.let { LookCode.use(it, s) }; before = null })
         }
@@ -185,20 +184,49 @@ internal fun AppearancePage(vm: LauncherViewModel) {
     }
 }
 
-/** Copy, load, save: a look is one short code (see [LookCode]). */
+/** A ready-made look: the app itself wearing it, not a drawing of it. */
+@Composable
+private fun LookCard(l: LookCode.Ready, on: Boolean, onWear: () -> Unit) {
+    val shape = soft(14.dp)
+    val lit by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.tween(200), label = "lit")
+    Box(
+        Modifier.width(204.dp).aspectRatio(640f / 304f).clip(shape)
+            .border((1f + lit).dp, androidx.compose.ui.graphics.lerp(Xc.faint(0.16f), Xc.aTop, lit), shape)
+            .pressable(role = Role.RadioButton, onClick = onWear)
+            .semantics(mergeDescendants = true) { contentDescription = l.name; stateDescription = if (on) "Selected" else "Not selected" },
+    ) {
+        Image(painterResource(lookArt(l.name)), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
+        // the name stands where the picture has no card
+        val right = l.values[Setting.PanelSide.key] == "Left"
+        Row(Modifier.align(if (right) Alignment.BottomEnd else Alignment.BottomStart).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (on) Box(Modifier.size(18.dp).clip(soft(9.dp)).background(Xc.aBase), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CHECK, Xc.OnAccent, Modifier.size(10.dp)) }
+            BasicText(l.name, style = Type.Label.copy(fontSize = 14.sp, color = Color.White))
+        }
+    }
+}
+
+/** Home in each ready-made look (ScreenShots.lookPictures and art/look_pictures.py). */
+private fun lookArt(name: String) = when (name) {
+    "Tide" -> R.drawable.look_tide; "Grove" -> R.drawable.look_grove; "Paper" -> R.drawable.look_paper
+    "Blocks" -> R.drawable.look_blocks; "Dusk" -> R.drawable.look_dusk; else -> R.drawable.look_fenix
+}
+
+/** Share and load: a look is one short code (see [LookCode]), to send or to keep as a file. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ShareRow(vm: LauncherViewModel, before: Map<String, String>?, onWear: (Map<String, String>) -> Unit, onUndo: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var found by remember { mutableStateOf<Map<String, String>?>(null) }
     var note by remember { mutableStateOf("") }
-    fun take(text: String?) {
-        val look = text?.let { LookCode.read(it) }
-        found = look; note = if (look == null) "No Fenix look in there. A code starts with FENIX1-" else ""
-    }
+    // what the third button does now: a file is the other way to share, and to load
+    var file by remember { mutableStateOf<String?>(null) }
+    val clips = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    fun take(text: String?, none: String) { found = text?.let { LookCode.read(it) }; note = if (found == null) none else "" }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            take(withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)?.use { String(com.xenoorigin.xenion.core.Streams.readUpTo(it, 20_000)) } }.getOrNull() })
+            take(withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)?.use { String(com.xenoorigin.xenion.core.Streams.readUpTo(it, 20_000)) } }.getOrNull() }, "No Fenix look in that file.")
         }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -208,24 +236,25 @@ private fun ShareRow(vm: LauncherViewModel, before: Map<String, String>?, onWear
         }
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Small("Copy code") {
-            (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Fenix look", LookCode.write(vm.settings)))
-            found = null; note = "Copied. Send it to a friend."
+        Small("Share") {
+            clips.setPrimaryClip(ClipData.newPlainText("Fenix look", LookCode.write(vm.settings)))
+            found = null; note = "Copied. Send it to a friend."; file = "Save as file"
         }
-        Small("Paste code") {
-            take((ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString())
+        Small("Load") {
+            take(clips.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString(), "Copy a friend's code first."); file = "Open file"
         }
-        Small("Save file") { runCatching { save.launch("my-fenix-look.txt") } }
-        Small("Open file") { runCatching { open.launch(arrayOf("text/*", "application/octet-stream")) } }
+        file?.let { f -> Small(f) { runCatching { if (f == "Open file") open.launch(arrayOf("text/*", "application/octet-stream")) else save.launch("my-fenix-look.txt") } } }
         if (before != null) Small("Undo", onUndo)
     }
+    val here = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(found) { if (found != null) { kotlinx.coroutines.delay(260); here.bringIntoView() } } // it opens below what can be seen
     AnimatedVisibility(found != null) {
         val look = found ?: emptyMap()
-        Row(Modifier.fillMaxWidth().glassChip(12.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LookPicture(look, Modifier.width(112.dp), on = false)
-            BasicText("Use this look?", style = Type.Label, modifier = Modifier.weight(1f))
-            XenionButton("No", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { found = null }
-            XenionButton("Use it", size = ButtonSize.SM, enableParticles = false) { onWear(look); found = null }
+        Row(Modifier.fillMaxWidth().bringIntoViewRequester(here), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LookPicture(look, Modifier.width(150.dp))
+            BasicText("Wear it?", style = Type.Label, modifier = Modifier.weight(1f))
+            XenionButton("No", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { found = null; note = "" }
+            XenionButton("Yes", size = ButtonSize.SM, enableParticles = false) { onWear(look); found = null; note = "" }
         }
     }
     if (note.isNotEmpty()) BasicText(note, style = Type.Small)
@@ -239,9 +268,9 @@ private fun Small(label: String, onClick: () -> Unit) = XenionButton(label, vari
 private fun Scenery(place: String?, time: String?, light: Boolean, modifier: Modifier) =
     Image(painterResource(WorldArt.of(Island.of(place), Sky.of(time), dark = !light)), null, modifier, contentScale = ContentScale.Crop)
 
-/** A look as a tiny drawing of the app wearing it. */
+/** A look someone made, as a small picture of the app wearing it: its world, its glass and where things go. */
 @Composable
-internal fun LookPicture(look: Map<String, String>, modifier: Modifier, on: Boolean) {
+private fun LookPicture(look: Map<String, String>, modifier: Modifier) {
     val t = XTheme.of(look[Setting.AppTheme.key])
     val a = look[Setting.AccentColor.key]?.let { Accent.of(it) }?.takeIf { it != Accent.AQUALIS } ?: t.accent
     val light = look[Setting.UiMode.key] == "Light"
@@ -254,12 +283,13 @@ internal fun LookPicture(look: Map<String, String>, modifier: Modifier, on: Bool
     val shape = soft(10.dp)
     Box(modifier.aspectRatio(1.72f).clip(shape)) {
     Scenery(look[Setting.WorldPlace.key], look[Setting.WorldTime.key], light, Modifier.fillMaxSize())
-    Canvas(Modifier.fillMaxSize().border(if (on) 2.dp else 1.dp, if (on) Xc.aTop else Xc.faint(0.14f), shape)) {
+    val you = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.look_you)
+    Canvas(Modifier.fillMaxSize().border(1.dp, Xc.faint(0.14f), shape)) {
         val w = size.width; val h = size.height
         // you
         val px = if (left) w * 0.8f else w * 0.2f
-        val skin = if (light) Color(0xFF3B2A1E) else Color(0xFF110B0C)
-        drawRect(skin, Offset(px - w * 0.028f, h * 0.36f), Size(w * 0.056f, h * 0.11f)); drawRect(skin, Offset(px - w * 0.042f, h * 0.47f), Size(w * 0.084f, h * 0.17f)); drawRect(skin, Offset(px - w * 0.028f, h * 0.64f), Size(w * 0.056f, h * 0.18f))
+        val yh = h * 0.5f; val yw = yh * you.width / you.height
+        drawImage(you, dstOffset = androidx.compose.ui.unit.IntOffset((px - yw / 2).toInt(), (h * 0.36f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(yw.toInt(), yh.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
         val glass = (if (light) Color.White else t.panel).copy(alpha = if (solid) 1f else 0.74f)
         val edge = (if (light) Color.Black else Color.White).copy(alpha = 0.18f)
         val r = CornerRadius(h * 0.045f * round)

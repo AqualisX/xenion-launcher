@@ -95,6 +95,13 @@ class SettingsAndVersionsTest {
         assertEquals(listOf("1.21.11"), InstalledVersions.list(game, javaOk))
     }
 
+    @Test fun aVersionDeletedWhileItIsBeingLookedAtIsJustNotThere() {
+        InstalledVersions.markInstalled(tmp.root, "1.21.11", javaMajor = 21)
+        val json = File(tmp.root, "versions/1.21.11/1.21.11.json").apply { writeText("{}") }
+        // the question about Java comes between finding the file and reading it
+        assertEquals(emptyList<String>(), InstalledVersions.list(tmp.root) { json.delete(); true })
+    }
+
     @Test fun markerRejectsUnsafeVersionIds() {
         assertFalse(InstalledVersions.markInstalled(tmp.root, "../evil", 21))
         assertFalse(File(tmp.root, "evil").exists())

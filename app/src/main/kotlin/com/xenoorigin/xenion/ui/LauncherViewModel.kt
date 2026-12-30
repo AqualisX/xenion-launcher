@@ -11,7 +11,6 @@ import androidx.lifecycle.viewModelScope
 import com.xenoorigin.xenion.core.XenionCore
 import com.xenoorigin.xenion.engine.EngineSettings
 import com.xenoorigin.xenion.engine.GameBridge
-import com.xenoorigin.xenion.ui.world.Hall
 import com.xenoorigin.xenion.engine.Player
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -438,6 +437,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** The piece being installed (its id), or null. One at a time. */
     var working by mutableStateOf<String?>(null)
         private set
+    /** The last piece [workStatus] is about. */
+    var workedOn by mutableStateOf<String?>(null)
+        private set
     /** How that is going, or how it went. */
     var workStatus by mutableStateOf("")
 
@@ -458,7 +460,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (!useForHalls(g)) return
         room.step = Showroom.Step.LIST
-        working = p.id; workStatus = "Getting ${p.title}…"
+        working = p.id; workedOn = p.id; workStatus = "Getting ${p.title}…"
         val dir = dataDir; val gv = g.version.id; val s = store
         fun say(t: String) { viewModelScope.launch { if (working == p.id) workStatus = t } }
         viewModelScope.launch {
@@ -523,7 +525,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }.getOrDefault(emptyList())
         }
         room.setOwn(h, read())
-        if (moved.isNotEmpty()) { workStatus = "Moved ${moved.joinToString { it.file.name }} to quarantine: it matched known malware."; modsRev++ }
+        if (moved.isNotEmpty()) { workedOn = null; workStatus = "Moved ${moved.joinToString { it.file.name }} to quarantine: it matched known malware."; modsRev++ }
     }
 
     private fun change(what: String, block: () -> Unit) {
@@ -536,6 +538,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Switches something the player has on or off. Only one shader is on at a time. */
     fun switchOwn(h: Hall, p: Piece, on: Boolean) {
         val o = p.own ?: return; val dir = hallDir() ?: return; val mods = hallMods() ?: return
+        workedOn = p.id
         change("switch ${p.title}") {
             when (h) {
                 Hall.MODS -> checkNotNull(Mods.setEnabled(ModFile(File(mods, o.file)), on)) { "a file with that name is there already" }
@@ -550,6 +553,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val o = p.own?.takeIf { !it.builtIn } ?: return
         if (h == Hall.PACKS) { o.game?.let(::removeGame); return }
         val dir = hallDir() ?: return; val mods = hallMods() ?: return
+        workedOn = null
         change("remove ${p.title}") {
             check((if (h == Hall.MODS) File(mods, o.file) else File(File(dir, h.kind!!.folder), o.file)).deleteRecursively()) { "it couldn't be deleted" }
             if (h == Hall.TEXTURES) Packs.setResourcePack(dir, o.file, false)
@@ -560,6 +564,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Copies files the player picked into [h]'s folder: .jar for mods, .zip for the others. */
     fun addFiles(h: Hall, uris: List<android.net.Uri>) {
+        workedOn = null
         val dir = (if (h == Hall.MODS) hallMods() else h.kind?.let { k -> hallDir()?.let { File(it, k.folder) } }) ?: return
         val from = getApplication<Application>().contentResolver
         viewModelScope.launch {
@@ -579,7 +584,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- one thing's versions ----
-    /** The versions of [Showroom.piece] for this game, newest first; null while they load. */
+    /** The versions of [Showroom.asking] for this game, newest first; null while they load. */
     var pieceVersions by mutableStateOf<List<ModVersion>?>(null)
         private set
     var versionsError by mutableStateOf<String?>(null)
@@ -592,7 +597,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun openVersions(p: Piece) {
         val id = p.hit?.id ?: p.own?.projectId ?: return
         val h = room.hall; val gv = hallVersion(); val mods = hallMods()
-        pieceVersions = null; versionsError = null; versionNow = null; room.step = Showroom.Step.VERSIONS
+        pieceVersions = null; versionsError = null; versionNow = null; room.asking = p; room.step = Showroom.Step.VERSIONS
         versionsJob?.cancel()
         versionsJob = viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
@@ -710,6 +715,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val wingsOffer: com.xenoorigin.xenion.engine.AquaCoins.Offer? get() = offers.firstOrNull { it.item == com.xenoorigin.xenion.engine.WingsGate.ITEM }
     var buying by mutableStateOf(false)
         private set
+    /** What you have on in the Shop just to see it: nothing is saved, and it comes off when you leave. */
+    var trying by mutableStateOf<String?>(null)
 
     fun buyWings() {
         if (buying || wingsOwned) return

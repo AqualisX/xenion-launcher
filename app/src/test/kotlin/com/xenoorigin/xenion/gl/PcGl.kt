@@ -56,8 +56,8 @@ object PcGl {
         return true
     }
 
-    /** What has been drawn, as a picture. */
-    fun picture(): java.awt.image.BufferedImage {
+    /** What has been drawn, as a picture; [clear] keeps what is see-through (light counts as solid as it is bright). */
+    fun picture(clear: Boolean = false): java.awt.image.BufferedImage {
         val flat = GLES20.glGenFramebuffers(); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, flat)
         val r = GLES20.glGenRenderbuffers(); GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, r)
         GLES20.glRenderbufferStorage(GLES20.GL_RENDERBUFFER, GLES30.GL_RGBA8, w, h)
@@ -68,9 +68,13 @@ object PcGl {
         val b = BufferUtils.createByteBuffer(w * h * 4)
         GLES20.glReadPixels(0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, b)
         val e = GLES20.glGetError(); if (e != 0) println("GL error $e")
-        val img = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val img = java.awt.image.BufferedImage(w, h, if (clear) java.awt.image.BufferedImage.TYPE_INT_ARGB else java.awt.image.BufferedImage.TYPE_INT_RGB)
         for (y in 0 until h) for (x in 0 until w) {
             val i = ((h - 1 - y) * w + x) * 4
+            if (clear) {
+                val c = IntArray(4) { b[i + it].toInt() and 255 }; val a = c.max()
+                img.setRGB(x, y, if (a == 0) 0 else (a shl 24) or (c[0] * 255 / a shl 16) or (c[1] * 255 / a shl 8) or (c[2] * 255 / a)); continue
+            }
             img.setRGB(x, y, ((b[i].toInt() and 255) shl 16) or ((b[i + 1].toInt() and 255) shl 8) or (b[i + 2].toInt() and 255))
         }
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, colour); GLES20.glDeleteFramebuffers(flat); GLES20.glDeleteRenderbuffers(r)

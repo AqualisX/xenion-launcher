@@ -37,7 +37,7 @@ object ModIcons {
     private const val MAX_BYTES = 1_000_000
     /** A picture of how a pack looks may be bigger than an icon. */
     private const val MAX_WIDE = 6_000_000
-    private const val SIDE = 128
+    private const val SIDE = 192
     private val mem = LruCache<String, Bitmap>(80)
 
     fun isAllowed(url: String?): Boolean {

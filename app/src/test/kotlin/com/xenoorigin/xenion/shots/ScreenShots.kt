@@ -129,21 +129,52 @@ class ScreenShots {
         }
     }
 
+    /** Our own skin on the player, for pictures that go into the app. */
+    private fun ourSkin(vm: LauncherViewModel) =
+        File("src/main/res/drawable-nodpi/skin_fenix.png").copyTo(File(vm.getApplication<Application>().filesDir, "skins/${com.xenoorigin.xenion.ui.skin.SkinRepository.STEVE_HASH}.png"), overwrite = true)
+
+    /** The small pictures of the ready-made looks (art/look_pictures.py): the world up close with the app's own glass, button and type in it. */
+    @Config(sdk = [34], qualifiers = "w320dp-h152dp-land-xxhdpi", shadows = [com.xenoorigin.xenion.gl.PcGles20::class, com.xenoorigin.xenion.gl.PcGlUtils::class])
+    @Test fun lookPictures() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        ourSkin(vm)
+        val lobby = com.xenoorigin.xenion.ui.world.LobbyStage()
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LookPoster(vm, lobby) }
+        for (l in com.xenoorigin.xenion.ui.LookCode.READY) {
+            act { com.xenoorigin.xenion.ui.LookCode.use(l.values, vm.settings) }
+            rule.mainClock.advanceTimeBy(1_000)
+            val at = com.xenoorigin.xenion.ui.world.Island.of(vm.settings.choice(com.xenoorigin.xenion.ui.Setting.WorldPlace)); val light = vm.settings.choice(com.xenoorigin.xenion.ui.Setting.UiMode) == "Light"
+            val sky = com.xenoorigin.xenion.ui.world.Sky.of(vm.settings.choice(com.xenoorigin.xenion.ui.Setting.WorldTime)).resolve(dark = !light)
+            made { lobby.world.scene?.let { it.island == at && it.sky == sky } == true }
+            rule.mainClock.advanceTimeBy(1_000)
+            save("lookpic_${l.name.lowercase()}")
+        }
+    }
+
     /** Every ready-made look on Home and on Appearance, and Appearance scrolled down to its end. */
     @Test fun appearance() {
         assumeTrue(out != null)
         val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
         vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        ourSkin(vm)
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(6_000)
         for (l in com.xenoorigin.xenion.ui.LookCode.READY) for (t in listOf(Tab.HOME, Tab.SETTINGS)) {
             act { com.xenoorigin.xenion.ui.LookCode.use(l.values, vm.settings); vm.tab = t }
-            rule.mainClock.advanceTimeBy(2_000)
+            rule.mainClock.advanceTimeBy(1_000); repeat(12) { Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper() } // the island is built off the main thread
+            rule.mainClock.advanceTimeBy(1_000)
             save("ap_${l.name.lowercase()}_${t.name.lowercase()}")
         }
-        rule.runOnUiThread { com.xenoorigin.xenion.ui.LookCode.use(emptyMap(), vm.settings) }
+        // a look someone sent
+        val code = com.xenoorigin.xenion.ui.LookCode.write(vm.settings)
+        act { com.xenoorigin.xenion.ui.LookCode.use(emptyMap(), vm.settings); (rule.activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("c", code)) }
         rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("Load").performClick(); rule.mainClock.advanceTimeBy(1_500)
+        save("ap_z_load")
+        rule.onNodeWithText("No").performClick(); rule.mainClock.advanceTimeBy(1_000)
         for (i in 1..4) {
             rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { down(androidx.compose.ui.geometry.Offset(1300f, 640f)); for (k in 1..12) { advanceEventTime(30); moveBy(androidx.compose.ui.geometry.Offset(0f, -32f)) }; advanceEventTime(400); up() }
             rule.mainClock.advanceTimeBy(1_500)
@@ -319,7 +350,7 @@ class ScreenShots {
     }
 
     /**
-     * The four halls, what is already installed, one mod's versions and "Install to". AQUALIS_STORE names a folder with
+     * The Mods page's four parts, what is already installed, one mod's versions and "Install to". AQUALIS_STORE names a folder with
      * Modrinth's answers (mods.json, textures.json, shaders.json, packs.json, versions.json) and its pictures (mod-icons/).
      */
     @Test fun mods() {
@@ -350,16 +381,16 @@ class ScreenShots {
         fun shot(name: String) { rule.mainClock.advanceTimeBy(3_000); repeat(90) { Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("mods_$name") }
         val room = vm.room
         act { vm.tab = Tab.MODS }; shot("1_first")
-        act { room.choose(3) }; shot("2_mod")
-        act { room.open(com.xenoorigin.xenion.ui.world.Hall.TEXTURES) }; shot("3_textures")
-        act { room.open(com.xenoorigin.xenion.ui.world.Hall.SHADERS) }; shot("4_shaders")
-        act { room.open(com.xenoorigin.xenion.ui.world.Hall.PACKS) }; shot("5_packs")
-        act { room.open(com.xenoorigin.xenion.ui.world.Hall.MODS); room.yours = true }; shot("6_yours")
-        act { room.yours = false; room.choose(2); vm.openVersions(room.piece!!) }; shot("7_versions")
-        act { vm.install(room.piece!!) }; shot("8_which")
-        act { room.open(com.xenoorigin.xenion.ui.world.Hall.TEXTURES); room.yours = true }; shot("9_none_yet")
+        act { room.turn(1) }; rule.mainClock.advanceTimeBy(190); save("mods_1b_turning"); shot("2_next")
+        act { room.open(com.xenoorigin.xenion.ui.Hall.TEXTURES) }; shot("3_textures")
+        act { room.open(com.xenoorigin.xenion.ui.Hall.SHADERS) }; shot("4_shaders")
+        act { room.open(com.xenoorigin.xenion.ui.Hall.PACKS) }; shot("5_packs")
+        act { room.open(com.xenoorigin.xenion.ui.Hall.MODS); room.yours = true }; shot("6_yours")
+        act { room.yours = false; room.turn(1); vm.openVersions(room.pair(1)[0]) }; shot("7_versions")
+        act { vm.install(room.pair(1)[1]) }; shot("8_which")
+        act { room.open(com.xenoorigin.xenion.ui.Hall.TEXTURES); room.yours = true }; shot("9_none_yet")
         offline = true
-        act { room.yours = false; room.open(com.xenoorigin.xenion.ui.world.Hall.MODS); room.shelf.query = "map"; room.shelf.look() }; shot("a_offline"); offline = false
+        act { room.yours = false; room.open(com.xenoorigin.xenion.ui.Hall.MODS); room.shelf.query = "map"; room.shelf.look() }; shot("a_offline"); offline = false
         act { room.shelf.query = "sodium"; room.shelf.look(); vm.settings.set(com.xenoorigin.xenion.ui.Setting.PanelSide, "Left"); vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, "Light") }; shot("b_left_light")
     }
 
@@ -377,12 +408,16 @@ class ScreenShots {
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
         rule.runOnUiThread { vm.tab = Tab.COSMETICS }
-        rule.mainClock.advanceTimeBy(2_000)
+        rule.mainClock.advanceTimeBy(6_000)
         save("shop")
         rule.onNodeWithContentDescription("Get Vampire gloves for free").assertExists()
         rule.onNodeWithContentDescription("Price: 600 Fenix Coins").assertExists()
+        rule.onNodeWithContentDescription("Vampire gloves. Try it on").performClick()
+        rule.mainClock.advanceTimeBy(5_000)
+        save("shop_gloves")
+        rule.runOnUiThread { vm.previewShop(com.xenoorigin.xenion.engine.AquaCoins.Wallet(640, 35, listOf("vampire_wings", "vampire_gloves"))) }
         rule.onNodeWithContentDescription("Show my stuff").performClick()
-        rule.mainClock.advanceTimeBy(2_000)
+        rule.mainClock.advanceTimeBy(5_000)
         save("shop_mine")
     }
 

@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,10 +23,11 @@ import java.util.concurrent.CountDownLatch
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PingRefreshTest {
+    @get:Rule(order = -1) val apps = TestApps()
     private fun vmWithServers(): LauncherViewModel {
         val app = RuntimeEnvironment.getApplication() as Application
         app.getSharedPreferences("xenion", 0).edit().clear().commit()
-        val vm = LauncherViewModel(app)
+        val vm = apps.start()
         vm.dataDir.deleteRecursively()
         ServerList.add(vm.dataDir, "A", "a.example.net")
         ServerList.add(vm.dataDir, "B", "b.example.net")

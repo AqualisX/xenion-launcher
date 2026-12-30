@@ -21,6 +21,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
 class ShopPageTest {
+    @get:Rule(order = -1) val apps = TestApps()
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val wings = AquaCoins.Offer("vampire_wings", "back", "Vampire Wings", 600, 3600)
@@ -34,11 +35,11 @@ class ShopPageTest {
     }
 
     private fun show(balance: Int, state: LauncherViewModel.ShopState = LauncherViewModel.ShopState.READY): LauncherViewModel {
-        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        val vm = apps.start()
         vm.previewShop(AquaCoins.Wallet(balance, 0, emptyList()), listOf(wings), state)
         rule.mainClock.autoAdvance = false
         rule.setContent { ShopPage(vm) }
-        settle { rule.onAllNodesWithContentDescription("Show the shop").fetchSemanticsNodes().isNotEmpty() }
+        settle { rule.onAllNodesWithContentDescription("Show the shop, selected").fetchSemanticsNodes().isNotEmpty() }
         return vm
     }
 
@@ -54,18 +55,29 @@ class ShopPageTest {
         assertEquals(ShopItem("vampire_wings", "back", "Vampire wings", 600, false, false), shopItems(listOf(wings), emptyList(), emptySet()).single())
     }
 
-    @Test fun cardSwapsBetweenItemAndPlayer() {
-        show(640)
-        rule.onNodeWithContentDescription("Vampire wings, on its own").assertExists()
-        rule.mainClock.advanceTimeBy(SHOWCASE_SWAP_MS + 100)
-        settle { rule.onAllNodesWithContentDescription("Vampire wings, on you").fetchSemanticsNodes().isNotEmpty() }
+    @Test fun youTryOnWhatYouTouch() {
+        val vm = show(640)
+        rule.mainClock.advanceTimeBy(100); assertEquals("the first one from the start", "vampire_wings", vm.trying)
         rule.onNodeWithContentDescription("Vampire wings, on you").assertExists()
+        rule.onNodeWithContentDescription("Vampire gloves. Try it on").performClick(); rule.mainClock.advanceTimeBy(100)
+        assertEquals("vampire_gloves", vm.trying)
+        rule.onNodeWithContentDescription("Show my stuff").performClick(); rule.mainClock.advanceTimeBy(100)
+        assertEquals("in the wardrobe you see what you really wear", null, vm.trying)
     }
 
-    @Test fun showcaseAlternates() {
-        assertEquals(false, showcaseOnPlayer(0))
-        assertEquals(true, showcaseOnPlayer(SHOWCASE_SWAP_MS))
-        assertEquals(false, showcaseOnPlayer(2 * SHOWCASE_SWAP_MS))
+    @Test fun tryingOnLeavesTheRestAsItIs() {
+        val l = GlovesLook(on = false, aura = false, wings = false, wingsMist = true)
+        assertEquals(l, l.with(null)); assertEquals(l, l.with("something_new"))
+        assertEquals(l.copy(wings = true), l.with("vampire_wings")); assertEquals(l.copy(on = true), l.with("vampire_gloves"))
+    }
+
+    @Test fun buyingAsksOnceMore() {
+        val vm = show(640)
+        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Fenix Coins").performClick(); rule.mainClock.advanceTimeBy(100)
+        assertEquals(false, vm.buying)
+        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Fenix Coins. Touch again to buy it").assertExists()
+        rule.mainClock.advanceTimeBy(3_200)
+        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Fenix Coins").assertExists()
     }
 
     @Test fun offlineDisablesBuy() {
@@ -106,6 +118,7 @@ class ShopPageTest {
         rule.onNodeWithContentDescription("Show my stuff").performClick()
         settle { rule.onAllNodesWithText("Fenix cape").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(rule.onAllNodesWithText("Fenix cape").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithText("Your cape").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun freeGlovesAreAShopCard() {

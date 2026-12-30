@@ -83,15 +83,5 @@ internal object Gpu {
         GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
     }
 
-    /** An ordinary picture (a mod's icon), smooth at any size. */
-    fun picture(id: Int, b: Bitmap) {
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
-        // smaller copies keep it calm in the distance; GLES 2 makes them only for sizes like 128 or 256
-        val copies = b.width > 1 && Integer.bitCount(b.width) == 1 && Integer.bitCount(b.height) == 1
-        options(if (copies) GLES20.GL_LINEAR_MIPMAP_LINEAR else GLES20.GL_LINEAR, GLES20.GL_LINEAR, GLES20.GL_CLAMP_TO_EDGE)
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0)
-        if (copies) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
-    }
-
     fun bind(unit: Int, id: Int) { GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + unit); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id) }
 }

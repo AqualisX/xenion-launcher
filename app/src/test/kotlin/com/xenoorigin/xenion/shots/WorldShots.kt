@@ -17,7 +17,7 @@ import javax.imageio.ImageIO
 
 /**
  * Real pictures of the 3D world, drawn by the app's own renderer. Only with AQUALIS_SHOTS=folder.
- * WORLD_SHOTS picks what: "island:Cherry grove:Sunset:HOME", "planet:0", "gallery:2", comma separated.
+ * WORLD_SHOTS picks what: "island:Cherry grove:Sunset:HOME", "planet:0", "worlds:6", comma separated.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -28,13 +28,15 @@ class WorldShots {
     private val size = (System.getenv("WORLD_SIZE") ?: "1600x760").split('x').map { it.toInt() }
     private val w = size[0]; private val h = size[1]
 
-    private fun demo(h: Hall, i: Int): android.graphics.Bitmap {
-        val wide = h == Hall.TEXTURES || h == Hall.SHADERS
-        val b = android.graphics.Bitmap.createBitmap(if (wide) 256 else 128, 128, android.graphics.Bitmap.Config.ARGB_8888)
-        val c = android.graphics.Canvas(b); val p = android.graphics.Paint().apply { isAntiAlias = true }
-        c.drawColor(android.graphics.Color.HSVToColor(floatArrayOf(i * 47f % 360, 0.45f, 0.55f)))
-        p.color = android.graphics.Color.HSVToColor(floatArrayOf((i * 47f + 30) % 360, 0.35f, 0.9f)); c.drawCircle(b.width / 2f, 60f, 38f, p)
-        return b
+    private fun item(name: String, yaw: Float, pitch: Float): java.awt.image.BufferedImage {
+        val r = SkinRenderer(); r.itemOnly = name != "you"; r.reducedMotion = true; r.standPin = 0
+        fun res(n: String) = android.graphics.BitmapFactory.decodeFile("src/main/res/drawable-nodpi/$n.png", android.graphics.BitmapFactory.Options().apply { inScaled = false })
+        r.setSkin(res("skin_fenix"))
+        if (name == "wings") r.setWings(res("wings_vampire"), com.xenoorigin.xenion.ui.skin.WingModel.parse(File("src/main/res/raw/vampire_wings.txt").readText()), res("gloves_vampire")) else if (name == "gloves") r.setGloves(res("gloves_vampire"))
+        r.yaw = yaw; r.pitch = pitch; r.dragging = true
+        r.onSurfaceCreated(null, null); r.onSurfaceChanged(null, w, h)
+        repeat(2) { r.onDrawFrame(null); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + 900) }
+        return PcGl.picture(clear = true)
     }
 
     @Test fun world() {
@@ -50,11 +52,14 @@ class WorldShots {
             File(out).mkdirs(); ImageIO.write(PcGl.picture(), "png", File(out, "$name.png"))
         }
         val shots = mapOf("HOME" to LobbyCamera.HOME, "CLOSE" to LobbyCamera.CLOSE, "OPENING" to LobbyCamera.OPENING, "SHOP" to LobbyCamera.SHOP,
-            "PROFILE" to LobbyCamera.PROFILE, "FRIENDS" to LobbyCamera.FRIENDS, "NEWS" to LobbyCamera.NEWS, "SETTINGS" to LobbyCamera.SETTINGS,
+            "PROFILE" to LobbyCamera.PROFILE, "FRIENDS" to LobbyCamera.FRIENDS, "NEWS" to LobbyCamera.NEWS, "SETTINGS" to LobbyCamera.SETTINGS, "MODS" to LobbyCamera.MODS,
             // the small pictures of the islands in Appearance (res/drawable-nodpi/world_*.webp)
             "THUMB" to LobbyCamera.HOME.copy(ty = Islands.FEET_Y + 30f, yaw = -28f, pitch = 20f, dist = 540f))
         for (job in System.getenv("WORLD_SHOTS").orEmpty().split(',').filter { it.isNotBlank() }) {
             val p = job.split(':')
+            // a thing from the Shop on its own (res/drawable-nodpi/item_*.webp): "item:<wings|gloves>:<turned>:<from above>",
+            // or yourself in our own skin (look_you.webp): "item:you:25:6"
+            if (p[0] == "item") { File(out).mkdirs(); ImageIO.write(item(p[1], p[2].toFloat(), p[3].toFloat()), "png", File(out, job.replace(':', '_') + ".png")); continue }
             when (p[0]) {
                 "island" -> {
                     val t0 = System.nanoTime()
@@ -74,14 +79,6 @@ class WorldShots {
                 // some of the planets from far off: "fleet:<how many>"; one part built: "built:<i>:<0..100>"
                 "fleet" -> { val n = p[1].toInt(); world.planets = PlanetKind.entries.take(n).map { WorldShop.planet(it) }; world.startAt(LobbyCamera.fleet(n)); repeat(9) { player.onDrawFrame(null) } }
                 "built" -> { val i = p[1].toInt(); world.planets = PlanetKind.entries.map { WorldShop.planet(it) }; world.built = List(9) { if (it == i) p[2].toInt() / 100f else 1f }; world.picked = i; world.startAt(LobbyCamera.planet(i)); repeat(9) { player.onDrawFrame(null) } }
-                // "gallery:<hall>:<which>[:shift]"
-                "gallery" -> {
-                    val hall = Hall.entries[p[1].toInt()]; val n = p[2].toInt()
-                    world.scene = WorldShop.scene(Island.CHERRY, Sky.entries.first { it.label == (p.getOrNull(4) ?: "Sunset") }, false, null, null)
-                    for (h in world.halls) { h.ground = WorldShop.ground(h.hall); h.exhibits = List(8) { i -> Exhibit("${h.hall}$i", demo(h.hall, i)) }; h.glide.put(0f) }
-                    world.halls[hall.ordinal].let { it.chosen = n; it.glide.put(n.toFloat()) }
-                    world.startAt(LobbyCamera.HOME.copy(shift = p.getOrNull(3)?.toFloat() ?: 0.395f)); world.hall = hall; repeat(60) { player.onDrawFrame(null) }
-                }
             }
             draw(job.replace(':', '_').replace(' ', '-'))
         }

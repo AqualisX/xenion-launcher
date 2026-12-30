@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,10 +20,11 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PingGateTest {
+    @get:Rule(order = -1) val apps = TestApps()
     @Test fun a_new_round_waits_for_the_old_rounds_pings() = runBlocking {
         val app = RuntimeEnvironment.getApplication() as Application
         app.getSharedPreferences("xenion", 0).edit().clear().commit()
-        val vm = LauncherViewModel(app)
+        val vm = apps.start()
         vm.dataDir.deleteRecursively()
         repeat(12) { ServerList.add(vm.dataDir, "S$it", "s$it.example.net") }
         vm.refreshPlaces()

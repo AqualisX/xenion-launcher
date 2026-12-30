@@ -99,75 +99,34 @@ internal fun rememberCape(vm: LauncherViewModel): android.graphics.Bitmap? {
     return cape
 }
 
-/** Fenix cape: off, a Fenix design or your own picture. Saved for the game (Fenix Client draws it). */
+/** The capes you can wear and the one you do: a Fenix design ([CapeArt.PRESETS]) or "custom", your own picture. */
+internal class Capes(val worn: String?, val own: androidx.compose.ui.graphics.ImageBitmap?, val wear: (String?) -> Unit, val pick: () -> Unit)
+
+/** Saved for the game (Fenix Client draws it) whenever it changes. */
 @Composable
-internal fun CapePicker(vm: LauncherViewModel) {
+internal fun rememberCapes(vm: LauncherViewModel): Capes {
     val ctx = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var rev by remember { mutableStateOf(0) }
-    val values by androidx.compose.runtime.produceState(emptyMap<String, String>(), rev) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir) }
-    }
-    val own by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, rev) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.preview(vm.dataDir)?.asImageBitmap() }
-    }
-    val on = values["cape"] == "1"
-    val style = CapeArt.style(values["cape_style"])
-    fun choose(id: String?) {
+    val io = kotlinx.coroutines.Dispatchers.IO
+    val values by androidx.compose.runtime.produceState(emptyMap<String, String>(), vm.capeRev) { value = kotlinx.coroutines.withContext(io) { com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir) } }
+    val own by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, vm.capeRev) { value = kotlinx.coroutines.withContext(io) { CapeArt.preview(vm.dataDir)?.asImageBitmap() } }
+    fun wear(id: String?) {
         scope.launch {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.withContext(io) {
                 com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "cape", id != null)
                 if (id != null) com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "cape_style", id)
             }
-            rev++; vm.capeRev++
+            vm.capeRev++
         }
     }
-    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+    val pick = if (androidx.activity.compose.LocalActivityResultRegistryOwner.current == null) null
+    else androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
-            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.save(ctx, uri, vm.dataDir) }
-            if (ok) choose("custom") else vm.notice = "Couldn't use that picture as a cape."
+            if (kotlinx.coroutines.withContext(io) { CapeArt.save(ctx, uri, vm.dataDir) }) wear("custom") else vm.notice = "Couldn't use that picture as a cape."
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicText("Fenix cape", style = Type.Body.copy(fontSize = 15.sp))
-        BasicText("Hangs and moves like real cloth. With the Fenix player list on, other Fenix players see the Fenix cape; your own picture stays on this phone.", style = Type.Small)
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item("off") { CapeTile("Off", !on, { choose(null) }) { BasicText("—", style = Type.Body.copy(color = Xc.Muted)) } }
-            items(CapeArt.PRESETS, key = { it.id }) { p ->
-                CapeTile(p.name, on && style == p.id, { choose(p.id) }) {
-                    androidx.compose.foundation.Image(androidx.compose.ui.graphics.ImageBitmap.imageResource(p.art), null, Modifier.fillMaxSize(),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
-                }
-            }
-            item("custom") {
-                CapeTile(if (own != null) "Yours" else "Your picture", on && style == "custom", {
-                    if (own != null && !(on && style == "custom")) choose("custom")
-                    else pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) {
-                    own?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) }
-                        ?: GlyphIcon(Glyph.PLUS, Xc.Text, Modifier.size(16.dp))
-                }
-            }
-            if (own != null) item("change") {
-                CapeTile("New picture", false, {
-                    pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) { GlyphIcon(Glyph.IMAGE, Xc.Text, Modifier.size(16.dp)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CapeTile(label: String, selected: Boolean, onClick: () -> Unit, art: @Composable () -> Unit) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(
-            Modifier.width(48.dp).height(76.dp).clip(shape).background(Xc.Text.copy(alpha = 0.06f))
-                .border(if (selected) 2.dp else 1.dp, if (selected) Xc.Accent else Xc.Text.copy(alpha = 0.14f), shape)
-                .pressable(onClick = onClick).semantics { contentDescription = "Cape: $label" + if (selected) ", chosen" else "" },
-            contentAlignment = Alignment.Center,
-        ) { art() }
-        BasicText(label, style = Type.Small.copy(fontSize = 11.sp, color = if (selected) Xc.Text else Xc.Muted), maxLines = 1)
+    return Capes(if (values["cape"] == "1") CapeArt.style(values["cape_style"]) else null, own, ::wear) {
+        pick?.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 }
 

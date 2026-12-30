@@ -1,7 +1,6 @@
 package com.xenoorigin.xenion.ui
 
 import android.app.Application
-import com.xenoorigin.xenion.ui.world.Hall
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +8,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +21,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class HallsFlowTest {
+    @get:Rule(order = -1) val apps = TestApps()
     private lateinit var vm: LauncherViewModel
     private val app get() = RuntimeEnvironment.getApplication() as Application
     private val a = GameVersions.ALL.first { it.id == "1.21.11" }
@@ -42,13 +43,14 @@ class HallsFlowTest {
     }
 
     private fun phone(vararg games: GameVersion) {
+        apps.stop()
         app.getSharedPreferences("xenion", 0).edit().clear().commit()
         File(app.filesDir, "games.json").delete()
-        val dir = LauncherViewModel(app).gameDir
+        val dir = apps.start().gameDir
         for (v in GameVersions.ALL) GameVersions.dataDir(dir.parentFile!!, v).deleteRecursively()
         dir.deleteRecursively()
         for (g in games) FakeGame.install(dir, g)
-        vm = LauncherViewModel(app).also { it.store = FakeStore() }
+        vm = apps.start().also { it.store = FakeStore() }
     }
 
     private fun settle(done: () -> Boolean) { repeat(300) { ShadowLooper.idleMainLooper(); if (done()) return; Thread.sleep(10) }; throw AssertionError("never finished: ${vm.working} ${vm.workStatus} ${vm.notice}") }
@@ -62,7 +64,7 @@ class HallsFlowTest {
         assertEquals(listOf("1.21.11", "26.3"), vm.targets(Hall.MODS).map { it.version.id }.sorted())
         val to = vm.targets(Hall.MODS).first { it.version == b }
         vm.install(sodium, to)
-        assertEquals("SOD", vm.working); assertEquals(Showroom.Step.LIST, vm.room.step)
+        assertEquals("SOD", vm.workedOn); assertEquals(Showroom.Step.LIST, vm.room.step)
         settle { vm.working == null }
         assertTrue(File(Mods.dir(vm.dataDir, "26.3"), "SOD.jar").isFile)
         assertEquals("26.3", vm.game.version.id); assertEquals(1, vm.room.cheers)
@@ -72,7 +74,7 @@ class HallsFlowTest {
 
     @Test fun withOneGameItGoesStraightIn() {
         phone(a)
-        vm.install(sodium); assertEquals("SOD", vm.working)
+        vm.install(sodium); assertEquals("SOD", vm.workedOn) // (it may already be done)
         settle { vm.working == null }
         assertTrue(File(Mods.dir(vm.dataDir, "1.21.11"), "SOD.jar").isFile)
     }
@@ -136,5 +138,5 @@ class HallsFlowTest {
         assertEquals(listOf("fenix:1.21.11", "fenix:26.3"), vm.targets(Hall.PACKS).map { it.id }.sorted())
     }
 
-    private fun phoneAgain() { vm = LauncherViewModel(app).also { it.store = FakeStore() } }
+    private fun phoneAgain() { vm = apps.start().also { it.store = FakeStore() } }
 }

@@ -35,6 +35,11 @@ internal fun standPin(vm: LauncherViewModel): Int? =
 
 /** What the player wears from the Shop: gloves (and their mist and bats), and the wings (and their mist). Same keys the game reads. */
 internal data class GlovesLook(val on: Boolean, val aura: Boolean, val wings: Boolean = false, val wingsMist: Boolean = true) {
+    /** The same with [item] from the Shop on as well, to see how it looks. */
+    fun with(item: String?) = when (item) {
+        com.xenoorigin.xenion.engine.GlovesGate.ITEM -> copy(on = true); com.xenoorigin.xenion.engine.WingsGate.ITEM -> copy(wings = true); else -> this
+    }
+
     companion object {
         fun of(values: Map<String, String>) =
             GlovesLook(values["gloves"] == "1", values["gloves_aura"] != "off", values["wings"] == "1", values["wings_mist"] != "off")

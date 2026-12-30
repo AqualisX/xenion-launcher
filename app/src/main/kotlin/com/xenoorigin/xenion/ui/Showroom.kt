@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.xenoorigin.xenion.mods.ModGuard
-import com.xenoorigin.xenion.ui.world.Hall
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +12,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The Mods page's four parts: one for each kind of thing to add to a game. */
+enum class Hall { MODS, TEXTURES, SHADERS, PACKS }
 
 internal val Hall.label get() = when (this) { Hall.MODS -> "Mods"; Hall.TEXTURES -> "Textures"; Hall.SHADERS -> "Shaders"; Hall.PACKS -> "Packs" }
 /** One of them, in a sentence. */
@@ -61,7 +63,7 @@ data class Own(
     val game: Game? = null,
 )
 
-/** One thing on show in a hall: found on Modrinth ([hit]), a [bundle], or something the player has ([own]). */
+/** One thing on the Mods page: found on Modrinth ([hit]), a [bundle], or something the player has ([own]). */
 data class Piece(
     val id: String, val title: String, val about: String = "", val by: String = "", val icon: String? = null,
     /** A wide picture of how it looks in the game, and the colour Modrinth gives it. */
@@ -79,7 +81,7 @@ data class Piece(
     fun with(h: ModHit) = copy(title = if (own?.game != null) title else h.title, about = about.ifEmpty { h.description }, icon = icon ?: h.iconUrl, picture = h.picture, colour = h.colour)
 }
 
-/** What one hall shows from Modrinth: the most downloaded, or what [query] finds, growing as you go along it. */
+/** What one part of the page shows from Modrinth: the most downloaded, or what [query] finds, growing as you go along it. */
 class Shelf internal constructor(
     val hall: Hall, private val scope: CoroutineScope, private val gameVersion: () -> String?, private val fetch: (String) -> String, private val io: CoroutineDispatcher,
 ) {
@@ -143,8 +145,8 @@ class Shelf internal constructor(
 }
 
 /**
- * The Mods page: which hall you are in, what it shows, and which thing you stand before. Each hall keeps
- * its own search and its own place, for what is on Modrinth and for what you have.
+ * The Mods page: which part of it is open, what that shows, and which two things you see (one on each side
+ * of your player). Each part keeps its own search and its own place, for what is on Modrinth and for what you have.
  */
 class Showroom(scope: CoroutineScope, gameVersion: () -> String?, fetch: (String) -> String = Modrinth::get, io: CoroutineDispatcher = Dispatchers.IO) {
     enum class Step { LIST, VERSIONS, GAMES }
@@ -152,9 +154,9 @@ class Showroom(scope: CoroutineScope, gameVersion: () -> String?, fetch: (String
     var hall by mutableStateOf(Hall.MODS); private set
     /** Showing what the player has, not what there is to get. */
     var yours by mutableStateOf(false)
-    /** What the panel shows: the list, one thing's versions, or which game to install it to. */
+    /** The two cards, or on one side the other one's versions or which game to install it to. */
     var step by mutableStateOf(Step.LIST)
-    /** What [Step.GAMES] asks about; null when it only changes which game the page is for. */
+    /** What the other steps are about; null when [Step.GAMES] only changes which game the page is for. */
     var asking by mutableStateOf<Piece?>(null)
     private val shelves = Hall.entries.map { Shelf(it, scope, gameVersion, fetch, io) }
     val shelf get() = shelves[hall.ordinal]
@@ -165,21 +167,26 @@ class Showroom(scope: CoroutineScope, gameVersion: () -> String?, fetch: (String
 
     val pieces: List<Piece> get() = if (yours) own[hall].orEmpty() else shelf.found
     private val listNow get() = if (yours) -1 else shelf.list
-    /** Changes when the hall shows other things, so they can come in anew. */
+    /** Changes when other things are shown, so they can come in anew. */
     val showing: String get() = "$hall $yours $listNow"
 
-    val chosen: Int get() {
+    /** Which of [pieces] you were at: the left one of the two you see. */
+    private val first: Int get() {
         val s = spots[hall to yours] ?: return 0
         if (s.list != listNow) return 0
         val l = pieces
         val i = if (l.getOrNull(s.index)?.id == s.id) s.index else l.indexOfFirst { it.id == s.id }
         return if (i >= 0) i else s.index.coerceIn(0, maxOf(0, l.size - 1))
     }
-    val piece: Piece? get() = pieces.getOrNull(chosen)
+    /** Two things a page; [page] stays with what you were looking at when the list changes. */
+    val pages: Int get() = maxOf(1, (pieces.size + 1) / 2)
+    val page: Int get() = first / 2
+    fun pair(page: Int): List<Piece> = pieces.let { it.subList((page * 2).coerceIn(0, it.size), (page * 2 + 2).coerceIn(0, it.size)) }
 
-    fun choose(i: Int) {
-        val at = i.coerceIn(0, maxOf(0, pieces.size - 1))
+    fun turn(to: Int) {
+        val at = to.coerceIn(0, pages - 1) * 2
         spots[hall to yours] = Spot(pieces.getOrNull(at)?.id, at, listNow)
+        step = Step.LIST
     }
 
     fun open(h: Hall) { hall = h; step = Step.LIST }

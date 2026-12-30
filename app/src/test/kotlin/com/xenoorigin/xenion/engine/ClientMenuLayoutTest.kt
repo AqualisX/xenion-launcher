@@ -23,6 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w520dp-h300dp-land-xhdpi")
 class ClientMenuLayoutTest {
     @get:Rule val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @get:Rule val heard = com.xenoorigin.xenion.ui.SnapshotsHeard()
 
     @Test fun closeStaysOnScreenWithBigText() {
         val state = PanelState(statsOn = false, reduceMotion = false).apply { menuOpen = true }

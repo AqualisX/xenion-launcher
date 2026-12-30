@@ -21,6 +21,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
 class SignUpInAppTest {
+    @get:Rule(order = -1) val apps = TestApps()
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val calls = mutableListOf<String>()
 
@@ -41,13 +42,14 @@ class SignUpInAppTest {
     @After fun tearDown() = Cloud.resetForTest()
 
     private fun signUpFrom(tab: Tab, entry: String) {
-        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        val vm = apps.start()
         vm.settings.set(Setting.AcceptedTerms, 99)
         rule.mainClock.autoAdvance = false
         rule.setContent { XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
         rule.runOnUiThread { vm.tab = tab }
         rule.mainClock.advanceTimeBy(3_000)
+        if (tab == Tab.COSMETICS) { rule.onNodeWithContentDescription("Show my stuff").performClick(); rule.mainClock.advanceTimeBy(500) }
         rule.onNodeWithContentDescription(entry).performClick()
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithContentDescription("Email").performTextInput("a@b.co")

@@ -1,27 +1,34 @@
 package com.xenoorigin.xenion.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,18 +38,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.xenoorigin.xenion.R
 import com.xenoorigin.xenion.engine.AquaCoins
 import com.xenoorigin.xenion.engine.GlovesGate
 import com.xenoorigin.xenion.engine.WingsGate
-import com.xenoorigin.xenion.ui.skin.SkinView
+import com.xenoorigin.xenion.ui.pixel.ButtonSize
+import com.xenoorigin.xenion.ui.pixel.ButtonVariant
+import com.xenoorigin.xenion.ui.pixel.XenionButton
+import com.xenoorigin.xenion.ui.world.LocalLobby
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -81,295 +101,248 @@ internal fun kindLabel(kind: String) = when (kind) {
     else -> kind.replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
 
-/** "3h 12m" / "12m" / "under a minute". */
+/** "3h 12m" / "12m" / "1m". */
 internal fun untilText(seconds: Long): String = when {
     seconds >= 3600 -> "${seconds / 3600}h ${(seconds % 3600) / 60}m"
     seconds >= 60 -> "${seconds / 60}m"
-    else -> "under a minute"
+    else -> "1m"
 }
 
-/** How long a Shop card shows the item on its own before showing it on you (and back). */
-const val SHOWCASE_SWAP_MS = 3_500L
-
-/** false = the item on its own, true = the item on your player; they take turns every [SHOWCASE_SWAP_MS]. */
-fun showcaseOnPlayer(elapsedMs: Long): Boolean = (elapsedMs / SHOWCASE_SWAP_MS) % 2 == 1L
+/** Things worn on the back: to show them you turn round. */
+internal fun onBack(id: String) = kindOf(id) == "back"
 
 /**
- * The Shop tab, in two parts. Shop: a row of tall cards, one per thing you can get, each with a 3D
- * look that takes turns between the item on its own and the item on you. My stuff: a big 3D you,
- * the cape, and the things you own to wear or take off.
+ * The Shop. There is no mannequin: you stand in your lobby beside it and try on whatever you touch.
+ * "Yours" is your wardrobe: touch something to put it on or take it off.
  */
 @Composable
 fun ShopPage(vm: LauncherViewModel) {
     LaunchedEffect(Unit) { vm.openShop() }
+    val lobby = LocalLobby.current
     val look = rememberGloves(vm)
     var mine by remember { mutableStateOf(false) }
     val worn = buildSet { if (look.on) add(GlovesGate.ITEM); if (look.wings) add(WingsGate.ITEM) }
-    val freeOpen = !vm.glovesOwned && vm.shopState != LauncherViewModel.ShopState.OFF
-    val cards = shopCards(vm.offers, vm.ownedItems, worn, freeGloves = freeOpen)
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val kinds = shopCategories(cards)
-        var kind by remember { mutableStateOf("all") }
-        if (kind !in kinds) kind = "all"
-        ShopHeader(vm, mine, onMine = { mine = it }, kinds = if (mine) emptyList() else kinds, kind = kind) { kind = it }
-        if (!mine) ShopFloor(vm, cards.filter { inCategory(it, kind) }) { mine = true }
-        else MyStuff(vm, look) { mine = false }
+    val cards = shopCards(vm.offers, vm.ownedItems, worn, freeGloves = !vm.glovesOwned && vm.shopState != LauncherViewModel.ShopState.OFF)
+    var picked by remember { mutableStateOf<String?>(null) }
+    val pick = picked?.takeIf { id -> cards.any { it.id == id } } ?: cards.firstOrNull()?.id
+    // in the wardrobe you turn round for a moment when something on your back changes
+    var turned by remember { mutableStateOf(0) }
+    var peek by remember { mutableStateOf(false) }
+    LaunchedEffect(turned) { if (turned > 0) { peek = true; delay(3200); peek = false } }
+    val trying = pick.takeIf { !mine }
+    val back = if (mine) peek else trying != null && onBack(trying)
+    SideEffect { vm.trying = trying; lobby?.turnBack(back) }
+    DisposableEffect(Unit) { onDispose { vm.trying = null; lobby?.turnBack(false) } }
+
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+            Part("Shop", !mine, "Show the shop") { mine = false }
+            Spacer(Modifier.width(18.dp))
+            Part("Yours", mine, "Show my stuff") { mine = true }
+            Spacer(Modifier.weight(1f))
+            if (!mine) Until(vm)
+            if (AquaCoins.sandbox) BasicText("Test coins", Modifier.padding(start = 10.dp).semantics { contentDescription = "Test app: coins never run out, and what you get stays on this phone." }, style = Type.Small.copy(fontSize = 12.sp, color = Xc.Muted))
+        }
+        if (!mine) { Shelf(vm, cards, pick) { picked = it }; Earned(vm) } else Wardrobe(vm, look, worn) { turned++ }
     }
 }
 
-/** Shop / My stuff, the kind filters, the countdown and Sign in, all on one line. */
+/** Shop or Yours, as big as a page's name. */
 @Composable
-private fun ShopHeader(
-    vm: LauncherViewModel, mine: Boolean, onMine: (Boolean) -> Unit,
-    kinds: List<String>, kind: String, onKind: (String) -> Unit,
-) {
+private fun Part(text: String, on: Boolean, said: String, onClick: () -> Unit) {
+    val c by animateColorAsState(if (on) Xc.Text else Xc.Muted.copy(alpha = 0.75f), tween(160), label = "part")
+    BasicText(text, style = Type.Title.copy(fontSize = 22.sp, color = c), modifier = Modifier.pressable(role = Role.Tab, onClick = onClick).semantics { contentDescription = said + if (on) ", selected" else "" })
+}
+
+/** How long today's things are still here. */
+@Composable
+private fun Until(vm: LauncherViewModel) {
     val loadedAt = remember(vm.offers) { System.currentTimeMillis() }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(vm.offers) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
-    val next = vm.offers.minOfOrNull { it.nextInSeconds }?.let { (it - (now - loadedAt) / 1000).coerceAtLeast(0) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tab2("Shop", !mine, "Show the shop") { onMine(false) }
-            Tab2("My stuff", mine, "Show my stuff") { onMine(true) }
-            if (kinds.size > 2) {
-                Box(Modifier.width(1.dp).height(22.dp).background(Xc.faint(0.12f)))
-                kinds.forEach { k -> Chip(kindLabel(k), kind == k, "Show ${kindLabel(k).lowercase()} items") { onKind(k) } }
-            }
-            Box(Modifier.weight(1f))
-            if (!mine && next != null && next > 0) Row(
-                Modifier.glassChip(12.dp, false).padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                GlyphIcon(Glyph.CLOCK, Xc.Accent, Modifier.size(13.dp))
-                BasicText("New items in ${untilText(next)}", style = Type.Small.copy(color = Xc.Text))
-            }
-            if (vm.cloudOn && vm.account == null)
-                ShopButton("Sign in", filled = true, said = "Sign in or create a Fenix account", modifier = Modifier.width(96.dp)) { vm.signInOpen = true }
+    val left = vm.offers.minOfOrNull { it.nextInSeconds }?.let { (it - (now - loadedAt) / 1000).coerceAtLeast(0) } ?: return
+    if (left <= 0) return
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "New items in ${untilText(left)}" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        GlyphIcon(Glyph.CLOCK, Xc.Muted, Modifier.size(13.dp))
+        BasicText(untilText(left), style = Type.Label.copy(fontSize = 13.sp, color = Xc.Muted))
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ the shop
+
+@Composable
+private fun ColumnScope.Shelf(vm: LauncherViewModel, cards: List<ShopItem>, pick: String?, onPick: (String) -> Unit) {
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (cards.isEmpty()) {
+            Say(when {
+                vm.shopState == LauncherViewModel.ShopState.OFF -> "Coins aren't set up in this build."
+                vm.wallet == null && vm.shopState != LauncherViewModel.ShopState.OFFLINE -> "Opening…"
+                else -> "Sold out. Come back soon."
+            })
+            return@BoxWithConstraints
         }
-        if (AquaCoins.sandbox) Note("Test app: coins never run out and everything you buy stays on this phone. Other players don't see it, and it isn't in your real Fenix app.")
-        when (vm.shopState) {
-            LauncherViewModel.ShopState.OFF -> Note("Coins aren't set up in this build.")
-            LauncherViewModel.ShopState.OFFLINE -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Note("You're offline. You can look and wear what you own; buying needs a connection.", Modifier.weight(1f))
-                ShopButton("Try again", filled = false, said = "Try loading your coins again", modifier = Modifier.width(120.dp)) { vm.openShop() }
-            }
-            LauncherViewModel.ShopState.LOADING, LauncherViewModel.ShopState.IDLE -> if (vm.wallet == null) Note("Loading your coins…")
-            LauncherViewModel.ShopState.READY -> {}
+        // two fill the page; with more, the third looks in from the side
+        val wide = if (cards.size <= 2) (maxWidth - 12.dp) / 2 else (maxWidth - 12.dp) * 0.44f
+        Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            cards.forEach { c -> ForSale(vm, c, c.id == pick, Modifier.width(wide).fillMaxHeight()) { onPick(c.id) } }
         }
     }
 }
 
-/** A big tab: the two parts of the Shop. */
+/** One thing to get: its picture, its name, its price. Touch it to try it on. */
 @Composable
-private fun Tab2(label: String, picked: Boolean, said: String, onClick: () -> Unit) {
-    Box(
-        Modifier.height(36.dp).clip(soft(12.dp))
-            .then(if (picked) Modifier.background(Xc.Accent.copy(alpha = 0.18f)).border(1.dp, Xc.Accent.copy(alpha = 0.55f), soft(12.dp))
-                  else Modifier.glassChip(12.dp, false))
-            .pressable(onClick = onClick).semantics { contentDescription = said }.padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(label, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (picked) Xc.Text else Xc.Muted))
-    }
-}
-
-/** The cards in a row across the page, then how you earn coins. */
-@Composable
-private fun androidx.compose.foundation.layout.ColumnScope.ShopFloor(vm: LauncherViewModel, cards: List<ShopItem>, onMine: () -> Unit) {
-    var picked by remember { mutableStateOf<String?>(null) }
-    val pick = picked?.takeIf { id -> cards.any { it.id == id } } ?: cards.firstOrNull()?.id
-    Box(Modifier.weight(1f).fillMaxWidth()) {
-        when {
-            cards.isNotEmpty() -> Row(
-                Modifier.fillMaxSize().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                cards.forEach { item -> ShowCard(vm, item, picked = item.id == pick, onPick = { picked = item.id }, onMine = onMine) }
-            }
-            vm.wallet == null && vm.shopState != LauncherViewModel.ShopState.OFFLINE -> {}
-            else -> Note("Nothing on sale right now. Check back soon.")
-        }
-    }
-    EarnRow(vm)
-}
-
-/**
- * One tall card: a 3D look on top (the item on its own, then on you, taking turns), then its kind,
- * name, price and button. The picked card moves; the others stand still to spare the phone.
- */
-@Composable
-private fun ShowCard(vm: LauncherViewModel, item: ShopItem, picked: Boolean, onPick: () -> Unit, onMine: () -> Unit) {
+private fun ForSale(vm: LauncherViewModel, item: ShopItem, on: Boolean, modifier: Modifier, onPick: () -> Unit) {
     val price = item.price ?: return
-    val acc = vm.accounts.activeAccount
-    val lift by animateFloatAsState(if (picked) 1f else 0f, label = "pick")
-    var onYou by remember { mutableStateOf(false) }
-    LaunchedEffect(item.id) {
-        var shown = 0L
-        while (true) { delay(SHOWCASE_SWAP_MS); shown += SHOWCASE_SWAP_MS; onYou = showcaseOnPlayer(shown) }
-    }
+    var sure by remember { mutableStateOf(false) }
+    LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
     Column(
-        Modifier.width(220.dp).fillMaxHeight().clip(soft(18.dp))
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Xc.faint(0.07f), Xc.faint(0.02f))))
-            .border(1.dp, Xc.Accent.copy(alpha = 0.12f + 0.5f * lift), soft(18.dp))
-            .pressable(onClick = onPick).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier.shopGround(on).pressable(onClick = onPick).semantics { contentDescription = item.title + if (on) ", on you" else ". Try it on"; stateDescription = if (on) "Selected" else "Not selected" },
     ) {
-        Box(
-            Modifier.weight(1f).fillMaxWidth().clip(soft(12.dp))
-                .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Xc.Accent.copy(alpha = 0.16f + 0.1f * lift), Color.Transparent)))
-                .semantics { contentDescription = "${item.title}, ${if (onYou) "on you" else "on its own"}" },
-        ) {
-            SkinView(
-                Modifier.fillMaxSize(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
-                still = !picked || vm.settings.bool(Setting.ReduceMotion), gameDir = vm.gameDir, uuid = acc?.uuid,
-                refresh = vm.skinRev, stand = standPin(vm),
-                gloves = item.id == GlovesGate.ITEM, wings = item.id == WingsGate.ITEM, itemOnly = !onYou,
-            )
-            BasicText(
-                if (onYou) "ON YOU" else "ITEM",
-                style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Xc.Muted),
-                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(soft(6.dp))
-                    .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-        }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BasicText(item.title, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-            if (item.kind.isNotEmpty()) BasicText(kindLabel(item.kind).uppercase(), style = Type.Small.copy(fontSize = 10.sp, color = Xc.Accent, fontWeight = FontWeight.SemiBold))
-        }
-        when {
-            item.owned -> ShopButton("Owned · wear it", filled = false, said = "You own ${item.title}. Open My stuff to wear it", onClick = onMine)
-            price == 0 -> {
-                if (vm.shopState == LauncherViewModel.ShopState.LOADING && vm.wallet == null) Note("Checking what you own…")
-                else ShopButton(
-                    if (vm.redeeming) "Getting it…" else "Free · Get it", filled = true,
-                    enabled = !vm.redeeming && vm.shopState != LauncherViewModel.ShopState.OFFLINE,
-                    said = "Get ${item.title} for free",
-                ) { vm.redeemGloves() }
-            }
-            else -> {
+        ItemPicture(item.id, on, Modifier.weight(1f).fillMaxWidth())
+        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BasicText(item.title, style = Type.Title.copy(fontSize = 17.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (item.owned) {
+                    GlyphIcon(Glyph.CHECK, Xc.aTop, Modifier.size(15.dp))
+                    BasicText("Yours", style = Type.Label.copy(fontSize = 15.sp, color = Color.White))
+                    return@Row
+                }
+                if (price > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlyphIcon(Glyph.COIN, Xc.aTop, Modifier.size(16.dp))
+                    BasicText("$price", style = Type.Title.copy(fontSize = 17.sp, color = Color.White), modifier = Modifier.semantics { contentDescription = "Price: $price Fenix Coins" })
+                } else BasicText("Free", style = Type.Title.copy(fontSize = 17.sp, color = Color.White))
                 val online = vm.shopState == LauncherViewModel.ShopState.READY
                 val short = (price - (vm.wallet?.balance ?: 0)).coerceAtLeast(0)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(14.dp))
-                    BasicText("$price", style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.semantics { contentDescription = "Price: $price Fenix Coins" })
-                    ShopButton(
-                        when { vm.buying -> "Buying…"; !online -> "Offline"; short > 0 -> "$short more"; else -> "Buy" },
-                        filled = true, enabled = online && !vm.buying && short == 0,
-                        said = if (online && short > 0) "You need $short more Fenix Coins for ${item.title}" else "Buy ${item.title} for $price Fenix Coins",
-                        modifier = Modifier.weight(1f),
-                    ) { vm.buyItem(item.id) }
+                val busy = vm.buying || vm.redeeming
+                if (price == 0) PlayButton("Get", Modifier.weight(1f).semantics { contentDescription = "Get ${item.title} for free" }, enabled = !busy && vm.shopState != LauncherViewModel.ShopState.OFFLINE, showIcon = false, height = 40.dp) { onPick(); vm.redeemGloves() }
+                else if (short > 0 && online) XenionButton("$short more", Modifier.weight(1f).semantics { contentDescription = "You need $short more Fenix Coins for ${item.title}" }, variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false, enabled = false) {}
+                else PlayButton(if (sure) "Sure?" else "Buy", Modifier.weight(1f).semantics { contentDescription = "Buy ${item.title} for $price Fenix Coins" + if (sure) ". Touch again to buy it" else "" }, enabled = online && !busy, showIcon = false, height = 40.dp) {
+                    onPick(); if (sure) { sure = false; vm.buyItem(item.id) } else sure = true
                 }
             }
         }
     }
 }
 
-/** A big 3D you wearing what you have on; beside it the cape and your things. */
+/** The dark red ground everything in the Shop stands on, with a line of light round what is picked. */
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.MyStuff(vm: LauncherViewModel, look: GlovesLook, onShop: () -> Unit) {
-    val acc = vm.accounts.activeAccount
-    val worn = buildSet { if (look.on) add(GlovesGate.ITEM); if (look.wings) add(WingsGate.ITEM) }
-    val owned = shopItems(vm.offers, vm.ownedItems, worn).filter { it.owned }
-    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Box(Modifier.weight(0.38f).fillMaxHeight()) {
-            SkinView(
-                Modifier.fillMaxSize(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl),
-                still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = acc?.uuid,
-                refresh = vm.skinRev, stand = standPin(vm),
-                gloves = look.on, glovesAura = look.aura, wings = look.wings, wingsAura = look.wingsMist,
-            )
-        }
-        Column(Modifier.weight(0.62f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            CapePicker(vm)
-            Owned(vm, look, owned, onTry = {}, onShop = onShop)
-            Note(
-                if (vm.account != null) "Your coins and items are kept in your Fenix account."
-                else "Your coins are kept on the Fenix server under a random key made on this phone, not your name. \"Delete my Fenix data\" in Settings removes them."
-            )
-        }
+private fun Modifier.shopGround(on: Boolean, radius: Dp = 18.dp): Modifier {
+    val lit by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "lit")
+    val shape = soft(radius); val a = Xc.aBase
+    return clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF2A0C12), Color(0xFF12070A))))
+        .drawBehind { drawRect(Brush.radialGradient(listOf(a.copy(alpha = 0.34f + 0.3f * lit), Color.Transparent), Offset(size.width / 2, size.height * 0.36f), size.maxDimension * 0.62f)) }
+        .border((1f + 0.8f * lit).dp, androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = 0.10f), Xc.aTop, lit), shape)
+}
+
+/** A thing on its own; the picked one comes a little closer. */
+@Composable
+private fun ItemPicture(id: String, on: Boolean, modifier: Modifier) {
+    val near by animateFloatAsState(if (on) 1f else 0f, spring(0.62f, 260f), label = "near")
+    Box(modifier.padding(top = 10.dp, start = 10.dp, end = 10.dp), contentAlignment = Alignment.Center) {
+        val art = itemArt(id)
+        val m = Modifier.fillMaxSize().graphicsLayer { val s = 0.92f + 0.08f * near; scaleX = s; scaleY = s; translationY = -4.dp.toPx() * near }
+        if (art != null) Image(painterResource(art), null, m, contentScale = ContentScale.Fit) else GlyphIcon(Glyph.STORE, Color.White.copy(alpha = 0.7f), Modifier.size(40.dp))
     }
 }
 
-@Composable
-private fun Title(text: String) = BasicText(text, style = Type.Body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
+/** Our pictures of the things themselves (drawn by WorldShots "item:"); null for one this version doesn't know. */
+internal fun itemArt(id: String): Int? = when (id) { WingsGate.ITEM -> R.drawable.item_vampire_wings; GlovesGate.ITEM -> R.drawable.item_vampire_gloves; else -> null }
 
-/** What you own, each with Off / Wear and its mist and bats. Tapping the name tries it on. */
+/** What playing earned you today; or what is wrong. */
 @Composable
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-private fun Owned(vm: LauncherViewModel, look: GlovesLook, owned: List<ShopItem>, onTry: (ShopItem) -> Unit, onShop: () -> Unit) {
-    if (owned.isEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Title("Items")
-            Note("Nothing here yet. Things you buy or get free in the Shop show up here, ready to wear.")
-            ShopButton("Go to the shop", filled = false, said = "Go to the shop", modifier = Modifier.width(160.dp), onClick = onShop)
+private fun Earned(vm: LauncherViewModel) {
+    if (vm.shopState == LauncherViewModel.ShopState.OFFLINE) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Say("You're offline."); Spacer(Modifier.weight(1f))
+            XenionButton("Try again", Modifier.semantics { contentDescription = "Try loading your coins again" }, variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { vm.openShop() }
         }
         return
     }
-    val scope = rememberCoroutineScope()
-    fun save(key: String, value: String) {
-        scope.launch {
-            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, key, value) }
-            vm.capeRev++
-        }
+    val today = vm.wallet?.earnedToday ?: return
+    val part = (today / AquaCoins.DAILY_CAP.toFloat()).coerceIn(0f, 1f)
+    Row(
+        Modifier.fillMaxWidth().height(20.dp).semantics(mergeDescendants = true) { contentDescription = "Play to earn coins, one a minute. $today of ${AquaCoins.DAILY_CAP} today." },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        BasicText("Play to earn", style = Type.Small.copy(fontSize = 12.5.sp))
+        Box(Modifier.weight(1f).height(5.dp).clip(soft(3.dp)).background(Xc.faint(0.10f))) { Box(Modifier.fillMaxWidth(part).fillMaxHeight().clip(soft(3.dp)).background(Xc.aBase)) }
+        GlyphIcon(Glyph.COIN, Xc.aTop, Modifier.size(13.dp))
+        BasicText("$today / ${AquaCoins.DAILY_CAP}", style = Type.Label.copy(fontSize = 12.5.sp))
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Title("Items")
-        owned.forEach { item ->
-            Column(Modifier.fillMaxWidth().glassChip(14.dp, item.worn).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BasicText(item.title, style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.pressable { onTry(item) }.semantics { contentDescription = "Try on ${item.title}" })
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    when (item.id) {
-                        GlovesGate.ITEM -> {
-                            Chip("Off", !look.on, "Gloves: off") { vm.setGloves(false) }
-                            Chip("Wear", look.on, "Gloves: wear") { vm.setGloves(true) }
-                            if (look.on) Chip(if (look.aura) "Mist and bats: on" else "Mist and bats: off", look.aura, "Mist and bats round the gloves") {
-                                save("gloves_aura", if (look.aura) "off" else "on")
-                            }
-                        }
-                        WingsGate.ITEM -> {
-                            Chip("Off", !look.wings, "Wings: off") { vm.setWings(false) }
-                            Chip("Wear", look.wings, "Wings: wear") { vm.setWings(true) }
-                            if (look.wings) Chip(if (look.wingsMist) "Mist and bats: on" else "Mist and bats: off", look.wingsMist, "Red mist and bats round the wings") {
-                                save("wings_mist", if (look.wingsMist) "off" else "on")
-                            }
-                        }
-                        else -> Note("Coming to the game soon.")
-                    }
+}
+
+@Composable
+private fun Say(text: String, modifier: Modifier = Modifier) =
+    BasicText(text, style = Type.Small.copy(fontSize = 13.sp), modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite })
+
+// ------------------------------------------------------------------------------------------------ yours
+
+/** Everything you have, as tiles: touch one to wear it, touch it again to take it off. */
+@Composable
+private fun ColumnScope.Wardrobe(vm: LauncherViewModel, look: GlovesLook, worn: Set<String>, onTurn: () -> Unit) {
+    val capes = rememberCapes(vm)
+    val scope = rememberCoroutineScope()
+    fun save(key: String, on: Boolean) {
+        scope.launch { withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, key, if (on) "on" else "off") }; vm.capeRev++ }
+    }
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val n = if (maxWidth > 330.dp) 4 else 3
+        val w = (maxWidth - 10.dp * (n - 1)) / n
+        val items = shopItems(vm.offers, vm.ownedItems, worn).filter { it.owned }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val tiles: List<@Composable () -> Unit> = CapeArt.PRESETS.map<_, @Composable () -> Unit> { p ->
+                { Tile(p.name + " cape", capes.worn == p.id, w, { capes.wear(p.id.takeIf { capes.worn != p.id }); onTurn() }) { CapePicture(painterResource(p.art)) } }
+            } + items.map<_, @Composable () -> Unit> { i ->
+                {
+                    Tile(i.title, i.worn, w, {
+                        when (i.id) { GlovesGate.ITEM -> vm.setGloves(!look.on); WingsGate.ITEM -> { vm.setWings(!look.wings); onTurn() } }
+                    }) { ItemPicture(i.id, i.worn, Modifier.fillMaxSize()) }
+                }
+            } + listOf<@Composable () -> Unit> {
+                val own = capes.own
+                Tile(if (own == null) "Your cape" else "Your picture", capes.worn == "custom", w, {
+                    if (own == null) capes.pick() else { capes.wear("custom".takeIf { capes.worn != "custom" }); onTurn() }
+                }, onEdit = if (own == null) null else capes.pick) {
+                    if (own != null) CapePicture(androidx.compose.ui.graphics.painter.BitmapPainter(own)) else GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(20.dp))
                 }
             }
+            tiles.chunked(n).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it() } } }
+            if (look.wings) Extra("Wing mist and bats", look.wingsMist) { save("wings_mist", it) }
+            if (look.on) Extra("Glove mist and bats", look.aura) { save("gloves_aura", it) }
+            if (capes.worn == "custom") Say("Only you see your own picture.")
         }
     }
+    if (vm.cloudOn && vm.account == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Say("Keep these on any phone."); Spacer(Modifier.weight(1f))
+        XenionButton("Sign in", Modifier.semantics { contentDescription = "Sign in or create a Fenix account" }, size = ButtonSize.SM, enableParticles = false) { vm.signInOpen = true }
+    }
 }
 
 @Composable
-private fun EarnRow(vm: LauncherViewModel) {
-    val today = vm.wallet?.earnedToday ?: 0
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Note("Play to earn 1 coin a minute · today $today of ${AquaCoins.DAILY_CAP}")
-        Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Xc.faint(0.08f))) {
-            Box(Modifier.fillMaxWidth(today / AquaCoins.DAILY_CAP.toFloat()).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Xc.Accent))
+private fun Extra(name: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    BasicText(name, style = Type.Body.copy(fontSize = 14.sp), modifier = Modifier.weight(1f))
+    Box(Modifier.semantics { contentDescription = name }) { XSwitch(on, onChange) }
+}
+
+/** One thing you have; a check in the corner while you wear it. */
+@Composable
+private fun Tile(name: String, on: Boolean, width: Dp, onClick: () -> Unit, onEdit: (() -> Unit)? = null, art: @Composable () -> Unit) {
+    Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(
+            Modifier.fillMaxWidth().height(width * 1.18f).shopGround(on, 14.dp).pressable(role = Role.Checkbox, onClick = onClick)
+                .semantics { contentDescription = name; stateDescription = if (on) "Worn" else "Not worn" },
+            contentAlignment = Alignment.Center,
+        ) {
+            art()
+            if (on) Box(Modifier.align(Alignment.TopStart).padding(7.dp).size(20.dp).clip(soft(10.dp)).background(Xc.aBase), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CHECK, Color.White, Modifier.size(11.dp)) }
+            if (onEdit != null) Box(Modifier.align(Alignment.TopEnd).size(40.dp).pressable(onClick = onEdit).semantics { contentDescription = "Choose another picture" }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PENCIL, Color.White, Modifier.size(14.dp)) }
         }
+        BasicText(name, style = Type.Small.copy(fontSize = 12.sp, color = if (on) Xc.Text else Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
+/** A cape hanging a little turned, so it reads as cloth and not as a card. */
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier) {
-    BasicText(text, style = Type.Small.copy(color = Xc.Muted), modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite })
-}
-
-@Composable
-private fun ShopButton(label: String, filled: Boolean, enabled: Boolean = true, said: String, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
-    Box(
-        modifier.height(40.dp).clip(soft(10.dp))
-            .then(if (filled && enabled) Modifier.background(Xc.Accent) else Modifier.glassChip(10.dp, false))
-            .pressable(enabled = enabled, onClick = onClick).semantics { contentDescription = said },
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            label, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                color = if (filled && enabled) Color(0xFF06121F) else if (enabled) Xc.Text else Xc.Muted),
-        )
-    }
-}
+private fun CapePicture(art: androidx.compose.ui.graphics.painter.Painter) = Image(
+    art, null, Modifier.fillMaxHeight(0.76f).width(56.dp).graphicsLayer { rotationY = -24f; rotationZ = 3f; cameraDistance = 7f * density }.clip(soft(3.dp)), contentScale = ContentScale.Crop,
+)

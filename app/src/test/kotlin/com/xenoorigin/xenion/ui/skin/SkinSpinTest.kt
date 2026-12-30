@@ -33,4 +33,10 @@ class SkinSpinTest {
         val moving = run(SkinSpin.State(SkinSpin.REST_YAW, SkinSpin.REST_PITCH, 0f), 6f, reduced = false)
         assertTrue(abs(moving.yaw - SkinSpin.REST_YAW) < 8f)
     }
+
+    @Test fun turnsRoundWhenTheRestIsBehind() {
+        var s = SkinSpin.State(SkinSpin.REST_YAW, SkinSpin.REST_PITCH, 0f); var t = 5.0
+        repeat(240) { t += 1 / 60.0; s = SkinSpin.step(s, 1 / 60f, 5f, t, true, SkinSpin.REST_YAW + 158f) }
+        assertEquals(SkinSpin.REST_YAW + 158f, s.yaw, 0.5f)
+    }
 }

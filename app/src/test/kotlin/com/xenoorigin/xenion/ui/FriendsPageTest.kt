@@ -23,6 +23,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
 class FriendsPageTest {
+    @get:Rule(order = -1) val apps = TestApps()
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val calls = mutableListOf<String>()
 
@@ -65,7 +66,7 @@ class FriendsPageTest {
     }
 
     private fun open(): LauncherViewModel {
-        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        val vm = apps.start()
         rule.mainClock.autoAdvance = false
         rule.setContent { FriendsPage(vm) }
         rule.mainClock.advanceTimeBy(500)

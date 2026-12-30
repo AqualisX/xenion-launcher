@@ -192,6 +192,9 @@ private fun OwnSkinDialog(vm: LauncherViewModel, acc: com.xenoorigin.xenion.acco
         BasicText("Only you see it, here and in the game.", style = Type.Small)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigButton("Choose PNG file", primary = true) { if (!busy) pick.launch(arrayOf("image/png")) }
+            BigButton("Fenix skin", primary = false) {
+                if (!busy) { busy = true; scope.launch { done(kotlinx.coroutines.withContext(io) { com.xenoorigin.xenion.ui.skin.OfflineSkin.saveFenix(ctx, acc.uuid) }) } }
+            }
             if (has) BigButton("Remove", primary = false) {
                 com.xenoorigin.xenion.ui.skin.OfflineSkin.remove(ctx, acc.uuid); rev++; vm.skinRev++; msg = "Skin removed."
             }

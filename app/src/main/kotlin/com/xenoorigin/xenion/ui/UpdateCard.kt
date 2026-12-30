@@ -14,14 +14,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -35,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.ui.pixel.ButtonSize
@@ -60,30 +60,28 @@ fun UpdateCard(vm: LauncherViewModel, haze: GlassBackdrop) {
             enter = fadeIn(tween(240)) + scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.92f),
             exit = fadeOut(tween(160)) + scaleOut(tween(180), targetScale = 0.96f),
         ) {
-            if (u != null) Column(
-                Modifier.widthIn(max = 460.dp).padding(horizontal = 24.dp).clip(soft(18.dp)).background(Xc.Ground.copy(alpha = 0.92f)).glass(haze, 18.dp).pointerInput(Unit) { detectTapGestures { } }.padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            if (u != null) Row(
+                Modifier.padding(horizontal = 24.dp).width(660.dp).glass(haze, 22.dp).background(Xc.Ground.copy(alpha = 0.72f)).pointerInput(Unit) { detectTapGestures { } }.padding(12.dp).height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    XenionMark(36.dp)
-                    Column(Modifier.weight(1f)) {
-                        BasicText("Update", style = Type.Small.copy(color = Xc.Accent, fontWeight = FontWeight.SemiBold))
-                        BasicText(u.title, style = Type.Title.copy(fontSize = 20.sp))
-                    }
+                Column(Modifier.weight(1.12f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UpdateCover(coverVersion(u.title), Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                    if (vm.updateProgress != null || vm.updateStatus.isNotEmpty()) UpdateBar(vm)
                 }
-                BasicText(sizeLine(u.sizeBytes, u.versionCode), style = Type.Small)
-                if (u.notes.isNotBlank()) Box(
-                    Modifier.fillMaxWidth().heightIn(max = 150.dp).clip(soft(12.dp))
-                        .background(Xc.faint(0.06f)).verticalScroll(rememberScrollState()).padding(12.dp),
-                ) { BasicText(cleanNotes(u.notes), style = Type.Body.copy(lineHeight = 19.sp)) }
-                UpdateBar(vm)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                    XenionButton("Later", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enabled = !vm.updateBusy) { vm.updateLater() }
-                    XenionButton(
-                        if (vm.updateProgress == null) "Update now" else "Install",
-                        variant = ButtonVariant.EMERALD, size = ButtonSize.SM,
-                        enabled = !vm.updateBusy, isLoading = vm.updateBusy,
-                    ) { vm.installUpdate() }
+                Column(Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp, end = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BasicText(updateName(u.title), style = Type.Title.copy(fontSize = 20.sp, lineHeight = 24.sp))
+                    BasicText(sizeLine(u.sizeBytes, u.versionCode), style = Type.Small)
+                    Box(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                        if (u.notes.isNotBlank()) BasicText(cleanNotes(u.notes), style = Type.Body.copy(lineHeight = 19.sp, color = Xc.Text.copy(alpha = 0.84f)))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                        XenionButton("Later", variant = ButtonVariant.SLATE, size = ButtonSize.SM, enabled = !vm.updateBusy) { vm.updateLater() }
+                        XenionButton(
+                            if (vm.updateProgress == null) "Update" else "Install",
+                            variant = ButtonVariant.EMERALD, size = ButtonSize.SM,
+                            enabled = !vm.updateBusy, isLoading = vm.updateBusy,
+                        ) { vm.installUpdate() }
+                    }
                 }
             }
         }
@@ -106,8 +104,11 @@ fun UpdateBar(vm: LauncherViewModel) {
 
 internal fun sizeLine(bytes: Long, code: Int): String {
     val mb = if (bytes > 0) " · %.0f MB".format(bytes / 1_048_576.0) else ""
-    return "Build $code$mb · from the official Fenix release page"
+    return "Build $code$mb"
 }
+
+/** "3.0.0: A new Fenix" -> "A new Fenix": the version is on the picture already. */
+internal fun updateName(title: String): String = title.substringAfter(": ", title).trim()
 
 /** GitHub release notes are Markdown: drop the heading marks and bullets' stars so they read as plain text. */
 internal fun cleanNotes(md: String): String = md.lines().joinToString("\n") { line ->

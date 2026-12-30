@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,14 +47,17 @@ fun NewsPage(vm: LauncherViewModel) {
     val newest = items.firstOrNull() ?: return
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item("newest") {
-            Column(Modifier.fillMaxWidth().glassChip(14.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VersionMark(newest.version, on = true)
-                    BasicText(newest.date, style = Type.Small)
-                    if (newest.build == BuildConfig.VERSION_CODE) BasicText("Your version", style = Type.Small.copy(color = Xc.Accent))
+            Column(Modifier.fillMaxWidth().glassChip(18.dp).padding(6.dp)) {
+                UpdateCover(coverVersion(newest.version), Modifier.fillMaxWidth().aspectRatio(2.4f))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BasicText(newest.title, style = Type.Title.copy(fontSize = 21.sp, lineHeight = 25.sp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VersionMark(newest.version, on = true)
+                        BasicText(newest.date, style = Type.Small)
+                        if (newest.build == BuildConfig.VERSION_CODE) BasicText("Your version", style = Type.Small.copy(color = Xc.Accent))
+                    }
+                    BasicText(newest.summary, style = Type.Body.copy(lineHeight = 19.sp, color = Xc.Text.copy(alpha = 0.84f)))
                 }
-                BasicText(newest.title, style = Type.Title.copy(fontSize = 21.sp, lineHeight = 25.sp))
-                BasicText(newest.summary, style = Type.Body.copy(lineHeight = 19.sp, color = Xc.Text.copy(alpha = 0.84f)))
             }
         }
         item("gap") { Box(Modifier.height(6.dp)) }

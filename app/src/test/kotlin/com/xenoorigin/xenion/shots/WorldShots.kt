@@ -39,6 +39,39 @@ class WorldShots {
         return PcGl.picture(clear = true)
     }
 
+    /**
+     * Yourself in our own skin for the update pictures (art/update_cover.py), lit by a low red sun:
+     * "hero:<turned>:<from above>:<a move>@<seconds into it, x100>, or a stand 0-3>[:<w = wings, g = gloves>]".
+     */
+    private fun hero(yaw: Float, pitch: Float, move: String, wear: String): java.awt.image.BufferedImage {
+        val r = SkinRenderer(); r.reducedMotion = true; r.dragging = true; r.yaw = SkinSpin.REST_YAW - 18f
+        r.standPin = move.toIntOrNull() ?: 0
+        fun res(n: String) = android.graphics.BitmapFactory.decodeFile("src/main/res/drawable-nodpi/$n.png", android.graphics.BitmapFactory.Options().apply { inScaled = false })
+        r.setSkin(res("skin_fenix"))
+        if ('w' in wear) r.setWings(res("wings_vampire"), com.xenoorigin.xenion.ui.skin.WingModel.parse(File("src/main/res/raw/vampire_wings.txt").readText()), null)
+        if ('g' in wear) { r.aura = false; r.setGloves(res("gloves_vampire")) }
+        r.wingAura = false
+        fun n(x: Float, y: Float, z: Float): FloatArray { val l = kotlin.math.sqrt(x * x + y * y + z * z); return floatArrayOf(x / l, y / l, z / l) }
+        r.backdrop = object : SkinRenderer.Backdrop {
+            override fun created() {}
+            override fun sized(w: Int, h: Int) {}
+            override fun drawAfter(t: Double) {}
+            override var playerShown = true
+            override fun draw(t: Double) = SkinRenderer.Stage(
+                com.xenoorigin.xenion.ui.skin.Mat4.perspective(34f, w.toFloat() / h, 10f, 400f),
+                com.xenoorigin.xenion.ui.skin.Mat4.let { it.translate(0f, 0f, -86f) * it.rotX(pitch) * it.rotY(yaw) * it.translate(0f, -17f, 0f) },
+                SkinRenderer.Lit(n(-0.55f, 0.62f, 0.56f), n(0f, 1f, 0.12f), floatArrayOf(2.6f, 1.75f, 1.55f), floatArrayOf(0.95f, 0.62f, 0.66f), floatArrayOf(0.62f, 0.16f, 0.18f)),
+            )
+        }
+        r.onSurfaceCreated(null, null); r.onSurfaceChanged(null, w, h); r.onDrawFrame(null)
+        if ('@' in move) {
+            r.play(com.xenoorigin.xenion.ui.skin.Action.valueOf(move.substringBefore('@')))
+            android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + move.substringAfter('@').toLong() * 10)
+        }
+        repeat(1) { r.onDrawFrame(null) }
+        return PcGl.picture(clear = true)
+    }
+
     @Test fun world() {
         assumeTrue(out != null)
         assumeTrue(PcGl.start(w, h))
@@ -60,6 +93,7 @@ class WorldShots {
             // a thing from the Shop on its own (res/drawable-nodpi/item_*.webp): "item:<wings|gloves>:<turned>:<from above>",
             // or yourself in our own skin (look_you.webp): "item:you:25:6"
             if (p[0] == "item") { File(out).mkdirs(); ImageIO.write(item(p[1], p[2].toFloat(), p[3].toFloat()), "png", File(out, job.replace(':', '_') + ".png")); continue }
+            if (p[0] == "hero") { File(out).mkdirs(); ImageIO.write(hero(p[1].toFloat(), p[2].toFloat(), p[3], p.getOrElse(4) { "" }), "png", File(out, job.replace(':', '_') + ".png")); continue }
             when (p[0]) {
                 "island" -> {
                     val t0 = System.nanoTime()

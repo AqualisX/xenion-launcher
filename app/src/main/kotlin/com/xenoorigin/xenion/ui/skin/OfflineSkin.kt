@@ -124,6 +124,10 @@ object OfflineSkin {
         return null
     }
 
+    /** Puts on the skin that comes with Fenix. Returns null when saved, else a short reason. */
+    fun saveFenix(context: Context, uuid: String): String? =
+        save(context, uuid, context.resources.openRawResource(com.xenoorigin.xenion.R.drawable.skin_fenix).use { it.readBytes() })
+
     // ---- fetching a player's skin by name from Mojang ----
 
     class Fetched(val bytes: ByteArray, val slim: Boolean)

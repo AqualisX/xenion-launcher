@@ -25,8 +25,9 @@ android {
         buildConfigField("String", "AQUALIS_URL", "\"$listUrl\"")
         buildConfigField("String", "AQUALIS_KEY", "\"$listKey\"")
         buildConfigField("boolean", "SANDBOX", "false")
-        // Google sign-in: the public *Web* OAuth client ID (not a secret). Empty = the Google button is hidden.
-        val googleClientId = System.getenv("XENION_GOOGLE_CLIENT_ID") ?: ""
+        // Google sign-in: the public *Web* OAuth client ID (not a secret; the client secret lives only in Supabase).
+        val googleClientId = System.getenv("XENION_GOOGLE_CLIENT_ID")?.takeIf { it.isNotBlank() }
+            ?: "501659253304-2u7lbrkdp43444heeii7qdkjgv3upon8.apps.googleusercontent.com"
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleClientId\"")
         manifestPlaceholders["appLabel"] = "Fenix Client"
     }

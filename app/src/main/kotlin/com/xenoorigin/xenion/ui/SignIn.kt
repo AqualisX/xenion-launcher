@@ -53,6 +53,7 @@ internal fun signInMessage(r: Cloud.Result): String? = when (r) {
     Cloud.Result.OFFLINE -> "Couldn't reach Fenix. Check your connection."
     Cloud.Result.NO_MAIL -> "Fenix can't send mail to that address yet, so the account wasn't made."
     Cloud.Result.BAD_MAIL -> "That email address doesn't work. Check it, or try another."
+    Cloud.Result.GOOGLE -> "Google sign-in was refused by Fenix. Try again in a few minutes."
     Cloud.Result.SLOW -> "Too many tries. Wait a minute and try again."
 }
 
@@ -67,7 +68,12 @@ private fun Context.activity(): Activity? {
  * your Fenix Coins, items, profile and friends if you change or reset your phone.
  */
 @Composable
-fun SignInSheet(vm: LauncherViewModel, googleClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID, onClose: () -> Unit) {
+fun SignInSheet(
+    vm: LauncherViewModel, googleClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID,
+    /** asks Google who you are; tests answer in its place */
+    google: suspend (Activity, String) -> GoogleSignIn.Answer = GoogleSignIn::ask,
+    onClose: () -> Unit,
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
@@ -109,9 +115,16 @@ fun SignInSheet(vm: LauncherViewModel, googleClientId: String = BuildConfig.GOOG
             if (googleClientId.isNotBlank()) {
                 AqButton("Continue with Google", filled = false, enabled = !busy) {
                     val act = ctx.activity() ?: return@AqButton
-                    run {
-                        val got = GoogleSignIn.idToken(act, googleClientId) ?: return@run Cloud.Result.WRONG.also { busy = false }
-                        withContext(Dispatchers.IO) { Cloud.signInGoogle(ctx.filesDir, got.first, got.second) }
+                    busy = true; message = null
+                    scope.launch {
+                        when (val got = google(act, googleClientId)) {
+                            is GoogleSignIn.Answer.Failed -> { busy = false; message = got.why }
+                            is GoogleSignIn.Answer.Token -> {
+                                val r = withContext(Dispatchers.IO) { Cloud.signInGoogle(ctx.filesDir, got.idToken, got.rawNonce) }
+                                busy = false
+                                if (r == Cloud.Result.OK) vm.afterSignIn() else message = signInMessage(r)
+                            }
+                        }
                     }
                 }
                 AqNote("or with email", Modifier.align(Alignment.CenterHorizontally))

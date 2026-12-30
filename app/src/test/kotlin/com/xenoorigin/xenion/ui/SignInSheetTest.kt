@@ -54,6 +54,33 @@ class SignInSheetTest {
         rule.onNodeWithText("Continue with Google").assertExists()
     }
 
+    @Test fun theAppCarriesItsGoogleId() {
+        org.junit.Assert.assertTrue(com.xenoorigin.xenion.BuildConfig.GOOGLE_WEB_CLIENT_ID.endsWith(".apps.googleusercontent.com"))
+    }
+
+    private fun tapGoogle(answer: com.xenoorigin.xenion.cloud.GoogleSignIn.Answer, says: String) {
+        val vm = apps.start()
+        rule.mainClock.autoAdvance = false
+        rule.setContent { SignInSheet(vm, googleClientId = "123-abc.apps.googleusercontent.com", google = { _, _ -> answer }) {} }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("Continue with Google").performClick()
+        repeat(50) {
+            if (rule.onAllNodesWithText(says).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100)
+        }
+        rule.onNodeWithText(says).assertExists()
+    }
+
+    @Test fun googleThatFailsSaysWhy() = tapGoogle(
+        com.xenoorigin.xenion.cloud.GoogleSignIn.Answer.Failed("Google sign-in didn't work on this phone. (no account)"),
+        "Google sign-in didn't work on this phone. (no account)",
+    )
+
+    @Test fun aGoogleTokenTheServerRefusesDoesNotBlameAPassword() {
+        Cloud.transport = { _, _, _, _ -> 400 to """{"error_code":"validation_failed"}""" }
+        tapGoogle(com.xenoorigin.xenion.cloud.GoogleSignIn.Answer.Token("t", "n"), "Google sign-in was refused by Fenix. Try again in a few minutes.")
+    }
+
     @Test fun wrongPasswordShowsMessage() {
         Cloud.transport = { _, url, _, _ ->
             if (url.contains("grant_type=password")) 400 to """{"error_code":"invalid_credentials"}""" else 404 to ""

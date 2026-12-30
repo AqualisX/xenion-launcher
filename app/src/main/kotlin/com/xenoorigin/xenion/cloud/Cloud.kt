@@ -18,7 +18,7 @@ import java.net.URL
  * Call everything here off the main thread.
  */
 object Cloud {
-    enum class Result { OK, CHECK_EMAIL, WRONG, TAKEN, WEAK, OFFLINE, SLOW, NO_MAIL, BAD_MAIL }
+    enum class Result { OK, CHECK_EMAIL, WRONG, TAKEN, WEAK, OFFLINE, SLOW, NO_MAIL, BAD_MAIL, GOOGLE }
 
     /** Where the refresh token is kept (the Keystore one on a phone; a stand-in in JVM tests). */
     interface Store {
@@ -79,8 +79,10 @@ object Cloud {
     fun signInEmail(filesDir: File, email: String, password: String): Result =
         tokenCall(filesDir, "password", JSONObject().put("email", email.trim()).put("password", password))
 
+    /** A refusal here is about Google's token or the server's settings, never about a password. */
     fun signInGoogle(filesDir: File, idToken: String, rawNonce: String): Result =
         tokenCall(filesDir, "id_token", JSONObject().put("provider", "google").put("id_token", idToken).put("nonce", rawNonce))
+            .let { if (it == Result.OK || it == Result.OFFLINE || it == Result.SLOW) it else Result.GOOGLE }
 
     fun signUpEmail(filesDir: File, email: String, password: String): Result {
         val body = JSONObject().put("email", email.trim()).put("password", password).toString()

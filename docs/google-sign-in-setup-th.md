@@ -46,7 +46,7 @@
 - Name: `XENION_GOOGLE_CLIENT_ID`
 - Value: Web client ID จากข้อ ก. (ตัวเดียวกับที่ใส่ใน Supabase ไม่ใช่ secret)
 
-ตอน workflow release สร้าง APK มันจะใส่ ID นี้เข้าไปเอง ถ้า build เองบนเครื่อง ให้ตั้ง environment variable ชื่อเดียวกันก่อนสั่ง build
+ไม่ตั้งก็ได้ เพราะ `app/build.gradle.kts` มี ID ของโปรเจกต์ใส่ไว้แล้ว ตอน workflow release สร้าง APK มันจะใส่ ID นี้เข้าไปเอง ถ้า build เองบนเครื่อง ให้ตั้ง environment variable ชื่อเดียวกันก่อนสั่ง build
 
 ## 4. ลองใช้
 

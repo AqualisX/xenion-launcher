@@ -132,6 +132,13 @@ class SessionTest {
         assertEquals("r9", store.saved)
     }
 
+    @Test fun aRefusedGoogleSignInIsNotCalledAWrongPassword() {
+        Cloud.transport = { _, _, _, _ -> 400 to """{"error_code":"validation_failed","msg":"Unacceptable audience in id_token"}""" }
+        assertEquals(Cloud.Result.GOOGLE, Cloud.signInGoogle(java.io.File("/tmp"), "token", "nonce"))
+        Cloud.transport = { _, _, _, _ -> null }
+        assertEquals(Cloud.Result.OFFLINE, Cloud.signInGoogle(java.io.File("/tmp"), "token", "nonce"))
+    }
+
     @Test fun aRefusedAddressIsNotCalledAWrongPassword() {
         assertEquals(Cloud.Result.NO_MAIL, Cloud.resultOf(400, """{"error_code":"email_address_not_authorized"}"""))
         assertEquals(Cloud.Result.BAD_MAIL, Cloud.resultOf(400, """{"error_code":"email_address_invalid"}"""))

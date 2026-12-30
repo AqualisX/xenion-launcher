@@ -119,8 +119,12 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var look by mutableStateOf(DockLook("glass", 0xFF2E8BFF.toInt(), 60, 100))
     /** The round-button editor is open. */
     var buttonsEdit by mutableStateOf(false)
-    /** How far the game's start-up is (see [BootStages]); the boot screen shows until [BootStages.DONE]. */
+    /** How far the game's start-up is (see [BootStages]); the loading scene shows until [BootStages.DONE]. */
     var bootStage by mutableStateOf(0)
+    /** How much of that stage is done (0..1), where the game says so. */
+    var bootPart by mutableStateOf(0f)
+    /** What is being opened: the world, the server or the game's name. */
+    var bootTitle = "Minecraft"
     val booting: Boolean get() = bootStage < BootStages.DONE
     /** Mods with a heart in the Client menu (see [ModFavorites]). */
     var favorites by mutableStateOf<Set<String>>(emptySet())

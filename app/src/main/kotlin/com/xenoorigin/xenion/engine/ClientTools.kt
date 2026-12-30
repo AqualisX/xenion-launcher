@@ -182,6 +182,8 @@ object ClientTools {
             note = "Other Fenix players on the same server see your emotes when you share in Fenix mark.", defaultOn = true),
         Tool("title_screen", "Fenix main menu", "Your island from the app behind the game's main menu, with you standing on it.", Group.UTILITY,
             note = "Off: the game's own main menu. Changes show the next time the game starts.", defaultOn = true),
+        Tool("arrival", "World entrance", "Coming into a world, the camera circles you once and then flies to your own eyes. Move or look around to skip it.", Group.UTILITY,
+            note = "Once each time you join. It is off while Reduce motion is on in the app.", defaultOn = true),
         Tool("pause_menu", "Fenix pause menu", "Pause shows the Fenix panel: Client settings, Waypoints, Discord and the game's own buttons.", Group.UTILITY,
             note = "Off: the game's own pause menu.", defaultOn = true),
         Tool("toggle_sprint", "Toggle sprint", "Tap sprint once to keep running.", Group.UTILITY),
@@ -261,16 +263,16 @@ object ClientTools {
 
     private val APP_VERSION = Regex("""^[0-9]{1,3}(\.[0-9]{1,3}){1,3}$""")
 
-    private val LOOK_KEYS = listOf("ui_mode", "ui_accent")
+    private val LOOK_KEYS = listOf("ui_mode", "ui_accent", "ui_still")
     private val HEX6 = Regex("^[0-9A-Fa-f]{6}$")
 
-    /** The app's look for the game's glass screens: dark or light, and the accent as RRGGBB. */
-    fun look(light: Boolean, accentRgb: Int): Map<String, String> =
-        mapOf("ui_mode" to if (light) "light" else "dark", "ui_accent" to "%06X".format(accentRgb and 0xFFFFFF))
+    /** The app's look for the game's glass screens: dark or light, the accent as RRGGBB, and whether things should keep [still]. */
+    fun look(light: Boolean, accentRgb: Int, still: Boolean = false): Map<String, String> =
+        mapOf("ui_mode" to if (light) "light" else "dark", "ui_accent" to "%06X".format(accentRgb and 0xFFFFFF), "ui_still" to if (still) "1" else "0")
 
     /** Saves [look] so the game's glass screens match the app. */
-    fun saveLook(gameDir: File, light: Boolean, accentRgb: Int) {
-        write(gameDir, read(gameDir) + look(light, accentRgb), token(gameDir))
+    fun saveLook(gameDir: File, light: Boolean, accentRgb: Int, still: Boolean = false) {
+        write(gameDir, read(gameDir) + look(light, accentRgb, still), token(gameDir))
     }
 
     /** Is this a value the mod will accept for this key? */
@@ -279,6 +281,7 @@ object ClientTools {
         key in SETTINGS -> SETTINGS.getValue(key).choices.any { it.value == value }
         key == "ui_mode" -> value == "dark" || value == "light"
         key == "ui_accent" -> HEX6.matches(value)
+        key == "ui_still" -> value == "0" || value == "1"
         key.startsWith("hud.") -> key.removePrefix("hud.") in HUD_KEYS && PLACE.matches(value) &&
             value.split(',')[2].toFloat() in 0.5f..3f
         else -> false

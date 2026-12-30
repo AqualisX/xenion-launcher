@@ -95,7 +95,7 @@ internal object WorldShaders {
             vec3 light = uSunC * sun + mix(uBelow, uAbove, 0.5 + 0.5 * n.y) * open;
             light += vec3(1.0, 0.55, 0.22) * lm.b * uLamps;
             vec3 col = base * light;
-            if (uGlow > 0.5) col += base * lm.b * lm.b * 1.8;
+            col += base * lm.b * lm.b * 1.8 * uGlow;
             col += uEmit * (0.3 + 0.9 * base);
             float far = clamp((vFar - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
             col = mix(col, uFog, far * far * 0.85);

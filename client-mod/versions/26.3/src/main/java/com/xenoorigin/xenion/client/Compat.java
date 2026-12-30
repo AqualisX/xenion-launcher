@@ -38,6 +38,13 @@ public final class Compat {
     /** The pointer is on it, or the keyboard picked it. */
     public static boolean lit(AbstractWidget w) { return w.isHoveredOrFocused(); }
 
+    /** Shows or hides the hotbar and all around it; returns whether it was there. */
+    public static boolean hud(Minecraft mc, boolean on) { boolean was = !mc.gui.hud.isHidden(); if (was != on) mc.gui.hud.toggle(); return was; }
+
+    /** What is on the screen, and what covers it (the game's own loading screen). */
+    public static net.minecraft.client.gui.screens.Screen screen(Minecraft mc) { return mc.gui.screen(); }
+    public static net.minecraft.client.gui.screens.Overlay overlay(Minecraft mc) { return mc.gui.overlay(); }
+
     public static boolean shown(AbstractWidget w) { return w.visible; }
     public static void show(AbstractWidget w, boolean on) { w.visible = on; }
 

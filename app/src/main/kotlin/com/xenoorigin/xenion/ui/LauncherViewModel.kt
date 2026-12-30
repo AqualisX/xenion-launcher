@@ -1076,9 +1076,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (launchStatus != null) return
         val p = selected
         val acc = accounts.activeAccount
-        if (acc == null) { launchError = "Add an account first (Accounts → Offline)."; return }
+        if (acc == null) { launchError = "Add an account first: tap your picture at the top."; return }
         launchError = null
-        launchStatus = "Getting ready…"
+        launchStatus = "Getting ready"
+        // the camera flies to the meteor first
+        val notBefore = if (settings.bool(Setting.ReduceMotion)) 0L else android.os.SystemClock.uptimeMillis() + com.xenoorigin.xenion.ui.world.Meteor.ARRIVE_MS
+        val opening = launchTitle
         val low = settings.bool(Setting.LowMemory)
         val mem = settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb)).let { if (low) LowMemory.memory(it) else it }
         val engine = EngineSettings(mem, settings.int(Setting.ResolutionScale), settings.choice(Setting.Renderer), steadyClocks = DeviceProfile.steadyClocks(tier), fullScreen = settings.bool(Setting.FullScreen))
@@ -1097,7 +1100,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 // the game's glass screens follow the app's mode and accent
                 runCatching {
                     com.xenoorigin.xenion.engine.ClientTools.saveLook(dataDir, settings.choice(Setting.UiMode) == "Light",
-                        Xc.pick.top.toArgb())
+                        Xc.pick.top.toArgb(), still = settings.bool(Setting.ReduceMotion))
                 }
                 // OpenGL, or Vulkan, which turns itself off if the game doesn't start with it (VulkanTrial)
                 if (version.vulkan) runCatching { VulkanTrial.prepare(dataDir, version.id, settings.bool(Setting.Vulkan263)) }.getOrNull()?.let { plan ->
@@ -1117,7 +1120,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 }.getOrDefault(QuickTarget.MainMenu)
                 val (joinServer, joinWorld) = QuickTargets.extras(serverMode, picked)
                 if (ServerModes.joinAddress(serverMode) == null && picked != QuickTarget.MainMenu) withContext(Dispatchers.Main) { recordRecent(picked) }
-                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, joinAddress = joinServer, joinWorld = joinWorld,
+                GameBridge.launch(activity, p.versionId, p.javaMajor, player, engine, joinAddress = joinServer, joinWorld = joinWorld, title = opening, notBefore = notBefore,
                     scene = com.xenoorigin.xenion.engine.MenuScene.Look(com.xenoorigin.xenion.ui.world.Island.of(settings.choice(Setting.WorldPlace)),
                         com.xenoorigin.xenion.ui.world.Sky.of(settings.choice(Setting.WorldTime)), dark = !Xc.light, still = settings.bool(Setting.ReduceMotion)), onModsChecked = { r ->
                     if (r.turnedOff.isNotEmpty()) viewModelScope.launch {
@@ -1135,6 +1138,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             launchStatus = null
         }
     }
+
+    /** What the loading scene says is being opened: the world or server picked, else the game. */
+    val launchTitle: String get() = (if (ServerModes.joinAddress(serverMode) == null) quickResolved.name else null) ?: game.name
 
     fun closeLaunch() { if (launchStatus == null) { launching = false; launchError = null } }
 

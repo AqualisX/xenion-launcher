@@ -122,7 +122,7 @@ class ClientToolsTest {
     }
 
     @Test fun theAppsLookIsPassedToTheGame() {
-        assertEquals(mapOf("ui_mode" to "light", "ui_accent" to "1D68FF"), ClientTools.look(light = true, accentRgb = 0xFF1D68FF.toInt()))
+        assertEquals(mapOf("ui_mode" to "light", "ui_accent" to "1D68FF", "ui_still" to "0"), ClientTools.look(light = true, accentRgb = 0xFF1D68FF.toInt()))
         assertEquals("dark", ClientTools.look(light = false, accentRgb = 0)["ui_mode"])
         assertTrue(ClientTools.valid("ui_mode", "dark")); assertFalse(ClientTools.valid("ui_mode", "dim"))
         assertTrue(ClientTools.valid("ui_accent", "36C6FF")); assertFalse(ClientTools.valid("ui_accent", "36C6FFAA"))
@@ -135,5 +135,14 @@ class ClientToolsTest {
         ClientTools.save(dir, "fps", true)
         assertEquals("light", ClientTools.read(dir)["ui_mode"])
         assertEquals("8B5CF6", ClientTools.read(dir)["ui_accent"])
+    }
+
+    // Reduce motion in the app also keeps the game's own camera still when you join
+    @Test fun reducedMotionReachesTheGame() {
+        val dir = java.nio.file.Files.createTempDirectory("still").toFile()
+        ClientTools.saveLook(dir, light = false, accentRgb = 0xD61F35, still = true)
+        assertEquals("1", ClientTools.read(dir)["ui_still"])
+        ClientTools.saveLook(dir, light = false, accentRgb = 0xD61F35, still = false)
+        assertEquals("0", ClientTools.read(dir)["ui_still"])
     }
 }

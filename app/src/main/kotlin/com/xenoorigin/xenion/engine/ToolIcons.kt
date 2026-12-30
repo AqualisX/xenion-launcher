@@ -174,6 +174,7 @@ private fun DrawScope.drawTool(key: String, c: Color, stroke: Float = 2f) {
         "freelook" -> { arc(2.5f, 5f, 19f, 14f, 200f, 140f); arc(2.5f, 5f, 19f, 14f, 20f, 140f); ring(12f, 12f, 3f) }
         "waypoints" -> { shape(12f, 21f, 6f, 12.5f, 6f, 8f, 9f, 4f, 15f, 4f, 18f, 8f, 18f, 12.5f); ring(12f, 9f, 2.2f) }
         // a menu: a title bar and three buttons
+        "arrival" -> { ring(12f, 14f, 2.6f); arc(3f, 7f, 18f, 13f, 150f, 300f); line(3.2f, 10.2f, 4.6f, 14.4f); line(4.6f, 14.4f, 8.4f, 12.2f) }
         "title_screen" -> { line(8f, 4.5f, 16f, 4.5f); rect(6f, 8f, 12f, 3f); rect(6f, 13f, 12f, 3f); rect(6f, 18f, 12f, 3f) }
         "pause_menu" -> { shape(4f, 5f, 20f, 5f, 20f, 19f, 4f, 19f); line(9.5f, 9f, 9.5f, 15f); line(14.5f, 9f, 14.5f, 15f) }
         "toggle_sprint" -> { line(5f, 6f, 11f, 12f, 5f, 18f); line(12f, 6f, 18f, 12f, 12f, 18f) }

@@ -119,6 +119,8 @@ internal fun SpaceContents(space: GameSpace, stage: LobbyStage) {
             withContext(Dispatchers.Default) { WorldShop.planet(k, cache) }
             show()
         }
+        // and the meteor you fly to when you press Launch
+        if (stage.world.meteor == null) stage.world.meteor = withContext(Dispatchers.Default) { WorldShop.planet(PlanetKind.METEOR, cache) }
     }
 }
 

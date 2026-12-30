@@ -117,6 +117,9 @@ object GameBridge {
         }
     }
 
+    /** What the loading scene in the game's screen says is being opened. */
+    const val EXTRA_TITLE = "fenix_loading"
+
     private fun ensureConstants(ctx: Context) {
         if (Tools.DIR_GAME_NEW == null || LauncherPreferences.DEFAULT_PREF == null) LauncherPreferences.loadPreferences(ctx.applicationContext)
         Tools.switchDemo(false)
@@ -124,13 +127,15 @@ object GameBridge {
 
     /**
      * Runs on a background thread. Returns null when the game screen was started,
-     * or a short English message saying what went wrong.
+     * or a short English message saying what went wrong. [title] is shown while it loads; the game screen
+     * isn't opened before [notBefore] (uptime), so the camera has arrived at the meteor.
      */
     fun launch(
         activity: Activity, versionId: String, javaMajor: Int, player: Player, settings: EngineSettings,
         joinAddress: String? = null,
         joinWorld: String? = null,
         scene: MenuScene.Look? = null,
+        title: String = "", notBefore: Long = 0L,
         onModsChecked: (com.xenoorigin.xenion.ui.ModCompat.Reconcile) -> Unit = {}, onStatus: (String) -> Unit,
     ): String? {
         val times = LaunchTimes(activity.filesDir)
@@ -180,12 +185,16 @@ object GameBridge {
             writeSettings(settings)
             writeProfile(versionId, runtime, safeRenderer(activity, settings.renderer), game)
             status("Starting Minecraft $versionId…")
+            (notBefore - android.os.SystemClock.uptimeMillis()).coerceIn(0L, 4_000L).let { if (it > 0) Thread.sleep(it) }
             activity.startActivity(
                 Intent(activity, EngineActivity::class.java)
                     .putExtra(EngineActivity.INTENT_MINECRAFT_VERSION, versionId)
                     .apply { if (net.kdt.pojavlaunch.QuickJoin.valid(joinAddress)) putExtra(EngineActivity.INTENT_QUICK_JOIN, joinAddress) }
                     .apply { if (net.kdt.pojavlaunch.QuickJoin.validWorld(joinWorld)) putExtra(EngineActivity.INTENT_QUICK_WORLD, joinWorld) }
+                    .putExtra(EXTRA_TITLE, title)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                // the same scene goes on in the game's screen, so one fades into the other
+                android.app.ActivityOptions.makeCustomAnimation(activity, android.R.anim.fade_in, android.R.anim.fade_out).toBundle(),
             )
             times.finish()
             null

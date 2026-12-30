@@ -17,6 +17,7 @@ public final class Freelook {
     public static void press() {
         Minecraft mc = Minecraft.getInstance();
         if (active || mc.player == null) return;
+        Arrival.end();
         yaw = mc.player.getYRot();
         pitch = mc.player.getXRot();
         before = mc.options.getCameraType();

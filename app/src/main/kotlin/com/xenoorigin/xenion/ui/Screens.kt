@@ -117,8 +117,10 @@ fun XenionApp(vm: LauncherViewModel) {
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
         com.xenoorigin.xenion.ui.world.LocalLobby provides lobby,
     ) {
-    val showPlayer = !vm.launching && !(vm.updatePrompt && vm.update != null)
-    val homePlayer = showPlayer && introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION
+    val showPlayer = !(vm.updatePrompt && vm.update != null)
+    // the pages step out while the camera flies to the meteor and the game starts
+    val pages = introDone && !vm.launching
+    val homePlayer = showPlayer && pages && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION
     Box(Modifier.fillMaxSize().background(Xc.Ground)) {
         val space = rememberSpace(vm)
         if (introDone) { SpaceContents(space, lobby) }
@@ -126,7 +128,7 @@ fun XenionApp(vm: LauncherViewModel) {
         // a layer of its own: a new picture of the world draws nothing else again
         Box(Modifier.fillMaxSize().graphicsLayer { }.glassBackdrop(haze)) {
             LobbyBackdrop(vm, lobby, reduced, showPlayer = showPlayer, modifier = Modifier.fillMaxSize(), onFrame = haze::moved)
-            val shot = if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.Orrery.shot(Xc.panelLeft) else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
+            val shot = if (vm.launching) com.xenoorigin.xenion.ui.world.Meteor.SHOT else if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.Orrery.shot(Xc.panelLeft) else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
             androidx.compose.runtime.SideEffect { if (landing) lobby.world.target = shot }
         }
         val insets = navInsets(Xc.nav)
@@ -134,25 +136,25 @@ fun XenionApp(vm: LauncherViewModel) {
         // Home steps out sideways while the page's panel comes in from its own side
         val side = if (Xc.panelLeft) -1 else 1
         AnimatedVisibility(
-            vm.tab == Tab.HOME && introDone, Modifier.fillMaxSize().padding(insets),
+            vm.tab == Tab.HOME && pages, Modifier.fillMaxSize().padding(insets),
             enter = fadeIn(tween(if (reduced) 120 else 260, delayMillis = if (reduced) 0 else 160)),
             exit = fadeOut(tween(140)),
         ) { Later { HomeScreen(vm, haze, still = reduced, showSkin = homePlayer) } }
         // out in space the panel waits until the camera is nearly there
         AnimatedVisibility(
-            vm.tab == Tab.GAMES && !vm.choosing && introDone, Modifier.fillMaxSize().padding(insets),
+            vm.tab == Tab.GAMES && !vm.choosing && pages, Modifier.fillMaxSize().padding(insets),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 900)),
             exit = fadeOut(tween(140)),
         ) { Later(2) { GamesScreen(vm, haze, space, reduced) } }
         // choosing a world has the whole screen: the tabs step out too
         LaunchedEffect(vm.tab) { if (vm.tab != Tab.GAMES) vm.choosing = false }
         AnimatedVisibility(
-            vm.tab == Tab.GAMES && vm.choosing && introDone, Modifier.fillMaxSize(),
+            vm.tab == Tab.GAMES && vm.choosing && pages, Modifier.fillMaxSize(),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 800)),
             exit = fadeOut(tween(140)),
         ) { Later(2) { WorldsScreen(vm, haze, reduced) } }
         AnimatedVisibility(
-            vm.tab == Tab.MODS && introDone, Modifier.fillMaxSize().padding(insets),
+            vm.tab == Tab.MODS && pages, Modifier.fillMaxSize().padding(insets),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 700)),
             exit = fadeOut(tween(140)),
         ) { Later(2) { ModsPage(vm, haze, reduced) } }
@@ -160,16 +162,16 @@ fun XenionApp(vm: LauncherViewModel) {
         var page by remember { mutableStateOf(vm.tab.takeIf(::paged) ?: Tab.SETTINGS) }
         if (paged(vm.tab)) page = vm.tab
         AnimatedVisibility(
-            paged(vm.tab), Modifier.fillMaxSize().padding(insets),
+            paged(vm.tab) && !vm.launching, Modifier.fillMaxSize().padding(insets),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(240, delayMillis = 60)) + slideInHorizontally(enter) { side * it / 5 },
             exit = if (reduced) fadeOut(tween(100)) else fadeOut(tween(180)) + androidx.compose.animation.slideOutHorizontally(tween(260)) { side * it / 6 },
         ) { PagePanel(vm, haze, page, reduced) }
         AnimatedVisibility(
-            introDone && !(vm.tab == Tab.GAMES && vm.choosing), enter = fadeIn(tween(320)) + slideInVertically(tween(420, easing = FastOutSlowInEasing)) { if (Xc.nav == NavPlace.BOTTOM) it / 8 else -it / 8 },
+            pages && !(vm.tab == Tab.GAMES && vm.choosing), enter = fadeIn(tween(320)) + slideInVertically(tween(420, easing = FastOutSlowInEasing)) { if (Xc.nav == NavPlace.BOTTOM) it / 8 else -it / 8 },
             exit = fadeOut(tween(160)),
         ) { NavBar(vm, haze) }
         if (vm.signInOpen) SignInSheet(vm) { vm.signInOpen = false }
-        LaunchOverlay(vm, haze)
+        LaunchOverlay(vm, haze, reduced)
         ModCheckDialog(vm)
         NoticeBar(vm, haze)
         if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) UpdateCard(vm, haze)

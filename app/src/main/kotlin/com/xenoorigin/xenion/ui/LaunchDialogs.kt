@@ -3,15 +3,11 @@ package com.xenoorigin.xenion.ui
 import com.xenoorigin.xenion.engine.AqualisList.Deleted
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.togetherWith
-import android.app.ActivityManager
-import android.content.Context
-import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -118,44 +114,5 @@ private fun ModCheckLine(c: com.xenoorigin.xenion.mods.ModGuard.Checked, color: 
     Column(Modifier.fillMaxWidth().clip(shape).background(Xc.faint(0.05f)).border(1.dp, color.copy(alpha = 0.5f), shape).padding(horizontal = 14.dp, vertical = 10.dp)) {
         BasicText(c.file.name, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (c.note.isNotEmpty()) BasicText(c.note, style = Type.Small.copy(fontSize = 11.sp, color = color), maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-// ------------------------------------------------------------------ Launch overlay
-
-@Composable
-fun LaunchOverlay(vm: LauncherViewModel, haze: GlassBackdrop) {
-    val ctx = LocalContext.current
-    AnimatedVisibility(vm.launching, enter = fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.97f), exit = fadeOut(tween(160))) {
-        val totalRamMb = remember {
-            ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }.totalMem / 1_048_576
-        }
-        val p = vm.selected
-        val mem = vm.settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb))
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pressable { }, contentAlignment = Alignment.Center) {
-            Column(Modifier.width(520.dp).glass(haze, 12.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicText("~/launch", style = Type.Mono.copy(fontSize = 14.sp, color = Xc.Accent))
-                BasicText("Minecraft ${p.title}", style = Type.Body.copy(fontSize = 22.sp))
-                listOf(
-                    "renderer" to vm.settings.choice(Setting.Renderer),
-                    "memory" to "$mem MB of $totalRamMb MB",
-                    "resolution" to "${vm.settings.int(Setting.ResolutionScale)}%",
-                    "java" to "${p.javaMajor}",
-                    "device" to "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}",
-                ).forEach { (k, v) -> Row { BasicText(k, style = Type.Mono.copy(fontSize = 13.sp, color = Xc.Muted), modifier = Modifier.width(110.dp)); BasicText(v, style = Type.Body) } }
-                Divider()
-                val err = vm.launchError
-                val st = vm.launchStatus
-                when {
-                    err != null -> BasicText("Couldn't start: $err", style = Type.Small.copy(color = Color(0xFFFF9A8F)))
-                    st != null -> { BasicText(st, style = Type.Small); com.xenoorigin.xenion.ui.pixel.ExpBar(null) }
-                    else -> BasicText("Opening the game screen…", style = Type.Small)
-                }
-                if (st == null) com.xenoorigin.xenion.ui.pixel.XenionButton(
-                    "Close", Modifier.align(Alignment.End), variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.SLATE, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.MD,
-                ) { vm.closeLaunch() }
-            }
-        }
-        LaunchedEffect(Unit) { com.xenoorigin.xenion.ui.pixel.PixelSfx.launchReady(); (ctx as? android.app.Activity)?.let { vm.startGame(it, totalRamMb) } }
     }
 }

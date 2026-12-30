@@ -65,7 +65,7 @@ object LobbyCamera {
 
     /** How long a flight from [a] to [b] takes: the opening is long, turning far round takes a little more. */
     fun seconds(a: Shot, b: Shot): Double =
-        if (a.dist > 600f) OPENING_SECONDS else if (kotlin.math.abs(a.ty - b.ty) > 1000f) SPACE_SECONDS else if (Orrery.near(a) != Orrery.near(b)) AWAY_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
+        if (Meteor.near(a) != Meteor.near(b)) Meteor.FLY_SECONDS else if (a.dist > 600f) OPENING_SECONDS else if (kotlin.math.abs(a.ty - b.ty) > 1000f) SPACE_SECONDS else if (Orrery.near(a) != Orrery.near(b)) AWAY_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
 
     fun lens(aspect: Float, shift: Float = 0f): Mat4 = Mat4.translate(shift, 0f, 0f) * Mat4.perspective(FOV, aspect, NEAR, FAR)
 

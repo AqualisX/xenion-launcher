@@ -112,6 +112,7 @@ object GamePanel {
             reduceMotion = prefs.getString("reduce_motion", null) == "true",
         )
         state.dock.putAll(DockLayout.decode(prefs.getString(DockLayout.PREF, null)))
+        activity.intent?.getStringExtra(GameBridge.EXTRA_TITLE)?.takeIf { it.isNotBlank() }?.let { state.bootTitle = it }
         watchBoot(activity, state)
         state.favorites = ModFavorites.decode(prefs.getString(ModFavorites.PREF, null))
         state.saveFavorites = { prefs.edit().putString(ModFavorites.PREF, ModFavorites.encode(it)).apply() }
@@ -342,29 +343,36 @@ private fun Overlay(state: PanelState, host: GameHost) {
         AnimatedVisibility(state.settingsFor != null, enter = fade.first, exit = fade.second) {
             state.settingsFor?.let { ToolSettings(state, it) }
         }
-        // over everything while Minecraft starts; gone once the Mojang loading screen is up
-        BootCurtain(state.bootStage, state.reduceMotion, onHide = { state.bootStage = BootStages.DONE })
+        // over everything while Minecraft starts, until you can play
+        BootCurtain(state.bootStage, state.reduceMotion, state.bootPart, state.bootTitle, onHide = { state.bootStage = BootStages.DONE })
     }
     }
 }
 
-/** Longest the boot screen stays, in case the game never logs that it is loading. */
+/** Longest the loading scene stays without hearing anything new from the game. */
 private const val BOOT_TIMEOUT_MS = 120_000L
 
-/** Follows the game's log to move the boot screen along, and lets it go when the game is loading or after a while. */
+/** Follows the game's log to move the loading scene along, and lets it go when the game is ready or silent for long. */
 private fun watchBoot(activity: EngineActivity, state: PanelState) {
     val reader = BootStages.Reader()
+    val main = android.os.Handler(android.os.Looper.getMainLooper())
+    var stop: Runnable? = null
     val listener = object : net.kdt.pojavlaunch.Logger.eventLogListener {
         override fun onEventLogged(text: String) {
             val s = reader.feed(text) ?: return
-            if (s >= BootStages.DONE) net.kdt.pojavlaunch.Logger.removeLogListener(this)
-            activity.runOnUiThread { if (s > state.bootStage) state.bootStage = s }
+            if (s.stage >= BootStages.DONE) net.kdt.pojavlaunch.Logger.removeLogListener(this)
+            main.post {
+                if (s.stage < state.bootStage) return@post
+                state.bootPart = if (s.stage > state.bootStage) s.part else maxOf(state.bootPart, s.part)
+                state.bootStage = s.stage
+                stop?.let { main.removeCallbacks(it); if (state.booting) main.postDelayed(it, BOOT_TIMEOUT_MS) }
+            }
         }
     }
     runCatching { net.kdt.pojavlaunch.Logger.addLogListener(listener) }.onFailure { state.bootStage = BootStages.DONE; return }
-    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+    stop = Runnable {
         if (state.booting) { state.bootStage = BootStages.DONE; runCatching { net.kdt.pojavlaunch.Logger.removeLogListener(listener) } }
-    }, BOOT_TIMEOUT_MS)
+    }.also { main.postDelayed(it, BOOT_TIMEOUT_MS) }
 }
 
 /** The Game menu: sections on the left, the picked section on the right, sliding in the way you moved. */

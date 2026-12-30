@@ -1,5 +1,8 @@
 package com.xenoorigin.xenion.shots
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -65,7 +68,7 @@ class ScreenShots {
                 fun put(x: android.view.View): Boolean {
                     if (x is android.view.ViewGroup) for (i in 0 until x.childCount) {
                         val c = x.getChildAt(i)
-                        if (c is com.xenoorigin.xenion.ui.skin.GLTextureView && c.width == v.width) { drawn(c)?.let { x.foreground = android.graphics.drawable.BitmapDrawable(rule.activity.resources, it) }; return true }
+                        if (c is com.xenoorigin.xenion.ui.skin.GLTextureView && c.width == v.width) { drawn(c)?.let { x.foreground = android.graphics.drawable.BitmapDrawable(rule.activity.resources, it) }; c.onFrame?.invoke(); return true }
                         if (put(c)) return true
                     }
                     return false
@@ -329,6 +332,21 @@ class ScreenShots {
         rule.onNodeWithText("Add server").performClick(); shot("4_add")
         act { vm.choosing = false; vm.settings.set(com.xenoorigin.xenion.ui.Setting.PanelSide, "Left") }; shot("5_game_left")
         act { vm.choosing = true }; shot("6_worlds_left")
+    }
+
+    /** Loading: the meteor in the game's own screen at the start and near the end, and in the app when the game can't start. */
+    @Test fun launch() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        var stage by mutableStateOf(0); var app by mutableStateOf(false)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { if (app) com.xenoorigin.xenion.ui.XenionApp(vm) else com.xenoorigin.xenion.engine.BootCurtain(stage, still = false, title = "Cherry valley") }
+        fun shot(name: String) { rule.mainClock.advanceTimeBy(2_000); repeat(60) { Thread.sleep(25); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("launch_$name") }
+        shot("1_java"); shot("1_java") // the scene fades in once its first picture is there
+        act { stage = com.xenoorigin.xenion.engine.BootStages.WORLD }; shot("2_world")
+        act { app = true }; rule.mainClock.advanceTimeBy(12_000)
+        act { vm.launching = true }; shot("3_error")
     }
 
     /** Space: a game's planet, the whole shelf, the steps to a new game, and the edit form. */

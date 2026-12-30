@@ -5,6 +5,7 @@ import android.opengl.GLES20
 import com.xenoorigin.xenion.ui.skin.Mat4
 import com.xenoorigin.xenion.ui.skin.SkinRenderer
 import com.xenoorigin.xenion.ui.skin.Vec3
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -58,6 +59,14 @@ class WorldRenderer : SkinRenderer.Backdrop {
     @Volatile var worldPicked = -1
     /** You stand on the left of them instead of the right. */
     @Volatile var worldsLeft = false
+    /** The burning rock you watch while the game loads (see [Meteor]); null = not built yet. */
+    @Volatile var meteor: PlanetScene? = null
+    /** How far the loading is (0..1): the further, the hotter it burns and the longer its tail. */
+    @Volatile var heat = 0f
+    private var heatNow = 0f
+    /** The game is ready: the meteor rushes past the camera. */
+    @Volatile var leaving = false
+    private var leftAt = -1.0
 
     private class Drawn(val buffer: Int, val texture: Int, var count: Int, var whole: Int)
 
@@ -69,6 +78,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private val planetsUp = HashMap<PlanetKind, Drawn>()
     private val planetAtlas = HashMap<Island, Int>()
     private val smallUp = HashMap<PlanetKind, Drawn>()
+    private var rockUp: Drawn? = null
     private var sunUp: Drawn? = null
     private var roundSeen = 0; private var roundAt = -10.0
     private val worldSize = FloatArray(Orrery.SLOTS) { 1f }
@@ -95,7 +105,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
         white = Gpu.texture(); Gpu.light(white, LightMap(2, 2, ByteArray(16) { if (it % 4 == 2) 0 else -1 }))
         atlas = Gpu.texture()
         solid = Drawn(Gpu.buffer(), Gpu.texture(), 0, 0); pond = Drawn(Gpu.buffer(), Gpu.texture(), 0, 0)
-        up = null; planetsUp.clear(); planetAtlas.clear(); smallUp.clear(); sunUp = null
+        up = null; planetsUp.clear(); planetAtlas.clear(); smallUp.clear(); sunUp = null; rockUp = null
     }
 
     /** The place the camera is on its way to, or at. */
@@ -127,7 +137,8 @@ class WorldRenderer : SkinRenderer.Backdrop {
             blocks(solid, solid.texture, atlas, Mat4(), baked = true, grow = g)
         }
         val out = Orrery.near(shot)
-        if (out) drawWorlds(t, dt) else if (space > 0f) drawPlanets(t)
+        if (Meteor.near(shot)) drawMeteor(t, dt)
+        if (out) drawWorlds(t, dt) else if (space > 0f && !Meteor.alone(shot)) drawPlanets(t)
         // last, so only what you really see of it is worked out
         drawSky()
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
@@ -169,7 +180,8 @@ class WorldRenderer : SkinRenderer.Backdrop {
         bitCount = 0
         if (rich) {
             if (space < 1f) up?.let { drift(t, it) }
-            if (Orrery.near(shot)) sunshine(t) else if (space > 0f) for (i in seen().reversed()) planets[i]?.let { halo(i, it.kind) }
+            if (Meteor.near(shot)) burning(t)
+            if (Orrery.near(shot)) sunshine(t) else if (space > 0f && !Meteor.alone(shot)) for (i in seen().reversed()) planets[i]?.let { halo(i, it.kind) }
         }
         flushBits()
         GLES20.glDepthMask(true)
@@ -190,6 +202,12 @@ class WorldRenderer : SkinRenderer.Backdrop {
             if (old?.pictures !== s.pictures) Gpu.blocks(atlas, s.pictures)
             lightFrom = if (old == null) s.sky.light else light; lightTo = s.sky.light; lightStart = if (old == null) -10.0 else t
             up = s
+        }
+        meteor?.let { p ->
+            if (rockUp == null) {
+                rockUp = Drawn(Gpu.buffer(), Gpu.texture(), p.mesh.count, p.mesh.whole).also { Gpu.fill(it.buffer, p.mesh.data); light(it.texture, p.light) }
+                blocksOf(p.kind.island)
+            }
         }
         for (p in planets) if (p != null && p.kind !in planetsUp) {
             planetsUp[p.kind] = Drawn(Gpu.buffer(), Gpu.texture(), p.mesh.count, p.mesh.whole).also { Gpu.fill(it.buffer, p.mesh.data); light(it.texture, p.light) }
@@ -356,6 +374,84 @@ class WorldRenderer : SkinRenderer.Backdrop {
     /** 0 to 1 with a little too far on the way, like something popping up. */
     private fun popped(p: Float): Float { val x = p.coerceIn(0f, 1f) - 1f; return if (p <= 0f) 0f else 1f + 2.4f * x * x * x + 1.4f * x * x }
 
+    // ------------------------------------------------------------------ the meteor
+
+    /** How far it has rushed towards the camera since the game got ready (0..1). */
+    private fun rush(t: Double): Float {
+        if (!leaving) { leftAt = -1.0; return 0f }
+        if (leftAt < 0) leftAt = t
+        val x = ((t - leftAt).toFloat() / Meteor.LEAVE_SECONDS).coerceIn(0f, 1f)
+        return x * x * x
+    }
+
+    private fun drawMeteor(t: Double, dt: Float) {
+        heatNow += (heat - heatNow) * if (reducedMotion) 1f else 1f - kotlin.math.exp(-dt * 1.6f)
+        val d = rockUp ?: return
+        val at = Meteor.PLACE; val go = rush(t); val c = 8f
+        val fire = 0.8f + 0.5f * heatNow
+        val sun = floatArrayOf(2.9f * fire, 1.35f * fire, 0.66f * fire)
+        val below = floatArrayOf(0.62f * fire, 0.15f * fire, 0.06f * fire)
+        val hot = 1.1f + 1.7f * heatNow + if (reducedMotion) 0f else 0.25f * sin(time * 5.3f) * sin(time * 2.1f)
+        val pictures = blocksOf(meteor!!.kind.island)
+        fun rock(x: Float, y: Float, z: Float, size: Float, model: Mat4) = blocks(d, d.texture, pictures, Mat4.translate(x, y, z) * model * Mat4.scale(Meteor.SCALE * size) * Mat4.translate(-c, -c, -c), baked = false) {
+            it.set("uSun", Meteor.FIRE); it.set("uSunC", sun); it.set("uBelow", below); it.set("uAbove", STARLIGHT); it.set("uGlow", hot)
+            it.set("uBall", floatArrayOf(x, y, z, 0.55f))
+        }
+        val bob = if (reducedMotion) 0f else sin(time * 0.9f)
+        rock(at[0] + (cam.x - at[0]) * go * 0.97f, at[1] + 5f * bob + (cam.y - at[1]) * go * 0.97f, at[2] + (cam.z - at[2]) * go * 0.97f, 1f,
+            Mat4.rotZ(24f + 4f * bob) * Mat4.rotX((time * 31f) % 360f + 20f) * Mat4.rotY((time * 17f) % 360f + 40f))
+        // pieces that broke off, tumbling along behind it
+        for ((i, p) in PIECES.withIndex()) {
+            Meteor.behind(p[0] + 26f * sin(time * 0.6f + i * 2.1f) - 900f * go, p[1] + 6f * sin(time * 0.8f + i), p[2] + 0.02f * sin(time * 0.35f + i * 1.7f), spot)
+            rock(spot[0], spot[1], spot[2], p[3], Mat4.rotX((time * (50f + 17f * i)) % 360f) * Mat4.rotZ((time * (34f + 11f * i)) % 360f + i * 50f))
+        }
+    }
+    private val spot = FloatArray(3)
+
+    /** Its fire: light round the rock, a tail of glow, embers in squares, and dust rushing by. */
+    private fun burning(t: Double) {
+        if (rockUp == null) return
+        val go = rush(t); val on = space * (1f - go * 0.6f); val hot = 0.55f + 0.6f * heatNow
+        val at = Meteor.PLACE; val w = Meteor.WAY; val e = Meteor.EDGE
+        val flicker = if (reducedMotion) 1f else 1f + 0.05f * sin(time * 9.1f) + 0.04f * sin(time * 14.7f + 1f)
+        // the tail, dimmer and redder the further back
+        val long = 0.7f + 0.5f * heatNow
+        for (k in 13 downTo 0) {
+            val f = k / 13f; val back = (20f + 760f * f) * long - 700f * go
+            val b = (1f - f) * (1f - f) * hot * flicker * on
+            bit(at[0] - w[0] * back, at[1] - w[1] * back, at[2] - w[2] * back, e * (1.75f - 0.95f * f), 0f, (0.62f + 0.20f * (1 - f)) * b, (0.10f + 0.24f * (1 - f)) * b, 0.05f * b, 1f, if (k % 2 == 0) 3f else 1f)
+        }
+        // the hot front, pressing against nothing
+        val f = 0.62f * e + 0.9f * go * Meteor.SHOT.dist
+        bit(at[0] + w[0] * f, at[1] + w[1] * f, at[2] + w[2] * f, e * (1.5f + 6f * go) * flicker, 0f, 0.62f * hot * on, 0.24f * hot * on, 0.08f * hot * on, 1f, 1f)
+        val n = 60 + (70 * heatNow).toInt()
+        for (i in 0 until n) {
+            val a = i * 0.618034f; val v = 0.32f + 0.38f * ((i * 53) % 97) / 97f
+            val p = ((time * v + i * 0.7548f) % 1f + 1f) % 1f
+            val r = e * (0.30f + 0.75f * ((i * 29) % 41) / 41f) * (1f - 0.35f * p) + 26f * p * ((i % 5) - 2)
+            Meteor.behind(-e * 0.25f + (e + 720f * long) * p - 800f * go, r, a + 0.06f * p, spot)
+            val q = 1f - p; val s = (2.4f + (i % 4) * 1.5f) * (0.35f + 0.65f * q)
+            val b = q * hot * on
+            // white hot at first, then orange, then dull red as they cool
+            bit(spot[0], spot[1], spot[2], s, i + time * (1f + i % 3), 2.6f * b, 1.5f * b * q * q + 0.10f * b, 0.55f * b * q * q * q, minOf(1f, q * 2.2f) * on, 0f)
+        }
+        if (reducedMotion) return
+        for (i in 0 until 44) {
+            val p = ((time * (0.55f + 0.3f * ((i * 37) % 11) / 11f) + i * 0.618034f) % 1f)
+            Meteor.behind(-1500f + 3000f * p, 190f + (i * 61 % 100) * 5.2f, i * 0.7548f, spot)
+            val fade = sin(PI.toFloat() * p) * on * 0.55f
+            streak(spot[0], spot[1], spot[2], 26f + 30f * (i % 3) + 150f * go, 0.9f, w, 0.75f, 0.52f, 0.50f, fade)
+        }
+    }
+
+    /** A thin line of light along [way]. */
+    private fun streak(x: Float, y: Float, z: Float, long: Float, wide: Float, way: FloatArray, r: Float, g: Float, b: Float, a: Float) {
+        val m = view.m
+        val vx = m[0] * way[0] + m[4] * way[1] + m[8] * way[2]; val vy = m[1] * way[0] + m[5] * way[1] + m[9] * way[2]
+        val n = kotlin.math.sqrt(vx * vx + vy * vy).coerceAtLeast(0.01f)
+        put(x, y, z, vx * long, vy * long, -vy / n * wide, vx / n * wide, r, g, b, a, 0f)
+    }
+
     // ------------------------------------------------------------------ small bits
 
     private var bitData = FloatArray(0)
@@ -364,13 +460,18 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private val drifting = FloatArray(Drifting.COUNT * Drifting.STEP)
 
     private fun bit(x: Float, y: Float, z: Float, size: Float, turn: Float, r: Float, g: Float, b: Float, a: Float, kind: Float, flat: Float = 1f) {
+        val ca = cos(turn) * size; val sa = sin(turn) * size
+        put(x, y, z, ca, sa * flat, -sa, ca * flat, r, g, b, a, kind)
+    }
+
+    /** One flat piece at x y z: (ax, ay) is half of it along, (bx, by) half of it across, both as the camera sees them. */
+    private fun put(x: Float, y: Float, z: Float, ax: Float, ay: Float, bx: Float, by: Float, r: Float, g: Float, b: Float, a: Float, kind: Float) {
         val need = (bitCount + 1) * 6 * BIT
         if (bitData.size < need) bitData = bitData.copyOf(maxOf(need, bitData.size * 2, 64 * 6 * BIT))
-        val ca = cos(turn); val sa = sin(turn)
         var o = bitCount++ * 6 * BIT
         for (c in CORNERS) {
             bitData[o] = x; bitData[o + 1] = y; bitData[o + 2] = z
-            bitData[o + 3] = (c[0] * ca - c[1] * sa) * size; bitData[o + 4] = (c[0] * sa + c[1] * ca) * size * flat
+            bitData[o + 3] = c[0] * ax + c[1] * bx; bitData[o + 4] = c[0] * ay + c[1] * by
             bitData[o + 5] = r; bitData[o + 6] = g; bitData[o + 7] = b; bitData[o + 8] = a
             bitData[o + 9] = c[0]; bitData[o + 10] = c[1]; bitData[o + 11] = kind
             o += BIT
@@ -422,6 +523,10 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private companion object {
         val NO_BALL = FloatArray(4)
         val NO_LIGHT = FloatArray(3)
+        /** The cold side of the meteor. */
+        val STARLIGHT = floatArrayOf(0.20f, 0.19f, 0.30f)
+        /** Its pieces: how far behind, how far from the middle, where round it, and how big. */
+        val PIECES = listOf(floatArrayOf(205f, 74f, 0.08f, 0.15f), floatArrayOf(290f, 118f, 0.52f, 0.10f), floatArrayOf(150f, 128f, 0.30f, 0.075f), floatArrayOf(380f, 50f, 0.78f, 0.12f), floatArrayOf(110f, 140f, 0.70f, 0.06f))
         val SUN_GLOW = floatArrayOf(2.6f, 0.95f, 0.22f)
         val SUNLIGHT = floatArrayOf(2.5f, 1.75f, 1.35f)
         /** From above and beside the camera that looks at your worlds. */

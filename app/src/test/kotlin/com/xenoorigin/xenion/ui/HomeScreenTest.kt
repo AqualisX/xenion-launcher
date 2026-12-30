@@ -16,16 +16,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Home: the mode switch (Fenix, and Demo only with Test versions on), the player model and Play. */
+/** Home: the player model and Play, and nothing in the top corners but who is online. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w800dp-h380dp-land-xhdpi")
-class HomeModeSwitchTest {
+class HomeScreenTest {
     @get:Rule(order = -1) val apps = TestApps()
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private fun open(testVersions: Boolean): LauncherViewModel {
+    private fun open(testVersions: Boolean, saved: Map<String, String> = emptyMap()): LauncherViewModel {
         val app = RuntimeEnvironment.getApplication() as Application
-        app.getSharedPreferences("xenion", 0).edit().clear().commit()
+        app.getSharedPreferences("xenion", 0).edit().clear().apply { saved.forEach { (k, v) -> putString(k, v) } }.commit()
         val vm = apps.start()
         vm.settings.set(Setting.AcceptedTerms, 99)
         vm.switchTestVersions(testVersions)
@@ -35,19 +35,17 @@ class HomeModeSwitchTest {
         return vm
     }
 
-    @Test fun demoChipRecoloursTheLauncher() {
-        val vm = open(testVersions = true)
-        rule.onNodeWithContentDescription("Mode Fenix, selected").assertExists()
-        rule.onNodeWithContentDescription("Mode Demo").performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        assertEquals("demo", vm.serverMode.id)
-        assertEquals(Accent.RED, Xc.accent)
-        rule.onNodeWithContentDescription("Mode Demo, selected").assertExists()
+    @Test fun theTopCornersAreClear() {
+        open(testVersions = true)
+        rule.onAllNodesWithContentDescription("Mode ", substring = true).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Client mods").assertCountEquals(0)
     }
 
-    @Test fun noDemoChipWithoutTestVersions() {
-        open(testVersions = false)
-        rule.onAllNodesWithContentDescription("Mode Demo", substring = true).assertCountEquals(0)
+    // Demo is gone and so is the way out of it: whoever had it picked gets Fenix and their own colour back
+    @Test fun whoeverHadDemoPickedIsBackOnFenix() {
+        val vm = open(testVersions = true, saved = mapOf("server_mode" to "demo", "test_versions" to "true"))
+        assertEquals("aqualis", vm.serverMode.id)
+        assertEquals(null, ServerModes.accent(vm.serverMode, null))
     }
 
     @Test fun homeShowsThePlayerAndPlay() {
@@ -55,14 +53,6 @@ class HomeModeSwitchTest {
         rule.onNodeWithContentDescription("Player model", substring = true).assertExists()
         // a fresh app has nothing installed yet, so the same button reads Install
         rule.onNode(hasText("Play") or hasText("Install"), useUnmergedTree = true).assertExists()
-    }
-
-    @Test fun pickingAModeShowsItsTagline() {
-        open(testVersions = true)
-        rule.onNodeWithText("Your own Fenix").assertExists()
-        rule.onNodeWithContentDescription("Mode Demo").performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onNodeWithText("A test mode to try the switch").assertExists()
     }
 
     // the 3D player draws above every other layer, so it must step out under the launch panel
@@ -81,16 +71,6 @@ class HomeModeSwitchTest {
             vm.updatePrompt = true
         }
         rule.mainClock.advanceTimeBy(1_000)
-        rule.onAllNodesWithContentDescription("Player model", substring = true).assertCountEquals(0)
-    }
-
-    // Client mods opens its own sheet on Home with switches, not another tab
-    @Test fun clientModsChipOpensTheSwitchesSheet() {
-        val vm = open(testVersions = false)
-        rule.onNodeWithContentDescription("Client mods").performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        assertEquals(Tab.HOME, vm.tab)
-        rule.onNodeWithText("of ${com.xenoorigin.xenion.engine.ClientTools.TOOLS.size} on", substring = true).assertExists()
         rule.onAllNodesWithContentDescription("Player model", substring = true).assertCountEquals(0)
     }
 }

@@ -47,14 +47,14 @@ internal fun AqButton(label: String, filled: Boolean, enabled: Boolean = true, s
 @Composable
 internal fun AqField(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier.fillMaxWidth(),
-    password: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, max: Int = 120,
+    password: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, max: Int = 120, hint: Color = Xc.Muted,
 ) {
     Box(
         modifier.height(44.dp).clip(soft(11.dp)).background(Xc.faint(0.05f))
             .border(1.dp, Xc.faint(0.08f), soft(11.dp)).padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (value.isEmpty()) BasicText(label, style = Type.Body.copy(fontSize = 14.sp, color = Xc.Muted))
+        if (value.isEmpty()) BasicText(label, style = Type.Body.copy(fontSize = 14.sp, color = hint), maxLines = 1)
         BasicTextField(
             value, { onChange(it.take(max)) }, singleLine = true,
             textStyle = Type.Body.copy(fontSize = 14.sp), cursorBrush = SolidColor(Xc.Accent),

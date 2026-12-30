@@ -47,7 +47,7 @@ class QuickTargetTest {
     @Test fun mode_server_wins() {
         assertEquals(null to "W", QuickTargets.extras(ServerModes.AQUALIS, QuickTarget.World("W")))
         assertEquals("a.b" to null, QuickTargets.extras(ServerModes.AQUALIS, QuickTarget.Server("a.b")))
-        val smp = ServerModes.DEMO.copy(name = "Test SMP", address = "mc.example.org")
+        val smp = ServerModes.AQUALIS.copy(name = "Test SMP", address = "mc.example.org")
         assertEquals("mc.example.org" to null, QuickTargets.extras(smp, QuickTarget.World("W")))
         assertEquals(null to null, QuickTargets.extras(ServerModes.AQUALIS, QuickTarget.MainMenu))
     }

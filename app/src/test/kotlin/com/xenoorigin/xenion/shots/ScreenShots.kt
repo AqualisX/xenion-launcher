@@ -452,7 +452,7 @@ class ScreenShots {
         val kim = card(1, "Kim", """"avatar":"ember","frame":"petals","accent":"pink","banner":"storm","about":"Castle builder","shown":["first_flight","collector"],"wear":["cape_ember","aura_petals"]""")
         val ray = card(2, "RayTheBuilder", """"avatar":"skin","frame":"gold","accent":"gold","banner":"aurora","about":"","wear":["vampire_wings"]""")
         val lee = card(3, "Lee", """"avatar":"frost","frame":"frost","accent":"blue","banner":"tide","about":"" """)
-        var lobby = """{"host":null,"members":[],"invites":[$lee]}"""
+        var lobby = """{"host":null,"members":[],"invites":[$lee]}"""; var alone = false
         val store = object : com.xenoorigin.xenion.cloud.Cloud.Store { override fun save(filesDir: java.io.File, refresh: String) {}; override fun load(filesDir: java.io.File) = "r"; override fun clear(filesDir: java.io.File) {} }
         com.xenoorigin.xenion.cloud.Cloud.store = store; com.xenoorigin.xenion.cloud.Cloud.resetForTest()
         com.xenoorigin.xenion.cloud.Cloud.transport = { _, url, _, _ ->
@@ -460,7 +460,7 @@ class ScreenShots {
                 "token" -> 200 to """{"access_token":"a","expires_in":3600,"refresh_token":"r","user":{"id":"$me"}}"""
                 "profile_me" -> 200 to """{"name":"Me_1","friend_code":"ABCD2345","banner":"tide","show_activity":true}"""
                 "profile_card" -> 200 to """{"id":"$me","name":"Me_1","avatar":"fenix"}"""
-                "friends_cards" -> 200 to """[{"id":"${id(1)}","state":"friend","online":true,"version":"1.21.11","server":"play.example.net","lobby":null,"card":$kim},
+                "friends_cards" -> 200 to if (alone) "[]" else """[{"id":"${id(1)}","state":"friend","online":true,"version":"1.21.11","server":"play.example.net","lobby":null,"card":$kim},
                     {"id":"${id(2)}","state":"friend","online":true,"version":"26.3","server":"Singleplayer","lobby":"asked","card":$ray},{"id":"${id(3)}","state":"friend","online":false,"version":null,"server":null,"lobby":null,"card":$lee},
                     {"id":"${id(4)}","state":"incoming","online":false,"version":null,"server":null,"lobby":null,"card":{"id":"${id(4)}","name":"Mia","avatar":"forest"}}]"""
                 "lobby_beat" -> 200 to lobby
@@ -478,6 +478,10 @@ class ScreenShots {
             vm.previewOpen(1284); wait(60); save("party_invite")
             rule.runOnUiThread { lobby = """{"host":null,"members":[],"invites":[]}"""; vm.party.soon(); vm.tab = Tab.FRIENDS }; wait(); save("party_friends")
             rule.runOnUiThread { vm.friendShown = id(1) }; wait(); save("party_card")
+            rule.runOnUiThread { vm.friendShown = null; alone = true; vm.loadFriends() }; wait(); save("party_nobody")
+            rule.runOnUiThread { with(com.xenoorigin.xenion.ui.Setting) { vm.settings.set(AppTheme, "Ocean"); vm.settings.set(GlassStyle, "Clear"); vm.settings.set(BlurStrength, 8); vm.settings.set(Corners, "Round"); vm.settings.set(ButtonLook, "Glass"); vm.settings.set(WorldPlace, "Oasis"); vm.settings.set(WorldTime, "Day") } }; wait(90); save("party_nobody_clear")
+            rule.runOnUiThread { alone = false; vm.loadFriends() }; wait(); save("party_friends_clear")
+            rule.runOnUiThread { vm.friendShown = id(1) }; wait(); save("party_card_clear")
             rule.runOnUiThread { lobby = """{"host":"$me","members":[{"id":"$me","name":"Me_1"},$kim,$ray],"invites":[]}"""; vm.party.soon(); vm.tab = Tab.HOME }; wait(60); save("party_home")
         } finally { com.xenoorigin.xenion.cloud.Cloud.resetForTest() }
     }

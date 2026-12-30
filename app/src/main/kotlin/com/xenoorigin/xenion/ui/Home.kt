@@ -1,73 +1,41 @@
 package com.xenoorigin.xenion.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,60 +47,28 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import com.xenoorigin.xenion.ui.pixel.PixelFx
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.xenoorigin.xenion.account.AccountType
-import com.xenoorigin.xenion.quick.AddResult
-import com.xenoorigin.xenion.quick.QuickTarget
-import com.xenoorigin.xenion.quick.QuickTargets
-import com.xenoorigin.xenion.quick.Resolved
-import com.xenoorigin.xenion.quick.ServerRead
-import com.xenoorigin.xenion.quick.ServerEntry
-import com.xenoorigin.xenion.quick.PingState
-import com.xenoorigin.xenion.quick.Pictures
-import com.xenoorigin.xenion.quick.Motd
-import com.xenoorigin.xenion.quick.Run
-import com.xenoorigin.xenion.quick.playedAgo
-import com.xenoorigin.xenion.ui.pixel.ButtonSize
-import com.xenoorigin.xenion.ui.pixel.ButtonVariant
 import com.xenoorigin.xenion.ui.pixel.ExpBar
-import com.xenoorigin.xenion.ui.pixel.MaterialTile
-import com.xenoorigin.xenion.ui.pixel.PixelBadge
-import com.xenoorigin.xenion.ui.pixel.Silkscreen
-import com.xenoorigin.xenion.ui.pixel.Surf
-import com.xenoorigin.xenion.ui.pixel.XenionButton
-import com.xenoorigin.xenion.ui.skin.SkinView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** Little chips over the player card: dark glass in dark mode, white glass in light mode. */
 private object OnStage {
@@ -147,31 +83,23 @@ internal val SectionLabel get() = Type.Body.copy(fontSize = 14.sp, fontWeight = 
 
 /**
  * Home (landscape): your player standing in the world with a name tag (drag to turn, tap to see them
- * up close); the mode switch in one top corner, Client mods in the other; Friends and you at the bottom,
+ * up close); who is online in a top corner; Friends and you at the bottom,
  * and the Play box in the corner on the side the player picked in Appearance.
  * Cards rise in one after another; Reduce motion shows them at once.
  */
 @Composable
 fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, still: Boolean) {
-    var clientMods by remember { mutableStateOf(false) }
-
     Box(Modifier.fillMaxSize()) {
         // you, standing in the world
-        LobbyPlayer(vm, showSkin && !clientMods, still)
+        LobbyPlayer(vm, showSkin, still)
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
             val side = (maxWidth * 0.32f).coerceIn(230.dp, 300.dp)
             // Play sits on the side the player picked; everything else mirrors round it
             val left = Xc.panelLeft
             Entrance(1, still, Modifier.align(if (left) Alignment.TopEnd else Alignment.TopStart).width(side)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ModeSwitch(vm, Modifier)
-                    if (showSkin) AccountReminder(vm, haze, Modifier.fillMaxWidth())
-                }
+                if (showSkin) AccountReminder(vm, haze, Modifier.fillMaxWidth())
             }
-            Row(Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                OpenNow(vm)
-                IconChip(Glyph.MODS, "Client mods") { clientMods = true }
-            }
+            OpenNow(vm, Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd))
             Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze) }
             Entrance(3, still, Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).width(side)) {
                 PlayPanel(vm, haze, Modifier.fillMaxWidth()) {
@@ -179,9 +107,6 @@ fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, st
                     if (ServerModes.joinAddress(vm.serverMode) == null && vm.selected.state == InstallState.INSTALLED) { vm.showGame(vm.game); vm.tab = Tab.GAMES } else vm.play()
                 }
             }
-        }
-        AnimatedVisibility(clientMods, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-            ClientModsSheet(vm, haze) { clientMods = false }
         }
     }
 }
@@ -334,59 +259,6 @@ private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop) {
     }
 }
 
-/** Fenix and the other modes on offer, with the picked mode's tagline; shown only when there is more than one to pick from. */
-@Composable
-private fun ModeSwitch(vm: LauncherViewModel, modifier: Modifier) {
-    val modes = ServerModes.offered(vm.testVersions)
-    if (modes.size < 2) return
-    Column(modifier) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            modes.forEach { m ->
-                val on = m.id == vm.serverMode.id
-                GlassChip(m.name, selected = on, description = "Mode ${m.name}" + if (on) ", selected" else "") { vm.selectMode(m) }
-            }
-        }
-        BasicText(
-            vm.serverMode.tagline, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = Type.Small.copy(fontSize = 12.sp, color = OnArt, shadow = TextShadow), modifier = Modifier.padding(start = 6.dp).widthIn(max = 220.dp),
-        )
-    }
-}
-
-/** A glass pill, 48dp tall to touch; the selected one is filled with the accent. */
-@Composable
-private fun GlassChip(label: String, selected: Boolean = false, description: String = label, onClick: () -> Unit) {
-    val shape = soft(12.dp)
-    val fill by animateColorAsState(if (selected) Xc.aBase else OnStage.bg, tween(200), label = "chip")
-    Box(
-        Modifier.heightIn(min = 48.dp).pressable(onClick = onClick).semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.height(32.dp).clip(shape).background(fill)
-                .border(1.dp, if (selected) Color.White.copy(alpha = 0.4f) else OnStage.rim, shape).padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(label, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Xc.OnAccent else OnStage.text), maxLines = 1)
-        }
-    }
-}
-
-/** A round icon button over the player card (48dp to touch); [description] is read out and shown on long press. */
-@Composable
-private fun IconChip(glyph: Glyph, description: String, onClick: () -> Unit) {
-    Box(
-        Modifier.size(48.dp).pressable(onClick = onClick).semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(38.dp).clip(CircleShape).background(OnStage.bg)
-                .border(1.dp, OnStage.rim, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { GlyphIcon(glyph, OnStage.text, Modifier.size(18.dp)) }
-    }
-}
-
 /** "Name  You" over the player's head, like the game's own name tag. */
 @Composable
 private fun NameTag(name: String, you: Boolean = true) {
@@ -441,11 +313,11 @@ private fun FriendTags(vm: LauncherViewModel, at: (Int, Float) -> Offset?) {
 
 /** How many have Fenix open right now. */
 @Composable
-private fun OpenNow(vm: LauncherViewModel) {
+private fun OpenNow(vm: LauncherViewModel, modifier: Modifier) {
     val n = vm.openNow ?: return
     if (n < 1) return
     Row(
-        Modifier.height(32.dp).clip(soft(12.dp)).background(OnStage.bg).border(1.dp, OnStage.rim, soft(12.dp)).padding(horizontal = 12.dp)
+        modifier.padding(top = 8.dp).height(32.dp).clip(soft(12.dp)).background(OnStage.bg).border(1.dp, OnStage.rim, soft(12.dp)).padding(horizontal = 12.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$n playing with Fenix Client now" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -515,48 +387,6 @@ private fun Modifier.playGlow(on: Boolean, still: Boolean): Modifier = composed 
 // ------------------------------------------------------------------------------------------------ bottom cards
 
 private fun Modifier.dashCard(haze: GlassBackdrop): Modifier = this.glass(haze, 8.dp).padding(12.dp)
-
-@Composable
-private fun ClientModsSheet(vm: LauncherViewModel, haze: GlassBackdrop, close: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val values by produceState(emptyMap<String, String>(), vm.launching, vm.clientRev) {
-        value = withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir) }.getOrDefault(emptyMap()) }
-    }
-    val tools = com.xenoorigin.xenion.engine.ClientTools.TOOLS
-    val on = tools.filter { values[it.key] == "1" }
-    Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { close() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth(0.86f).fillMaxHeight(0.9f).glass(haze, 14.dp)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { }.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BasicText("Client mods", style = SectionLabel)
-                BasicText("  ${animatedCount(on.size.toLong())} of ${tools.size} on", style = Type.Small.copy(fontSize = 12.sp), modifier = Modifier.weight(1f))
-                XenionButton("Done", Modifier.width(120.dp), variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false) { close() }
-            }
-            if (on.isEmpty()) BasicText("None are on. Turn some on from the Client menu in game.", style = Type.Small.copy(fontSize = 12.sp))
-            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                itemsIndexed(on, key = { _, t -> t.key }) { i, t ->
-                    Row(Modifier.animateItem().staggerIn(i).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        com.xenoorigin.xenion.engine.ToolIcon(t.key, Xc.Muted, Modifier.size(16.dp))
-                        BasicText(t.title, style = Type.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        XSwitch(true) {
-                            scope.launch {
-                                withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, t.key, false) }
-                                vm.clientRev++
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 /**
  * Now and then (at most once every 3 days, only while signed out): a small card at the top of the

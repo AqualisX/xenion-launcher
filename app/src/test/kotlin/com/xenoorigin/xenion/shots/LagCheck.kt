@@ -144,7 +144,7 @@ class LagCheck {
                 fun gl(x: android.view.View): GLTextureView? { if (x is GLTextureView) return x; if (x is android.view.ViewGroup) for (i in 0 until x.childCount) gl(x.getChildAt(i))?.let { return it }; return null }
                 val world = gl(v)!!
                 // a picture stands in for the 3D world, which Robolectric can't show
-                val seen = android.graphics.BitmapFactory.decodeFile("src/main/res/drawable-nodpi/hero_demo.jpg")
+                val seen = android.graphics.BitmapFactory.decodeFile("src/test/resources/lag_scene.jpg")
                 world.visibility = android.view.View.INVISIBLE
                 val holder = world.parent as android.view.View
                 holder.foreground = android.graphics.drawable.BitmapDrawable(rule.activity.resources, seen)

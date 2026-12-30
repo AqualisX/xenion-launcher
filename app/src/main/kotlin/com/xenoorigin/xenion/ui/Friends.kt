@@ -4,7 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -24,23 +26,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.cloud.ActivityText
 import com.xenoorigin.xenion.cloud.Friend
 
 /**
- * Friends: who's online and what they're playing, requests to answer, inviting them into your lobby or
- * going where they are, and adding someone by friend code or name. Tap a friend for their profile.
+ * Friends: your code and a box to add someone on top, then requests to answer and who's online and what
+ * they're playing, over the whole width. Tap a friend and their profile opens beside the list, where you
+ * can invite them into your lobby or go where they are.
  */
 @Composable
 fun FriendsPage(vm: LauncherViewModel) {
     if (vm.account == null) {
+        PageTitle("Friends")
         SignedOutFriends(vm)
         return
     }
@@ -50,30 +56,82 @@ fun FriendsPage(vm: LauncherViewModel) {
     val offline = all.orEmpty().filter { it.state == "friend" && !it.online }
     val requests = all.orEmpty().filter { it.state != "friend" }
     val shown = all.orEmpty().firstOrNull { it.id == vm.friendShown && it.state == "friend" }
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.weight(if (shown == null) 1.35f else 1f).fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            when {
-                all == null && vm.friendsOffline -> AqNote("Couldn't reach Fenix. Friends need a connection.")
-                all == null -> AqNote("Loading your friends…")
-                all.isEmpty() -> AqNote("No friends yet. Share your friend code, or add someone by theirs.")
-            }
-            if (requests.isNotEmpty()) {
-                Section("Requests · ${requests.size}")
-                requests.forEach { RequestRow(vm, it) }
-            }
-            if (online.isNotEmpty()) {
-                Section("Online · ${online.size}")
-                online.forEach { FriendRow(vm, it, it.id == shown?.id, invite = shown == null) }
-            }
-            if (offline.isNotEmpty()) {
-                Section("Offline · ${offline.size}")
-                offline.forEach { FriendRow(vm, it, it.id == shown?.id, invite = shown == null) }
+    val wide = shown == null
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+            PageTitle("Friends")
+            Spacer(Modifier.weight(1f))
+            // with nobody there yet the code is the big thing on the page instead
+            if (all?.isEmpty() != true) vm.profile?.let { FriendCodeChip(it.friendCode, "Your code") }
+        }
+        if (wide) AddFriendBar(vm)
+        when {
+            all == null -> Middle { AqNote(if (vm.friendsOffline) "Couldn't reach Fenix. Friends need a connection." else "Loading your friends…", color = Quiet) }
+            all.isEmpty() -> Middle { NobodyYet(vm) }
+            else -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (requests.isNotEmpty()) {
+                        Section("Requests · ${requests.size}")
+                        requests.forEach { RequestRow(vm, it, wide) }
+                    }
+                    if (online.isNotEmpty()) {
+                        Section("Online · ${online.size}")
+                        online.forEach { FriendRow(vm, it, it.id == shown?.id, invite = wide) }
+                    }
+                    if (offline.isNotEmpty()) {
+                        Section("Offline · ${offline.size}")
+                        offline.forEach { FriendRow(vm, it, it.id == shown?.id, invite = wide) }
+                    }
+                    if (wide) AqNote(WHAT_THEY_SEE, Modifier.padding(top = 4.dp), color = Quiet)
+                }
+                if (shown != null) FriendCard(vm, shown, Modifier.weight(1.15f).fillMaxHeight())
             }
         }
-        androidx.compose.animation.Crossfade(shown?.id, Modifier.weight(1f), label = "side") { id ->
-            val f = all.orEmpty().firstOrNull { it.id == id }
-            if (f == null) AddFriendCard(vm, Modifier.fillMaxWidth()) else FriendCard(vm, f)
+    }
+}
+
+private const val WHAT_THEY_SEE = "Friends see your profile and, if you allow it, what you play. Never your email or IP address."
+
+/** Small words that still read well when the glass is nearly clear and the world is bright behind it. */
+private val Quiet get() = Xc.Text.copy(alpha = 0.78f)
+
+/** What the rows and boxes here stand on: dark enough (light in light mode) to read on, whatever is behind the glass. */
+private fun Modifier.plate(radius: Dp = 12.dp, picked: Boolean = false): Modifier =
+    clip(soft(radius + 4.dp)).background(Xc.Ground.copy(alpha = 0.5f)).glassChip(radius, picked)
+
+@Composable
+private fun ColumnScope.Middle(content: @Composable () -> Unit) = Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
+
+/** Nobody in the list yet: your code, big, and what to do with it. */
+@Composable
+private fun NobodyYet(vm: LauncherViewModel) = Row(
+    Modifier.fillMaxWidth().plate(14.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp),
+) {
+    ArtImage(com.xenoorigin.xenion.R.drawable.badge_party, Modifier.size(84.dp), androidx.compose.ui.layout.ContentScale.Fit)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText("No friends yet", style = Type.Title.copy(fontSize = 18.sp))
+        BasicText("Send a friend your code, or add them by theirs.", style = Type.Body.copy(fontSize = 13.sp, color = Quiet))
+        vm.profile?.let { FriendCodeChip(it.friendCode, null, big = true) }
+        BasicText(WHAT_THEY_SEE, style = Type.Small.copy(fontSize = 11.sp, color = Quiet))
+    }
+}
+
+/** Someone's code or name, and the button beside it. */
+@Composable
+private fun AddFriendBar(vm: LauncherViewModel) {
+    var who by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AqField(who, { who = it.filter { c -> c.isLetterOrDigit() || c == '_' } }, "Friend's code or name", Modifier.weight(1f).clip(soft(11.dp)).background(Xc.Ground.copy(alpha = 0.5f)), max = 16, hint = Quiet)
+            AqButton(if (busy) "Sending…" else "Add", filled = true, enabled = !busy && who.length >= 3, said = "Send a friend request", modifier = Modifier.width(92.dp)) {
+                busy = true; msg = null
+                vm.addFriend(who) { m -> busy = false; msg = m; if (m.startsWith("Request") || m.startsWith("You're")) who = "" }
+            }
         }
+        msg?.let { AqNote(it, color = Xc.Text) }
     }
 }
 
@@ -93,47 +151,50 @@ private fun SignedOutFriends(vm: LauncherViewModel) = Column(
 
 @Composable
 private fun Section(title: String) {
-    BasicText(title, style = Type.Label.copy(color = Xc.Muted, fontSize = 13.sp), modifier = Modifier.padding(top = 4.dp))
+    BasicText(title, style = Type.Label.copy(color = Quiet, fontSize = 13.sp), modifier = Modifier.padding(top = 2.dp, start = 2.dp))
 }
 
 private fun lookOf(f: Friend) = f.card?.look ?: com.xenoorigin.xenion.cloud.Look(banner = f.banner)
 
-/** Someone who asked to be your friend, or whom you asked. */
+/** Someone who asked to be your friend, or whom you asked. In one line when there is room for it. */
 @Composable
-private fun RequestRow(vm: LauncherViewModel, f: Friend) {
+private fun RequestRow(vm: LauncherViewModel, f: Friend, wide: Boolean) {
     val look = lookOf(f)
-    Column(Modifier.fillMaxWidth().glassChip(12.dp, false).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Avatar(look, friendPictures(f.id, look, f.card?.skin), 40.dp)
-            Column(Modifier.weight(1f)) {
-                BasicText(f.name, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(ActivityText.line(f), style = Type.Small.copy(color = Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (f.state == "outgoing") AqButton("Cancel", filled = false, said = "Cancel request to ${f.name}", modifier = Modifier.width(84.dp)) { vm.friendAction(f, "remove") }
-        }
-        if (f.state == "incoming") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AqButton("Accept", filled = true, said = "Accept ${f.name}", modifier = Modifier.weight(1f)) { vm.friendAction(f, "accept") }
-            AqButton("Decline", filled = false, said = "Decline ${f.name}", modifier = Modifier.weight(1f)) { vm.friendAction(f, "decline") }
-        }
+    val answers: @Composable (Modifier) -> Unit = { m ->
+        AqButton("Accept", filled = true, said = "Accept ${f.name}", modifier = m) { vm.friendAction(f, "accept") }
+        AqButton("Decline", filled = false, said = "Decline ${f.name}", modifier = m) { vm.friendAction(f, "decline") }
     }
+    Column(Modifier.fillMaxWidth().plate().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Avatar(look, friendPictures(f.id, look, f.card?.skin), 40.dp)
+            Who(f, Modifier.weight(1f).padding(start = 4.dp))
+            if (f.state == "outgoing") AqButton("Cancel", filled = false, said = "Cancel request to ${f.name}", modifier = Modifier.width(84.dp)) { vm.friendAction(f, "remove") }
+            else if (wide) answers(Modifier.width(84.dp))
+        }
+        if (f.state == "incoming" && !wide) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { answers(Modifier.weight(1f)) }
+    }
+}
+
+/** A name, and what they are up to. */
+@Composable
+private fun Who(f: Friend, modifier: Modifier) = Column(modifier) {
+    BasicText(f.name, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    BasicText(ActivityText.line(f), style = Type.Small.copy(color = Quiet), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
 private fun FriendRow(vm: LauncherViewModel, f: Friend, picked: Boolean, invite: Boolean) {
     Row(
-        Modifier.fillMaxWidth().glassChip(12.dp, picked)
+        Modifier.fillMaxWidth().plate(picked = picked)
             .pressable { vm.friendShown = if (picked) null else f.id }.semantics { contentDescription = "${f.name}'s profile" }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val look = lookOf(f)
         Box {
-            Avatar(look, friendPictures(f.id, look, f.card?.skin), 40.dp)
+            Avatar(look, friendPictures(f.id, look, f.card?.skin), 40.dp, Modifier.alpha(if (f.online) 1f else 0.6f))
             if (f.online) Box(Modifier.align(Alignment.BottomEnd).size(11.dp).clip(CircleShape).background(Xc.Ground).padding(2.dp).clip(CircleShape).background(ONLINE))
         }
-        Column(Modifier.weight(1f)) {
-            BasicText(f.name, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(ActivityText.line(f), style = Type.Small.copy(color = Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        Who(f, Modifier.weight(1f))
         if (invite) InviteButton(vm, f, Modifier.width(76.dp)) // else the open card has it
     }
 }
@@ -151,18 +212,26 @@ private fun InviteButton(vm: LauncherViewModel, f: Friend, modifier: Modifier, m
 
 /** A friend's profile, and what you can do together. */
 @Composable
-private fun FriendCard(vm: LauncherViewModel, f: Friend) {
+private fun FriendCard(vm: LauncherViewModel, f: Friend, modifier: Modifier) {
     var sure by remember(f.id) { mutableStateOf<String?>(null) }
     val look = lookOf(f); val c = f.card
-    Column(Modifier.fillMaxWidth().glassChip(14.dp, false).verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ProfileHead(f.name, look, friendPictures(f.id, look, c?.skin), bannerHeight = 58.dp, picture = 60.dp, badges = false, corner = {
-            look.shown.mapNotNull(Quests::find).forEach { q -> BadgePicture(q, true, Modifier.size(34.dp).semantics { contentDescription = q.title }) }
+    Column(modifier.plate(14.dp).verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ProfileHead(f.name, look, friendPictures(f.id, look, c?.skin), bannerHeight = 46.dp, picture = 52.dp, badges = false, corner = {
+            look.shown.mapNotNull(Quests::find).forEach { q -> BadgePicture(q, true, Modifier.size(30.dp).semantics { contentDescription = q.title }) }
+            Box(
+                Modifier.size(30.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f))
+                    .pressable { vm.friendShown = null }.semantics { contentDescription = "Close ${f.name}'s profile" },
+                contentAlignment = Alignment.Center,
+            ) { GlyphIcon(Glyph.CLOSE, androidx.compose.ui.graphics.Color.White, Modifier.size(14.dp)) }
         }) {
-            BasicText(ActivityText.line(f), style = Type.Small.copy(color = Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(ActivityText.line(f), style = Type.Small.copy(color = Quiet), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        ActivityText.joinable(f)?.let { host -> AqButton("Join $host", filled = true, said = "Play on $host with ${f.name}") { vm.joinFriend(f) } }
-        if (vm.party.seats.any { it?.id == f.id }) { if (vm.party.hosting) AqButton("Ask to leave the lobby", filled = false) { vm.party.remove(f.id) } }
-        else InviteButton(vm, f, Modifier.fillMaxWidth(), main = f.online && ActivityText.joinable(f) == null) // one main button at a time
+        val host = ActivityText.joinable(f); val here = vm.party.seats.any { it?.id == f.id }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (host != null) AqButton("Join", filled = true, said = "Play on $host with ${f.name}", modifier = Modifier.weight(1f)) { vm.joinFriend(f) }
+            if (!here) InviteButton(vm, f, Modifier.weight(1f), main = f.online && host == null) // one main button at a time
+            else if (vm.party.hosting) AqButton("Ask to leave", filled = false, said = "Ask ${f.name} to leave your lobby", modifier = Modifier.weight(1f)) { vm.party.remove(f.id) }
+        }
         Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             c?.mcName?.let { Fact("In Minecraft", it) }
             c?.let { Fact("Achievements", "${it.badges} of ${Quests.ALL.size}") }
@@ -182,26 +251,6 @@ private fun FriendCard(vm: LauncherViewModel, f: Friend) {
 
 @Composable
 private fun Fact(what: String, value: String) = Column {
-    BasicText(what, style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted), maxLines = 1)
+    BasicText(what, style = Type.Small.copy(fontSize = 11.sp, color = Quiet), maxLines = 1)
     BasicText(value, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-@Composable
-private fun AddFriendCard(vm: LauncherViewModel, modifier: Modifier) {
-    var who by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    Column(modifier.glassChip(14.dp, false).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Add a friend", style = Type.Label.copy(fontSize = 15.sp))
-        vm.profile?.let {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { BasicText("Your code", style = Type.Small.copy(color = Xc.Muted)); FriendCodeChip(it.friendCode, null) }
-        }
-        AqField(who, { who = it.filter { c -> c.isLetterOrDigit() || c == '_' } }, "Code or name", max = 16)
-        AqButton(if (busy) "Sending…" else "Send request", filled = true, enabled = !busy && who.length >= 3) {
-            busy = true; msg = null
-            vm.addFriend(who) { m -> busy = false; msg = m; if (m.startsWith("Request") || m.startsWith("You're")) who = "" }
-        }
-        msg?.let { AqNote(it, color = Xc.Accent) }
-        AqNote("Friends see your profile and, if you allow it, the version and server you play. Never your email or an IP address.")
-    }
 }

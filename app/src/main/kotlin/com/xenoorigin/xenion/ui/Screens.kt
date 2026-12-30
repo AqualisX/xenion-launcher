@@ -387,7 +387,7 @@ private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, red
                         Tab.SKINS -> { YouTabs(vm); AccountsPage(vm) }
                         Tab.PROFILE -> ProfilePage(vm) { YouTabs(vm) }
                         Tab.NEWS -> { PageTitle("News"); NewsPage(vm) }
-                        Tab.FRIENDS -> { PageTitle("Friends"); FriendsPage(vm) }
+                        Tab.FRIENDS -> FriendsPage(vm)
                         Tab.SETTINGS, Tab.HOME, Tab.GAMES, Tab.MODS -> SettingsPage(vm)
                     }
                 } }

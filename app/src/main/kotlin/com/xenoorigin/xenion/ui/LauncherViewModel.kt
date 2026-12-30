@@ -91,15 +91,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun switchTestVersions(on: Boolean) {
         testVersions = on
         prefs.edit().putString("test_versions", on.toString()).apply()
-        serverMode = ServerModes.pick(serverMode.id, on)
     }
 
     /** The Home mode: colours, hero and where Play goes (see [ServerModes]). */
-    var serverMode by mutableStateOf(ServerModes.pick(prefs.getString(ServerModes.PREF, null), testVersions))
+    var serverMode by mutableStateOf(ServerModes.pick(prefs.getString(ServerModes.PREF, null)))
         private set
 
     fun selectMode(m: ServerMode) {
-        serverMode = ServerModes.pick(m.id, testVersions)
+        serverMode = ServerModes.pick(m.id)
         prefs.edit().putString(ServerModes.PREF, serverMode.id).apply()
     }
 
@@ -832,7 +831,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         refreshPlaces()
         val known = (quickServers as? ServerRead.Ok)?.servers.orEmpty().any { it.address == address }
         if (!known && addServer(address, address) != AddResult.ADDED) { notice = "Couldn't add $address to your servers."; return }
-        if (ServerModes.joinAddress(serverMode) != null) ServerModes.offered(testVersions).firstOrNull { ServerModes.joinAddress(it) == null }?.let(::selectMode)
+        if (ServerModes.joinAddress(serverMode) != null) ServerModes.ALL.firstOrNull { ServerModes.joinAddress(it) == null }?.let(::selectMode)
         selectQuickTarget(QuickTarget.Server(address)); play()
     }
     /** The friend whose card is open on the Friends page. */

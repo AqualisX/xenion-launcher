@@ -167,17 +167,17 @@ private fun AchievementTile(q: Quest, got: Boolean, n: Int, open: Boolean, modif
 }
 
 @Composable
-internal fun FriendCodeChip(code: String, label: String? = "Friend code") {
+internal fun FriendCodeChip(code: String, label: String? = "Friend code", big: Boolean = false) {
     val clip = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     Row(
         Modifier.clip(soft(8.dp)).background(Xc.faint(0.06f))
             .pressable { clip.setText(AnnotatedString(code)); copied = true }
-            .semantics { contentDescription = "Friend code $code. Tap to copy." }.padding(horizontal = 10.dp, vertical = 5.dp),
+            .semantics { contentDescription = "Friend code $code. Tap to copy." }.padding(horizontal = if (big) 14.dp else 10.dp, vertical = if (big) 9.dp else 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (label != null) BasicText(label, style = Type.Small, maxLines = 1)
-        BasicText(code, style = Type.Mono.copy(fontSize = 13.sp, letterSpacing = 1.sp), maxLines = 1, softWrap = false)
+        if (label != null) BasicText(label, style = Type.Small.copy(color = Xc.Text.copy(alpha = 0.78f)), maxLines = 1)
+        BasicText(code, style = Type.Mono.copy(fontSize = if (big) 20.sp else 13.sp, letterSpacing = if (big) 2.sp else 1.sp), maxLines = 1, softWrap = false)
         BasicText(if (copied) "Copied" else "Copy", style = Type.Small.copy(color = Xc.Accent, fontWeight = FontWeight.SemiBold), maxLines = 1)
     }
 }

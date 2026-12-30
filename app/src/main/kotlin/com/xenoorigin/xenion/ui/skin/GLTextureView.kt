@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  */
 class GLTextureView(context: Context, private val renderer: GLSurfaceView.Renderer) : TextureView(context), TextureView.SurfaceTextureListener {
     private var thread: HandlerThread? = null
-    private var handler: Handler? = null
+    @Volatile private var handler: Handler? = null
     private var display: EGLDisplay? = null
     private var eglContext: EGLContext? = null
     private var surface: EGLSurface? = null
@@ -62,6 +62,8 @@ class GLTextureView(context: Context, private val renderer: GLSurfaceView.Render
             if (gap > 0 && frameTimeNanos - lastDrawNanos < gap - 6_000_000L) { Choreographer.getInstance().postFrameCallback(this); return }
             lastDrawNanos = frameTimeNanos
             if (p != null && !busy && p.scale() != scale) fit()
+            keepSize()
+            if (surface == null) return
             if (sizeDirty) { sizeDirty = false; renderer.onSurfaceChanged(null, dots(width), dots(height)) }
             // things move by the screen's own clock, not by when this thread happened to wake up
             player?.frameNanos = frameTimeNanos
@@ -141,6 +143,29 @@ class GLTextureView(context: Context, private val renderer: GLSurfaceView.Render
         surface = EGL14.eglCreateWindowSurface(d, config, st, intArrayOf(EGL14.EGL_NONE), 0)?.takeIf { it != EGL14.EGL_NO_SURFACE }
         EGL14.eglMakeCurrent(d, surface ?: return, surface, eglContext)
         sizeDirty = true
+    }
+
+    /**
+     * After the screen was off, Android sets the picture back to the view's own size without a word
+     * (TextureView.getTextureLayer), and a smaller drawing would sit in its corner: make it fit again.
+     * A chip that won't take the size asked for gets a drawing as big as what it has.
+     */
+    private fun keepSize() {
+        if (scale == 1f || sizeDirty) return
+        val d = display ?: return; val s = surface ?: return
+        if (!EGL14.eglQuerySurface(d, s, EGL14.EGL_WIDTH, real, 0) || !EGL14.eglQuerySurface(d, s, EGL14.EGL_HEIGHT, real, 1)) return
+        if (real[0] <= 0 || real[1] <= 0) return
+        if (real[0] == dots(width) && real[1] == dots(height)) { refits = 0; return }
+        if (refits < 3) { refits++; fit() } else renderer.onSurfaceChanged(null, real[0], real[1])
+    }
+    private val real = IntArray(2)
+    private var refits = 0
+
+    /** Back on the screen: once the new layer is there, set the size again, also where the chip doesn't tell its real one. */
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != VISIBLE || !isHardwareAccelerated) return
+        viewTreeObserver.registerFrameCommitCallback { handler?.post { if (surface != null && scale != 1f) { refits = 0; fit() } } }
     }
 
     private fun startGl(st: SurfaceTexture): Boolean {

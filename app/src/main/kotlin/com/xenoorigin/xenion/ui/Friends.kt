@@ -84,7 +84,7 @@ fun FriendsPage(vm: LauncherViewModel) {
                     }
                     if (wide) AqNote(WHAT_THEY_SEE, Modifier.padding(top = 4.dp), color = Quiet)
                 }
-                if (shown != null) FriendCard(vm, shown, Modifier.weight(1.15f).fillMaxHeight())
+                if (shown != null) FriendCard(vm, shown, Modifier.weight(1.15f).fillMaxHeight()) { vm.friendShown = null }
             }
         }
     }
@@ -210,9 +210,16 @@ private fun InviteButton(vm: LauncherViewModel, f: Friend, modifier: Modifier, m
     }
 }
 
-/** A friend's profile, and what you can do together. */
+/** Someone in your lobby whom you don't have as a friend: they came with whoever hosts it. */
+private const val MET_HERE = "met"
+/** The one in your lobby with card [c], as your friends list knows them, or as someone you only met here. */
+internal fun inLobby(vm: LauncherViewModel, c: com.xenoorigin.xenion.cloud.Card): Friend =
+    vm.friends.orEmpty().firstOrNull { it.id == c.id }?.let { it.copy(card = it.card ?: c) } ?: Friend(c.id, c.name, c.look.banner, MET_HERE, true, null, null, "mine", c)
+
+/** A friend's profile, and what you can do together. [onClose]: put it away. */
 @Composable
-private fun FriendCard(vm: LauncherViewModel, f: Friend, modifier: Modifier) {
+internal fun FriendCard(vm: LauncherViewModel, f: Friend, modifier: Modifier, onClose: () -> Unit) {
+    var asked by remember(f.id) { mutableStateOf<String?>(null) }
     var sure by remember(f.id) { mutableStateOf<String?>(null) }
     val look = lookOf(f); val c = f.card
     Column(modifier.plate(14.dp).verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -220,11 +227,11 @@ private fun FriendCard(vm: LauncherViewModel, f: Friend, modifier: Modifier) {
             look.shown.mapNotNull(Quests::find).forEach { q -> BadgePicture(q, true, Modifier.size(30.dp).semantics { contentDescription = q.title }) }
             Box(
                 Modifier.size(30.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f))
-                    .pressable { vm.friendShown = null }.semantics { contentDescription = "Close ${f.name}'s profile" },
+                    .pressable { onClose() }.semantics { contentDescription = "Close ${f.name}'s profile" },
                 contentAlignment = Alignment.Center,
             ) { GlyphIcon(Glyph.CLOSE, androidx.compose.ui.graphics.Color.White, Modifier.size(14.dp)) }
         }) {
-            BasicText(ActivityText.line(f), style = Type.Small.copy(color = Quiet), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(if (f.state == MET_HERE) "In this lobby" else ActivityText.line(f), style = Type.Small.copy(color = Quiet), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         val host = ActivityText.joinable(f); val here = vm.party.seats.any { it?.id == f.id }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -236,13 +243,17 @@ private fun FriendCard(vm: LauncherViewModel, f: Friend, modifier: Modifier) {
             c?.mcName?.let { Fact("In Minecraft", it) }
             c?.let { Fact("Achievements", "${it.badges} of ${Quests.ALL.size}") }
         }
+        if (f.state == MET_HERE) {
+            AqButton("Add friend", filled = true, enabled = asked == null, said = "Ask ${f.name} to be friends", modifier = Modifier.fillMaxWidth()) { asked = "Sending…"; vm.addFriend(f.name) { asked = it } }
+            asked?.let { AqNote(it, color = Xc.Text) }
+        }
         when (sure) {
             null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AqButton("Remove", filled = false, said = "Remove ${f.name} from your friends", modifier = Modifier.weight(1f)) { sure = "remove" }
+                if (f.state == "friend") AqButton("Remove", filled = false, said = "Remove ${f.name} from your friends", modifier = Modifier.weight(1f)) { sure = "remove" }
                 AqButton("Block", filled = false, said = "Block ${f.name}. They can't add you again.", modifier = Modifier.weight(1f)) { sure = "block" }
             }
             else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AqButton(if (sure == "block") "Yes, block" else "Yes, remove", filled = true, modifier = Modifier.weight(1f)) { val s = sure!!; sure = null; vm.friendShown = null; vm.friendAction(f, s) }
+                AqButton(if (sure == "block") "Yes, block" else "Yes, remove", filled = true, modifier = Modifier.weight(1f)) { val s = sure!!; sure = null; onClose(); vm.friendAction(f, s) }
                 AqButton("Keep", filled = false, modifier = Modifier.weight(1f)) { sure = null }
             }
         }

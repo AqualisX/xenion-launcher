@@ -61,6 +61,9 @@ internal fun PartyBeat(vm: LauncherViewModel) {
     LaunchedEffect(user, life) {
         life.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch { while (true) { vm.loadFriends(); delay(30_000) } }
+            // friends see you online while Fenix is open, unless you hide what you play
+            launch { while (true) { withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.cloud.Friends.beat(vm.getApplication<android.app.Application>().filesDir, null, null) } }; delay(60_000) } }
+            launch { while (true) { if (vm.party.together) vm.party.read(); delay(2_000) } }
             while (true) { vm.party.beat(); delay(if (vm.party.together) 6_000 else 15_000) }
         }
     }
@@ -108,7 +111,7 @@ internal fun FriendsInLobby(stage: LobbyStage, seats: List<Card?>) {
 }
 
 /** Friends beside you as Home's camera sees them: nearer than when you're alone. */
-internal fun homeShot(together: Boolean) = if (together) com.xenoorigin.xenion.ui.world.LobbyCamera.PARTY else com.xenoorigin.xenion.ui.world.LobbyCamera.HOME
+internal fun homeShot(together: Boolean, beside: Float = 0f) = if (together) com.xenoorigin.xenion.ui.world.LobbyCamera.PARTY.copy(shift = beside) else com.xenoorigin.xenion.ui.world.LobbyCamera.HOME
 
 /** "Kim invites you", on top of every page until it is answered or runs out. */
 @Composable

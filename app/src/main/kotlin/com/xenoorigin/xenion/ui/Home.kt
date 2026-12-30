@@ -89,9 +89,19 @@ internal val SectionLabel get() = Type.Body.copy(fontSize = 14.sp, fontWeight = 
  */
 @Composable
 fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, still: Boolean) {
+    // what is open over the lobby: someone's profile (their id), the chat, or nothing
+    var open by remember { mutableStateOf<String?>(null) }
+    val who = vm.party.seats.firstOrNull { it != null && it.id == open }
+    if (open != null && who == null && !(open == CHAT && vm.party.together)) open = null // they left
+    LaunchedEffect(open) { vm.party.reading = open == CHAT }
+    // everyone moves over a little for what is open, so it covers nobody
+    val beside = if (open == null) 0f else if (Xc.panelLeft) -0.3f else 0.3f
+    LaunchedEffect(beside) { vm.lobbyBeside = beside }
+    androidx.compose.runtime.DisposableEffect(vm) { onDispose { vm.party.reading = false; vm.lobbyBeside = 0f } }
+    androidx.activity.compose.BackHandler(open != null) { open = null }
     Box(Modifier.fillMaxSize()) {
         // you, standing in the world
-        LobbyPlayer(vm, showSkin, still)
+        LobbyPlayer(vm, showSkin, still, quiet = open == CHAT) { open = it }
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
             val side = (maxWidth * 0.32f).coerceIn(230.dp, 300.dp)
             // Play sits on the side the player picked; everything else mirrors round it
@@ -100,7 +110,8 @@ fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, st
                 if (showSkin) AccountReminder(vm, haze, Modifier.fillMaxWidth())
             }
             OpenNow(vm, Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd))
-            Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze) }
+            Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze, open == CHAT) { open = if (open == CHAT) null else CHAT } }
+            LobbyPanel(vm, haze, open == CHAT, who, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { open = null }
             Entrance(3, still, Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).width(side)) {
                 PlayPanel(vm, haze, Modifier.fillMaxWidth()) {
                     // out to space: the game first, then the world. A mode with a server of its own goes straight there
@@ -141,7 +152,7 @@ private fun Entrance(index: Int, still: Boolean, modifier: Modifier, onDone: () 
  * how you stand. The spot follows where the camera shows you.
  */
 @Composable
-private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean) {
+private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean, quiet: Boolean, onFriend: (String) -> Unit) {
     val lobby = com.xenoorigin.xenion.ui.world.LocalLobby.current
     var origin by remember { mutableStateOf(Offset.Zero) }
     var root by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
@@ -154,7 +165,7 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
         },
     ) {
         // where the camera shows your feet and the top of your head, in this box
-        val shot = homeShot(vm.party.together)
+        val shot = homeShot(vm.party.together, vm.lobbyBeside)
         val f = com.xenoorigin.xenion.ui.world.Islands.FEET
         val aspect = if (root.height > 0f) root.width / root.height else 2f
         fun at(y: Float, x: Float = f[0], z: Float = f[2]): Offset? = com.xenoorigin.xenion.ui.world.LobbyCamera.onScreen(shot, aspect, x, y, z)
@@ -168,14 +179,15 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
         LaunchedEffect(standShown) { if (standShown != null) { delay(1400); standShown = null } }
         // names wait until the camera has come to where they belong
         var there by remember { mutableStateOf(!vm.party.together) }
-        LaunchedEffect(vm.party.together) { there = false; delay(if (still) 0 else 900); there = true }
+        LaunchedEffect(vm.party.together, vm.lobbyBeside) { if (!vm.party.together) { there = true; return@LaunchedEffect }; there = false; delay(if (still) 0 else 900); there = true }
         with(density) {
-            if (showSkin && there) FriendTags(vm) { i, up -> com.xenoorigin.xenion.ui.world.LobbyCamera.SPOTS[i].let { s -> at(f[1] + up, s.x, s.z) } }
+            if (showSkin && there) FriendTags(vm, onFriend, quiet) { i, up -> com.xenoorigin.xenion.ui.world.LobbyCamera.SPOTS[i].let { s -> at(f[1] + up, s.x, s.z) } }
             if (showSkin) Box(
-                Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - (if (vm.party.together) 48 else 30).dp.toPx()).toInt()) } // over the friends' names
+                Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - (if (vm.party.together) 26 else 30).dp.toPx()).toInt()) }
                     .width(120.dp),
                 contentAlignment = Alignment.Center,
             ) { NameTag(acc?.name ?: "Player") }
+            if (showSkin && there && !quiet) SaidOver(vm.party.lines.lastOrNull { it.mine }, still, head.x, head.y - (if (vm.party.together) 26 else 30).dp.toPx(), lean = -0.3f)
             // the spot that takes the finger, round where you stand
             if (showSkin) Box(
                 Modifier.offset { androidx.compose.ui.unit.IntOffset((feet.x - tall * 0.45f).toInt(), (feet.y - tall).toInt()) }
@@ -203,7 +215,7 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
             )
             val label = standShown ?: if (!vm.standHintSeen && showSkin) "Hold to change how you stand" else null
             androidx.compose.animation.AnimatedVisibility(
-                label != null,
+                label != null && vm.lobbyBeside == 0f,
                 Modifier.offset { androidx.compose.ui.unit.IntOffset((feet.x - 110.dp.toPx()).toInt(), (feet.y + 10.dp.toPx()).toInt()) }.width(220.dp),
                 enter = fadeIn(tween(140)), exit = fadeOut(tween(260)),
             ) {
@@ -223,7 +235,7 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
 
 /** Bottom left: open Friends, and your own chip (head, name, "You") that opens Accounts. */
 @Composable
-private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop) {
+private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop, chatOpen: Boolean, onChat: () -> Unit) {
     val on = vm.friends.orEmpty().count { it.state == "friend" && it.online }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -235,6 +247,7 @@ private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop) {
             BasicText("Friends", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
             if (on > 0) { Box(Modifier.size(7.dp).clip(CircleShape).background(ONLINE)); BasicText("$on", style = Type.Body.copy(fontSize = 13.sp, color = Xc.Muted)) }
         }
+        if (vm.party.together && vm.party.talks) ChatButton(vm.party.unread, chatOpen, haze, onChat)
         if (vm.party.together) Box(
             Modifier.height(48.dp).glass(haze, 8.dp).pressable(role = Role.Button) { vm.party.leave() }
                 .semantics(mergeDescendants = true) { contentDescription = if (vm.party.hosting) "Close your lobby" else "Leave the lobby" }.padding(horizontal = 14.dp),
@@ -280,7 +293,7 @@ internal val ONLINE = Color(0xFF3BE48A)
 
 /** Names over the friends beside you (tap: their card), and a plus where the next one can stand. [at]: place i, that high up, on this box. */
 @Composable
-private fun FriendTags(vm: LauncherViewModel, at: (Int, Float) -> Offset?) {
+private fun FriendTags(vm: LauncherViewModel, onFriend: (String) -> Unit, quiet: Boolean, at: (Int, Float) -> Offset?) {
     val seats = vm.party.seats
     val density = androidx.compose.ui.platform.LocalDensity.current
     val free = if (vm.party.canInvite && vm.friends.orEmpty().any { it.state == "friend" }) seats.indexOf(null) else -1
@@ -291,10 +304,11 @@ private fun FriendTags(vm: LauncherViewModel, at: (Int, Float) -> Offset?) {
                 val tall = feet.y - head.y
                 Box(
                     Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - tall * 0.35f).toInt(), head.y.toInt()) }.size((tall * 0.7f).toDp(), tall.toDp())
-                        .pointerInput(c.id) { detectTapGestures { vm.friendShown = c.id; vm.tab = Tab.FRIENDS } }
-                        .semantics { contentDescription = "${c.name}, in your lobby. Opens their profile."; onClick { vm.friendShown = c.id; vm.tab = Tab.FRIENDS; true } },
+                        .pointerInput(c.id) { detectTapGestures { onFriend(c.id) } }
+                        .semantics { contentDescription = "${c.name}, in your lobby. Opens their profile."; onClick { onFriend(c.id); true } },
                 )
                 Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - 24.dp.toPx()).toInt()) }.width(120.dp), contentAlignment = Alignment.Center) { NameTag(c.name, you = false) }
+                if (!quiet) SaidOver(vm.party.lines.lastOrNull { it.from == c.id }, false, head.x, head.y - 24.dp.toPx(), lean = if (i == 1) -0.34f else 0.34f)
             } else if (i == free) Box(
                 Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 24.dp.toPx()).toInt(), ((head.y + feet.y) / 2 - 24.dp.toPx()).toInt()) }
                     .size(48.dp).pressable(role = Role.Button) { vm.friendShown = null; vm.tab = Tab.FRIENDS }.semantics { contentDescription = "Invite a friend to your lobby" },

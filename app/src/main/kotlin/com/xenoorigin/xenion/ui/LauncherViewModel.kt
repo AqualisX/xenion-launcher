@@ -835,6 +835,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         selectQuickTarget(QuickTarget.Server(address)); play()
     }
     /** The friend whose card is open on the Friends page. */
+    /** How far Home's picture moves aside for what is open over it (part of half the width; 0 = nothing open). */
+    var lobbyBeside by mutableStateOf(0f)
     var friendShown by mutableStateOf<String?>(null)
 
     /** Reads the account (brought back from this phone's saved session) and its profile. */

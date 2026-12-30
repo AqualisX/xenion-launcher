@@ -87,6 +87,7 @@ object Islands {
         if (abs(x) <= 2 && abs(z) <= 2) return 0 // a flat place to stand
         val near = pondAt(i).let { sqrt((x + 0.5f - it[0]) * (x + 0.5f - it[0]) + (z + 0.5f - it[1]) * (z + 0.5f - it[1])) - it[2] }
         if (inWater(i, x, z)) return 0
+        if (abs(x) <= 4 && abs(z) <= 4) return 0 // and for friends round you
         val front = if (z > 1) 0.25f else 1f
         val wave = noise(x * 0.17f, z * 0.17f, seed + 8) + 0.35f
         val back = ((-z - 3) / 3.5f).coerceIn(0f, 2.4f)
@@ -109,7 +110,7 @@ object Islands {
         Island.OASIS -> if (inWaterNear(i, x, z)) Block.GRASS else Block.SAND
     }
 
-    private fun inWaterNear(i: Island, x: Int, z: Int): Boolean {
+    internal fun inWaterNear(i: Island, x: Int, z: Int): Boolean {
         for (dx in -1..1) for (dz in -1..1) if (inWater(i, x + dx, z + dz)) return true
         return false
     }

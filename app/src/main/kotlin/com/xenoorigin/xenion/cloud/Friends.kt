@@ -70,9 +70,9 @@ object Friends {
     fun remove(filesDir: File, id: String): Boolean? = bool(Cloud.rpc(filesDir, "friend_remove", JSONObject().put("p_id", id).toString()))
     fun block(filesDir: File, id: String): Boolean? = bool(Cloud.rpc(filesDir, "friend_block", JSONObject().put("p_id", id).toString()))
 
-    /** You're playing: [version] and [server] as ActivityText.server gave it. */
-    fun beat(filesDir: File, version: String?, server: String): Boolean? =
-        bool(Cloud.rpc(filesDir, "presence_beat", JSONObject().put("p_version", version ?: JSONObject.NULL).put("p_server", server).toString()))
+    /** You're playing: [version] and [server] as ActivityText.server gave it. Both null: Fenix is open, no game. */
+    fun beat(filesDir: File, version: String?, server: String?): Boolean? =
+        bool(Cloud.rpc(filesDir, "presence_beat", JSONObject().put("p_version", version ?: JSONObject.NULL).put("p_server", server ?: JSONObject.NULL).toString()))
 
     fun leave(filesDir: File) { Cloud.rpc(filesDir, "presence_leave", "{}") }
 

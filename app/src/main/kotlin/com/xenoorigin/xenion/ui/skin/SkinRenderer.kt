@@ -5,6 +5,7 @@ import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.os.SystemClock
+import com.xenoorigin.xenion.shared.AuraMath
 import com.xenoorigin.xenion.ui.world.Program
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -117,6 +118,13 @@ class SkinRenderer : GLSurfaceView.Renderer {
     private var auraProgram: Program? = null
     private var auraData = FloatArray(0)
     private var auraBuffer: FloatBuffer? = null
+    /** An aura from the Shop (AuraMath kind) and the pictures it is made of; null = none. */
+    @Volatile private var auraKind: String? = null
+    @Volatile private var auraSheet: Bitmap? = null
+    @Volatile private var auraDirty = false
+    private var auraTexture = 0
+    private val auraBits = FloatArray(AuraMath.MOST * AuraMath.STRIDE)
+    fun setShopAura(kind: String?, sheet: Bitmap?) { auraKind = kind; if (sheet != null) { auraSheet = sheet; auraDirty = true } }
     private val start = SystemClock.uptimeMillis()
     private var program: Program? = null
     private var texture = 0
@@ -149,7 +157,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         outlineProgram = Program(VERTEX, OUTLINE_FRAGMENT)
         glowProgram = Program(VERTEX, GLOW_FRAGMENT)
         hullParts.forEach { hullBuffers[it.name] = build(it) }
-        val ids = IntArray(5); GLES20.glGenTextures(5, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]; wingTexture = ids[3]; wingBatTexture = ids[4]
+        val ids = IntArray(6); GLES20.glGenTextures(6, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]; wingTexture = ids[3]; wingBatTexture = ids[4]; auraTexture = ids[5]; auraDirty = auraSheet != null
         wingBuffers = emptyList(); wingsDirty = true
         model.parts.forEach { buffers[it.name] = build(it) }
         gloveParts.forEach { gloveBuffers[it.name] = build(it, 64f, 32f) }
@@ -189,6 +197,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
             hasWingBats = w?.bats != null
             w?.bats?.let { upload(it, wingBatTexture) }
         }
+        if (auraDirty) { auraDirty = false; auraSheet?.let { upload(it, auraTexture) } }
         val t = frameTime()
         val bd = backdrop
         bd?.playerShown = !hidePlayer && hasSkin
@@ -262,6 +271,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
             for (g in gloveParts) gloveBuffers[g.name]?.let { put(it, g, pose.getValue(g.name)) }
             if (aura) drawAura(t, lens, camera, pose)
         }
+        auraKind?.let { if (auraSheet != null) drawShopAura(it, t, lens, camera) }
         bd?.drawAfter(t)
     }
 
@@ -299,25 +309,51 @@ class SkinRenderer : GLSurfaceView.Renderer {
         GLES20.glDisable(GLES20.GL_BLEND)
     }
 
-    /** Draws aura bits (bats solid, then mist and sparks as light) with the texture that is bound. */
-    private fun drawBits(bits: List<GloveAura.Bit>, lens: Mat4, arms: Map<PartName, Mat4>, camera: Mat4) {
-        val need = bits.size * 6 * GloveAura.FLOATS
+    /** The Shop aura round the player: little pictures and glows that face the camera, blended over what is there. */
+    private fun drawShopAura(kind: String, t: Double, lens: Mat4, camera: Mat4) {
+        val n = AuraMath.fill(kind, if (reducedMotion) 3.0 else t, auraBits)
+        if (n == 0) return
+        val buf = room(n)
+        val i = GloveAura.sprites(auraBits, n, lens, camera, auraData)
+        buf.position(0); buf.put(auraData, 0, i)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, auraTexture)
+        val p = auraProgram!!
+        p.use(); p.set("uTex", 0); give(p, buf)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glDepthMask(false)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, n * 6)
+        GLES20.glDepthMask(true)
+        GLES20.glDisable(GLES20.GL_BLEND)
+    }
+
+    /** Room for [n] bits in the shared buffer. */
+    private fun room(n: Int): FloatBuffer {
+        val need = n * 6 * GloveAura.FLOATS
         if (auraData.size < need) {
             auraData = FloatArray(need)
             auraBuffer = ByteBuffer.allocateDirect(need * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         }
-        val i = GloveAura.vertices(bits, lens, camera, arms, auraData)
-        val bats = bits.count { it.kind == GloveAura.Kind.BAT }
-        val buf = auraBuffer ?: return
-        buf.position(0); buf.put(auraData, 0, i)
-        val p = auraProgram!!
-        p.use(); p.set("uTex", 0)
+        return auraBuffer!!
+    }
+
+    private fun give(p: Program, buf: FloatBuffer) {
         var off = 0
         for ((n, size) in AURA_PARTS) {
             val loc = p.input(n)
             buf.position(off); GLES20.glVertexAttribPointer(loc, size, GLES20.GL_FLOAT, false, GloveAura.FLOATS * 4, buf); GLES20.glEnableVertexAttribArray(loc)
             off += size
         }
+    }
+
+    /** Draws aura bits (bats solid, then mist and sparks as light) with the texture that is bound. */
+    private fun drawBits(bits: List<GloveAura.Bit>, lens: Mat4, arms: Map<PartName, Mat4>, camera: Mat4) {
+        val buf = room(bits.size)
+        val i = GloveAura.vertices(bits, lens, camera, arms, auraData)
+        val bats = bits.count { it.kind == GloveAura.Kind.BAT }
+        buf.position(0); buf.put(auraData, 0, i)
+        val p = auraProgram!!
+        p.use(); p.set("uTex", 0); give(p, buf)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, bats * 6)
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -406,13 +442,17 @@ class SkinRenderer : GLSurfaceView.Renderer {
             varying vec2 vUv; varying vec4 vColor; varying float vKind;
             void main() { vUv = aUv; vColor = aColor; vKind = aKind; gl_Position = aClip; }
         """
-        // 0 = soft round mist, 1 = a square spark, 2 = a bat from the gloves texture. Out: premultiplied.
+        // 0 = soft round mist, 1 = a square spark, 2 = a bat from the gloves texture, 3 = a small picture in a tint. Out: premultiplied.
         const val AURA_FRAGMENT = """
             precision mediump float;
             uniform sampler2D uTex;
             varying vec2 vUv; varying vec4 vColor; varying float vKind;
             void main() {
-                if (vKind > 1.5) {
+                if (vKind > 2.5) {
+                    vec4 c = texture2D(uTex, vUv);
+                    if (c.a < 0.5) discard;
+                    gl_FragColor = vec4(c.rgb * vColor.rgb, 1.0) * vColor.a;
+                } else if (vKind > 1.5) {
                     vec4 c = texture2D(uTex, vUv);
                     if (c.a < 0.5) discard;
                     gl_FragColor = vec4(c.rgb, 1.0);

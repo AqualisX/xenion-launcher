@@ -42,7 +42,7 @@ fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, show
             SkinView(
                 m, skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still,
                 cape = cape, gameDir = vm.gameDir, uuid = acc?.uuid, refresh = vm.installedRev to vm.skinRev, stand = stand,
-                gloves = gl.on, glovesAura = gl.aura, wings = gl.wings, wingsAura = gl.wingsMist, outline = glow,
+                gloves = gl.on, glovesAura = gl.aura, wings = gl.wings, wingsAura = gl.wingsMist, shopAura = gl.shopAura, outline = glow,
                 renderer = renderer, interactive = false, pace = pace, onFrame = onFrame,
             )
         }

@@ -33,16 +33,16 @@ import kotlinx.coroutines.withContext
 internal fun standPin(vm: LauncherViewModel): Int? =
     vm.settings.choice(Setting.HomeStand).removePrefix("Stand ").toIntOrNull()?.minus(1)
 
-/** What the player wears from the Shop: gloves (and their mist and bats), and the wings (and their mist). Same keys the game reads. */
-internal data class GlovesLook(val on: Boolean, val aura: Boolean, val wings: Boolean = false, val wingsMist: Boolean = true) {
+/** What the player wears from the Shop: gloves (and their mist and bats), the wings (and their mist), and an aura (its item). Same keys the game reads. */
+internal data class GlovesLook(val on: Boolean, val aura: Boolean, val wings: Boolean = false, val wingsMist: Boolean = true, val shopAura: String? = null) {
     /** The same with [item] from the Shop on as well, to see how it looks. */
     fun with(item: String?) = when (item) {
-        com.xenoorigin.xenion.engine.GlovesGate.ITEM -> copy(on = true); com.xenoorigin.xenion.engine.WingsGate.ITEM -> copy(wings = true); else -> this
+        com.xenoorigin.xenion.engine.GlovesGate.ITEM -> copy(on = true); com.xenoorigin.xenion.engine.WingsGate.ITEM -> copy(wings = true); in com.xenoorigin.xenion.engine.Wear.AURA.items -> copy(shopAura = item); else -> this
     }
 
     companion object {
         fun of(values: Map<String, String>) =
-            GlovesLook(values["gloves"] == "1", values["gloves_aura"] != "off", values["wings"] == "1", values["wings_mist"] != "off")
+            GlovesLook(values["gloves"] == "1", values["gloves_aura"] != "off", values["wings"] == "1", values["wings_mist"] != "off", com.xenoorigin.xenion.engine.Wear.AURA.worn(values))
     }
 }
 

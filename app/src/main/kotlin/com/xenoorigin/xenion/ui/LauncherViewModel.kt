@@ -636,9 +636,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString(OWNED_CACHE, w.owned.joinToString(",")).apply()
     }
 
-    /** Buy an item from today's lineup. The wings also go on right away. */
+    /** Buy an item from today's lineup. It goes on right away. */
     fun buyItem(id: String) {
-        if (id == com.xenoorigin.xenion.engine.WingsGate.ITEM) { buyWings(); return }
         if (buying || id in ownedItems) return
         buying = true
         viewModelScope.launch {
@@ -648,7 +647,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 com.xenoorigin.xenion.engine.AquaCoins.Buy.OK, com.xenoorigin.xenion.engine.AquaCoins.Buy.OWNED -> {
                     withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it; rememberOwned(it) }
                         ?: wallet?.let { wallet = it.copy(balance = balance ?: it.balance, owned = it.owned + id) }
-                    notice = "It's yours."
+                    putOn(id, true)
+                    notice = "It's yours. You're wearing it now."
                 }
                 com.xenoorigin.xenion.engine.AquaCoins.Buy.TOO_POOR -> { balance?.let { b -> wallet?.let { wallet = it.copy(balance = b) } }; notice = "Not enough Fenix Coins yet. Play a little more and come back." }
                 com.xenoorigin.xenion.engine.AquaCoins.Buy.NOT_TODAY -> notice = "That isn't on sale right now."
@@ -703,55 +703,31 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Gloves on or off: the pick is kept here; the game gets them only while you own them. */
-    fun setGloves(on: Boolean) {
-        prefs.edit().putString(com.xenoorigin.xenion.engine.GlovesGate.CHOICE, if (on) "1" else "0").apply()
-        viewModelScope.launch { syncGloves() }
+    /** Something from the Shop on or off: the pick is kept here; the game gets it only while you own it. */
+    fun wear(item: String, on: Boolean) { viewModelScope.launch { putOn(item, on) } }
+
+    private suspend fun putOn(item: String, on: Boolean) {
+        val gate = listOf(com.xenoorigin.xenion.engine.GlovesGate, com.xenoorigin.xenion.engine.WingsGate).firstOrNull { it.item == item }
+        val slot = com.xenoorigin.xenion.engine.Wear.slot(item)
+        if (gate != null) prefs.edit().putString(gate.choiceKey, if (on) "1" else "0").apply()
+        slot?.choose(prefs, item.takeIf { on })
+        if (slot == com.xenoorigin.xenion.engine.Wear.CAPE) withContext(Dispatchers.IO) { runCatching { com.xenoorigin.xenion.engine.ClientTools.save(dataDir, "cape", on) } }
+        syncGloves()
     }
 
-    // ---- the vampire wings: bought once with Fenix Coins, owned on the server ----
-    val wingsOwned: Boolean get() = wallet?.owned?.contains(com.xenoorigin.xenion.engine.WingsGate.ITEM) == true
-    /** Today's price, or null when the Shop isn't selling them (or hasn't loaded). */
-    val wingsOffer: com.xenoorigin.xenion.engine.AquaCoins.Offer? get() = offers.firstOrNull { it.item == com.xenoorigin.xenion.engine.WingsGate.ITEM }
+    /** One of the free capes (or none) goes on instead of the one from the Shop. */
+    suspend fun dropShopCape() { com.xenoorigin.xenion.engine.Wear.CAPE.choose(prefs, null); syncGloves() }
+
     var buying by mutableStateOf(false)
         private set
     /** What you have on in the Shop just to see it: nothing is saved, and it comes off when you leave. */
     var trying by mutableStateOf<String?>(null)
 
-    fun buyWings() {
-        if (buying || wingsOwned) return
-        buying = true
-        viewModelScope.launch {
-            val (r, balance) = withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.buy(files, com.xenoorigin.xenion.engine.WingsGate.ITEM) }
-            buying = false
-            when (r) {
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.OK, com.xenoorigin.xenion.engine.AquaCoins.Buy.OWNED -> {
-                    withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it; rememberOwned(it) }
-                        ?: wallet?.let { wallet = it.copy(balance = balance ?: it.balance, owned = it.owned + com.xenoorigin.xenion.engine.WingsGate.ITEM) }
-                    prefs.edit().putString(com.xenoorigin.xenion.engine.WingsGate.CHOICE, "1").apply()
-                    syncGloves()
-                    notice = "The vampire wings are yours. You're wearing them now."
-                }
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.TOO_POOR -> { balance?.let { b -> wallet?.let { wallet = it.copy(balance = b) } }; notice = "Not enough Fenix Coins yet. Play a little more and come back." }
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.NOT_TODAY -> notice = "The vampire wings aren't on sale right now."
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.OFFLINE -> notice = "Couldn't reach Fenix. Check your connection and try again."
-                com.xenoorigin.xenion.engine.AquaCoins.Buy.REFUSED -> notice = "Fenix said no. Try again in a minute."
-            }
-        }
-    }
-
-    /** Wings on or off: the pick is kept here; the game gets them only while you own them. */
-    fun setWings(on: Boolean) {
-        prefs.edit().putString(com.xenoorigin.xenion.engine.WingsGate.CHOICE, if (on) "1" else "0").apply()
-        viewModelScope.launch { syncGloves() }
-    }
-
-    /** Writes the game's gloves and wings from the picks and what the server said ([wallet]; unknown = the last yes). */
+    /** Writes everything worn from the Shop for the game, from the picks and what the server said ([wallet]; unknown = the last yes). */
     private suspend fun syncGloves() {
         val owned = wallet?.owned
         withContext(Dispatchers.IO) {
-            com.xenoorigin.xenion.engine.GlovesGate.sync(prefs, dataDir, owned?.contains(com.xenoorigin.xenion.engine.GlovesGate.ITEM))
-            com.xenoorigin.xenion.engine.WingsGate.sync(prefs, dataDir, owned?.contains(com.xenoorigin.xenion.engine.WingsGate.ITEM))
+            com.xenoorigin.xenion.engine.Wear.sync(prefs, dataDir, owned)
         }
         capeRev++
     }
@@ -762,8 +738,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().remove(OWNED_CACHE).apply()
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                com.xenoorigin.xenion.engine.GlovesGate.sync(prefs, dataDir, false)
-                com.xenoorigin.xenion.engine.WingsGate.sync(prefs, dataDir, false)
+                com.xenoorigin.xenion.engine.Wear.sync(prefs, dataDir, emptyList())
             }
             capeRev++
         }

@@ -162,6 +162,9 @@ val copyClientMod = tasks.register<Copy>("copyClientMod") {
     into(layout.buildDirectory.dir("clientModAssets"))
 }
 
+// the auras' maths, the same file the game compiles
+android.sourceSets.getByName("main").java.srcDir(rootProject.file("client-mod/src/shared/java"))
+
 android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("clientModAssets").get().asFile)
 tasks.matching { (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.contains("lint", ignoreCase = true) }
     .configureEach { dependsOn(copyClientMod) }

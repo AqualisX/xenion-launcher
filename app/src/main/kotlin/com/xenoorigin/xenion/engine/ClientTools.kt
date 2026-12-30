@@ -219,9 +219,12 @@ object ClientTools {
      * Not shown in the Client menu: Shop items picked on the Cosmetics page. "wings" is written only
      * by the launcher's check that you own them (WingsGate); "wings_mist" is their aura: red mist dripping off them and bats circling them.
      */
+    private fun slotChoices(s: WearSlot) = c(WearSlot.NONE, "Off", *s.items.flatMap { listOf(s.value(it), it) }.toTypedArray())
     private val SHOP_WEAR = listOf(
         Setting("wings", "Vampire wings", c("0", "Off", "1", "On"), "0"),
         Setting("wings_mist", "Mist and bats", ON_OFF, "on"),
+        Setting(Wear.CAPE.configKey, "Shop cape", slotChoices(Wear.CAPE), WearSlot.NONE),
+        Setting(Wear.AURA.configKey, "Aura", slotChoices(Wear.AURA), WearSlot.NONE),
     )
     private val SETTINGS = (TOOLS.flatMap { it.settings } + HUD_SETTINGS + OWN_SKIN + SHOP_WEAR).associateBy { it.key }
     val HUD_KEYS = TOOLS.filter { it.onHud }.map { it.key }

@@ -19,19 +19,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Draws Fenix capes as a bending strip (see {@link Capes}) in place of the game's stiff cape:
- * yours, and the preset capes of other Fenix players. Everyone else's capes stay as the game draws them.
+ * yours, and the Fenix and Shop capes of other Fenix players. Everyone else's capes stay as the game draws them.
  */
 @Mixin(CapeLayer.class)
 public abstract class CapeLayerMixin {
     @Inject(method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/AvatarRenderState;FF)V",
         at = @At("HEAD"), cancellable = true)
     private void aqualis$cape(PoseStack pose, SubmitNodeCollector out, int light, AvatarRenderState state, float yRot, float xRot, CallbackInfo ci) {
-        if (!Capes.on()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+        boolean mine = state.id == mc.player.getId();
+        if (mine && !Capes.on()) return;
         if (state.isInvisible || !state.showCape) return;
         if (state.chestEquipment.has(DataComponents.GLIDER)) return; // the elytra takes the back
-        Identifier tex = state.id == mc.player.getId() ? Capes.texture() : Capes.peerTexture(state.id);
+        Identifier tex = mine ? Capes.texture() : Capes.peerTexture(state.id);
         if (tex == null) return;
         ci.cancel();
 

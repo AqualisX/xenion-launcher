@@ -68,7 +68,7 @@ fun AccountsPage(vm: LauncherViewModel) {
     val gl = rememberGloves(vm)
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         // in the app you stand in the lobby world beside this page; on its own (previews) it shows its own player
-        if (com.xenoorigin.xenion.ui.world.LocalLobby.current == null) SkinView(Modifier.width(if (gl.wings) 290.dp else 190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid, refresh = vm.skinRev, stand = standPin(vm), gloves = gl.on, glovesAura = gl.aura, wings = gl.wings, wingsAura = gl.wingsMist)
+        if (com.xenoorigin.xenion.ui.world.LocalLobby.current == null) SkinView(Modifier.width(if (gl.wings) 290.dp else 190.dp).fillMaxHeight(), skinHash = com.xenoorigin.xenion.account.Account.skinHash(list.activeAccount?.skinUrl), still = vm.settings.bool(Setting.ReduceMotion), cape = rememberCape(vm), gameDir = vm.gameDir, uuid = list.activeAccount?.uuid, refresh = vm.skinRev, stand = standPin(vm), gloves = gl.on, glovesAura = gl.aura, wings = gl.wings, wingsAura = gl.wingsMist, shopAura = gl.shopAura)
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.accounts.isEmpty()) {
                 BasicText("No accounts yet", style = Type.Body.copy(fontSize = 17.sp))
@@ -93,8 +93,9 @@ fun AccountsPage(vm: LauncherViewModel) {
 @Composable
 internal fun rememberCape(vm: LauncherViewModel): android.graphics.Bitmap? {
     val ctx = LocalContext.current
-    val cape by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, vm.capeRev, vm.dataDir) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.texture(ctx, vm.dataDir) }
+    val cape by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, vm.capeRev, vm.dataDir, vm.trying) {
+        val on = vm.trying
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CapeArt.texture(ctx, vm.dataDir, on) }
     }
     return cape
 }
@@ -112,6 +113,7 @@ internal fun rememberCapes(vm: LauncherViewModel): Capes {
     val own by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, vm.capeRev) { value = kotlinx.coroutines.withContext(io) { CapeArt.preview(vm.dataDir)?.asImageBitmap() } }
     fun wear(id: String?) {
         scope.launch {
+            vm.dropShopCape()
             kotlinx.coroutines.withContext(io) {
                 com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "cape", id != null)
                 if (id != null) com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, "cape_style", id)
@@ -125,7 +127,7 @@ internal fun rememberCapes(vm: LauncherViewModel): Capes {
             if (kotlinx.coroutines.withContext(io) { CapeArt.save(ctx, uri, vm.dataDir) }) wear("custom") else vm.notice = "Couldn't use that picture as a cape."
         }
     }
-    return Capes(if (values["cape"] == "1") CapeArt.style(values["cape_style"]) else null, own, ::wear) {
+    return Capes(CapeArt.chosen(values), own, ::wear) {
         pick?.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 }

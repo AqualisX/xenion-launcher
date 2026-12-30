@@ -151,7 +151,16 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     /** Sets a tool or setting: shown right away, saved for next time, and sent to the running game. */
     fun setValue(key: String, value: String) {
         if (!ClientTools.valid(key, value)) return
-        if (key == "wings") return // only the launcher's ownership check sets this (WingsGate)
+        if (key == "wings" || key == Wear.AURA.configKey || key == Wear.CAPE.configKey) return // only the launcher's ownership check sets these (Wear)
+        // picking a design here takes the cape from the Shop off
+        if (key == "cape_style" && values[Wear.CAPE.configKey] != WearSlot.NONE) {
+            values[Wear.CAPE.configKey] = WearSlot.NONE; dropCape()
+            val d = gameDir; val tk = token
+            io.execute {
+                d?.let { runCatching { ClientTools.save(it, Wear.CAPE.configKey, WearSlot.NONE) } }
+                if (clientOn && tk.isNotEmpty()) ClientTools.send(ClientTools.setMessage(tk, Wear.CAPE.configKey, WearSlot.NONE))
+            }
+        }
         if (key == "gloves" && value == "1" && !glovesAllowed) { refuse("Redeem the vampire gloves in the Shop first. They're free."); return }
         if (key == "gloves") pickGloves(value == "1")
         values[key] = value
@@ -172,6 +181,8 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var glovesAllowed = false
     /** Keeps the gloves pick in the app's settings; shows why something was refused. Set by GamePanel. */
     var pickGloves: (Boolean) -> Unit = {}
+    /** Forgets the Shop cape picked in the app. Set by GamePanel. */
+    var dropCape: () -> Unit = {}
     var refuse: (String) -> Unit = {}
 
     /** A HUD tool's place from the HUD editor: sent live while dragging, saved when [save]. */

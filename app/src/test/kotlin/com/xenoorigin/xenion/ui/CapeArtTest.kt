@@ -26,6 +26,13 @@ class CapeArtTest {
         assertEquals(CapeArt.Kind.FULL, CapeArt.kind(2048, 1024))
     }
 
+    @Test fun aCapeFromTheShopGoesOverTheFreeOne() {
+        assertEquals("cape_night", CapeArt.chosen(mapOf("cape" to "1", "cape_style" to "mark", "shop_cape" to "night")))
+        assertEquals("mark", CapeArt.chosen(mapOf("cape" to "1", "cape_style" to "mark", "shop_cape" to "none")))
+        assertEquals(null, CapeArt.chosen(mapOf("cape" to "0", "shop_cape" to "night")))
+        assertEquals(com.xenoorigin.xenion.engine.Wear.CAPE.items, CapeArt.SHOP.map { it.id })
+    }
+
     @Test fun cropsTheMiddleInTheCapeShape() {
         assertEquals(CapeArt.Box(202, 0, 877, 1080), CapeArt.crop(1080, 1080))
         val tall = CapeArt.crop(100, 400)

@@ -68,14 +68,19 @@ public final class Capes {
     /** Another Fenix player's preset cape texture, or null. Pictures people upload are never shared. */
     public static Identifier peerTexture(int entityId) {
         String c = peerCapes.get(entityId);
+        if (c != null && ShopWear.CAPES.contains(c)) return shop(c);
         if (c == null || !(PRESETS.contains(c) || OLD.contains(c))) return null;
         return MARK;
     }
+
+    private static Identifier shop(String c) { return Identifier.fromNamespaceAndPath("xenion-client", "textures/cape/" + c + ".png"); }
 
     public static boolean physics() { return !"off".equals(AqualisConfig.str("cape_physics", "on")); }
 
     /** The texture to draw, or null for none (unknown pick, or the own picture isn't there). */
     public static Identifier texture() {
+        String bought = ShopWear.cape();
+        if (bought != null) return shop(bought);
         String style = AqualisConfig.str("cape_style", "mark");
         if (style.equals("custom")) return custom() ? CUSTOM : null;
         if (!PRESETS.contains(style) && !OLD.contains(style)) return null;

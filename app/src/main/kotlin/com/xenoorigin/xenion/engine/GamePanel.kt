@@ -118,6 +118,7 @@ object GamePanel {
         state.saveFavorites = { prefs.edit().putString(ModFavorites.PREF, ModFavorites.encode(it)).apply() }
         state.glovesAllowed = GlovesGate.okNow(prefs)
         state.pickGloves = { on -> prefs.edit().putString(GlovesGate.CHOICE, if (on) "1" else "0").apply() }
+        state.dropCape = { Wear.CAPE.choose(prefs, null) }
         state.refuse = { msg -> activity.runOnUiThread { android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_LONG).show() } }
         state.look = DockLook(host.buttonStyle, host.buttonColor, host.buttonOpacity, host.buttonRound)
         // Fenix Client (the Fabric mod) and the tools the player picked for it
@@ -204,8 +205,9 @@ object GamePanel {
             val style = state.values["cape_style"] ?: "mark"
             val capeOn = state.isOn("cape")
             val gloves = AqualisList.sharedGloves(state.isOn("gloves"), state.values["gloves_aura"] != "off")
-            val wear = if (state.isOn("wings")) WingsGate.ITEM else null
-            list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn) style else null, gloves, wear)) }
+            val wear = Wear.shared(state.values).joinToString(",").ifEmpty { null }
+            val shopCape = Wear.CAPE.worn(state.values) != null
+            list.execute { EngineLog.line(AqualisList.sync(filesDir, share, me?.username, me?.profileId, if (capeOn && !shopCape) style else null, gloves, wear)) }
             if (!share) list.execute { emotesOff?.invoke() }
         }
         if (state.clientOn) state.syncList()

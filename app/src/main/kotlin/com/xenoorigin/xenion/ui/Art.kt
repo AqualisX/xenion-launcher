@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.xenoorigin.xenion.engine.GlovesGate
+import com.xenoorigin.xenion.engine.Wear
 import com.xenoorigin.xenion.engine.WingsGate
 import com.xenoorigin.xenion.ui.world.Island
 import com.xenoorigin.xenion.ui.world.PlanetKind
@@ -61,7 +62,7 @@ internal object Art {
 
     /** The pictures a page can open with, about 10 MB unpacked. */
     val PAGES: List<Int> = (PlanetKind.entries.map { WorldArt.of(it) } + LookCode.READY.map { lookArt(it.name) } + CapeArt.PRESETS.map { it.art } +
-        listOfNotNull(itemArt(WingsGate.ITEM), itemArt(GlovesGate.ITEM)) + Island.entries.flatMap { i -> Sky.entries.map { WorldArt.of(i, it, dark = true) } }).distinct()
+        listOfNotNull(itemArt(WingsGate.ITEM), itemArt(GlovesGate.ITEM)) + (Wear.CAPE.items + Wear.AURA.items).mapNotNull { itemArt(it) } + Island.entries.flatMap { i -> Sky.entries.map { WorldArt.of(i, it, dark = true) } }).distinct()
 
     internal fun forget() = kept.clear()
 }

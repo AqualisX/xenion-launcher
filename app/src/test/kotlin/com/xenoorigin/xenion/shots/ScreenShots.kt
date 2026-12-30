@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -437,7 +438,16 @@ class ScreenShots {
         rule.onNodeWithContentDescription("Vampire gloves. Try it on").performClick()
         rule.mainClock.advanceTimeBy(5_000)
         save("shop_gloves")
-        rule.runOnUiThread { vm.previewShop(com.xenoorigin.xenion.engine.AquaCoins.Wallet(640, 35, listOf("vampire_wings", "vampire_gloves"))) }
+        // everything there is, as in the test app
+        val all = com.xenoorigin.xenion.engine.AquaCoins.SANDBOX_OFFERS
+        rule.runOnUiThread { vm.previewShop(com.xenoorigin.xenion.engine.AquaCoins.Wallet(640, 35, listOf("vampire_gloves")), all.drop(1)) }
+        rule.mainClock.advanceTimeBy(500)
+        for (n in listOf("Phoenix embers", "Ember cape")) {
+            if (rule.onAllNodesWithContentDescription("$n. Try it on").fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithContentDescription("$n. Try it on").performClick()
+            repeat(40) { Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100) }
+            save("shop_" + n.substringBefore(' ').lowercase() + n.substringAfter(' '))
+        }
+        rule.runOnUiThread { vm.previewShop(com.xenoorigin.xenion.engine.AquaCoins.Wallet(640, 35, all.map { it.item } + "vampire_gloves")) }
         rule.onNodeWithContentDescription("Show my stuff").performClick()
         rule.mainClock.advanceTimeBy(5_000)
         save("shop_mine")

@@ -59,3 +59,58 @@ object WingsGate : WearGate("vampire_wings", "wings_choice", "wings_ok_until", "
     const val ITEM = "vampire_wings"
     const val CHOICE = "wings_choice"
 }
+
+/**
+ * A place that holds one Shop item at a time: a cape, or an aura. The pick ([choiceKey]) is kept in the app;
+ * the game gets it ([configKey]) under the same rule as a [WearGate]: picked, and owned when the server was last asked.
+ */
+class WearSlot(private val prefix: String, val choiceKey: String, val configKey: String, val items: List<String>) {
+    private val rule = WearGate("", "", "", "")
+    /** What the game's settings call [item]: "cape_ember" is "ember". */
+    fun value(item: String) = item.removePrefix(prefix)
+    /** The item behind a game setting, or null for none. */
+    fun item(value: String?): String? = (prefix + value).takeIf { it in items }
+    fun worn(config: Map<String, String>): String? = item(config[configKey])
+
+    fun choice(prefs: SharedPreferences): String? = prefs.getString(choiceKey, null)?.takeIf { it in items }
+    fun choose(prefs: SharedPreferences, item: String?) = prefs.edit().putString(choiceKey, item?.takeIf { it in items }.orEmpty()).apply()
+
+    /** Records what the server said ([owned], null = offline) and writes the game's setting. */
+    fun sync(prefs: SharedPreferences, dir: File, owned: Collection<String>?, now: Long = System.currentTimeMillis()) {
+        val until = items.associateWith { prefs.getLong(it + OK_UNTIL, 0L) }
+        val edit = prefs.edit()
+        if (owned != null) for (i in items) edit.putLong(i + OK_UNTIL, rule.nextOkUntil(i in owned, 0L, now))
+        edit.apply()
+        val pick = choice(prefs)?.takeIf { rule.allowed(owned?.contains(it), until.getValue(it), now) }
+        val want = pick?.let(::value) ?: NONE
+        val has = runCatching { ClientTools.read(dir) }.getOrDefault(emptyMap())[configKey]
+        if (has != want) runCatching { ClientTools.save(dir, configKey, want) }
+    }
+
+    companion object { const val NONE = "none"; private const val OK_UNTIL = "_ok_until" }
+}
+
+/** Everything from the Shop you can wear. */
+object Wear {
+    val CAPE = WearSlot("cape_", "cape_choice", "shop_cape", listOf("cape_ember", "cape_night", "cape_forest", "cape_blossom"))
+    val AURA = WearSlot("aura_", "aura_choice", "shop_aura", listOf("aura_embers", "aura_petals", "aura_fireflies", "aura_frost"))
+    val SLOTS = listOf(CAPE, AURA)
+    private val GATES = listOf(GlovesGate, WingsGate)
+    /** What others may see on you besides gloves (the server checks you own it). */
+    val SHARED: Set<String> = setOf(WingsGate.ITEM) + CAPE.items + AURA.items
+
+    fun slot(item: String): WearSlot? = SLOTS.firstOrNull { item in it.items }
+
+    /** Anything picked that has to be asked about. */
+    fun wanted(prefs: SharedPreferences, config: Map<String, String>) = GATES.any { it.choice(prefs, config) } || SLOTS.any { it.choice(prefs) != null }
+
+    /** Writes all of it for the game; [owned]: what the server says you have, null when it can't be asked. */
+    fun sync(prefs: SharedPreferences, dir: File, owned: Collection<String>?, now: Long = System.currentTimeMillis()) {
+        for (g in GATES) g.sync(prefs, dir, owned?.contains(g.item), now)
+        for (s in SLOTS) s.sync(prefs, dir, owned, now)
+    }
+
+    /** What is on, from the game's settings, for the Fenix player list. */
+    fun shared(config: Map<String, String>): List<String> =
+        listOfNotNull(WingsGate.ITEM.takeIf { config["wings"] == "1" }, CAPE.worn(config).takeIf { config["cape"] == "1" }, AURA.worn(config))
+}

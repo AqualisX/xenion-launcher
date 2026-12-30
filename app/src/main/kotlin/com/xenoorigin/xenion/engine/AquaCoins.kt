@@ -34,8 +34,14 @@ object AquaCoins {
     var sandbox: Boolean = com.xenoorigin.xenion.BuildConfig.SANDBOX
     const val SANDBOX_BALANCE = 999_999
     private const val SANDBOX_FILE = "sandbox-owned.txt"
-    /** What the test app offers when the server's lineup can't be read. */
-    val SANDBOX_OFFERS = listOf(Offer("vampire_wings", "back", "Vampire Wings", 600, 86_400))
+    /** What the test app offers: everything there is. */
+    val SANDBOX_OFFERS = listOf(
+        Offer("vampire_wings", "back", "Vampire Wings", 600, 86_400),
+        Offer("aura_embers", "aura", "Phoenix Embers", 450, 86_400), Offer("cape_ember", "cape", "Ember Cape", 250, 86_400),
+        Offer("aura_petals", "aura", "Falling Petals", 400, 86_400), Offer("cape_blossom", "cape", "Blossom Cape", 250, 86_400),
+        Offer("aura_frost", "aura", "Frost Ring", 450, 86_400), Offer("cape_night", "cape", "Night Cape", 250, 86_400),
+        Offer("aura_fireflies", "aura", "Fireflies", 400, 86_400), Offer("cape_forest", "cape", "Forest Cape", 250, 86_400),
+    )
 
     fun sandboxOwned(filesDir: File): List<String> =
         runCatching { File(filesDir, SANDBOX_FILE).readLines() }.getOrDefault(emptyList()).map { it.trim() }.filter { ITEM.matches(it) }.distinct()
@@ -140,7 +146,7 @@ object AquaCoins {
     }
 
     fun lineup(): List<Offer>? {
-        if (sandbox) return (if (AqualisList.configured) AqualisList.rpc("coins_lineup", "{}")?.let(::parseLineup) else null)?.takeIf { it.isNotEmpty() } ?: SANDBOX_OFFERS
+        if (sandbox) return SANDBOX_OFFERS // the test app sells all of it, whatever is on the server today
         if (!configured) return null
         return AqualisList.rpc("coins_lineup", "{}")?.let(::parseLineup)
     }

@@ -35,6 +35,7 @@ class WorldShots {
         fun res(n: String) = android.graphics.BitmapFactory.decodeFile("src/main/res/drawable-nodpi/$n.png", android.graphics.BitmapFactory.Options().apply { inScaled = false })
         res("skin_fenix").let { r.setSkin(it, slim(it)) }
         if (name == "wings") r.setWings(res("wings_vampire"), com.xenoorigin.xenion.ui.skin.WingModel.parse(File("src/main/res/raw/vampire_wings.txt").readText()), res("gloves_vampire")) else if (name == "gloves") r.setGloves(res("gloves_vampire"))
+        else if (name.startsWith("aura_")) r.setShopAura(name.removePrefix("aura_"), res("auras")) else if (name.startsWith("cape_")) r.setCape(res("cape_tex_" + name.removePrefix("cape_")))
         r.yaw = yaw; r.pitch = pitch; r.dragging = true
         r.onSurfaceCreated(null, null); r.onSurfaceChanged(null, w, h)
         repeat(2) { r.onDrawFrame(null); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + 900) }
@@ -109,6 +110,14 @@ class WorldShots {
                     val s = WorldShop.scene(Island.of(p[1]), Sky.of(p[2]), false, null, null)
                     println("$job: ${s.meshes.solid.count / 3} triangles, light ${s.light.w}x${s.light.h}, ${(System.nanoTime() - t0) / 1_000_000} ms")
                     world.scene = s; world.startAt(shots.getValue(p[3])); world.reducedMotion = false; world.playerShown = true
+                }
+                // you, wearing things from the Shop: "you:aura_petals+cape_ember:<turned>:<camera>"
+                "you" -> {
+                    fun res(n: String) = android.graphics.BitmapFactory.decodeFile("src/main/res/drawable-nodpi/$n.png", android.graphics.BitmapFactory.Options().apply { inScaled = false })
+                    val on = p[1].split('+')
+                    player.setShopAura(on.firstOrNull { it.startsWith("aura_") }?.removePrefix("aura_"), res("auras")); player.setCape(on.firstOrNull { it.startsWith("cape_") }?.let { res("cape_tex_" + it.removePrefix("cape_")) })
+                    player.dragging = true; player.yaw = SkinSpin.REST_YAW + p[2].toFloat(); player.standPin = 0
+                    world.scene = WorldShop.scene(Island.CHERRY, Sky.SUNSET, false, null, null); world.playerShown = true; world.startAt(shots.getValue(p[3]))
                 }
                 // "menu:<island>:<sky>": the picture behind the game's title screen (assets/menu/*.webp), with nothing drifting
                 // in it (the game adds that) and your shadow but not you

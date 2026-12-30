@@ -23,6 +23,14 @@ object CapeArt {
     val PRESETS = listOf(
         Preset("mark", "Fenix", R.drawable.cape_mark, R.drawable.cape_tex_mark),
     )
+    /** The capes from the Shop, by item. */
+    val SHOP = listOf(
+        Preset("cape_ember", "Ember", R.drawable.cape_ember, R.drawable.cape_tex_ember),
+        Preset("cape_night", "Night", R.drawable.cape_night, R.drawable.cape_tex_night),
+        Preset("cape_forest", "Forest", R.drawable.cape_forest, R.drawable.cape_tex_forest),
+        Preset("cape_blossom", "Blossom", R.drawable.cape_blossom, R.drawable.cape_tex_blossom),
+    )
+    fun of(id: String?): Preset? = (PRESETS + SHOP).firstOrNull { it.id == id }
 
     /** Designs from before there was one Fenix cape: shown as the Fenix cape. */
     val OLD = setOf("tide", "aurora", "frost", "abyss", "coral")
@@ -31,21 +39,22 @@ object CapeArt {
     fun style(saved: String?): String = when (saved) { null, in OLD -> "mark"; else -> saved }
 
     /**
-     * Which cape the player wears, from the game settings: a preset id, "custom", or null for none.
+     * Which cape the player wears, from the game settings: a preset id, a Shop cape, "custom", or null for none.
      * Same rule as the picker and the game: off unless "cape" is "1"; an unknown style means none.
      */
     fun chosen(values: Map<String, String>): String? {
         if (values["cape"] != "1") return null
+        com.xenoorigin.xenion.engine.Wear.CAPE.worn(values)?.let { return it }
         val style = style(values["cape_style"])
         return if (style == "custom" || PRESETS.any { it.id == style }) style else null
     }
 
-    /** The full cape texture to show on the 3D player in the app, or null for no cape. */
-    fun texture(context: Context, gameDir: File): Bitmap? = runCatching {
-        when (val id = chosen(com.xenoorigin.xenion.engine.ClientTools.read(gameDir))) {
+    /** The full cape texture to show on the 3D player in the app, or null for no cape; [trying]: a cape being tried on. */
+    fun texture(context: Context, gameDir: File, trying: String? = null): Bitmap? = runCatching {
+        when (val id = of(trying)?.id ?: chosen(com.xenoorigin.xenion.engine.ClientTools.read(gameDir))) {
             null -> null
             "custom" -> file(gameDir).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path) }?.takeIf { it.width == it.height * 2 }
-            else -> PRESETS.first { it.id == id }.let { p ->
+            else -> of(id)!!.let { p ->
                 BitmapFactory.decodeResource(context.resources, p.texture, BitmapFactory.Options().apply { inScaled = false })
             }
         }

@@ -51,6 +51,8 @@ import kotlinx.coroutines.withContext
 internal fun itemTitle(id: String): String = when (id) {
     "vampire_wings" -> "Vampire wings"
     "vampire_gloves" -> "Vampire gloves"
+    "cape_ember" -> "Ember cape"; "cape_night" -> "Night cape"; "cape_forest" -> "Forest cape"; "cape_blossom" -> "Blossom cape"
+    "aura_embers" -> "Phoenix embers"; "aura_petals" -> "Falling petals"; "aura_fireflies" -> "Fireflies"; "aura_frost" -> "Frost ring"
     else -> id.split('_').joinToString(" ").replaceFirstChar { it.uppercase() }
 }
 

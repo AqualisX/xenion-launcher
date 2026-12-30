@@ -156,19 +156,16 @@ object GameBridge {
                 com.xenoorigin.xenion.ui.ModSets.activate(dir, com.xenoorigin.xenion.ui.ModSets.activeKey(dir, gv))
                 ClientMod.sync(activity, dir, gv)
                 runCatching { ClientTools.prepare(dir, appVersion = com.xenoorigin.xenion.BuildConfig.VERSION_NAME) }
-                // Shop items (vampire gloves, vampire wings): on in game only if picked and the server says
-                // you own them (editing files gives nothing); offline, the last yes counts for a week
+                // Shop items: on in game only if picked and the server says you own them (editing files
+                // gives nothing); offline, the last yes counts for a week
                 runCatching {
                     val prefs = activity.getSharedPreferences("xenion", 0)
-                    val config = ClientTools.read(dir)
-                    val gates = listOf(GlovesGate, WingsGate)
-                    val wanted = gates.filter { it.choice(prefs, config) }
                     val owned: List<String>? = when {
-                        wanted.isEmpty() -> null // nothing wanted: no need to ask
+                        !Wear.wanted(prefs, ClientTools.read(dir)) -> null // nothing picked: no need to ask
                         !AquaCoins.hasWallet(activity.filesDir) -> emptyList()
                         else -> AquaCoins.open(activity.filesDir)?.owned
                     }
-                    for (g in gates) g.sync(prefs, dir, if (g in wanted) owned?.contains(g.item) else null)
+                    Wear.sync(prefs, dir, owned)
                 }
                 // your island behind the game's own main menu
                 if (scene != null && ClientTools.isOn(ClientTools.read(dir), "title_screen"))

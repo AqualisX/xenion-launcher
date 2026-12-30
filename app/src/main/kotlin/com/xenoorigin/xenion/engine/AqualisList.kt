@@ -19,7 +19,7 @@ object AqualisList {
     val GLOVES = setOf("vampire", "vampire_plain")
 
     /** Shop items others may see on you (the server keeps only those your wallet owns). */
-    val WEAR = setOf("vampire_wings")
+    val WEAR get() = Wear.SHARED
 
     /** What another Fenix player shows: their preset cape, gloves and Shop items ("vampire_wings"); null = none. */
     data class Look(val cape: String?, val gloves: String? = null, val wear: String? = null)

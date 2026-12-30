@@ -7,6 +7,8 @@ subprojects {
     repositories { mavenCentral() }
     afterEvaluate {
         sourceSets.main.java.srcDirs += rootProject.file('src/main/java')
+        // what the app and the game both compile (the auras' maths)
+        sourceSets.main.java.srcDirs += rootProject.file('src/shared/java')
         sourceSets.main.resources.srcDirs += rootProject.file('src/main/resources')
         processResources {
             duplicatesStrategy = DuplicatesStrategy.EXCLUDE

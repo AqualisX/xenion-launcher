@@ -56,6 +56,8 @@ fun SkinView(
     wings: Boolean = false,
     /** the wings' aura: mist dripping off them and bats circling */
     wingsAura: Boolean = true,
+    /** an aura from the Shop round the player ("aura_petals"); null = none */
+    shopAura: String? = null,
     /** a glowing outline in this colour (ARGB), like the Glowing effect in game; 0 = none */
     outline: Int = 0,
     /** called on a tap (instead of a move), e.g. to change the stand on Home */
@@ -91,6 +93,11 @@ fun SkinView(
             }.also { SkinMemo.wings = it }
             renderer.setWings(bmp, pieces, bats)
         }
+    }
+    LaunchedEffect(shopAura) {
+        renderer.setShopAura(shopAura?.removePrefix("aura_"), if (shopAura == null) null else SkinMemo.auras ?: withContext(Dispatchers.IO) {
+            android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.auras, android.graphics.BitmapFactory.Options().apply { inScaled = false })
+        }.also { SkinMemo.auras = it })
     }
     LaunchedEffect(gloves) {
         renderer.setGloves(if (!gloves) null else withContext(Dispatchers.IO) {
@@ -173,6 +180,7 @@ internal object SkinMemo {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<Any?>, PlayerSkin.Skin>?) = size > 4
     }
     @Volatile var wings: Triple<android.graphics.Bitmap?, List<WingModel.Piece>, android.graphics.Bitmap?>? = null
+    @Volatile var auras: android.graphics.Bitmap? = null
     @Synchronized fun skin(key: List<Any?>): PlayerSkin.Skin? = skins[key]
     @Synchronized fun keep(key: List<Any?>, s: PlayerSkin.Skin) { skins[key] = s }
 }

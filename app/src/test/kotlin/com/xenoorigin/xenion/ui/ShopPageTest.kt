@@ -121,6 +121,33 @@ class ShopPageTest {
         assertTrue(rule.onAllNodesWithText("Your cape").fetchSemanticsNodes().isNotEmpty())
     }
 
+    @Test fun everythingInTheTestShopHasANameAKindAndAPicture() {
+        for (o in AquaCoins.SANDBOX_OFFERS) {
+            assertTrue(o.item, itemArt(o.item) != null)
+            assertEquals(o.kind, shopItems(emptyList(), listOf(o.item), emptySet()).single().kind)
+            assertEquals(o.title.lowercase(), itemTitle(o.item).lowercase())
+        }
+        assertEquals(AquaCoins.SANDBOX_OFFERS.map { it.item }.sorted(), com.xenoorigin.xenion.engine.Wear.SHARED.sorted())
+        assertTrue(onBack("cape_ember")); assertTrue(onBack("vampire_wings")); assertTrue(!onBack("aura_petals"))
+    }
+
+    @Test fun whatYouOwnGoesOnAndOff() {
+        val vm = apps.start()
+        vm.previewShop(AquaCoins.Wallet(640, 0, listOf("cape_ember", "cape_night", "aura_petals")), listOf(wings))
+        rule.mainClock.autoAdvance = false
+        rule.setContent { ShopPage(vm) }
+        fun on(k: String) = com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir)[k]
+        rule.onNodeWithContentDescription("Show my stuff").performClick()
+        settle { rule.onAllNodesWithText("Ember cape").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Ember cape").performClick(); settle { on("shop_cape") == "ember" && on("cape") == "1" }
+        assertEquals("ember", on("shop_cape")); assertEquals("1", on("cape"))
+        rule.onNodeWithContentDescription("Falling petals").performClick(); settle { on("shop_aura") == "petals" }
+        assertEquals("petals", on("shop_aura"))
+        rule.onNodeWithContentDescription("Fenix cape").performClick(); settle { on("shop_cape") == "none" && on("cape_style") == "mark" }
+        assertEquals("the free cape takes its place", "none" to "1", on("shop_cape") to on("cape"))
+        assertEquals("the aura stays", "petals", on("shop_aura"))
+    }
+
     @Test fun freeGlovesAreAShopCard() {
         show(640)
         settle { rule.onAllNodesWithText("Free").fetchSemanticsNodes().isNotEmpty() }

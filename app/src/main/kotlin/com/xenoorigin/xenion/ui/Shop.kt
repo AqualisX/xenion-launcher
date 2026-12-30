@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.xenoorigin.xenion.R
 import com.xenoorigin.xenion.engine.AquaCoins
 import com.xenoorigin.xenion.engine.GlovesGate
+import com.xenoorigin.xenion.engine.Wear
 import com.xenoorigin.xenion.engine.WingsGate
 import com.xenoorigin.xenion.ui.pixel.ButtonSize
 import com.xenoorigin.xenion.ui.pixel.ButtonVariant
@@ -71,7 +73,7 @@ import kotlinx.coroutines.withContext
 /** One thing in the Shop: on sale today ([price] set) or already yours. */
 data class ShopItem(val id: String, val kind: String, val title: String, val price: Int?, val owned: Boolean, val worn: Boolean)
 
-private fun kindOf(id: String) = when (id) { WingsGate.ITEM -> "back"; GlovesGate.ITEM -> "hands"; else -> "" }
+private fun kindOf(id: String) = when (id) { WingsGate.ITEM -> "back"; GlovesGate.ITEM -> "hands"; in Wear.CAPE.items -> "cape"; in Wear.AURA.items -> "aura"; else -> "" }
 
 /** Today's lineup first (marked when you own it), then the rest of what you own. */
 fun shopItems(lineup: List<AquaCoins.Offer>, owned: List<String>, worn: Set<String>): List<ShopItem> {
@@ -97,7 +99,7 @@ fun shopCategories(cards: List<ShopItem>): List<String> = listOf("all") + cards.
 fun inCategory(item: ShopItem, category: String) = category == "all" || item.kind == category
 
 internal fun kindLabel(kind: String) = when (kind) {
-    "all" -> "All"; "back" -> "Back"; "hands" -> "Hands"
+    "all" -> "All"; "back" -> "Back"; "hands" -> "Hands"; "cape" -> "Capes"; "aura" -> "Auras"
     else -> kind.replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
 
@@ -109,7 +111,7 @@ internal fun untilText(seconds: Long): String = when {
 }
 
 /** Things worn on the back: to show them you turn round. */
-internal fun onBack(id: String) = kindOf(id) == "back"
+internal fun onBack(id: String) = kindOf(id).let { it == "back" || it == "cape" }
 
 /**
  * The Shop. There is no mannequin: you stand in your lobby beside it and try on whatever you touch.
@@ -121,7 +123,8 @@ fun ShopPage(vm: LauncherViewModel) {
     val lobby = LocalLobby.current
     val look = rememberGloves(vm)
     var mine by remember { mutableStateOf(false) }
-    val worn = buildSet { if (look.on) add(GlovesGate.ITEM); if (look.wings) add(WingsGate.ITEM) }
+    val capes = rememberCapes(vm)
+    val worn = buildSet { if (look.on) add(GlovesGate.ITEM); if (look.wings) add(WingsGate.ITEM); look.shopAura?.let { add(it) }; capes.worn?.let { add(it) } }
     val cards = shopCards(vm.offers, vm.ownedItems, worn, freeGloves = !vm.glovesOwned && vm.shopState != LauncherViewModel.ShopState.OFF)
     var picked by remember { mutableStateOf<String?>(null) }
     val pick = picked?.takeIf { id -> cards.any { it.id == id } } ?: cards.firstOrNull()?.id
@@ -143,7 +146,7 @@ fun ShopPage(vm: LauncherViewModel) {
             if (!mine) Until(vm)
             if (AquaCoins.sandbox) BasicText("Test coins", Modifier.padding(start = 10.dp).semantics { contentDescription = "Test app: coins never run out, and what you get stays on this phone." }, style = Type.Small.copy(fontSize = 12.sp, color = Xc.Muted))
         }
-        if (!mine) { Shelf(vm, cards, pick) { picked = it }; Earned(vm) } else Wardrobe(vm, look, worn) { turned++ }
+        if (!mine) { Shelf(vm, cards, pick) { picked = it }; Earned(vm) } else Wardrobe(vm, look, capes, worn) { turned++ }
     }
 }
 
@@ -239,6 +242,8 @@ private fun Modifier.shopGround(on: Boolean, radius: Dp = 18.dp): Modifier {
 private fun ItemPicture(id: String, on: Boolean, modifier: Modifier) {
     val near by animateFloatAsState(if (on) 1f else 0f, spring(0.62f, 260f), label = "near")
     Box(modifier.padding(top = 10.dp, start = 10.dp, end = 10.dp), contentAlignment = Alignment.Center) {
+        val cape = CapeArt.of(id)
+        if (cape != null) { CapePicture(Modifier.graphicsLayer { val s = 0.94f + 0.06f * near; scaleX = s; scaleY = s }) { ArtImage(cape.art, it) }; return@Box }
         val art = itemArt(id)
         val m = Modifier.fillMaxSize().graphicsLayer { val s = 0.92f + 0.08f * near; scaleX = s; scaleY = s; translationY = -4.dp.toPx() * near }
         if (art != null) ArtImage(art, m, ContentScale.Fit) else GlyphIcon(Glyph.STORE, Color.White.copy(alpha = 0.7f), Modifier.size(40.dp))
@@ -246,7 +251,12 @@ private fun ItemPicture(id: String, on: Boolean, modifier: Modifier) {
 }
 
 /** Our pictures of the things themselves (drawn by WorldShots "item:"); null for one this version doesn't know. */
-internal fun itemArt(id: String): Int? = when (id) { WingsGate.ITEM -> R.drawable.item_vampire_wings; GlovesGate.ITEM -> R.drawable.item_vampire_gloves; else -> null }
+internal fun itemArt(id: String): Int? = when (id) {
+    WingsGate.ITEM -> R.drawable.item_vampire_wings; GlovesGate.ITEM -> R.drawable.item_vampire_gloves
+    "aura_embers" -> R.drawable.item_aura_embers; "aura_petals" -> R.drawable.item_aura_petals
+    "aura_fireflies" -> R.drawable.item_aura_fireflies; "aura_frost" -> R.drawable.item_aura_frost
+    else -> CapeArt.of(id)?.art
+}
 
 /** What playing earned you today; or what is wrong. */
 @Composable
@@ -279,8 +289,7 @@ private fun Say(text: String, modifier: Modifier = Modifier) =
 
 /** Everything you have, as tiles: touch one to wear it, touch it again to take it off. */
 @Composable
-private fun ColumnScope.Wardrobe(vm: LauncherViewModel, look: GlovesLook, worn: Set<String>, onTurn: () -> Unit) {
-    val capes = rememberCapes(vm)
+private fun ColumnScope.Wardrobe(vm: LauncherViewModel, look: GlovesLook, capes: Capes, worn: Set<String>, onTurn: () -> Unit) {
     val scope = rememberCoroutineScope()
     fun save(key: String, on: Boolean) {
         scope.launch { withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.ClientTools.save(vm.dataDir, key, if (on) "on" else "off") }; vm.capeRev++ }
@@ -295,7 +304,7 @@ private fun ColumnScope.Wardrobe(vm: LauncherViewModel, look: GlovesLook, worn: 
             } + items.map<_, @Composable () -> Unit> { i ->
                 {
                     Tile(i.title, i.worn, w, {
-                        when (i.id) { GlovesGate.ITEM -> vm.setGloves(!look.on); WingsGate.ITEM -> { vm.setWings(!look.wings); onTurn() } }
+                        vm.wear(i.id, !i.worn); if (onBack(i.id)) onTurn()
                     }) { ItemPicture(i.id, i.worn, Modifier.fillMaxSize()) }
                 }
             } + listOf<@Composable () -> Unit> {
@@ -343,5 +352,6 @@ private fun Tile(name: String, on: Boolean, width: Dp, onClick: () -> Unit, onEd
 
 /** A cape hanging a little turned, so it reads as cloth and not as a card. */
 @Composable
-private fun CapePicture(art: @Composable (Modifier) -> Unit) =
-    art(Modifier.fillMaxHeight(0.76f).width(56.dp).graphicsLayer { rotationY = -24f; rotationZ = 3f; cameraDistance = 7f * density }.clip(soft(3.dp)))
+private fun CapePicture(modifier: Modifier = Modifier, art: @Composable (Modifier) -> Unit) = Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    art(Modifier.fillMaxHeight(0.8f).aspectRatio(0.625f).graphicsLayer { rotationY = -24f; rotationZ = 3f; cameraDistance = 9f * density }.clip(soft(3.dp)))
+}

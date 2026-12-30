@@ -34,8 +34,10 @@ public final class Badges {
 
     public static boolean isPeer(String name) { return name != null && peers.containsKey(name.toLowerCase(Locale.ROOT)); }
 
-    /** A known Fenix player's preset cape, or null. */
+    /** A known Fenix player's cape: one from the Shop, else their preset; or null. */
     public static String capeOf(String name) {
+        String shop = ShopWear.value(wearOf(name), "cape_");
+        if (shop != null) return shop;
         String c = name == null ? null : peers.get(name.toLowerCase(Locale.ROOT));
         return c == null || c.isEmpty() ? null : c;
     }
@@ -96,7 +98,7 @@ public final class Badges {
         return name == null ? null : peerGloves.get(name.toLowerCase(Locale.ROOT));
     }
 
-    /** Known Fenix players' Shop items ("vampire_wings"), by lowercase name; the server checked they own them. */
+    /** Known Fenix players' Shop items ("vampire_wings,cape_ember"), by lowercase name; the server checked they own them. */
     public static final Map<String, String> peerWear = new ConcurrentHashMap<>();
 
     public static String wearOf(String name) {
@@ -111,7 +113,7 @@ public final class Badges {
             String[] cg = nc.length == 2 ? nc[1].split("/", 3) : new String[]{""};
             String cape = Capes.PRESETS.contains(cg[0]) ? cg[0] : "";
             String gloves = cg.length >= 2 && Gloves.KINDS.contains(cg[1]) ? cg[1] : null;
-            String wear = cg.length == 3 && Wings.in(cg[2]) ? Wings.ITEM : null;
+            String wear = cg.length == 3 ? ShopWear.known(cg[2]) : null;
             String key = nc[0].toLowerCase(Locale.ROOT);
             if (peers.size() >= 200 && !peers.containsKey(key)) { peers.clear(); peerGloves.clear(); peerWear.clear(); }
             peers.put(key, cape);

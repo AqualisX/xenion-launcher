@@ -22,6 +22,9 @@ object ActivityText {
         return host
     }
 
+    /** The server a friend is on when anyone can go there too, or null. */
+    fun joinable(f: Friend): String? = f.server?.takeIf { f.state == "friend" && f.online && server(it) == it && it != SINGLE && it != PRIVATE }
+
     /** The line under a friend's name. */
     fun line(f: Friend): String = when (f.state) {
         "incoming" -> "Wants to be friends"

@@ -5,8 +5,14 @@ import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 
-/** Someone on your friends list, or a request to or from them. state: "friend", "incoming" or "outgoing". */
-data class Friend(val id: String, val name: String, val banner: String, val state: String, val online: Boolean, val version: String?, val server: String?)
+/**
+ * Someone on your friends list, or a request to or from them. state: "friend", "incoming" or "outgoing".
+ * [lobby]: "mine" when they stand in your lobby, "asked" when your invite waits for them. [card]: their profile.
+ */
+data class Friend(
+    val id: String, val name: String, val banner: String, val state: String, val online: Boolean, val version: String?, val server: String?,
+    val lobby: String? = null, val card: Card? = null,
+)
 
 /** Friends: requests by friend code or name, the list with who's online and what they play, and your own presence. */
 object Friends {
@@ -28,7 +34,18 @@ object Friends {
         }
     }.getOrNull()
 
-    fun list(filesDir: File): List<Friend>? = Cloud.rpc(filesDir, "friends_list", "{}")?.let(::parse)
+    /** The list with everyone's profile. */
+    fun parseCards(json: String): List<Friend>? = runCatching {
+        val a = JSONArray(json)
+        val cards = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.associate { it.optString("id") to it }
+        parse(json)?.map { f ->
+            val o = cards.getValue(f.id); val c = o.optJSONObject("card")?.let(Cards::parse)
+            f.copy(name = c?.name ?: f.name, banner = c?.look?.banner ?: f.banner, lobby = o.optString("lobby").takeIf { it == "mine" || it == "asked" }, card = c)
+        }
+    }.getOrNull()
+
+    fun list(filesDir: File): List<Friend>? =
+        Cloud.rpc(filesDir, "friends_cards", "{}")?.let(::parseCards) ?: Cloud.rpc(filesDir, "friends_list", "{}")?.let(::parse)
 
     /** "sent", "friends", "already", "not_found", "slow_down", "refused" or "offline". */
     fun request(filesDir: File, who: String): String {

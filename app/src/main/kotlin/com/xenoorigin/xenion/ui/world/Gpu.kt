@@ -30,6 +30,8 @@ internal class Program(vertex: String, fragment: String) {
     fun set(n: String, v: Float) = GLES20.glUniform1f(at(n), v)
     fun set(n: String, v: Int) = GLES20.glUniform1i(at(n), v)
     fun set(n: String, v: FloatArray) { if (v.size == 3) GLES20.glUniform3fv(at(n), 1, v, 0) else GLES20.glUniform4fv(at(n), 1, v, 0) }
+    /** An array of vec4. */
+    fun each(n: String, v: FloatArray) { val a = at(n); if (a >= 0) GLES20.glUniform4fv(a, v.size / 4, v, 0) }
     fun size(n: String, x: Float, y: Float) = GLES20.glUniform2f(at(n), x, y)
     fun matrix(n: String, m: FloatArray) = GLES20.glUniformMatrix4fv(at(n), 1, false, m, 0)
 }

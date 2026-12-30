@@ -24,6 +24,9 @@ object LobbyCamera {
     /** Home: high up in front of you and a little to the side, the island and its trees all round. */
     val HOME = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -22f, pitch = 28f, dist = 330f)
 
+    /** Home with friends beside you: nearer, so everyone's face and name has room. */
+    val PARTY = HOME.copy(ty = Islands.FEET_Y + 21f, pitch = 21f, dist = 215f)
+
     /** Up close, for the pages about you: at eye level, you on the left third, the page on the right. */
     val CLOSE = Shot(Islands.FEET[0], Islands.FEET_Y + 17f, Islands.FEET[2], yaw = -30f, pitch = 7f, dist = 100f, shift = -0.42f)
 
@@ -95,6 +98,14 @@ object LobbyCamera {
 
     /** The camera's directions turned back into the world's. */
     fun unturn(s: Shot): Mat4 = Mat4.rotY(-s.yaw) * Mat4.rotX(-s.pitch)
+
+    /** A friend's place on the ground beside you, and which way they are turned. */
+    class Spot(val x: Float, val z: Float, val turn: Float)
+    /** Three of them, on the flat place round you: side by side as Home sees them, a step behind you, a little towards you. */
+    val SPOTS: List<Spot> = listOf(Triple(-30f, -6f, 6f), Triple(30f, -6f, -34f), Triple(-15f, -32f, -4f)).map { (side, near, turn) ->
+        val r = Mat4.rotY(-HOME.yaw).transform(Vec3(side, 0f, near))
+        Spot(Islands.FEET[0] + r[0], Islands.FEET[2] + r[2], facing(HOME) + turn)
+    }
 
     /** How the player turns to face this camera (they face +z before turning). */
     fun facing(s: Shot): Float = -s.yaw

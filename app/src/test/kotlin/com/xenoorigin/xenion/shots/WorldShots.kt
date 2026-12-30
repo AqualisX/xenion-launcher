@@ -88,7 +88,7 @@ class WorldShots {
             player.onDrawFrame(null)
             File(out).mkdirs(); ImageIO.write(PcGl.picture(), "png", File(out, "$name.png"))
         }
-        val shots = mapOf("HOME" to LobbyCamera.HOME, "CLOSE" to LobbyCamera.CLOSE, "OPENING" to LobbyCamera.OPENING, "SHOP" to LobbyCamera.SHOP,
+        val shots = mapOf("HOME" to LobbyCamera.HOME, "PARTY" to LobbyCamera.PARTY, "CLOSE" to LobbyCamera.CLOSE, "OPENING" to LobbyCamera.OPENING, "SHOP" to LobbyCamera.SHOP,
             "PROFILE" to LobbyCamera.PROFILE, "FRIENDS" to LobbyCamera.FRIENDS, "NEWS" to LobbyCamera.NEWS, "SETTINGS" to LobbyCamera.SETTINGS, "MODS" to LobbyCamera.MODS,
             // the small pictures of the islands in Appearance (res/drawable-nodpi/world_*.webp)
             "THUMB" to LobbyCamera.HOME.copy(ty = Islands.FEET_Y + 30f, yaw = -28f, pitch = 20f, dist = 540f))
@@ -118,6 +118,23 @@ class WorldShots {
                     player.setShopAura(on.firstOrNull { it.startsWith("aura_") }?.removePrefix("aura_"), res("auras")); player.setCape(on.firstOrNull { it.startsWith("cape_") }?.let { res("cape_tex_" + it.removePrefix("cape_")) })
                     player.dragging = true; player.yaw = SkinSpin.REST_YAW + p[2].toFloat(); player.standPin = 0
                     world.scene = WorldShop.scene(Island.CHERRY, Sky.SUNSET, false, null, null); world.playerShown = true; world.startAt(shots.getValue(p[3]))
+                }
+                // friends in your lobby: "party:<how many>:<camera>[:<island>[:<s since the last came, x100>]]"
+                "party" -> {
+                    fun res(n: String) = android.graphics.BitmapFactory.decodeFile("src/main/res/drawable-nodpi/$n.png", android.graphics.BitmapFactory.Options().apply { inScaled = false })
+                    val skins = System.getenv("PARTY_SKINS")?.let { File(it).listFiles()?.sorted() }.orEmpty()
+                    player.friends = List(p[1].toInt()) { i -> SkinRenderer().apply {
+                        val b = skins.getOrNull(i)?.let { android.graphics.BitmapFactory.decodeFile(it.path, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } ?: res("skin_fenix")
+                        phase = 7.3 * (i + 1); setSkin(b, slim(b))
+                        if (i == 0) { setCape(res("cape_tex_ember")); setShopAura("petals", res("auras")) }
+                        if (i == 1) setWings(res("wings_vampire"), com.xenoorigin.xenion.ui.skin.WingModel.parse(File("src/main/res/raw/vampire_wings.txt").readText()), res("gloves_vampire"))
+                    } }
+                    world.scene = WorldShop.scene(Island.of(p.getOrElse(3) { "Cherry grove" }), Sky.of("Day"), false, null, null); world.playerShown = true; world.startAt(shots.getValue(p[2])); world.reducedMotion = false
+                    p.getOrNull(4)?.let { ms ->
+                        player.friends = player.friends.also { player.friends = emptyList(); repeat(4) { player.onDrawFrame(null); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + 5_000) } }
+                        player.onDrawFrame(null); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + ms.toLong() * 10); player.onDrawFrame(null)
+                        File(out).mkdirs(); ImageIO.write(PcGl.picture(), "png", File(out, job.replace(':', '_').replace(' ', '-') + ".png")); player.friends = emptyList(); continue
+                    }
                 }
                 // "menu:<island>:<sky>": the picture behind the game's title screen (assets/menu/*.webp), with nothing drifting
                 // in it (the game adds that) and your shadow but not you

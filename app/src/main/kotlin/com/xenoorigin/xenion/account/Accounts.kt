@@ -13,7 +13,7 @@ data class Account(val uuid: String, val name: String, val type: AccountType, va
         fun offline(name: String) =
             Account(UUID.nameUUIDFromBytes("OfflinePlayer:$name".toByteArray()).toString().replace("-", ""), name, AccountType.OFFLINE)
 
-        private val TEXTURE = Regex("""^https://textures\.minecraft\.net/texture/([0-9a-f]{40,64})$""")
+        private val TEXTURE = Regex("""^https://textures\.minecraft\.net/texture/([0-9a-f]{16,64})$""")
         fun skinHash(url: String?): String? = url?.let { TEXTURE.find(it)?.groupValues?.get(1) }
     }
 }

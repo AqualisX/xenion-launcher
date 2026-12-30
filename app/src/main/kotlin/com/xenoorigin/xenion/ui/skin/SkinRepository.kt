@@ -15,7 +15,7 @@ object SkinRepository {
     fun steve(context: Context): Bitmap? = load(context, STEVE_HASH)
 
     fun load(context: Context, hash: String): Bitmap? {
-        require(hash.matches(Regex("[0-9a-f]{40,64}"))) { "bad skin hash" }
+        require(hash.matches(Regex("[0-9a-f]{16,64}"))) { "bad skin hash" }
         val file = File(context.filesDir, "skins/$hash.png")
         decode(file)?.let { return it }
         file.parentFile?.mkdirs()

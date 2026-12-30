@@ -46,6 +46,7 @@ fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, show
                 renderer = renderer, interactive = false, pace = pace, onFrame = onFrame,
             )
         }
+        FriendsInLobby(stage, vm.party.seats)
         Box(
             Modifier.fillMaxSize().background(
                 if (light) Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f), 0.25f to Color.Transparent, 0.8f to Color.Transparent, 1f to Color.White.copy(alpha = 0.25f))

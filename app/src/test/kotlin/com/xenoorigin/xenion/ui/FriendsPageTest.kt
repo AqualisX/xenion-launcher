@@ -34,6 +34,8 @@ class FriendsPageTest {
         override fun clear(filesDir: File) { saved = null }
     }
 
+    /** The server knows profiles and lobbies (or is still the one from before). */
+    @Volatile private var cards = false
     private val list = """[
         {"id":"11111111-1111-1111-1111-111111111111","name":"Kim","banner":"aurora","state":"friend","online":true,"version":"1.21.11","server":"play.example.net"},
         {"id":"44444444-4444-4444-4444-444444444444","name":"Ray","banner":"storm","state":"friend","online":false,"version":null,"server":null},
@@ -47,6 +49,11 @@ class FriendsPageTest {
             calls += url.substringAfterLast('/') + " " + body
             when {
                 url.contains("grant_type=password") -> 200 to """{"access_token":"a","expires_in":3600,"refresh_token":"r","user":{"id":"55555555-5555-5555-5555-555555555555"}}"""
+                url.endsWith("/rpc/friends_cards") && !cards -> 404 to "{}"
+                url.endsWith("/rpc/friends_cards") -> 200 to """[{"id":"11111111-1111-1111-1111-111111111111","state":"friend","online":true,"version":"1.21.11","server":"play.example.net","lobby":null,
+                    "card":{"id":"11111111-1111-1111-1111-111111111111","name":"Kim","banner":"storm","avatar":"ember","about":"Castle builder","mc_name":"Kim_MC","badges":4,"since":"2026-12-01"}}]"""
+                url.endsWith("/rpc/lobby_beat") -> 200 to """{"host":null,"members":[],"invites":[]}"""
+                url.endsWith("/rpc/lobby_invite") -> 200 to "\"sent\""
                 url.endsWith("/rpc/friends_list") -> 200 to list
                 url.endsWith("/rpc/profile_me") -> 200 to """{"name":"Me_1","friend_code":"ABCD2345","banner":"tide","show_activity":true}"""
                 url.endsWith("/rpc/friend_respond") -> 200 to "true"
@@ -75,8 +82,8 @@ class FriendsPageTest {
 
     @Test fun signedOutShowsTheSignInCard() {
         open()
-        settle { rule.onAllNodesWithText("Sign in or create account").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Sign in or create account").assertExists()
+        settle { rule.onAllNodesWithText("Play together").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Sign in or create a Fenix ID").assertExists()
     }
 
     @Test fun showsOnlineOfflineAndRequests() {
@@ -91,5 +98,24 @@ class FriendsPageTest {
         rule.onNodeWithContentDescription("Accept Lee").performClick()
         settle { calls.any { it.startsWith("friend_respond") } }
         assertTrue(calls.toString(), calls.any { it.startsWith("friend_respond") && it.contains("\"p_accept\":true") && it.contains("22222222") })
+    }
+
+    @Test fun aFriendsProfileOpensAndTheyCanBeInvited() {
+        cards = true
+        Cloud.signInEmail(RuntimeEnvironment.getApplication().filesDir, "a@b.co", "secret123")
+        val vm = open()
+        settle { rule.onAllNodesWithText("Kim").fetchSemanticsNodes().isNotEmpty() }
+        vm.party.soon(); settle { vm.party.canInvite && !vm.party.busy }
+        rule.onNodeWithContentDescription("Kim's profile").performClick()
+        settle { rule.onAllNodesWithText("Kim_MC").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Castle builder").assertExists(); rule.onNodeWithText("Join play.example.net").assertExists()
+        rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Invite Kim to your lobby"))[0].performClick()
+        settle { calls.any { it.startsWith("lobby_invite") } }
+        assertTrue(calls.toString(), calls.any { it.startsWith("lobby_invite") && "11111111" in it })
+        // removing asks first
+        rule.onNodeWithContentDescription("Remove Kim from your friends").performClick(); rule.mainClock.advanceTimeBy(300)
+        assertTrue(calls.none { it.startsWith("friend_remove") })
+        rule.onNodeWithText("Yes, remove").performClick(); settle { calls.any { it.startsWith("friend_remove") } }
+        assertTrue(calls.any { it.startsWith("friend_remove") })
     }
 }

@@ -258,9 +258,21 @@ class WorldRenderer : SkinRenderer.Backdrop {
         p.set("uFog", light.horizon)
         val f = Islands.FEET
         p.set("uPlayer", floatArrayOf(f[0], f[1], f[2], if (playerShown && baked) 1f else 0f))
+        if (baked) p.each("uFriends", friendSpots)
     }
 
     override var playerShown = true
+
+    // ---- friends beside you ----
+    /** Where each stands (x y z) and how dark their shadow is: none while they are still in the air. */
+    private val friendSpots = FloatArray(12)
+    override fun friendHere(i: Int, on: Boolean) { if (!on) friendSpots[i * 4 + 3] = 0f }
+    override fun friend(i: Int, above: Float): Mat4? {
+        if (i >= LobbyCamera.SPOTS.size || space > 0.02f) return null
+        val s = LobbyCamera.SPOTS[i]
+        friendSpots[i * 4] = s.x; friendSpots[i * 4 + 1] = Islands.FEET_Y; friendSpots[i * 4 + 2] = s.z; friendSpots[i * 4 + 3] = if (above < 4f) 1f else 0f
+        return view * Mat4.translate(s.x, Islands.FEET_Y + above, s.z) * Mat4.rotY(s.turn)
+    }
 
     /**
      * Blocks with their light map and pictures: first the sides without holes, only those that face the

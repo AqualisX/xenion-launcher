@@ -20,7 +20,7 @@ object OfflineSkin {
 
     private const val MAX_BYTES = 1_000_000
     private val NAME = Regex("[A-Za-z0-9_]{3,16}")
-    private val TEXTURE = Regex("https://textures\\.minecraft\\.net/texture/[0-9a-f]{40,64}")
+    private val TEXTURE = Regex("https://textures\\.minecraft\\.net/texture/[0-9a-f]{16,64}")
 
     // ---- pure pixel work (ARGB ints, row by row), tested without a device ----
 

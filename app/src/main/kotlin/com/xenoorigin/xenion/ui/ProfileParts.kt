@@ -83,7 +83,7 @@ internal fun friendPictures(id: String, look: Look, skin: String?): ProfilePictu
         value = withContext(Dispatchers.IO) {
             fun pic(place: String) = runCatching { Profiles.friends(ctx.filesDir, ctx.cacheDir, place, id)?.asImageBitmap() }.getOrNull()
             ProfilePictures(
-                runCatching { (skin?.let { com.xenoorigin.xenion.ui.skin.SkinRepository.load(ctx, it) } ?: com.xenoorigin.xenion.ui.skin.SkinRepository.steve(ctx))?.let(SkinFace::bitmap)?.asImageBitmap() }.getOrNull(),
+                runCatching { (skin?.let { com.xenoorigin.xenion.ui.skin.SkinRepository.load(ctx, it) } ?: android.graphics.BitmapFactory.decodeResource(ctx.resources, com.xenoorigin.xenion.R.drawable.skin_fenix, android.graphics.BitmapFactory.Options().apply { inScaled = false }))?.let(SkinFace::bitmap)?.asImageBitmap() }.getOrNull(),
                 if (look.avatar == Look.CUSTOM) pic(Profiles.AVATAR) else null,
                 if (look.banner == Profiles.CUSTOM) pic(Profiles.BANNER) else null,
             )
@@ -147,7 +147,7 @@ internal fun BadgePicture(q: Quest, got: Boolean, modifier: Modifier) =
  * line about them, and the achievements they put on show.
  */
 @Composable
-internal fun ProfileHead(name: String, look: Look, pics: ProfilePictures, bannerHeight: Dp = 88.dp, picture: Dp = 84.dp, corner: @Composable RowScope.() -> Unit = {}, under: @Composable () -> Unit = {}) {
+internal fun ProfileHead(name: String, look: Look, pics: ProfilePictures, bannerHeight: Dp = 88.dp, picture: Dp = 84.dp, badges: Boolean = true, corner: @Composable RowScope.() -> Unit = {}, under: @Composable () -> Unit = {}) {
     Box(Modifier.fillMaxWidth()) {
         ProfileBanner(look.banner, pics.banner, Modifier.fillMaxWidth().height(bannerHeight), soft(14.dp))
         Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), content = corner)
@@ -162,7 +162,7 @@ internal fun ProfileHead(name: String, look: Look, pics: ProfilePictures, banner
                 under()
             }
             val shown = look.shown.mapNotNull(Quests::find)
-            if (shown.isNotEmpty()) Row(Modifier.padding(top = picture * 0.4f + 6.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (badges && shown.isNotEmpty()) Row(Modifier.padding(top = picture * 0.4f + 6.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 shown.forEach { q -> BadgePicture(q, true, Modifier.size(40.dp).semantics { contentDescription = q.title }) }
             }
         }

@@ -131,7 +131,7 @@ object GamePanel {
             state.gameVersion = com.xenoorigin.xenion.ui.VersionLabel.gameVersion(activity.intent?.getStringExtra(EngineActivity.INTENT_MINECRAFT_VERSION) ?: "")
             state.clientOn = File(dir, "mods/${ClientMod.FILE}").isFile
             state.token = ClientTools.token(dir)
-            FriendBeat.start(activity, state.gameVersion.ifBlank { null }, state.token)
+            FriendBeat.start(activity, state.gameVersion.ifBlank { null }, state.token, dir)
             state.values.putAll(ClientTools.read(dir))
             // the player's own skin, off the main thread (a Microsoft skin may need fetching once)
             Thread {

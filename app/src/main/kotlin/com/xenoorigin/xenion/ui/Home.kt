@@ -168,7 +168,8 @@ fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, st
                     if (showSkin) AccountReminder(vm, haze, Modifier.fillMaxWidth())
                 }
             }
-            Row(Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                OpenNow(vm)
                 IconChip(Glyph.MODS, "Client mods") { clientMods = true }
             }
             Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze) }
@@ -228,10 +229,10 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
         },
     ) {
         // where the camera shows your feet and the top of your head, in this box
-        val shot = com.xenoorigin.xenion.ui.world.LobbyCamera.HOME
+        val shot = homeShot(vm.party.together)
         val f = com.xenoorigin.xenion.ui.world.Islands.FEET
         val aspect = if (root.height > 0f) root.width / root.height else 2f
-        fun at(y: Float): Offset? = com.xenoorigin.xenion.ui.world.LobbyCamera.onScreen(shot, aspect, f[0], y, f[2])
+        fun at(y: Float, x: Float = f[0], z: Float = f[2]): Offset? = com.xenoorigin.xenion.ui.world.LobbyCamera.onScreen(shot, aspect, x, y, z)
             ?.let { (x, yy) -> if (root.width > 0f) Offset(x * root.width - origin.x, yy * root.height - origin.y) else null }
         val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
         val feet = at(f[1]) ?: Offset(w / 2f, h * 0.7f)
@@ -240,9 +241,13 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
         val acc = vm.accounts.activeAccount
         var standShown by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(standShown) { if (standShown != null) { delay(1400); standShown = null } }
+        // names wait until the camera has come to where they belong
+        var there by remember { mutableStateOf(!vm.party.together) }
+        LaunchedEffect(vm.party.together) { there = false; delay(if (still) 0 else 900); there = true }
         with(density) {
+            if (showSkin && there) FriendTags(vm) { i, up -> com.xenoorigin.xenion.ui.world.LobbyCamera.SPOTS[i].let { s -> at(f[1] + up, s.x, s.z) } }
             if (showSkin) Box(
-                Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - 30.dp.toPx()).toInt()) }
+                Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - (if (vm.party.together) 48 else 30).dp.toPx()).toInt()) } // over the friends' names
                     .width(120.dp),
                 contentAlignment = Alignment.Center,
             ) { NameTag(acc?.name ?: "Player") }
@@ -294,15 +299,22 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
 /** Bottom left: open Friends, and your own chip (head, name, "You") that opens Accounts. */
 @Composable
 private fun SocialBar(vm: LauncherViewModel, haze: GlassBackdrop) {
+    val on = vm.friends.orEmpty().count { it.state == "friend" && it.online }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.height(48.dp).glass(haze, 8.dp).pressable(role = Role.Button) { vm.tab = Tab.FRIENDS }
-                .semantics(mergeDescendants = true) { contentDescription = "Friends. Opens Friends." }.padding(horizontal = 14.dp),
+                .semantics(mergeDescendants = true) { contentDescription = (if (on > 0) "Friends, $on online." else "Friends.") + " Opens Friends." }.padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             GlyphIcon(Glyph.PEOPLE, Xc.Muted, Modifier.size(18.dp))
             BasicText("Friends", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+            if (on > 0) { Box(Modifier.size(7.dp).clip(CircleShape).background(ONLINE)); BasicText("$on", style = Type.Body.copy(fontSize = 13.sp, color = Xc.Muted)) }
         }
+        if (vm.party.together) Box(
+            Modifier.height(48.dp).glass(haze, 8.dp).pressable(role = Role.Button) { vm.party.leave() }
+                .semantics(mergeDescendants = true) { contentDescription = if (vm.party.hosting) "Close your lobby" else "Leave the lobby" }.padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) { BasicText(if (vm.party.hosting) "Close lobby" else "Leave lobby", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) }
         val acc = vm.accounts.activeAccount
         val name = acc?.name ?: "Add account"
         Row(
@@ -377,18 +389,68 @@ private fun IconChip(glyph: Glyph, description: String, onClick: () -> Unit) {
 
 /** "Name  You" over the player's head, like the game's own name tag. */
 @Composable
-private fun NameTag(name: String) {
+private fun NameTag(name: String, you: Boolean = true) {
     Row(
         Modifier.clip(soft(8.dp)).background(OnStage.bg)
             .border(1.dp, OnStage.rim, soft(8.dp))
-            .padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+            .padding(start = 8.dp, end = if (you) 4.dp else 8.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        BasicText(name, style = Type.Body.copy(fontSize = 12.sp, color = OnStage.text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
-        BasicText(
+        BasicText(name, style = Type.Body.copy(fontSize = 12.sp, color = OnStage.text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = if (you) 110.dp else 88.dp))
+        if (you) BasicText(
             "You", style = Type.Small.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Xc.OnAccent),
             modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Xc.aBase).padding(horizontal = 5.dp, vertical = 1.dp),
         )
+    }
+}
+
+internal val ONLINE = Color(0xFF3BE48A)
+
+/** Names over the friends beside you (tap: their card), and a plus where the next one can stand. [at]: place i, that high up, on this box. */
+@Composable
+private fun FriendTags(vm: LauncherViewModel, at: (Int, Float) -> Offset?) {
+    val seats = vm.party.seats
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val free = if (vm.party.canInvite && vm.friends.orEmpty().any { it.state == "friend" }) seats.indexOf(null) else -1
+    with(density) {
+        seats.forEachIndexed { i, c ->
+            val head = at(i, 36f) ?: return@forEachIndexed; val feet = at(i, 0f) ?: return@forEachIndexed
+            if (c != null) {
+                val tall = feet.y - head.y
+                Box(
+                    Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - tall * 0.35f).toInt(), head.y.toInt()) }.size((tall * 0.7f).toDp(), tall.toDp())
+                        .pointerInput(c.id) { detectTapGestures { vm.friendShown = c.id; vm.tab = Tab.FRIENDS } }
+                        .semantics { contentDescription = "${c.name}, in your lobby. Opens their profile."; onClick { vm.friendShown = c.id; vm.tab = Tab.FRIENDS; true } },
+                )
+                Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - 24.dp.toPx()).toInt()) }.width(120.dp), contentAlignment = Alignment.Center) { NameTag(c.name, you = false) }
+            } else if (i == free) Box(
+                Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 24.dp.toPx()).toInt(), ((head.y + feet.y) / 2 - 24.dp.toPx()).toInt()) }
+                    .size(48.dp).pressable(role = Role.Button) { vm.friendShown = null; vm.tab = Tab.FRIENDS }.semantics { contentDescription = "Invite a friend to your lobby" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(30.dp).clip(CircleShape).background(OnStage.bg).border(1.dp, OnStage.rim, CircleShape), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.size(12.dp)) {
+                        val w = 2.dp.toPx(); val m = size.width / 2
+                        drawLine(OnStage.text, Offset(m, 0f), Offset(m, size.height), w); drawLine(OnStage.text, Offset(0f, m), Offset(size.width, m), w)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** How many have Fenix open right now. */
+@Composable
+private fun OpenNow(vm: LauncherViewModel) {
+    val n = vm.openNow ?: return
+    if (n < 1) return
+    Row(
+        Modifier.height(32.dp).clip(soft(12.dp)).background(OnStage.bg).border(1.dp, OnStage.rim, soft(12.dp)).padding(horizontal = 12.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$n playing with Fenix Client now" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(ONLINE))
+        BasicText("%,d online".format(java.util.Locale.US, n), style = Type.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OnStage.text), maxLines = 1)
     }
 }
 

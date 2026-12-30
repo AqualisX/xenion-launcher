@@ -128,7 +128,7 @@ fun XenionApp(vm: LauncherViewModel) {
         // a layer of its own: a new picture of the world draws nothing else again
         Box(Modifier.fillMaxSize().graphicsLayer { }.glassBackdrop(haze)) {
             LobbyBackdrop(vm, lobby, reduced, showPlayer = showPlayer, modifier = Modifier.fillMaxSize(), onFrame = haze::moved)
-            val shot = if (vm.launching) com.xenoorigin.xenion.ui.world.Meteor.SHOT else if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.Orrery.shot(Xc.panelLeft) else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
+            val shot = if (vm.launching) com.xenoorigin.xenion.ui.world.Meteor.SHOT else if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.Orrery.shot(Xc.panelLeft) else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else if (vm.tab == Tab.HOME) homeShot(vm.party.together) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
             androidx.compose.runtime.SideEffect { if (landing) lobby.world.target = shot }
         }
         val insets = navInsets(Xc.nav)
@@ -175,6 +175,8 @@ fun XenionApp(vm: LauncherViewModel) {
         ModCheckDialog(vm)
         NoticeBar(vm, haze)
         if (introDone && !vm.launching && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) AchievementBanner(vm, haze)
+        if (introDone && !vm.launching && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) { InviteCard(vm, haze) }
+        if (vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) PartyBeat(vm)
         LaunchedEffect(vm.launching) { if (!vm.launching) vm.backFromGame() }
         if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) UpdateCard(vm, haze)
         if (introDone && vm.settings.int(Setting.AcceptedTerms) < Legal.TERMS_VERSION)

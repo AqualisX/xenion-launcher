@@ -797,11 +797,44 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    init {
-        refreshCloud()
-        me.did("regular", java.time.LocalDate.now().toString())
-        me.did("explorer", settings.choice(Setting.WorldPlace))
+    /** The friends in your lobby. */
+    val party: Party by lazy {
+        Party(viewModelScope, files, { account?.userId }, { com.xenoorigin.xenion.cloud.Worn.of(com.xenoorigin.xenion.engine.ClientTools.read(dataDir)) }, { notice = it }) { loadFriends(); me.badges() }
     }
+
+    /** Tells the Fenix ID who you are in the game, when that changed, so friends see the same player. */
+    fun sharePlayer() {
+        val u = account?.userId ?: return
+        val a = accounts.activeAccount ?: return
+        val skin = com.xenoorigin.xenion.account.Account.skinHash(a.skinUrl)
+        val now = "$u ${a.name} $skin"
+        if (playerSent == now || prefs.getString(PLAYER_SENT, null) == now) return
+        playerSent = now
+        viewModelScope.launch {
+            if (withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cards.game(files, a.name, skin, false) }) prefs.edit().putString(PLAYER_SENT, now).apply()
+            else playerSent = null
+        }
+    }
+    private var playerSent: String? = null
+
+    /** How many have Fenix open right now, or null when that isn't known. */
+    var openNow by mutableStateOf<Int?>(null)
+        private set
+    private val openKey by lazy { if (com.xenoorigin.xenion.BuildConfig.SANDBOX) null else com.xenoorigin.xenion.cloud.Lobbies.newKey(getApplication<Application>().cacheDir) }
+    suspend fun countOpen() { withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Lobbies.online(openKey) }?.let { openNow = it } }
+    internal fun previewOpen(n: Int) { openNow = n }
+
+    /** Goes to the server a friend is on, with the game you have picked. */
+    fun joinFriend(f: com.xenoorigin.xenion.cloud.Friend) {
+        val address = com.xenoorigin.xenion.cloud.ActivityText.joinable(f) ?: return
+        refreshPlaces()
+        val known = (quickServers as? ServerRead.Ok)?.servers.orEmpty().any { it.address == address }
+        if (!known && addServer(address, address) != AddResult.ADDED) { notice = "Couldn't add $address to your servers."; return }
+        if (ServerModes.joinAddress(serverMode) != null) ServerModes.offered(testVersions).firstOrNull { ServerModes.joinAddress(it) == null }?.let(::selectMode)
+        selectQuickTarget(QuickTarget.Server(address)); play()
+    }
+    /** The friend whose card is open on the Friends page. */
+    var friendShown by mutableStateOf<String?>(null)
 
     /** Reads the account (brought back from this phone's saved session) and its profile. */
     fun refreshCloud() {
@@ -984,9 +1017,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun signOut() {
         viewModelScope.launch {
             keepJob?.cancel(); syncSettings() // the last changes go along
+            if (party.ready) withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Lobbies.leave(files) }
             withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.signOut(files) }
             keeping = Keeping.OFF; cameBack = false
-            account = null; profile = null; friends = null; me.signedOut()
+            account = null; profile = null; friends = null; me.signedOut(); party.clear(); friendShown = null
             wallet = null; shopState = ShopState.IDLE
             prefs.edit().remove(OWNED_CACHE).apply()
             refreshWallet()
@@ -1133,11 +1167,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         runCatching { tuneForPhone() } // fills memory and resolution on the very first run only
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { splitSharedMods() }
-            modsRev++
-            if (game.kind != GameKind.VANILLA) mainFabric()?.let { if (it != selectedVersion) selectVersion(it) }
-        }
     }
 
     fun fabricKey(id: String) = "fabric:$id"
@@ -1511,9 +1540,22 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun modCheckCancel() { modCheck = null }
 
+    // Work that goes on by itself starts last: it may come back at once, and by then everything above has to be there.
+    init {
+        refreshCloud()
+        me.did("regular", java.time.LocalDate.now().toString())
+        me.did("explorer", settings.choice(Setting.WorldPlace))
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { splitSharedMods() }
+            modsRev++
+            if (game.kind != GameKind.VANILLA) mainFabric()?.let { if (it != selectedVersion) selectVersion(it) }
+        }
+    }
+
     companion object {
         /** The owned item ids the server gave last, comma-separated (shown while offline). */
         private const val OWNED_CACHE = "shop_owned_cache"
+        private const val PLAYER_SENT = "profile_game_sent"
         /** เวอร์ชันที่ผู้ใช้ยืนยันว่าเล่นได้บนเครื่อง (ผ่าน launcher อื่น): Java 21, LWJGL 3.3.3 */
         /** The default version (1.21.11); see GameVersions for the others. */
         val M1_VERSION = GameVersions.DEFAULT.id

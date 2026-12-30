@@ -7,7 +7,7 @@ import org.junit.Test
 class MyDataStatusTest {
     @Test fun accountDeletedSaysSo() {
         val s = myDataStatus(Deleted.NOTHING, Deleted.NOTHING, account = Deleted.DONE)
-        assertTrue(s, s.contains("account") && s.contains("signed out"))
+        assertTrue(s, s.contains("Your Fenix ID") && s.contains("signed out"))
     }
 
     @Test fun accountOfflineDeletesNothing() {
@@ -17,11 +17,11 @@ class MyDataStatusTest {
 
     @Test fun accountRefusedIsReported() {
         val s = myDataStatus(Deleted.NOTHING, Deleted.NOTHING, account = Deleted.REFUSED)
-        assertTrue(s, s.contains("account wasn't deleted"))
+        assertTrue(s, s.contains("Your Fenix ID wasn't deleted"))
     }
 
     @Test fun signedOutReadsAsBefore() {
         val s = myDataStatus(Deleted.DONE, Deleted.DONE)
-        assertTrue(s, s.startsWith("Deleted.") && !s.contains("account"))
+        assertTrue(s, s.startsWith("Deleted.") && !s.contains("Fenix ID"))
     }
 }

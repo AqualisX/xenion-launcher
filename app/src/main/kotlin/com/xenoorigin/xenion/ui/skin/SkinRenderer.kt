@@ -27,7 +27,20 @@ class SkinRenderer : GLSurfaceView.Renderer {
         fun busy(): Boolean = false
         /** Told before drawing whether the player is there (they cast a shadow). */
         var playerShown: Boolean
+        /** Where friend [i] stands, turned as they should face, or null where they can't be seen; [above]: still that high over the ground (they drop in). */
+        fun friend(i: Int, above: Float): Mat4? = null
+        /** Told before drawing whether anyone stands at place [i]. */
+        fun friendHere(i: Int, on: Boolean) {}
     }
+    /** Friends standing beside the player, each a figure of their own (skin, cape and all) at their own place (null = empty); needs a [backdrop]. */
+    @Volatile var friends: List<SkinRenderer?> = emptyList()
+    private var drawn: List<SkinRenderer?> = emptyList()
+    /** Added to this figure's clock, so two of them never move alike. */
+    var phase = 0.0
+    private var home: Any? = null
+    private var here = -1.0
+    /** Still to wave. */
+    private var hello = false
     fun busy(): Boolean = backdrop?.busy() == true
     /** [here]: false when the player is somewhere the camera can't see. [glow]: how much of the glow outline shows; none up close, where it would be a thick band. */
     class Stage(val lens: Mat4, val base: Mat4, val lit: Lit? = null, val here: Boolean = true, val glow: Float = 1f)
@@ -123,9 +136,10 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile private var auraSheet: Bitmap? = null
     @Volatile private var auraDirty = false
     private var auraTexture = 0
+    private val ids = IntArray(6)
     private val auraBits = FloatArray(AuraMath.MOST * AuraMath.STRIDE)
     fun setShopAura(kind: String?, sheet: Bitmap?) { auraKind = kind; if (sheet != null) { auraSheet = sheet; auraDirty = true } }
-    private val start = SystemClock.uptimeMillis()
+    private var start = SystemClock.uptimeMillis()
     private var program: Program? = null
     private var texture = 0
     private var hasSkin = false
@@ -147,7 +161,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
     fun playRandom() = play(Pose.next(random, last))
     /** When the picture being drawn will be seen (the screen's own clock, ns); 0 = now. */
     @Volatile var frameNanos = 0L
-    private fun now() = (SystemClock.uptimeMillis() - start) / 1000.0
+    private fun now() = (SystemClock.uptimeMillis() - start) / 1000.0 + phase
     /** The time for a picture: even steps, so nothing that moves stutters. */
     private fun frameTime() = if (frameNanos == 0L) now() else frameNanos / 1e9 - start / 1000.0
 
@@ -156,8 +170,16 @@ class SkinRenderer : GLSurfaceView.Renderer {
         auraProgram = Program(AURA_VERTEX, AURA_FRAGMENT)
         outlineProgram = Program(VERTEX, OUTLINE_FRAGMENT)
         glowProgram = Program(VERTEX, GLOW_FRAGMENT)
+        ready()
+        GLES20.glClearColor(0f, 0f, 0f, 0f)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        backdrop?.created()
+    }
+
+    /** Everything of this figure alone, on a new GL surface. */
+    private fun ready() {
         hullParts.forEach { hullBuffers[it.name] = build(it) }
-        val ids = IntArray(6); GLES20.glGenTextures(6, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]; wingTexture = ids[3]; wingBatTexture = ids[4]; auraTexture = ids[5]; auraDirty = auraSheet != null
+        GLES20.glGenTextures(6, ids, 0); texture = ids[0]; capeTexture = ids[1]; gloveTexture = ids[2]; wingTexture = ids[3]; wingBatTexture = ids[4]; auraTexture = ids[5]; auraDirty = auraSheet != null
         wingBuffers = emptyList(); wingsDirty = true
         model.parts.forEach { buffers[it.name] = build(it) }
         gloveParts.forEach { gloveBuffers[it.name] = build(it, 64f, 32f) }
@@ -166,11 +188,18 @@ class SkinRenderer : GLSurfaceView.Renderer {
         capeBuffer = build(capePart, 64f, 32f)
         hasCape = false
         capeBitmap?.let { pendingCape = CapeSet(it) }
-        GLES20.glClearColor(0f, 0f, 0f, 0f)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         hasSkin = false
         skinBitmap?.let { pendingSkin = it }
-        backdrop?.created()
+    }
+
+    /** A friend's figure draws with the player's shaders and clock. */
+    private fun join(p: SkinRenderer) {
+        if (home === p.program) return
+        val new = home == null
+        home = p.program; start = p.start
+        program = p.program; auraProgram = p.auraProgram; outlineProgram = p.outlineProgram; glowProgram = p.glowProgram
+        ready()
+        if (new) here = -1.0
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -181,6 +210,32 @@ class SkinRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        load()
+        val t = frameTime()
+        val bd = backdrop
+        bd?.playerShown = !hidePlayer && hasSkin
+        val others = if (bd == null || hidePlayer) emptyList() else friends
+        if (others !== drawn) { for (f in drawn) if (f != null && f !in friends) { GLES20.glDeleteTextures(6, f.ids, 0); f.home = null }; drawn = if (hidePlayer) drawn else others }
+        for (f in others) if (f != null) { f.join(this); f.load() }
+        if (bd != null) for (i in 0 until PLACES) bd.friendHere(i, others.getOrNull(i)?.hasSkin == true)
+        val stage = bd?.draw(t)
+        if (!hasSkin || (bd != null && hidePlayer) || stage?.here == false) { bd?.drawAfter(t); return }
+        figure(t, stage)
+        if (bd != null && stage != null) for ((i, f) in others.withIndex()) if (f != null && f.hasSkin) {
+            f.reducedMotion = reducedMotion
+            val ft = t + f.phase
+            if (f.here < 0) { f.here = ft; f.hello = !reducedMotion }
+            // a friend who comes in drops down beside you, then waves
+            val left = if (reducedMotion) 0f else (1.0 - (ft - f.here) / LAND).toFloat().coerceIn(0f, 1f)
+            if (left == 0f && f.hello) { f.hello = false; f.action = Action.WAVE; f.actionStart = ft }
+            val at = bd.friend(i, left * left * DROP) ?: continue
+            f.figure(ft, Stage(stage.lens, at, stage.lit, glow = 0f))
+        }
+        bd?.drawAfter(t)
+    }
+
+    /** Takes over what was set from outside since the last picture. */
+    private fun load() {
         pendingSlim?.let { sl ->
             pendingSlim = null; slim = sl; model = SkinModel.classic(sl); model.parts.forEach { buffers[it.name] = build(it) }
             gloveParts = GloveModel.parts(sl); gloveParts.forEach { gloveBuffers[it.name] = build(it, 64f, 32f) }
@@ -198,11 +253,10 @@ class SkinRenderer : GLSurfaceView.Renderer {
             w?.bats?.let { upload(it, wingBatTexture) }
         }
         if (auraDirty) { auraDirty = false; auraSheet?.let { upload(it, auraTexture) } }
-        val t = frameTime()
-        val bd = backdrop
-        bd?.playerShown = !hidePlayer && hasSkin
-        val stage = bd?.draw(t)
-        if (!hasSkin || (bd != null && hidePlayer) || stage?.here == false) { bd?.drawAfter(t); return }
+    }
+
+    /** The player with all they wear, standing in [stage]. */
+    private fun figure(t: Double, stage: Stage?) {
         val a = action; val st = actionStart
         val dt = (t - lastFrame).toFloat().coerceIn(0f, 0.1f); lastFrame = t
         if (!dragging) {
@@ -272,7 +326,6 @@ class SkinRenderer : GLSurfaceView.Renderer {
             if (aura) drawAura(t, lens, camera, pose)
         }
         auraKind?.let { if (auraSheet != null) drawShopAura(it, t, lens, camera) }
-        bd?.drawAfter(t)
     }
 
     /** Hands the scene's light to the player's shader (none = the game's fixed shades). */
@@ -467,6 +520,10 @@ class SkinRenderer : GLSurfaceView.Renderer {
         """
         /** how far the head turns to look at something (degrees) */
         const val GLANCE = 38f
+        /** a friend coming in: from how high (model pixels), and for how long (seconds) */
+        const val DROP = 150f
+        const val PLACES = 3
+        const val LAND = 0.55
         /** one flat colour (premultiplied), for the glow outline */
         const val OUTLINE_FRAGMENT = """
             precision mediump float;

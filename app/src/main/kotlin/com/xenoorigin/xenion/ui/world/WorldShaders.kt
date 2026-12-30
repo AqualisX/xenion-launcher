@@ -58,12 +58,12 @@ internal object WorldShaders {
      */
     private const val BLOCKS = GRADE + """
         uniform sampler2D uTex; uniform sampler2D uLightMap;
-        uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAbove; uniform vec3 uBelow; uniform vec3 uFog; uniform vec4 uPlayer;
+        uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAbove; uniform vec3 uBelow; uniform vec3 uFog; uniform vec4 uPlayer; uniform vec4 uFriends[3];
         uniform float uLamps; uniform float uFogStart; uniform float uFogEnd; uniform float uBaked; uniform float uGlow; uniform float uTiles; uniform vec2 uLightSize; uniform vec3 uEmit;
         varying vec4 vHome; varying vec2 vUv; varying vec2 vLight; varying vec3 vPos; varying vec3 vNormal; varying float vSoft; varying float vFar;
-        float playerShade(vec3 p) {
-            if (uPlayer.w < 0.5) return 1.0;
-            vec3 a = uPlayer.xyz + vec3(0.0, 3.5, 0.0); vec3 d = vec3(0.0, 24.0, 0.0); vec3 r = p - a;
+        float shadeOf(vec4 who, vec3 p) {
+            if (who.w < 0.5) return 1.0;
+            vec3 a = who.xyz + vec3(0.0, 3.5, 0.0); vec3 d = vec3(0.0, 24.0, 0.0); vec3 r = p - a;
             float g = dot(uSun, d); float c = dot(uSun, r); float f = dot(d, r);
             float u = clamp((f - g * c) / max(576.0 - g * g, 1.0), 0.0, 1.0);
             float t = u * g - c;
@@ -72,6 +72,7 @@ internal object WorldShaders {
             float soft = 1.0 + t * 0.045;
             return smoothstep(4.4 - soft, 4.4 + soft, away);
         }
+        float playerShade(vec3 p) { return shadeOf(uPlayer, p) * shadeOf(uFriends[0], p) * shadeOf(uFriends[1], p) * shadeOf(uFriends[2], p); }
         void main() {
             float hair = 0.03 / uTiles;
             vec4 c = texture2D(uTex, clamp(vUv, vHome.xy + hair, vHome.xy + 1.0 / uTiles - hair));

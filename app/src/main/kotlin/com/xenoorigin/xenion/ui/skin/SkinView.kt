@@ -84,20 +84,12 @@ fun SkinView(
     LaunchedEffect(wings) {
         if (!wings) renderer.setWings(null, emptyList())
         else {
-            val raw = android.graphics.BitmapFactory.Options().apply { inScaled = false }
-            val (bmp, pieces, bats) = SkinMemo.wings ?: withContext(Dispatchers.IO) {
-                Triple(android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.wings_vampire, raw),
-                    WingModel.parse(context.resources.openRawResource(com.xenoorigin.xenion.R.raw.vampire_wings).bufferedReader().use { it.readText() }),
-                    // the aura's bats are drawn from the gloves' picture
-                    android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.gloves_vampire, raw))
-            }.also { SkinMemo.wings = it }
+            val (bmp, pieces, bats) = SkinMemo.wings ?: withContext(Dispatchers.IO) { SkinMemo.wings(context) }
             renderer.setWings(bmp, pieces, bats)
         }
     }
     LaunchedEffect(shopAura) {
-        renderer.setShopAura(shopAura?.removePrefix("aura_"), if (shopAura == null) null else SkinMemo.auras ?: withContext(Dispatchers.IO) {
-            android.graphics.BitmapFactory.decodeResource(context.resources, com.xenoorigin.xenion.R.drawable.auras, android.graphics.BitmapFactory.Options().apply { inScaled = false })
-        }.also { SkinMemo.auras = it })
+        renderer.setShopAura(shopAura?.removePrefix("aura_"), if (shopAura == null) null else SkinMemo.auras ?: withContext(Dispatchers.IO) { SkinMemo.auras(context) })
     }
     LaunchedEffect(gloves) {
         renderer.setGloves(if (!gloves) null else withContext(Dispatchers.IO) {
@@ -181,6 +173,15 @@ internal object SkinMemo {
     }
     @Volatile var wings: Triple<android.graphics.Bitmap?, List<WingModel.Piece>, android.graphics.Bitmap?>? = null
     @Volatile var auras: android.graphics.Bitmap? = null
+    private val raw get() = android.graphics.BitmapFactory.Options().apply { inScaled = false }
+    /** The wings' picture and shape, and the gloves' picture their aura's bats are drawn from. Background thread. */
+    fun wings(c: android.content.Context) = wings ?: Triple(
+        android.graphics.BitmapFactory.decodeResource(c.resources, com.xenoorigin.xenion.R.drawable.wings_vampire, raw),
+        WingModel.parse(c.resources.openRawResource(com.xenoorigin.xenion.R.raw.vampire_wings).bufferedReader().use { it.readText() }),
+        android.graphics.BitmapFactory.decodeResource(c.resources, com.xenoorigin.xenion.R.drawable.gloves_vampire, raw),
+    ).also { wings = it }
+    /** The Shop auras' pictures. Background thread. */
+    fun auras(c: android.content.Context): android.graphics.Bitmap = auras ?: android.graphics.BitmapFactory.decodeResource(c.resources, com.xenoorigin.xenion.R.drawable.auras, raw).also { auras = it }
     @Synchronized fun skin(key: List<Any?>): PlayerSkin.Skin? = skins[key]
     @Synchronized fun keep(key: List<Any?>, s: PlayerSkin.Skin) { skins[key] = s }
 }

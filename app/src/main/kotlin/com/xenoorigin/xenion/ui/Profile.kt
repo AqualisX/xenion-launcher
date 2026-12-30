@@ -168,7 +168,7 @@ private fun AchievementTile(q: Quest, got: Boolean, n: Int, open: Boolean, modif
 }
 
 @Composable
-internal fun FriendCodeChip(code: String) {
+internal fun FriendCodeChip(code: String, label: String? = "Friend code") {
     val clip = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     Row(
@@ -177,9 +177,9 @@ internal fun FriendCodeChip(code: String) {
             .semantics { contentDescription = "Friend code $code. Tap to copy." }.padding(horizontal = 10.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText("Friend code", style = Type.Small)
-        BasicText(code, style = Type.Mono.copy(fontSize = 13.sp, letterSpacing = 1.5.sp))
-        BasicText(if (copied) "Copied" else "Copy", style = Type.Small.copy(color = Xc.Accent, fontWeight = FontWeight.SemiBold))
+        if (label != null) BasicText(label, style = Type.Small, maxLines = 1)
+        BasicText(code, style = Type.Mono.copy(fontSize = 13.sp, letterSpacing = 1.sp), maxLines = 1, softWrap = false)
+        BasicText(if (copied) "Copied" else "Copy", style = Type.Small.copy(color = Xc.Accent, fontWeight = FontWeight.SemiBold), maxLines = 1)
     }
 }
 

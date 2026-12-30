@@ -35,6 +35,21 @@ class PlacesTest {
         ), Worlds.list(g))
     }
 
+    @Test fun a_world_says_how_it_is_played() {
+        fun with(vararg more: Pair<String, Tag>): String? {
+            val g = dir(); File(g, "saves/w").mkdirs()
+            File(g, "saves/w/level.dat").writeBytes(Nbt.write(Tag.Compound(linkedMapOf("Data" to Tag.Compound(linkedMapOf(*more))))))
+            return Worlds.list(g).single().mode
+        }
+        assertEquals(null, with())
+        assertEquals("Survival", with("GameType" to Tag.TInt(0)))
+        assertEquals("Creative", with("GameType" to Tag.TInt(1), "hardcore" to Tag.TByte(0)))
+        assertEquals("Hardcore", with("GameType" to Tag.TInt(0), "hardcore" to Tag.TByte(1)))
+        // where the newest versions keep it
+        assertEquals("Hardcore", with("GameType" to Tag.TInt(0), "difficulty_settings" to Tag.Compound(linkedMapOf("hardcore" to Tag.TByte(1)))))
+        assertEquals("a number no version uses", null, with("GameType" to Tag.TInt(9)))
+    }
+
     @Test fun no_saves_folder_is_no_worlds() {
         assertEquals(emptyList<WorldEntry>(), Worlds.list(dir()))
     }

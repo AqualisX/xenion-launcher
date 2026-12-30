@@ -234,15 +234,8 @@ class ScreenShots {
         save("theme_forest_settings")
     }
 
-    /** Quick join at 1600x720 and 2400x1080: the "Where" line, the picker sheet, then Home with a world picked. */
-    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun quickJoin() = quickJoinShots("")
-
-    @Test @Config(qualifiers = "w1200dp-h540dp-land-xhdpi") fun quickJoinWide() = quickJoinShots("_wide")
-
-    /** The servers part of the sheet: no worlds, so the servers fit without scrolling. */
-    @Test @Config(qualifiers = "w1200dp-h540dp-land-xhdpi") fun quickJoinServersWide() = quickJoinShots("_servers_wide", worlds = false)
-
-    private fun quickJoinShots(suffix: String, worlds: Boolean = true) {
+    /** Choosing where to play: worlds as small planets, then the servers, then Home. */
+    @Test fun worlds() {
         assumeTrue(out != null)
         val app = RuntimeEnvironment.getApplication() as Application
         app.getSharedPreferences("xenion", 0).edit().clear().commit()
@@ -250,11 +243,12 @@ class ScreenShots {
         vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
         vm.addOffline("Xeno_F1")
         vm.dataDir.deleteRecursively()
+        com.xenoorigin.xenion.ui.FakeGame.install(vm.gameDir, com.xenoorigin.xenion.ui.GameVersions.ALL.first { it.id == "1.21.11" })
         val now = System.currentTimeMillis()
-        listOf(Triple("Survival", now - 2 * 3_600_000L, "1.21.11"), Triple("Creative build", now - 3 * 86_400_000L, "1.21.11"), Triple("Old Island", now - 40 * 86_400_000L, "1.21.4"))
-            .filter { worlds }.forEach { (name, played, ver) ->
+        listOf(Triple("Cherry valley", now - 9 * 3_600_000L, "1.21.11"), Triple("Sky base", now - 20 * 3_600_000L, "1.21.11"), Triple("Redstone lab", now - 5 * 86_400_000L, "1.21.11"), Triple("Deep mines", now - 9 * 86_400_000L, "1.21.11"), Triple("Test world", now - 90 * 86_400_000L, "1.21.11"), Triple("Survival", now - 2 * 3_600_000L, "1.21.11"), Triple("Creative build", now - 3 * 86_400_000L, "1.21.11"), Triple("Old Island", now - 40 * 86_400_000L, "1.21.4"))
+            .forEach { (name, played, ver) ->
                 val data = com.xenoorigin.xenion.quick.Tag.Compound(linkedMapOf("Data" to com.xenoorigin.xenion.quick.Tag.Compound(linkedMapOf(
-                    "LevelName" to com.xenoorigin.xenion.quick.Tag.Str(name), "LastPlayed" to com.xenoorigin.xenion.quick.Tag.TLong(played),
+                    "LevelName" to com.xenoorigin.xenion.quick.Tag.Str(name), "LastPlayed" to com.xenoorigin.xenion.quick.Tag.TLong(played), "GameType" to com.xenoorigin.xenion.quick.Tag.TInt(if ("Creative" in name) 1 else 0),
                     "Version" to com.xenoorigin.xenion.quick.Tag.Compound(linkedMapOf("Name" to com.xenoorigin.xenion.quick.Tag.Str(ver))),
                 ))))
                 java.io.File(vm.dataDir, "saves/$name").mkdirs()
@@ -267,8 +261,8 @@ class ScreenShots {
             if (mark != null) for (y in 14 until 30) for (x in 24 until 40) b.setPixel(x, y, mark)
             return java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         }
-        if (worlds) java.io.File(vm.dataDir, "saves/Survival/icon.png").writeBytes(png(0xFF6FA8DC.toInt(), 0xFF5B8C3A.toInt(), 0xFFFFE08A.toInt()))
-        if (worlds) java.io.File(vm.dataDir, "saves/Creative build/icon.png").writeBytes(png(0xFFF2B880.toInt(), 0xFF8A6E4B.toInt(), null))
+        java.io.File(vm.dataDir, "saves/Survival/icon.png").writeBytes(png(0xFF6FA8DC.toInt(), 0xFF5B8C3A.toInt(), 0xFFFFE08A.toInt()))
+        java.io.File(vm.dataDir, "saves/Creative build/icon.png").writeBytes(png(0xFFF2B880.toInt(), 0xFF8A6E4B.toInt(), null))
         com.xenoorigin.xenion.quick.ServerList.add(vm.dataDir, "Home server", "192.168.1.20")
         com.xenoorigin.xenion.quick.ServerList.add(vm.dataDir, "Friends", "play.example.net:25570")
         com.xenoorigin.xenion.quick.ServerList.add(vm.dataDir, "Old box", "old.example.net")
@@ -289,20 +283,17 @@ class ScreenShots {
                 else -> null
             }
         }
-        vm.refreshPlaces()
         rule.mainClock.autoAdvance = false
         rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
         rule.mainClock.advanceTimeBy(12_000)
-        rule.onNodeWithContentDescription("Where to play: Main menu. Tap to change.").performClick()
-        rule.mainClock.advanceTimeBy(2_000)
-        repeat(40) { if (vm.serverInfo.size == 3 && vm.serverInfo.values.none { it == com.xenoorigin.xenion.quick.PingState.Loading }) return@repeat; Thread.sleep(25); rule.mainClock.advanceTimeBy(100) }
-        repeat(10) { Thread.sleep(25); rule.mainClock.advanceTimeBy(100) }   // pictures decode off the main thread
-        save("quick_join_sheet$suffix")
-        if (!worlds) return
-        rule.runOnUiThread { vm.selectQuickTarget(com.xenoorigin.xenion.quick.QuickTarget.World("Survival")) }
-        rule.onNodeWithText("Done").performClick()
-        rule.mainClock.advanceTimeBy(2_000)
-        save("home_quick_world$suffix")
+        fun shot(name: String) { rule.mainClock.advanceTimeBy(3_000); repeat(60) { Thread.sleep(25); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("worlds_$name") }
+        shot("0_home")
+        act { vm.showGame(vm.game); vm.tab = Tab.GAMES; vm.choosing = true }; shot("1_worlds")
+        rule.onNodeWithContentDescription("Next page").performClick(); shot("2_page")
+        rule.onNodeWithContentDescription("Servers").performClick(); shot("3_servers")
+        rule.onNodeWithText("Add server").performClick(); shot("4_add")
+        act { vm.choosing = false; vm.settings.set(com.xenoorigin.xenion.ui.Setting.PanelSide, "Left") }; shot("5_game_left")
+        act { vm.choosing = true }; shot("6_worlds_left")
     }
 
     /** Space: a game's planet, the whole shelf, the steps to a new game, and the edit form. */

@@ -232,6 +232,34 @@ class WorldTest {
         }
     }
 
+    @Test fun yourWorldsAreCubesWithGroundOnEverySide() {
+        val seen = HashSet<Int>()
+        for (k in PlanetKind.PICKS) {
+            val b = Planets.build(k, small = true); val s = Planets.SMALL
+            assertTrue(seen.add(b.mesh.data.contentHashCode()))
+            for (d in FACES) assertTrue("$k has ground on every side", (s - 2..s + 1).any { b.blocks[key(d[0] * it, d[1] * it, d[2] * it)] != null })
+            // far out towards the edges too, where a ball would be empty
+            assertTrue("$k is a cube", b.blocks[key(s - 1, s - 1, 0)] != null)
+            assertTrue("$k has soft corners", b.blocks[key(s + 1, s + 1, s + 1)] == null)
+        }
+    }
+
+    @Test fun everyWorldCanBeSeenAndTouchedOnItsOwn() {
+        for (left in listOf(false, true)) for (aspect in listOf(1.6f, 2.1f, 2.4f)) {
+            val shot = Orrery.shot(left)
+            val at = (0 until Orrery.SLOTS).map { i -> val p = Orrery.place(i, aspect, left); LobbyCamera.onScreen(shot, aspect, p[0], p[1], p[2])!!.let { (x, y) -> x * aspect to y } }
+            for ((x, y) in at) { assertTrue("$x of $aspect", x in 0.09f..aspect - 0.09f); assertTrue("$y", y in 0.2f..0.8f) }
+            for (i in at.indices) for (j in 0 until i) assertTrue("$i and $j", kotlin.math.hypot(at[i].first - at[j].first, at[i].second - at[j].second) > 0.22f)
+        }
+    }
+
+    @Test fun aWorldKeepsItsLookWhateverTheOrder() {
+        val ids = (1..20).map { "World $it" }
+        val a = Orrery.looks(ids)
+        assertEquals(a, Orrery.looks(ids.reversed()))
+        assertTrue("all of them are used", a.values.toSet().size == PlanetKind.PICKS.size)
+    }
+
     @Test fun theNextExhibitWaitsBehindTheChosenOne() {
         for (h in Hall.entries) for (i in listOf(0f, 1f, 40f)) {
             val s = Gallery.shot(h, i, -0.42f)

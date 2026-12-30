@@ -120,7 +120,7 @@ fun XenionApp(vm: LauncherViewModel) {
         // behind the glass: one world for the whole app; the camera flies to a place of its own for each page
         Box(Modifier.fillMaxSize().glassBackdrop(haze)) {
             LobbyBackdrop(vm, lobby, reduced, showPlayer = showPlayer, modifier = Modifier.fillMaxSize(), onFrame = haze::moved)
-            val shot = if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else lobbyShot(vm.tab, Xc.panelLeft, if (vm.tab == Tab.MODS) GAMES_WIDTH else Xc.panelWidth)
+            val shot = if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.Orrery.shot(Xc.panelLeft) else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else lobbyShot(vm.tab, Xc.panelLeft, if (vm.tab == Tab.MODS) GAMES_WIDTH else Xc.panelWidth)
             val hall = vm.room.hall.takeIf { vm.tab == Tab.MODS }
             androidx.compose.runtime.SideEffect { if (landing) { lobby.world.hall = hall; lobby.world.target = shot } }
         }
@@ -135,10 +135,17 @@ fun XenionApp(vm: LauncherViewModel) {
         ) { HomeScreen(vm, haze, still = reduced, showSkin = homePlayer) }
         // out in space the panel waits until the camera is nearly there
         AnimatedVisibility(
-            vm.tab == Tab.GAMES && introDone, Modifier.fillMaxSize().padding(insets),
+            vm.tab == Tab.GAMES && !vm.choosing && introDone, Modifier.fillMaxSize().padding(insets),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 900)),
             exit = fadeOut(tween(140)),
         ) { GamesScreen(vm, haze, space, reduced) }
+        // choosing a world has the whole screen: the tabs step out too
+        LaunchedEffect(vm.tab) { if (vm.tab != Tab.GAMES) vm.choosing = false }
+        AnimatedVisibility(
+            vm.tab == Tab.GAMES && vm.choosing && introDone, Modifier.fillMaxSize(),
+            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 800)),
+            exit = fadeOut(tween(140)),
+        ) { WorldsScreen(vm, haze, reduced) }
         AnimatedVisibility(
             vm.tab == Tab.MODS && introDone, Modifier.fillMaxSize().padding(insets),
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 700)),
@@ -152,7 +159,10 @@ fun XenionApp(vm: LauncherViewModel) {
             enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(240, delayMillis = 60)) + slideInHorizontally(enter) { side * it / 5 },
             exit = if (reduced) fadeOut(tween(100)) else fadeOut(tween(180)) + androidx.compose.animation.slideOutHorizontally(tween(260)) { side * it / 6 },
         ) { PagePanel(vm, haze, page, reduced) }
-        AnimatedVisibility(introDone, enter = fadeIn(tween(320)) + slideInVertically(tween(420, easing = FastOutSlowInEasing)) { if (Xc.nav == NavPlace.BOTTOM) it / 8 else -it / 8 }) { NavBar(vm, haze) }
+        AnimatedVisibility(
+            introDone && !(vm.tab == Tab.GAMES && vm.choosing), enter = fadeIn(tween(320)) + slideInVertically(tween(420, easing = FastOutSlowInEasing)) { if (Xc.nav == NavPlace.BOTTOM) it / 8 else -it / 8 },
+            exit = fadeOut(tween(160)),
+        ) { NavBar(vm, haze) }
         if (vm.signInOpen) SignInSheet(vm) { vm.signInOpen = false }
         LaunchOverlay(vm, haze)
         ModCheckDialog(vm)

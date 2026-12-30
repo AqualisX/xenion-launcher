@@ -131,7 +131,6 @@ internal fun SpaceContents(space: GameSpace, stage: LobbyStage) {
 fun GamesScreen(vm: LauncherViewModel, haze: GlassBackdrop, space: GameSpace, still: Boolean) {
     val lobby = com.xenoorigin.xenion.ui.world.LocalLobby.current
     val left = Xc.panelLeft
-    var oldWorld by remember { mutableStateOf<Resolved?>(null) }
     Box(Modifier.fillMaxSize().padding(start = if (Xc.nav == NavPlace.SIDE && left) 0.dp else 14.dp, end = 14.dp, bottom = 12.dp)) {
         if (lobby != null) PlanetSpots(vm, lobby, space, still)
         val open = Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart).fillMaxWidth(1f - GAMES_WIDTH - 0.02f)
@@ -152,12 +151,11 @@ fun GamesScreen(vm: LauncherViewModel, haze: GlassBackdrop, space: GameSpace, st
                         step != null -> NewGameSteps(vm, step)
                         g == null -> {}
                         edit -> EditGame(vm, g)
-                        else -> GameDetails(vm, g) { val r = riskyWorld(vm); if (r != null) oldWorld = r else vm.play() }
+                        else -> GameDetails(vm, g)
                     }
                 }
             }
         }
-        oldWorld?.let { r -> OldWorldDialog(r, vm.version.id, haze, cancel = { oldWorld = null }) { oldWorld = null; vm.play() } }
         ImportedSettingsDialog(vm)
     }
 }
@@ -270,14 +268,8 @@ internal fun PlanetPicture(k: PlanetKind, on: Boolean, faded: Boolean, modifier:
 
 // ------------------------------------------------------------------------------------------------ one game
 
-/** A world last played in another version can be damaged by this one: the player is asked before it opens. */
-internal fun riskyWorld(vm: LauncherViewModel): Resolved? = vm.quickResolved.takeIf { r ->
-    ServerModes.joinAddress(vm.serverMode) == null && r.target is com.xenoorigin.xenion.quick.QuickTarget.World &&
-        r.worldVersion != null && r.worldVersion != vm.version.id && vm.selected.state == InstallState.INSTALLED
-}
-
 @Composable
-private fun ColumnScope.GameDetails(vm: LauncherViewModel, g: Game, play: () -> Unit) {
+private fun ColumnScope.GameDetails(vm: LauncherViewModel, g: Game) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicText(g.kind.label, style = Type.Small.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Xc.Accent))
         if (g.version.test) TestPill()
@@ -304,16 +296,17 @@ private fun ColumnScope.GameDetails(vm: LauncherViewModel, g: Game, play: () -> 
     val loading = vm.installingId == LauncherViewModel.mainKey(g.version)
     if (loading) Downloading(vm)
     PlayButton(
-        when {
-            vm.launching && vm.launchStatus != null -> "Starting…"
-            vm.checkingMods -> "Checking mods…"
-            vm.importStatus != null -> "Importing…"
+        busyWith(vm) ?: when {
             loading -> "Downloading…"
             !g.ready -> "Download"
-            else -> ServerModes.playLabel(vm.serverMode, vm.quickResolved.name)
+            else -> ServerModes.launchLabel(vm.serverMode)
         },
-        Modifier.fillMaxWidth(), enabled = !loading && !vm.launching && !vm.checkingMods && vm.importStatus == null, showIcon = g.ready, height = 50.dp,
-    ) { if (g.ready) { vm.showGame(g); play() } else vm.addGame(g.version) }
+        Modifier.fillMaxWidth(), enabled = !loading && !vm.launching && busyWith(vm) == null, showIcon = g.ready, height = 50.dp,
+    ) {
+        if (!g.ready) vm.addGame(g.version)
+        // a mode with a server of its own always goes there; otherwise on to your worlds
+        else { vm.showGame(g); if (ServerModes.joinAddress(vm.serverMode) != null) vm.play() else vm.choosing = true }
+    }
 }
 
 @Composable

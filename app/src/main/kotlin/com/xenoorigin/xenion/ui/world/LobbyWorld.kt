@@ -56,6 +56,15 @@ internal object WorldShop {
             PlanetScene(kind, b.mesh, kept(cacheDir, "planet-$kind", b.lit.size) { Bake.light(Bake.Space(b.blocks), b.lit, null, threads) })
         }
     }
+    private val small = java.util.concurrent.ConcurrentHashMap<PlanetKind, PlanetScene>()
+    /** One of the little cube planets your worlds are. */
+    fun smallWorld(kind: PlanetKind, cacheDir: File? = null): PlanetScene = small[kind] ?: synchronized(small) {
+        small.getOrPut(kind) {
+            val b = Planets.build(kind, small = true)
+            PlanetScene(kind, b.mesh, kept(cacheDir, "small-$kind", b.lit.size) { Bake.light(Bake.Space(b.blocks), b.lit, null, threads) })
+        }
+    }
+    fun readySmallWorld(kind: PlanetKind): PlanetScene? = small[kind]
     private val grounds = java.util.concurrent.ConcurrentHashMap<Hall, GroundScene>()
     fun ground(h: Hall, cacheDir: File? = null): GroundScene = grounds[h] ?: synchronized(grounds) {
         grounds.getOrPut(h) {

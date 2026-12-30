@@ -8,9 +8,9 @@ import java.nio.file.StandardCopyOption
 
 /**
  * A singleplayer world in `saves/`: [folder] is what the game is started with, [name] is what players see,
- * [icon] the world's picture (`icon.png`) if it has one.
+ * [icon] the world's picture (`icon.png`) if it has one, [mode] how it is played ("Survival", "Hardcore"...).
  */
-data class WorldEntry(val folder: String, val name: String, val lastPlayed: Long, val version: String?, val icon: File? = null)
+data class WorldEntry(val folder: String, val name: String, val lastPlayed: Long, val version: String?, val icon: File? = null, val mode: String? = null)
 
 object Worlds {
     /** A real level.dat is a few KB (gzip); anything this big is not one we want to read into memory. */
@@ -29,7 +29,16 @@ object Worlds {
         val name = (data.map["LevelName"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: folder.name
         val played = (data.map["LastPlayed"] as? Tag.TLong)?.v ?: folder.lastModified()
         val version = ((data.map["Version"] as? Tag.Compound)?.map?.get("Name") as? Tag.Str)?.v
-        return WorldEntry(folder.name, name, played, version, File(folder, "icon.png").takeIf { it.isFile })
+        return WorldEntry(folder.name, name, played, version, File(folder, "icon.png").takeIf { it.isFile }, mode(data))
+    }
+
+    private val MODES = listOf("Survival", "Creative", "Adventure", "Spectator")
+
+    private fun mode(data: Tag.Compound): String? {
+        // 26.1 moved the hardcore mark into a group of its own
+        val hard = data.map["hardcore"] ?: (data.map["difficulty_settings"] as? Tag.Compound)?.map?.get("hardcore")
+        if ((hard as? Tag.TByte)?.v?.toInt() == 1) return "Hardcore"
+        return (data.map["GameType"] as? Tag.TInt)?.v?.let { MODES.getOrNull(it) }
     }
 }
 

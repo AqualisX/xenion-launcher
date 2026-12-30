@@ -27,7 +27,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
         var playerShown: Boolean
     }
     fun busy(): Boolean = backdrop?.busy() == true
-    class Stage(val lens: Mat4, val base: Mat4, val lit: Lit? = null)
+    /** [here]: false when the player is somewhere the camera can't see. [close]: so near that the glow outline would be a thick band. */
+    class Stage(val lens: Mat4, val base: Mat4, val lit: Lit? = null, val here: Boolean = true, val close: Boolean = false)
     /**
      * The light where the player stands: which way the sun and the sky are (as the camera sees them)
      * and how much light each gives. Without one, sides have the game's fixed shades.
@@ -182,7 +183,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val bd = backdrop
         bd?.playerShown = !hidePlayer && hasSkin
         val stage = bd?.draw(t)
-        if (!hasSkin || (bd != null && hidePlayer)) { bd?.drawAfter(t); return }
+        if (!hasSkin || (bd != null && hidePlayer) || stage?.here == false) { bd?.drawAfter(t); return }
         val a = action; val st = actionStart
         val dt = (t - lastFrame).toFloat().coerceIn(0f, 0.1f); lastFrame = t
         if (!dragging) {
@@ -203,7 +204,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val global = lens * camera
 
         val glow = outline
-        if (glow != 0) drawOutline(glow, t, global, pose)
+        if (glow != 0 && stage?.close != true) drawOutline(glow, t, global, pose)
 
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)

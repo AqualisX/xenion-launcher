@@ -40,20 +40,25 @@ object Planets {
 
     class Built(val kind: PlanetKind, val mesh: Mesh, val lit: List<Lit>, val blocks: Map<Long, Block>)
 
-    fun build(kind: PlanetKind): Built {
+    /** How far a small world's sides are from its middle, in blocks. */
+    const val SMALL = 6
+
+    /** [small]: one of your worlds, a rounded cube you can tell from the round planets that games are. */
+    fun build(kind: PlanetKind, small: Boolean = false): Built {
         val blocks = HashMap<Long, Block>()
         val seed = 100 + kind.ordinal * 13
         val r = Random(seed)
-        val n = RADIUS + 3
+        val size = if (small) SMALL else RADIUS
+        val n = size + if (small) 2 else 3
         for (x in -n..n) for (y in -n..n) for (z in -n..n) {
-            val d = sqrt((x * x + y * y + z * z).toFloat())
+            val d = if (small) cube(x, y, z) else sqrt((x * x + y * y + z * z).toFloat())
             if (d > n) continue
-                        val s = 0.21f
+            val s = if (small) 0.27f else 0.21f
             val hill = (noise(x * s, y * s, z * s, seed) + 0.5f * noise(x * s * 2, y * s * 2, z * s * 2, seed + 1)) * 1.15f
             val squash = if (kind == PlanetKind.METEOR) 1f + 0.16f * hill - 0.05f * abs(y) / n else 1f
-            val top = RADIUS * squash + when (kind) { PlanetKind.METEOR -> 2.6f * hill; PlanetKind.DESERT, PlanetKind.END -> 1.2f * hill; else -> 1.8f * hill }
-            val sea = RADIUS - 0.25f
-            if (d <= top) blocks[key(x, y, z)] = surface(kind, d > top - 1.6f, top < sea + 0.42f, abs(y) / RADIUS.toFloat(), hill, r)
+            val top = if (small) size + 0.95f * hill else RADIUS * squash + when (kind) { PlanetKind.METEOR -> 2.6f * hill; PlanetKind.DESERT, PlanetKind.END -> 1.2f * hill; else -> 1.8f * hill }
+            val sea = size - 0.25f
+            if (d <= top) blocks[key(x, y, z)] = surface(kind, d > top - 1.6f, top < sea + 0.42f, if (small) 0f else abs(y) / RADIUS.toFloat(), hill, r)
             else if (d <= sea && wet(kind)) blocks[key(x, y, z)] = if (kind == PlanetKind.FROST) Block.ICE else Block.WATER
         }
         // little trees standing straight out from the six sides
@@ -66,21 +71,28 @@ object Planets {
             PlanetKind.COPPER -> Block.OAK_LOG to Block.BIRCH_LEAVES
             PlanetKind.EMBER, PlanetKind.END, PlanetKind.METEOR -> null to null
         }
-        if (wood != null) for (f in FACES) repeat(6) {
-            val a = r.nextInt(-6, 7); val b = r.nextInt(-6, 7)
+        val spread = if (small) 4 else 6
+        if (wood != null) for (f in FACES) repeat(if (small) 3 else 6) {
+            val a = r.nextInt(-spread, spread + 1); val b = r.nextInt(-spread, spread + 1)
             val u = if (f[0] != 0) intArrayOf(0, 1, 0) else intArrayOf(1, 0, 0)
             val v = if (f[2] != 0) intArrayOf(0, 1, 0) else intArrayOf(0, 0, 1)
             fun at(h: Int, p: Int, q: Int) = key(f[0] * h + u[0] * p + v[0] * q, f[1] * h + u[1] * p + v[1] * q, f[2] * h + u[2] * p + v[2] * q)
             val h = (n + 1 downTo 1).firstOrNull { blocks[at(it, a, b)] != null } ?: return@repeat
-            if (blocks[at(h, a, b)] == Block.WATER || blocks[at(h, a, b)] == Block.ICE || h < 7) return@repeat
-            val tall = 2
+            if (blocks[at(h, a, b)] == Block.WATER || blocks[at(h, a, b)] == Block.ICE || h < size - 1) return@repeat
+            val tall = if (small) 1 else 2
             for (k in 1..tall) blocks[at(h + k, a, b)] = wood
             if (leaf != null) for (dp in -1..1) for (dq in -1..1) for (k in 0..1) if (k == 0 || dp == 0 || dq == 0) blocks.putIfAbsent(at(h + tall + k, a + dp, b + dq), leaf)
         }
         val out = MeshBuilder()
         Islands.shell(blocks, out)
-        if (kind == PlanetKind.DESERT || kind == PlanetKind.CRYSTAL || kind == PlanetKind.END) ring(kind, out, r)
+        if (!small && (kind == PlanetKind.DESERT || kind == PlanetKind.CRYSTAL || kind == PlanetKind.END)) ring(kind, out, r)
         return Built(kind, out.mesh(), out.lit, blocks)
+    }
+
+    /** Distance from the middle measured so that everything as far out as a side is a cube with soft corners. */
+    private fun cube(x: Int, y: Int, z: Int): Float {
+        fun p(v: Int): Double { val a = (v * v).toDouble(); return a * a * a * a }
+        return Math.pow(p(x) + p(y) + p(z), 0.125).toFloat()
     }
 
     /** Smooth noise in space, about -1..1. */

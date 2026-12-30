@@ -69,6 +69,13 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private var builtAt = 0.0
     /** Turning the picked planet with a finger (degrees). */
     @Volatile var planetTurn = 0f
+    /** The worlds (or servers) to choose from, round their sun; null = not built yet. */
+    @Volatile var worlds: List<PlanetScene?> = emptyList()
+    /** Goes up when other worlds are shown: they fly out from the sun one after the other. */
+    @Volatile var worldsRound = 0
+    @Volatile var worldPicked = -1
+    /** You stand on the left of them instead of the right. */
+    @Volatile var worldsLeft = false
     /** The gallery's halls. While [hall] is one of them the camera is there, wherever its glide says, moved over by [target]'s shift. */
     val halls = Hall.entries.map(::HallShow)
     @Volatile var hall: Hall? = null
@@ -86,6 +93,10 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private var shapes: Map<Exhibit.Shape, Pair<Drawn, Drawn>> = emptyMap()
     private val grounds = HashMap<Hall, Drawn>()
     private var blank = 0
+    private val smallUp = HashMap<PlanetKind, Drawn>()
+    private var sunUp: Drawn? = null
+    private var roundSeen = 0; private var roundAt = -10.0
+    private val worldSize = FloatArray(Orrery.SLOTS) { 1f }
     /** How each hall looked in the last frame, so changes can be played. */
     private class Seen { var list = -1; var listAt = -10.0; var chosen = -1; var chosenAt = -10.0; var cheers = 0; var cheerAt = -10.0; var spin = 0f; var turn = 0f }
     private val seenHalls = Hall.entries.map { Seen() }
@@ -111,7 +122,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
         white = Gpu.texture(); Gpu.light(white, LightMap(2, 2, ByteArray(16) { if (it % 4 == 2) 0 else -1 }))
         atlas = Gpu.texture()
         solid = Drawn(Gpu.buffer(), Gpu.texture(), 0); pond = Drawn(Gpu.buffer(), Gpu.texture(), 0)
-        up = null; planetsUp.clear(); planetAtlas.clear(); pictures.clear(); shapes = emptyMap(); grounds.clear()
+        up = null; planetsUp.clear(); planetAtlas.clear(); smallUp.clear(); sunUp = null; pictures.clear(); shapes = emptyMap(); grounds.clear()
     }
 
     /** What the camera is after: a page's place, or a hall. */
@@ -121,7 +132,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private var after = Goal(LobbyCamera.HOME, null, 0f)
     private var before = -1.0
 
-    override fun busy() = flying || goal() != after || (hall?.let { halls[it.ordinal].let { h -> h.glide.moving || h.working } } == true)
+    override fun busy() = flying || goal() != after || worldsRound != roundSeen || before - roundAt < 1.6 || (hall?.let { halls[it.ordinal].let { h -> h.glide.moving || h.working } } == true)
 
     override fun sized(w: Int, h: Int) { aspect = w.toFloat() / h.coerceAtLeast(1) }
 
@@ -151,9 +162,12 @@ class WorldRenderer : SkinRenderer.Backdrop {
             mesh(world!!, solid, Mat4())
         }
         drawGallery(t, dt)
-        if (space > 0f) drawPlanets(t)
+        val out = Orrery.near(shot)
+        if (out) drawWorlds(t, dt) else if (space > 0f) drawPlanets(t)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        // in space you are only beside your worlds
+        if (space > 0.3f) return SkinRenderer.Stage(lens, view * Orrery.you(worldsLeft, aspect), rim(), here = out, close = true)
         return SkinRenderer.Stage(lens, view * Mat4.translate(feet[0], feet[1], feet[2]) * Mat4.rotY(LobbyCamera.facing(shot)), lit())
     }
 
@@ -162,6 +176,12 @@ class WorldRenderer : SkinRenderer.Backdrop {
         val m = view.m; val s = light.sun
         fun turn(x: Float, y: Float, z: Float) = floatArrayOf(m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z)
         return SkinRenderer.Lit(turn(s[0], s[1], s[2]), turn(0f, 1f, 0f), light.sunColour, light.above, light.below)
+    }
+
+    /** Beside your worlds: their sun lights the side of you that looks at it. */
+    private fun rim(): SkinRenderer.Lit {
+        val x = if (worldsLeft) 0.74f else -0.74f
+        return SkinRenderer.Lit(floatArrayOf(x, 0.38f, 0.55f), floatArrayOf(0f, 1f, 0f), SUNLIGHT, floatArrayOf(0.34f, 0.25f, 0.30f), floatArrayOf(0.20f, 0.08f, 0.08f))
     }
 
     override fun drawAfter(t: Double) {
@@ -183,7 +203,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
         bitCount = 0
         if (rich) {
             if (space < 1f) up?.let { drift(t, it) }
-            if (space > 0f) for (i in seen().reversed()) planets[i]?.let { halo(i, it.kind) }
+            if (Orrery.near(shot)) sunshine(t) else if (space > 0f) for (i in seen().reversed()) planets[i]?.let { halo(i, it.kind) }
         }
         cheer(t)
         flushBits()
@@ -208,8 +228,13 @@ class WorldRenderer : SkinRenderer.Backdrop {
         }
         for (p in planets) if (p != null && p.kind !in planetsUp) {
             planetsUp[p.kind] = Drawn(Gpu.buffer(), Gpu.texture(), p.mesh.count).also { Gpu.fill(it.buffer, p.mesh.data); light(it.texture, p.light) }
-            planetAtlas.getOrPut(p.kind.island) { Gpu.texture().also { Gpu.blocks(it, listOf(BlockPictures.atlas(emptyMap(), p.kind.island)).let { a -> a + BlockPictures.smaller(a[0]) }) } }
+            blocksOf(p.kind.island)
             return // one a frame, so nothing stutters
+        }
+        for (p in worlds) if (p != null && p.kind !in smallUp) {
+            smallUp[p.kind] = Drawn(Gpu.buffer(), Gpu.texture(), p.mesh.count).also { Gpu.fill(it.buffer, p.mesh.data); light(it.texture, p.light) }
+            blocksOf(p.kind.island)
+            return
         }
         val h = halls[(hall ?: return).ordinal]
         h.ground?.let { g -> if (h.hall !in grounds) { grounds[h.hall] = Drawn(Gpu.buffer(), Gpu.texture(), g.mesh.count).also { Gpu.fill(it.buffer, g.mesh.data); light(it.texture, g.light) }; return } }
@@ -221,6 +246,9 @@ class WorldRenderer : SkinRenderer.Backdrop {
         pictures.getOrPut(e.id) { Gpu.texture() }.also { Gpu.picture(it, e.picture!!) }
         uploaded[e.id] = e.picture!!
     }
+
+    /** Our own block pictures in [i]'s colours. */
+    private fun blocksOf(i: Island): Int = planetAtlas.getOrPut(i) { Gpu.texture().also { Gpu.blocks(it, listOf(BlockPictures.atlas(emptyMap(), i)).let { a -> a + BlockPictures.smaller(a[0]) }) } }
 
     private fun drawSky() {
         val s = skyP!!
@@ -247,7 +275,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
         p.set("uTiles", Atlas.COLS.toFloat()); p.size("uLightSize", Bake.WIDTH.toFloat(), lightHigh(lightMap))
         p.set("uTex", 0); p.set("uLightMap", 1); Gpu.bind(1, lightMap)
         p.matrix("uProj", lens.m); p.matrix("uView", view.m)
-        p.set("uBall", NO_BALL); p.set("uTime", time); p.set("uGrow", grow); p.set("uBuilt", 1f); p.set("uBaked", if (baked) 1f else 0f); p.set("uGlow", 1f)
+        p.set("uBall", NO_BALL); p.set("uEmit", NO_LIGHT); p.set("uTime", time); p.set("uGrow", grow); p.set("uBuilt", 1f); p.set("uBaked", if (baked) 1f else 0f); p.set("uGlow", 1f)
         p.set("uSun", light.sun); p.set("uSunC", light.sunColour); p.set("uAbove", light.above); p.set("uBelow", light.below); p.set("uLamps", light.lamps)
         // the haze starts behind what the camera looks at, however far that is
         p.set("uFogStart", if (space > 0.5f) 4000f else maxOf(330f, shot.dist * 1.05f)); p.set("uFogEnd", if (space > 0.5f) 9000f else maxOf(1100f, shot.dist * 3f))
@@ -299,6 +327,58 @@ class WorldRenderer : SkinRenderer.Backdrop {
         val at = Planets.place(i)
         val strong = (if (i == picked) 1.15f else 0.7f) * space
         bit(at[0], at[1], at[2], Planets.AIR, 0f, k.halo[0] * strong, k.halo[1] * strong, k.halo[2] * strong, 1f, 2f)
+    }
+
+    // ------------------------------------------------------------------ your worlds round their sun
+
+    /** How far world [i] has flown out (0 at the sun, 1 in its place, a little more on the way). */
+    private fun out(i: Int, t: Double): Float = if (reducedMotion) 1f else popped(((t - roundAt).toFloat() - 0.08f * i) / 0.85f)
+
+    private fun drawWorlds(t: Double, dt: Float) {
+        if (worldsRound != roundSeen) { roundSeen = worldsRound; roundAt = t }
+        val p = world!!; val sun = Orrery.SUN
+        val s = sunUp ?: MeshBuilder().also { b -> val c = HashMap<Long, Block>(); for (x in -3..3) for (y in -3..3) for (z in -3..3) c[key(x, y, z)] = if ((x * 7 + y * 3 + z * 5 and 3) == 0) Block.SANDSTONE else Block.SAND; Islands.shell(c, b) }
+            .mesh().let { m -> Drawn(Gpu.buffer(), white, m.count).also { Gpu.fill(it.buffer, m.data) } }.also { sunUp = it }
+        val c = 8f
+        begin(p, white, baked = false); Gpu.bind(0, blocksOf(Island.OASIS))
+        p.set("uEmit", SUN_GLOW)
+        mesh(p, s, Mat4.translate(sun[0], sun[1], sun[2]) * Mat4.rotZ(12f) * Mat4.rotY((time * 9f) % 360f) * Mat4.scale(Orrery.SCALE * (1f + 0.02f * sin(time * 1.3f))) * Mat4.translate(-c, -c, -c))
+        for ((i, w) in worlds.withIndex()) {
+            if (i >= Orrery.SLOTS) break
+            val aim = if (i == worldPicked) Orrery.PICKED else 1f
+            worldSize[i] += (aim - worldSize[i]) * if (reducedMotion) 1f else 1f - kotlin.math.exp(-dt * 9f)
+            val d = smallUp[w?.kind ?: continue] ?: continue
+            val o = out(i, t); if (o <= 0f) continue
+            val at = Orrery.place(i, aspect, worldsLeft, o)
+            begin(p, d.texture, baked = false); Gpu.bind(0, blocksOf(w.kind.island))
+            // lit from its sun, and a little from beside the camera so its face is never black
+            val x = sun[0] - at[0]; val y = sun[1] - at[1]; val z = sun[2] - at[2]; val far = kotlin.math.sqrt(x * x + y * y + z * z).coerceAtLeast(1f)
+            val v = FloatArray(3) { floatArrayOf(x, y, z)[it] / far * 0.62f + WORLDS_SUN[it] * 0.75f }; val n = kotlin.math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+            p.set("uSun", FloatArray(3) { v[it] / n }); p.set("uSunC", SUNLIGHT)
+            p.set("uBall", floatArrayOf(at[0], at[1], at[2], 0.22f))
+            val turn = (time * 11f) % 360f + i * 47f; val lean = if (i % 2 == 0) 16f else -13f
+            mesh(p, d, Mat4.translate(at[0], at[1] + (if (reducedMotion) 0f else 2.2f * sin(time * 0.8f + i * 1.9f)), at[2]) * Mat4.rotX(14f) * Mat4.rotZ(lean) * Mat4.rotY(turn) * Mat4.scale(Orrery.SCALE * worldSize[i] * o.coerceAtMost(1f)) * Mat4.translate(-c, -c, -c))
+        }
+    }
+
+    /** The sun's light in big squares, the glow rising from below, and dust going round. */
+    private fun sunshine(t: Double) {
+        val s = Orrery.SUN; val on = space
+        val a = LobbyCamera.unturn(shot)
+        val low = a.transform(Vec3(0f, -330f, -260f))
+        bit(s[0] + low[0], s[1] + low[1], s[2] + low[2], 620f, 0f, (0.10f + 0.30f * tint[0]) * on, (0.02f + 0.30f * tint[1]) * on, (0.02f + 0.30f * tint[2]) * on, 1f, 3f)
+        val b = 1f + 0.05f * sin(time * 1.3f)
+        bit(s[0], s[1], s[2], 128f * b, 0f, 0.50f * on, 0.17f * on, 0.05f * on, 1f, 3f)
+        bit(s[0], s[1], s[2], 74f * b, 0f, 0.95f * on, 0.42f * on, 0.12f * on, 1f, 1f)
+        if (worldPicked in worlds.indices && worldPicked < Orrery.SLOTS) {
+            val at = Orrery.place(worldPicked, aspect, worldsLeft, out(worldPicked, t))
+            bit(at[0], at[1], at[2], 78f, 0f, 0.9f * on, 0.22f * on, 0.14f * on, 1f, 1f)
+        }
+        for (i in 0 until 46) {
+            val r = 92f + (i * 37 % 100) * 1.5f; val g = i * 2.399963f + time * (0.10f - 0.0004f * r)
+            val x = cos(g) * r; val z = sin(g) * r; val v = 0.35f + 0.4f * (i % 5) / 5f
+            bit(s[0] + x, s[1] + z * 0.32f + (i % 7 - 3) * 2.2f, s[2] + z, 1.0f + 0.5f * (i % 3), i * 0.7f + time * 0.5f, 0.9f * v * on, 0.55f * v * on, 0.38f * v * on, on, 0f)
+        }
     }
 
     // ------------------------------------------------------------------ the gallery
@@ -435,6 +515,11 @@ class WorldRenderer : SkinRenderer.Backdrop {
 
     private companion object {
         val NO_BALL = FloatArray(4)
+        val NO_LIGHT = FloatArray(3)
+        val SUN_GLOW = floatArrayOf(2.6f, 0.95f, 0.22f)
+        val SUNLIGHT = floatArrayOf(2.5f, 1.75f, 1.35f)
+        /** From above and beside the camera that looks at your worlds. */
+        val WORLDS_SUN = LobbyCamera.unturn(Orrery.shot(false)).transform(Vec3(-0.35f, 0.55f, 0.76f)).copyOf(3)
         /** From above and to the right of a camera turned [Gallery.YAW]. */
         val GALLERY_SUN = LobbyCamera.unturn(LobbyCamera.Shot(0f, 0f, 0f, Gallery.YAW, 0f, 1f)).transform(Vec3(0.42f, 0.62f, 0.66f)).copyOf(3)
         /** floats a bit vertex: x y z, corner x y, r g b a, place in the bit x y, kind */

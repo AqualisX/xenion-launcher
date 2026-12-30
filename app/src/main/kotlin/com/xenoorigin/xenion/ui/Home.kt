@@ -154,14 +154,10 @@ internal val SectionLabel get() = Type.Body.copy(fontSize = 14.sp, fontWeight = 
 @Composable
 fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, still: Boolean) {
     var clientMods by remember { mutableStateOf(false) }
-    var places by remember { mutableStateOf(false) }
-    var oldWorld by remember { mutableStateOf<Resolved?>(null) }
-    // the game changes saves/ and servers.dat, so read them again for each version and after each game
-    LaunchedEffect(vm.version.id, vm.launching) { withContext(Dispatchers.IO) { runCatching { vm.refreshPlaces() } } }
 
     Box(Modifier.fillMaxSize()) {
         // you, standing in the world
-        LobbyPlayer(vm, showSkin && !clientMods && !places && oldWorld == null, still)
+        LobbyPlayer(vm, showSkin && !clientMods, still)
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
             val side = (maxWidth * 0.32f).coerceIn(230.dp, 300.dp)
             // Play sits on the side the player picked; everything else mirrors round it
@@ -175,28 +171,16 @@ fun HomeScreen(vm: LauncherViewModel, haze: GlassBackdrop, showSkin: Boolean, st
             Row(Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 IconChip(Glyph.MODS, "Client mods") { clientMods = true }
             }
-            // the full list of places covers these, so they step out while it is open
-            if (!places) Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze) }
-            if (!places) Entrance(3, still, Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).width(side)) {
-                PlayPanel(vm, haze, Modifier.fillMaxWidth(), onAll = { places = true }) {
-                    val r = riskyWorld(vm)
-                    when {
-                        r != null -> oldWorld = r
-                        // no world or server picked: out to space, to choose the game
-                        vm.quickResolved.target == QuickTarget.MainMenu && ServerModes.joinAddress(vm.serverMode) == null && vm.selected.state == InstallState.INSTALLED -> { vm.showGame(vm.game); vm.tab = Tab.GAMES }
-                        else -> vm.play()
-                    }
+            Entrance(2, still, Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart)) { SocialBar(vm, haze) }
+            Entrance(3, still, Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).width(side)) {
+                PlayPanel(vm, haze, Modifier.fillMaxWidth()) {
+                    // out to space: the game first, then the world. A mode with a server of its own goes straight there
+                    if (ServerModes.joinAddress(vm.serverMode) == null && vm.selected.state == InstallState.INSTALLED) { vm.showGame(vm.game); vm.tab = Tab.GAMES } else vm.play()
                 }
             }
         }
         AnimatedVisibility(clientMods, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
             ClientModsSheet(vm, haze) { clientMods = false }
-        }
-        AnimatedVisibility(places, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-            QuickJoinSheet(vm, haze, still) { places = false }
-        }
-        oldWorld?.let { r ->
-            OldWorldDialog(r, vm.version.id, haze, cancel = { oldWorld = null }) { oldWorld = null; vm.play() }
         }
     }
 }
@@ -410,135 +394,41 @@ private fun NameTag(name: String) {
 
 // ------------------------------------------------------------------------------------------------ the side column
 
-private enum class Side { SOLO, MULTI }
-
 /**
- * Bottom right: Singleplayer / Multiplayer, your worlds or servers (the two most recent; All opens the
- * full list), the big Play button and, in small print, the version you will play (tap for Versions).
+ * The game Play opens (its planet, name and version; tap for all your games) and the big Play button.
  * A mode with its own server always goes there, so it shows just its name.
  */
 @Composable
-private fun PlayPanel(vm: LauncherViewModel, haze: GlassBackdrop, modifier: Modifier, onAll: () -> Unit, onPlay: () -> Unit) {
+private fun PlayPanel(vm: LauncherViewModel, haze: GlassBackdrop, modifier: Modifier, onPlay: () -> Unit) {
     val p = vm.selected
     val enabled = HomeRules.playEnabled(p.state)
-    val game = VersionLabel.gameVersion(p.versionId)
-    val fixed = ServerModes.joinAddress(vm.serverMode) != null
-    val target = vm.quickResolved.target
-    var side by remember { mutableStateOf(if (target is QuickTarget.Server) Side.MULTI else Side.SOLO) }
-    Column(modifier.dashCard(haze), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (fixed) {
+    val installing = p.state == InstallState.INSTALLING
+    val busy = busyWith(vm)
+    Column(modifier.dashCard(haze), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (ServerModes.joinAddress(vm.serverMode) != null) Column {
             BasicText(vm.serverMode.name, style = Type.Title.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
             BasicText(vm.serverMode.tagline, style = Type.Small.copy(fontSize = 12.sp), maxLines = 2)
         } else {
-            LobbyTabs(side) { side = it }
-            val servers = (vm.quickServers as? ServerRead.Ok)?.servers.orEmpty()
-            Column(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (side == Side.SOLO) {
-                    val worlds = vm.quickWorlds.sortedByDescending { it.lastPlayed }.take(2)
-                    if (worlds.isEmpty()) EmptyPlace(Glyph.FOLDER, "No worlds yet", "Play once and make one in the game")
-                    worlds.forEach { w ->
-                        val t = QuickTarget.World(w.folder)
-                        LobbyPlace(w.name, "Last played ${playedAgo(w.lastPlayed)}", target == t, { PlaceThumb(w.name, w.icon, emptyList(), 34.dp, describe = false) }) {
-                            vm.selectQuickTarget(if (target == t) QuickTarget.MainMenu else t)
-                        }
-                    }
-                } else {
-                    val list = servers.take(2)
-                    if (list.isEmpty()) EmptyPlace(Glyph.PEOPLE, "No servers yet", "Add one to start playing")
-                    list.forEach { sv ->
-                        val t = QuickTarget.Server(sv.address)
-                        LobbyPlace(sv.name, sv.address, target == t, { PlaceThumb(sv.name, null, listOf(sv.icon), 34.dp, describe = false) }) {
-                            vm.selectQuickTarget(if (target == t) QuickTarget.MainMenu else t)
-                        }
-                    }
+            val g = vm.game
+            val line = if (installing) vm.progress?.label ?: "Installing…" else "Minecraft ${g.version.id}" + if (enabled) "" else " · Not installed"
+            Row(
+                Modifier.fillMaxWidth().pressable { vm.tab = Tab.GAMES }.semantics(mergeDescendants = true) { contentDescription = "${g.name}, $line. Opens your games." },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PlanetPicture(g.planet, on = false, faded = !enabled, Modifier.size(44.dp))
+                Column(Modifier.weight(1f)) {
+                    BasicText(g.name, style = Type.Label.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(line, style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                GlyphIcon(Glyph.RIGHT, Xc.Muted, Modifier.size(16.dp))
             }
         }
-        if (p.state == InstallState.INSTALLING) ExpBar(vm.progress?.fraction, Modifier.fillMaxWidth())
-        val place = vm.quickResolved.name
+        if (installing) ExpBar(vm.progress?.fraction, Modifier.fillMaxWidth())
         PlayButton(
-            when {
-                vm.launching && vm.launchStatus != null -> "Starting…"
-                vm.checkingMods -> "Checking mods…"
-                vm.importStatus != null -> "Importing…"
-                enabled -> ServerModes.playLabel(vm.serverMode, place); p.state == InstallState.INSTALLING -> "Installing…"; else -> "Install"
-            },
+            busy ?: if (enabled) ServerModes.playLabel(vm.serverMode) else if (installing) "Installing…" else "Install",
             Modifier.fillMaxWidth().playGlow(enabled && !vm.launching, still = PixelFx.reducedMotion),
-            enabled = p.state != InstallState.INSTALLING && !vm.launching && !vm.checkingMods && vm.importStatus == null,
-            showIcon = enabled, height = 48.dp,
+            enabled = !installing && !vm.launching && busy == null, showIcon = enabled, height = 50.dp,
         ) { onPlay() }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val line = when (p.state) {
-                InstallState.INSTALLING -> vm.progress?.label ?: "Installing…"
-                InstallState.NOT_INSTALLED -> "Not installed"
-                else -> null
-            }
-            BasicText(
-                vm.game.name + " · $game" + (line?.let { " · $it" } ?: ""),
-                style = Type.Small.copy(fontSize = 11.sp, color = Xc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clip(soft(6.dp)).pressable(role = Role.Button) { vm.tab = Tab.GAMES }
-                    .semantics { contentDescription = "${vm.game.name}, Minecraft $game. Tap for your games." }.padding(vertical = 6.dp),
-            )
-            if (!fixed) BasicText(
-                "All  ›", style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Xc.Text),
-                modifier = Modifier.clip(soft(8.dp)).pressable(role = Role.Button) { onAll() }
-                    .semantics { contentDescription = "All worlds and servers" }.padding(horizontal = 8.dp, vertical = 6.dp),
-            )
-        }
-    }
-}
-
-/** Singleplayer | Multiplayer: two equal halves in a pill; the picked half slides across, filled with the accent. */
-@Composable
-private fun LobbyTabs(side: Side, onPick: (Side) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(34.dp).clip(soft(17.dp)).background(Xc.faint(0.06f)).padding(3.dp)) {
-        val half = maxWidth / 2
-        val x by animateDpAsState(if (side == Side.SOLO) 0.dp else half, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "tab")
-        Box(Modifier.offset(x = x).width(half).fillMaxHeight().clip(soft(14.dp)).background(Xc.aBase))
-        Row(Modifier.fillMaxSize()) {
-            listOf(Side.SOLO to "Singleplayer", Side.MULTI to "Multiplayer").forEach { (k, label) ->
-                val on = side == k
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(soft(14.dp)).pressable(role = Role.Tab) { onPick(k) }
-                        .semantics { contentDescription = label + if (on) ", selected" else "" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(label, style = Type.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (on) Xc.OnAccent else Xc.Muted), maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-/** A world or server in the play panel; the picked one is lit with the accent. Tap again to unpick. */
-@Composable
-private fun LobbyPlace(title: String, subtitle: String, selected: Boolean, thumb: @Composable () -> Unit, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(soft(12.dp))
-            .background(if (selected) Xc.Accent.copy(alpha = 0.18f) else Xc.faint(0.05f))
-            .border(1.dp, if (selected) Xc.Accent.copy(alpha = 0.6f) else Color.Transparent, soft(12.dp))
-            .pressable(role = Role.Button) { onClick() }.padding(6.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "$title, $subtitle" + if (selected) ", picked" else "" },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-        thumb()
-        Column(Modifier.weight(1f)) {
-            BasicText(title, style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(subtitle, style = Type.Small.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun EmptyPlace(glyph: Glyph, title: String, hint: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(40.dp).clip(soft(12.dp)).background(Xc.faint(0.06f)).border(1.dp, Xc.faint(0.08f), soft(12.dp)), contentAlignment = Alignment.Center) {
-            GlyphIcon(glyph, Xc.Muted, Modifier.size(20.dp))
-        }
-        Column {
-            BasicText(title, style = Type.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
-            BasicText(hint, style = Type.Small.copy(fontSize = 11.sp, lineHeight = 13.sp), maxLines = 2)
-        }
     }
 }
 

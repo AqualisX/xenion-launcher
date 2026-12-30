@@ -42,10 +42,9 @@ object ServerModes {
 
     fun joinAddress(mode: ServerMode): String? = mode.address?.takeIf { QuickJoin.valid(it) }
 
-    /** "Play on <mode>" for a mode with a server, else "Play · <place>" when a world or server is picked, else "Play". */
-    fun playLabel(mode: ServerMode, targetName: String? = null): String = when {
-        joinAddress(mode) != null -> "Play on ${mode.name}"
-        targetName != null -> "Play · $targetName"
-        else -> "Play"
-    }
+    /** Home's button: "Play on <mode>" for a mode with a server of its own, else "Play" (which goes on to your games). */
+    fun playLabel(mode: ServerMode): String = if (joinAddress(mode) != null) "Play on ${mode.name}" else "Play"
+
+    /** A game's button out in space: the same, or "Launch" (which goes on to your worlds). */
+    fun launchLabel(mode: ServerMode): String = if (joinAddress(mode) != null) "Play on ${mode.name}" else "Launch"
 }

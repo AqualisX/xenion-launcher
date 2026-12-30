@@ -312,7 +312,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** The game on the Games page. Looking at one that is ready also picks it for Play. */
     private var shownId by mutableStateOf<String?>(null)
     val shownGame: Game get() = games.firstOrNull { it.id == shownId } ?: game
-    fun showGame(g: Game) { shownId = g.id; editing = false; planetDraft = null; if (g.ready) pickGame(g) }
+    fun showGame(g: Game) { shownId = g.id; editing = false; planetDraft = null; choosing = false; if (g.ready) pickGame(g) }
+
+    /** After Launch: choosing which world or server to go to (or the main menu). */
+    var choosing by mutableStateOf(false)
 
     /** Changing the shown game's name, text, tags and planet. */
     var editing by mutableStateOf(false)
@@ -325,7 +328,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Starts a new game: of [v], or first asking which version. */
     fun addGame(v: GameVersion? = null) {
-        editing = false; planetDraft = null
+        editing = false; planetDraft = null; choosing = false
         if (v == null) { newGame = NewGame(NewGame.Step.VERSION); return }
         if (isInstalled(v.id)) { newGame = NewGame(NewGame.Step.KIND, v); return }
         if (installingId != null) { notice = "One download at a time. This one can start after."; return }

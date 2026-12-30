@@ -67,7 +67,7 @@ internal object WorldShaders {
     const val WORLD_FRAGMENT = GRADE + """
         uniform sampler2D uTex; uniform sampler2D uLightMap;
         uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAbove; uniform vec3 uBelow; uniform vec3 uFog; uniform vec4 uPlayer;
-        uniform float uLamps; uniform float uFogStart; uniform float uFogEnd; uniform float uBaked; uniform float uGlow; uniform float uTiles; uniform vec2 uLightSize;
+        uniform float uLamps; uniform float uFogStart; uniform float uFogEnd; uniform float uBaked; uniform float uGlow; uniform float uTiles; uniform vec2 uLightSize; uniform vec3 uEmit;
         varying vec4 vHome; varying vec2 vUv; varying vec2 vLight; varying vec3 vPos; varying vec3 vNormal; varying float vSoft; varying float vFar;
         float playerShade(vec3 p) {
             if (uPlayer.w < 0.5) return 1.0;
@@ -96,6 +96,7 @@ internal object WorldShaders {
             light += vec3(1.0, 0.55, 0.22) * lm.b * uLamps;
             vec3 col = base * light;
             if (uGlow > 0.5) col += base * lm.b * lm.b * 1.8;
+            col += uEmit * (0.3 + 0.9 * base);
             float far = clamp((vFar - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
             col = mix(col, uFog, far * far * 0.85);
             gl_FragColor = vec4(grade(col), 1.0);
@@ -177,7 +178,7 @@ internal object WorldShaders {
         }
     """
 
-    /** Small flat pieces that face you: petals, leaves, snow (kind 0), soft lights (kind 1) and a planet's thin air (kind 2). */
+    /** Small flat pieces that face you: petals, leaves, snow (kind 0), soft lights (kind 1), a planet's thin air (kind 2) and light in big squares (kind 3). */
     const val BIT_VERTEX = """
         uniform mat4 uProj; uniform mat4 uView;
         attribute vec3 aPos; attribute vec2 aCorner; attribute vec4 aColor; attribute vec3 aKind;
@@ -198,6 +199,10 @@ internal object WorldShaders {
             else if (vKind < 1.5) {
                 float a = vColor.a * pow(max(0.0, 1.0 - r), 2.2);
                 gl_FragColor = vec4(vColor.rgb * a, 0.0);
+            } else if (vKind > 2.5) {
+                vec2 q = (floor(vAt * 13.0) + 0.5) / 13.0;
+                float a = floor(pow(max(0.0, 1.0 - length(q)), 1.7) * 14.0) / 14.0;
+                gl_FragColor = vec4(vColor.rgb * a * vColor.a, 0.0);
             } else {
                 // a planet's air: brightest right at its edge, gone a little way out, stronger on the sunny side
                 float rim = pow(clamp((1.0 - r) / 0.28, 0.0, 1.0), 2.2) * smoothstep(0.45, 0.72, r) * 0.8;

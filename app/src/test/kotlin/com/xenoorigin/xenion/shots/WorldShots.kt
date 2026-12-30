@@ -66,6 +66,11 @@ class WorldShots {
                 // in it (the game adds that) and your shadow but not you
                 "menu" -> { world.scene = WorldShop.scene(Island.of(p[1]), Sky.of(p[2]), false, null, null); world.reducedMotion = true; world.playerShown = true; world.startAt(LobbyCamera.menu(Island.of(p[1]))) }
                 "planet" -> { val solo = p.getOrNull(3) == "solo"; world.planets = PlanetKind.entries.map { if (solo && it.ordinal != p[1].toInt()) null else WorldShop.planet(it) }; world.picked = p[1].toInt(); world.startAt(LobbyCamera.planet(p[1].toInt(), p.getOrNull(2)?.toFloat() ?: -0.42f)) }
+                // your worlds round their sun: "worlds:<how many>[:<picked>]"
+                "worlds" -> {
+                    val n = p[1].toInt(); world.worlds = PlanetKind.PICKS.take(n).map { WorldShop.smallWorld(it) }; world.worldPicked = p.getOrNull(2)?.toInt() ?: 0
+                    world.worldsRound++; world.playerShown = true; world.startAt(com.xenoorigin.xenion.ui.world.Orrery.shot(false)); repeat(9) { player.onDrawFrame(null) }
+                }
                 // some of the planets from far off: "fleet:<how many>"; one part built: "built:<i>:<0..100>"
                 "fleet" -> { val n = p[1].toInt(); world.planets = PlanetKind.entries.take(n).map { WorldShop.planet(it) }; world.startAt(LobbyCamera.fleet(n)); repeat(9) { player.onDrawFrame(null) } }
                 "built" -> { val i = p[1].toInt(); world.planets = PlanetKind.entries.map { WorldShop.planet(it) }; world.built = List(9) { if (it == i) p[2].toInt() / 100f else 1f }; world.picked = i; world.startAt(LobbyCamera.planet(i)); repeat(9) { player.onDrawFrame(null) } }

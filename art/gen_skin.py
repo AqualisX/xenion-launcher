@@ -1,21 +1,28 @@
-"""Draws the Fenix skin (64x64, slim arms): flat colours, hair down to the eyes, one touch of red.
-   python3 art/gen_skin.py [<look> [<out.png>]]     looks: black (the one in the app), white, red"""
+"""Draws the Fenix skins (64x64, slim arms): soft dark hair over the face, calm grey eyes, plain clothes.
+   python3 art/gen_skin.py [<look> [<out.png>]]     looks: black (the one in the app), ghost, white"""
 import os, sys
 from PIL import Image
 
-HAIR = ('0d0d10', '131317', '1b1b20')
-RED = 'd3172f'
-SKIN, SHADE, BLUSH = 'e3bda3', 'cf9f86', 'c48f77'
+RED = 'c8142d'
 LOOKS = {
-    #        top      its folds  hem       trousers            their light  shoes    soles
-    'black': ('101013', '18181c', '232329', ('2f2f34', '3a3a40'), '46464d', 'f1eeee', 'c9c3c4'),
-    'white': ('f4f2f2', 'e6e2e3', 'd2cccd', ('19191d', '202025'), '2b2b31', '121215', 'e9e6e6'),
-    'red': ('b8132a', 'a51024', '870c1c', ('131316', '1a1a1e'), '25252b', 'f1eeee', 'c9c3c4'),
+    # hair: a dark and a light strand, darker the lower they hang; skin: face, its edge, its shade
+    # eyes: the lash and the lit part beside the black; top, sleeve edge; trousers from the hip down; shoes, soles
+    'black': dict(hair=(('151516', '1b1b1d'), ('131314', '19191a'), ('101011', '161617'), ('0c0c0d', '121213')),
+                  skin=('d0ac95', 'c69c86', 'bb8b76'), eye=('29292b', 'adadb0', '000000'),
+                  top='0a0a0b', hem='131315', legs=('0a0a0b',) * 12, inner='070708', shoe='0a0a0b', sole='050505', band=RED, mark=RED),
+    'ghost': dict(hair=(('323234', '39393b'), ('303032', '38383a'), ('2b2b2d', '353537'), ('252527', '2c2c2e')),
+                  skin=('fbfafa', 'eceaea', 'dbd8d8'), eye=('8c8c8f', 'd9d9dc', '1b1b1d'),
+                  top='0a0a0b', hem='131315', legs=('0a0a0b',) * 12, inner='070708', shoe='0a0a0b', sole='050505', band=None, mark='5c5c60'),
+    'white': dict(hair=(('151516', '1b1b1d'), ('131314', '19191a'), ('101011', '161617'), ('0c0c0d', '121213')),
+                  skin=('d0ac95', 'c69c86', 'bb8b76'), eye=('29292b', 'adadb0', '000000'),
+                  top='fafafa', hem='ebebec', legs=('0c0c0d', '8f8f92', 'a3a3a6', '9a9a9d', '8b8b8e', '7e7e81', '737376', '69696c', '616164', '59595c', '0c0c0d', '0c0c0d'),
+                  inner='4b4b4e', shoe='0c0c0d', sole='050505', band='0c0c0d', mark=RED),
 }
 
 
 def draw(look):
-    top, fold, hem, (cloth, cloth2), cloth3, shoe, sole = LOOKS[look]
+    L = LOOKS[look]
+    skin, edge, shade = L['skin']; lash, lit, dark = L['eye']; top, hem = L['top'], L['hem']
     im = Image.new('RGBA', (64, 64)); px = im.load()
     hx = lambda s: tuple(int(s[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
 
@@ -32,74 +39,76 @@ def draw(look):
         """A little picture written as text."""
         return lambda x, y: key.get(art[y][x]) if y < len(art) and x < len(art[y]) else None
 
-    # ---- head: strands of hair, small eyes low in the face
-    strand = lambda i, y: HAIR[(1, 2, 1, 0, 2, 1, 2, 0)[i % 8]] if y < 6 else HAIR[(0, 1, 0, 0, 1, 0, 1, 0)[i % 8]]
-    face = rows(('hhhhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'hhhdhhhh', 'dhsddshd', 'dwkssrwd', 'bssssssb'),
-                {'d': SHADE, 's': SKIN, 'b': BLUSH, 'w': 'fbf8f7', 'r': '2a070d', 'k': '2a070d'})
+    # ---- head: strands down from the crown, two of them hanging between and beside the eyes
+    LIGHT = (0, 1, 0, 0, 1, 0, 1, 0)
+    strand = lambda x, y: L['hair'][min(3, y // 2)][LIGHT[x % 8]]
+    face = rows(('', '', '', '', '..k..k..', '.lk.skl.', '.wkssKw.', 'essssss' + 'e'),
+                {'k': dark, 'K': dark, 'l': lash, 'w': lit, 's': skin, 'e': edge})
+    ear = {'left': rows(('', '', '', '', '', '.aa', '.ss', 'ss'), {'a': shade, 's': edge}),
+           'right': rows(('', '', '', '', '', '.....aa', '.....ss', '......ss'), {'a': shade, 's': edge})}
 
     def head(side, x, y):
-        if side == 'front': return face(x, y) or strand(x + 3, y)
-        if side == 'top': return HAIR[1 if (x * 3 + y) % 5 else 2]
-        if side == 'bottom': return SHADE if y < 6 else HAIR[0]
-        near = x if side == 'left' else 7 - x                       # steps back from the face
-        if side in ('left', 'right') and y >= 5 and near <= (1 if y < 7 else 2): return BLUSH if near == 1 and y == 6 else SHADE
-        return strand(x + (0 if side == 'back' else 5), y)
+        if side == 'top': return L['hair'][0 if 1 <= x <= 6 and 1 <= y <= 6 else 1][1 if (x in (2, 5) and y > 1) else 0]
+        if side == 'bottom': return skin if y > 3 and 1 <= x <= 6 else edge if y > 5 else L['hair'][3][0]
+        if side == 'front': return face(x, y) or strand(x, y)
+        return ear.get(side, lambda *_: None)(x, y) or strand(x + 1, y)
     box(0, 0, 8, 8, 8, head)
 
-    hair = {'0': HAIR[0], '1': HAIR[1], '2': HAIR[2]}
-    lock = {'front': rows(('........', '..2..1..', '.121.21.', '12112121', '1.1211.1', '1..1...1', '0......0', '........'), hair),
-            'left': rows(('........', '..2...1.', '.121.12.', '12112121', '11.12112', '1..1.111', '1....1.1', '........'), hair),
-            'right': rows(('........', '.1...2..', '.21.121.', '12121121', '21121.11', '111.1..1', '1.1....1', '........'), hair),
-            'back': rows(('........', '..2..1..', '.121121.', '12112121', '21121211', '12111121', '11112.11', '.1.11.1.'), hair)}
-    box(32, 0, 8, 8, 8, lambda side, x, y: lock[side](x, y) if side in lock else None)
+    # loose hair standing off the head: parted a little to one side, longer at the temples
+    lock = {'front': rows(('...##...', '.######.', '.##.###.', '##..####', '##....##', '#......#'), {'#': 1}),
+            'left': rows(('........', '##..#...', '##.##...', '###.##..', '#.#..#..', '#.......'), {'#': 1}),
+            'right': rows(('........', '...#..##', '...##.##', '..##.###', '..#..#.#', '.......#'), {'#': 1}),
+            'back': rows(('........', '.#....#.', '.##..##.', '.######.', '##.##.##', '#..##..#', '....#...'), {'#': 1})}
+    box(32, 0, 8, 8, 8, lambda side, x, y: strand(x + (0 if side in ('front', 'back') else 1), y) if side in lock and lock[side](x, y) else None)
 
-    # ---- the top: one flat colour, a round neck, a red tab on the chest and our F on the back
-    neck = rows(('..ssss..', '...dd...'), {'s': SKIN, 'd': SHADE})
+    # ---- the top: one flat colour and an open neck; a small F low on the back
+    belt = L['legs'][0]
+    mark = rows(('', '', '...mm', '...m', '...mm', '...m'), {'m': L['mark']})
 
     def body(side, x, y):
-        if side == 'top': return SKIN if 2 <= x <= 5 and y >= 1 else top
-        if side == 'bottom': return cloth
-        if y == 11: return cloth if side in ('left', 'right') else cloth2
-        if side == 'front' and neck(x, y): return neck(x, y)
-        if y >= 9 and x in (1, 6) or y == 10 and x == 2: return fold
-        return fold if side in ('left', 'right') and x in (0, 3) else top
+        if side == 'top': return skin if 3 <= x <= 4 and y >= 2 else top
+        if side == 'bottom': return belt
+        if side == 'front' and y < 2 and 3 <= x <= 4: return (skin, edge)[y]
+        return top
     box(16, 16, 8, 12, 4, body)
-    ink = 'f6f2f2' if look == 'red' else RED
-    chest = rows(('', '', '', '', '.....rr.'), {'r': ink})
-    back = rows(('', '', '..rrrr..', '..r.....', '..rrr...', '..r.....', '..r.....'), {'r': ink})
-    box(16, 32, 8, 12, 4, lambda side, x, y: chest(x, y) if side == 'front' else back(x, y) if side == 'back' else hem if y == 10 and side in ('left', 'right') else None)
+    box(16, 32, 8, 12, 4, lambda side, x, y: mark(x, y) if side == 'back' else None)
 
-    # ---- arms: wide short sleeves, a band on one wrist
-    def arm(band):
+    # ---- arms: plain sleeves, short with the arm bare below (long for the ghost); a thin band on one wrist
+    long = look == 'ghost'
+
+    def arm(side, x, y):
+        if side == 'top': return top
+        if side == 'bottom': return edge
+        if y < 4 or long and y < 10: return top
+        return edge if side == 'back' or side in ('left', 'right') and x == (0 if side == 'right' else 3) else skin
+    sleeve = lambda side, x, y: hem if y == (9 if long else 3) and side not in ('top', 'bottom') else None
+    band = lambda side, x, y: L['band'] if y == 9 and side not in ('top', 'bottom') else None
+    box(40, 16, 3, 12, 4, arm); box(40, 32, 3, 12, 4, sleeve)
+    box(32, 48, 3, 12, 4, arm); box(48, 48, 3, 12, 4, lambda *a: sleeve(*a) or band(*a))
+
+    # ---- legs: wide trousers falling over the shoes
+    wide = look == 'white'
+
+    def leg(inside):
         def f(side, x, y):
-            if side == 'top': return top
-            if side == 'bottom': return SHADE
-            if y < 5: return fold if side in ('left', 'right') and x in (0, 3) else top
-            if y == 5: return SHADE                                 # the sleeve's shadow
-            if band and y == 9: return band
-            return SHADE if side == 'back' or side in ('left', 'right') and x == (0 if side == 'right' else 3) else SKIN
+            if side == 'top': return belt
+            if side == 'bottom': return L['sole']
+            if y >= 10: return L['shoe'] if y == 10 or not wide else L['sole']
+            c = L['legs'][y]
+            if side == inside: return belt if y == 0 else L['inner']
+            # the seam between the legs (seen from behind, left and right are the other way round)
+            if wide and y > 0 and side in ('front', 'back') and x == (3 if (inside == 'left') == (side == 'front') else 0): return L['inner']
+            return c
         return f
-    sleeve = lambda side, x, y: (hem if y == 4 else top if y == 3 else None) if side not in ('top', 'bottom') else None
-    box(40, 16, 3, 12, 4, arm(None)); box(40, 32, 3, 12, 4, sleeve)
-    box(32, 48, 3, 12, 4, arm(ink if look != 'red' else '131316')); box(48, 48, 3, 12, 4, sleeve)
 
-    # ---- legs: loose trousers with light down the front, clean shoes
-    def leg(outer):
+    def cuff(right):
         def f(side, x, y):
-            if side == 'top': return cloth
-            if side == 'bottom': return sole
-            if y == 11: return sole
-            if y >= 9: return shoe
-            if side == 'front': return (cloth2, cloth3, cloth2, cloth)[x if outer == 'right' else 3 - x] if y <= 4 else cloth2 if x != (3 if outer == 'right' else 0) else cloth
-            if side == outer: return cloth2 if x in (1, 2) else cloth
-            return cloth
+            if not wide or side in ('top', 'bottom') or not 7 <= y <= 10: return None
+            if y == 10 and (x + (0 if right else 1)) % 2: return None
+            return L['inner'] if side == ('left' if right else 'right') else L['legs'][min(9, y)]
         return f
-
-    def cuff(side, x, y):
-        if side in ('top', 'bottom'): return None
-        return cloth if y == 8 or y == 9 and (side == 'back' or side != 'front' and x in ((0, 1) if side == 'right' else (2, 3))) else cloth2 if y == 7 else None
-    box(0, 16, 4, 12, 4, leg('right')); box(0, 32, 4, 12, 4, cuff)
-    box(16, 48, 4, 12, 4, leg('left')); box(0, 48, 4, 12, 4, cuff)
+    box(0, 16, 4, 12, 4, leg('left')); box(0, 32, 4, 12, 4, cuff(True))
+    box(16, 48, 4, 12, 4, leg('right')); box(0, 48, 4, 12, 4, cuff(False))
     return im
 
 

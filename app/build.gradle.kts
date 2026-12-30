@@ -5,7 +5,19 @@ plugins {
 
 android {
     namespace = "com.xenoorigin.xenion"
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Tests must never reach a real server (they once filled it with made-up wallets and players
+            // online): every outside address goes to a dead end. Robolectric may still fetch its own jars.
+            System.getProperty("https.proxyHost")?.let { host ->
+                it.systemProperty("robolectric.dependency.proxy.host", host)
+                it.systemProperty("robolectric.dependency.proxy.port", System.getProperty("https.proxyPort") ?: "443")
+            }
+            for (s in listOf("http", "https")) { it.systemProperty("$s.proxyHost", "127.0.0.1"); it.systemProperty("$s.proxyPort", "9") }
+            it.systemProperty("http.nonProxyHosts", "localhost|127.0.0.1|*.maven.org")
+        }
+    }
     compileSdk = 37
 
     defaultConfig {

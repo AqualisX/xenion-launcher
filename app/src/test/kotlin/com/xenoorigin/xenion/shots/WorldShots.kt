@@ -24,7 +24,9 @@ import javax.imageio.ImageIO
 @Config(sdk = [34], shadows = [PcGles20::class, PcGlUtils::class])
 class WorldShots {
     private val out = System.getenv("AQUALIS_SHOTS")
-    private val w = 1600; private val h = 760
+    /** WORLD_SIZE=3200x1520 draws them larger. */
+    private val size = (System.getenv("WORLD_SIZE") ?: "1600x760").split('x').map { it.toInt() }
+    private val w = size[0]; private val h = size[1]
 
     private fun demo(h: Hall, i: Int): android.graphics.Bitmap {
         val wide = h == Hall.TEXTURES || h == Hall.SHADERS
@@ -58,8 +60,11 @@ class WorldShots {
                     val t0 = System.nanoTime()
                     val s = WorldShop.scene(Island.of(p[1]), Sky.of(p[2]), false, null, null)
                     println("$job: ${s.meshes.solid.count / 3} triangles, light ${s.light.w}x${s.light.h}, ${(System.nanoTime() - t0) / 1_000_000} ms")
-                    world.scene = s; world.startAt(shots.getValue(p[3]))
+                    world.scene = s; world.startAt(shots.getValue(p[3])); world.reducedMotion = false; world.playerShown = true
                 }
+                // "menu:<island>:<sky>": the picture behind the game's title screen (assets/menu/*.webp), with nothing drifting
+                // in it (the game adds that) and your shadow but not you
+                "menu" -> { world.scene = WorldShop.scene(Island.of(p[1]), Sky.of(p[2]), false, null, null); world.reducedMotion = true; world.playerShown = true; world.startAt(LobbyCamera.menu(Island.of(p[1]))) }
                 "planet" -> { val solo = p.getOrNull(3) == "solo"; world.planets = PlanetKind.entries.map { if (solo && it.ordinal != p[1].toInt()) null else WorldShop.planet(it) }; world.picked = p[1].toInt(); world.startAt(LobbyCamera.planet(p[1].toInt(), p.getOrNull(2)?.toFloat() ?: -0.42f)) }
                 // some of the planets from far off: "fleet:<how many>"; one part built: "built:<i>:<0..100>"
                 "fleet" -> { val n = p[1].toInt(); world.planets = PlanetKind.entries.take(n).map { WorldShop.planet(it) }; world.startAt(LobbyCamera.fleet(n)); repeat(9) { player.onDrawFrame(null) } }

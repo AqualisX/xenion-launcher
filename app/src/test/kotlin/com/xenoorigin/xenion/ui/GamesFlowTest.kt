@@ -52,7 +52,8 @@ class GamesFlowTest {
     @Test fun aSecondFenixGameHasItsOwnMods() {
         File(vm.dataDir, "mods").mkdirs(); File(vm.dataDir, "mods/sodium.jar").writeText("x")
         vm.makeGame(a, GameKind.FENIX, "Sky fights", "Duels only", listOf("PvP"), PlanetKind.EMBER)
-        settle { vm.games.size == vm.games.count { it.ready } + 1 && vm.game.name == "Sky fights" }
+        // only the versions that were never downloaded are still not ready
+        settle { vm.games.count { !it.ready } == GameVersions.ALL.size - 1 && vm.game.name == "Sky fights" }
         val g = vm.game
         assertEquals("1.21.11+Sky_fights", g.set); assertEquals(GameKind.FENIX, g.kind); assertNull(vm.newGame)
         assertEquals(g.set, ModSets.activeKey(vm.dataDir, "1.21.11"))

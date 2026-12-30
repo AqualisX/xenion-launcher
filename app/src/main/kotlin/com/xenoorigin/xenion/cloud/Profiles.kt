@@ -15,6 +15,8 @@ object Profiles {
     const val MAX_BYTES = 300 * 1024
     const val W = 1200
     const val H = 400
+    const val AVATAR_BYTES = 128 * 1024
+    const val AVATAR_SIDE = 320
     private val NAME = Regex("[A-Za-z0-9_]{3,16}")
     private val CODE = Regex("[A-HJ-NP-Z2-9]{8}")
 
@@ -49,49 +51,54 @@ object Profiles {
         else -> "Couldn't save that. Try again."
     }
 
-    /**
-     * Your own banner picture, ready to upload: cut to 3:1 from the middle, 1200×400, WebP, and made
-     * smaller step by step until it is at most 300 KB (the server refuses anything bigger).
-     */
-    fun bannerBytes(bmp: Bitmap): ByteArray {
-        val want = W.toFloat() / H
+    /** Your own banner, ready to upload: 1200×400 from the middle, WebP, at most 300 KB (the server refuses anything bigger). */
+    fun bannerBytes(bmp: Bitmap): ByteArray = webp(bmp, W, H, MAX_BYTES)
+    /** Your own profile picture: a square from the middle, at most 128 KB. */
+    fun avatarBytes(bmp: Bitmap): ByteArray = webp(bmp, AVATAR_SIDE, AVATAR_SIDE, AVATAR_BYTES)
+
+    /** Cut to [w]:[h] from the middle and made that size; the quality goes down until it fits in [max] bytes. */
+    private fun webp(bmp: Bitmap, w: Int, h: Int, max: Int): ByteArray {
+        val want = w.toFloat() / h
         val (cw, ch) = if (bmp.width.toFloat() / bmp.height > want) (bmp.height * want).toInt() to bmp.height
             else bmp.width to (bmp.width / want).toInt()
         val crop = Bitmap.createBitmap(bmp, (bmp.width - cw) / 2, (bmp.height - ch) / 2, cw.coerceAtLeast(1), ch.coerceAtLeast(1))
-        val scaled = Bitmap.createScaledBitmap(crop, W, H, true)
+        val scaled = Bitmap.createScaledBitmap(crop, w, h, true)
         var q = 85
         while (true) {
             val out = ByteArrayOutputStream()
-            @Suppress("DEPRECATION")
-            val fmt = if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
-            scaled.compress(fmt, q, out)
-            if (out.size() <= MAX_BYTES || q <= 10) return out.toByteArray()
+            scaled.compress(Bitmap.CompressFormat.WEBP_LOSSY, q, out)
+            if (out.size() <= max || q <= 10) return out.toByteArray()
             q -= 15
         }
     }
 
-    private fun path(userId: String) = "banners/$userId/banner.webp"
+    /** Where the two kinds of picture live: bucket/file. */
+    const val BANNER = "banners/banner.webp"
+    const val AVATAR = "avatars/avatar.webp"
+    private fun path(place: String, userId: String) = place.substringBefore('/') + "/$userId/" + place.substringAfter('/')
+    private val USER = Regex("[0-9a-fA-F-]{36}")
 
-    /** Uploads your banner picture (replacing the old one). */
-    fun uploadBanner(filesDir: File, bmp: Bitmap): Boolean {
+    /** Uploads one of your pictures (replacing the old one). */
+    fun put(filesDir: File, place: String, webp: ByteArray): Boolean {
         val s = Cloud.current(filesDir) ?: return false
-        val bytes = bannerBytes(bmp)
-        val r = Cloud.callBytes(filesDir, "POST", "/storage/v1/object/${path(s.userId)}", bytes,
+        val r = Cloud.callBytes(filesDir, "POST", "/storage/v1/object/${path(place, s.userId)}", webp,
             mapOf("Content-Type" to "image/webp", "x-upsert" to "true", "Cache-Control" to "max-age=60")) ?: return false
         return r.first in 200..299
     }
 
-    /** A banner picture (yours, or a friend's: the server only lets friends read it); kept for 30 minutes. */
-    fun downloadBanner(filesDir: File, cacheDir: File, userId: String, fresh: Boolean = false): Bitmap? {
-        if (!Regex("[0-9a-fA-F-]{36}").matches(userId)) return null
-        val f = File(File(cacheDir, "banners").apply { mkdirs() }, "$userId.webp")
-        if (!fresh && f.isFile && System.currentTimeMillis() - f.lastModified() < 30 * 60_000L)
-            BitmapFactory.decodeFile(f.path)?.let { return it }
-        val r = Cloud.callBytes(filesDir, "GET", "/storage/v1/object/authenticated/${path(userId)}", null)
-        if (r == null || r.first !in 200..299) return BitmapFactory.decodeFile(f.path) // offline: the last one we had
-        runCatching { f.writeBytes(r.second) }
-        return BitmapFactory.decodeByteArray(r.second, 0, r.second.size)
+    /** A picture as it is on the server (yours, or a friend's: it only lets friends read it). */
+    fun fetch(filesDir: File, place: String, userId: String): ByteArray? {
+        if (!USER.matches(userId)) return null
+        val r = Cloud.callBytes(filesDir, "GET", "/storage/v1/object/authenticated/${path(place, userId)}", null) ?: return null
+        return r.second.takeIf { r.first in 200..299 && it.size <= MAX_BYTES }
     }
 
-    fun forgetCachedBanner(cacheDir: File, userId: String) { File(File(cacheDir, "banners"), "$userId.webp").delete() }
+    /** A friend's picture, kept for 30 minutes. */
+    fun friends(filesDir: File, cacheDir: File, place: String, userId: String): Bitmap? {
+        if (!USER.matches(userId)) return null
+        val f = File(File(cacheDir, place.substringBefore('/')).apply { mkdirs() }, "$userId.webp")
+        if (!f.isFile || System.currentTimeMillis() - f.lastModified() >= 30 * 60_000L)
+            fetch(filesDir, place, userId)?.let { b -> runCatching { f.writeBytes(b) } }
+        return BitmapFactory.decodeFile(f.path)
+    }
 }

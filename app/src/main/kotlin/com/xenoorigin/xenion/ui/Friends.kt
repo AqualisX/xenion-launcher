@@ -43,7 +43,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun FriendsPage(vm: LauncherViewModel) {
     if (vm.account == null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { SignedOutCard(vm) }
+        SignedOutFriends(vm)
         return
     }
     LaunchedEffect(vm.account?.userId) {
@@ -75,6 +75,20 @@ fun FriendsPage(vm: LauncherViewModel) {
         }
         AddFriendCard(vm, Modifier.weight(1f))
     }
+}
+
+@Composable
+private fun SignedOutFriends(vm: LauncherViewModel) = Column(
+    Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    ArtImage(com.xenoorigin.xenion.R.drawable.badge_party, Modifier.size(96.dp), androidx.compose.ui.layout.ContentScale.Fit)
+    BasicText("Play together", style = Type.Title.copy(fontSize = 20.sp))
+    BasicText(
+        if (vm.cloudOn) "Sign in with a Fenix ID to add friends and bring them into your lobby."
+        else if (com.xenoorigin.xenion.BuildConfig.SANDBOX) "Friends are only in the real app." else "Friends aren't set up in this build.",
+        style = Type.Body.copy(color = Xc.Muted),
+    )
+    if (vm.cloudOn) AqButton("Sign in", filled = true, said = "Sign in or create a Fenix ID", modifier = Modifier.width(160.dp)) { vm.signInOpen = true }
 }
 
 @Composable

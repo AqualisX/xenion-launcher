@@ -63,6 +63,6 @@ class SignUpInAppTest {
         throw AssertionError("Create account never reached the server; calls=$calls")
     }
 
-    @Test fun fromShop() = signUpFrom(Tab.COSMETICS, "Sign in or create a Fenix account")
-    @Test fun fromProfile() = signUpFrom(Tab.PROFILE, "Sign in or create account")
+    @Test fun fromShop() = signUpFrom(Tab.COSMETICS, "Sign in or create a Fenix ID")
+    @Test fun fromProfile() = signUpFrom(Tab.PROFILE, "Sign in or create a Fenix ID")
 }

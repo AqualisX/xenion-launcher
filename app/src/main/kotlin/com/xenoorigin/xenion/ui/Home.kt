@@ -519,7 +519,7 @@ private fun AccountReminder(vm: LauncherViewModel, haze: GlassBackdrop, modifier
         Column(Modifier.fillMaxWidth().dashCard(haze), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlyphIcon(Glyph.SHIELD, Xc.Accent, Modifier.size(16.dp))
-                BasicText("Keep your coins and items safe with a Fenix account", style = Type.Body.copy(fontSize = 12.sp, lineHeight = 16.sp))
+                BasicText("Keep your settings, coins and items with a Fenix ID", style = Type.Body.copy(fontSize = 12.sp, lineHeight = 16.sp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BasicText(

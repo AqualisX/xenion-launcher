@@ -433,8 +433,8 @@ internal fun myDataStatus(list: Deleted, coins: Deleted, account: Deleted? = nul
     }
     val b = if (coins == Deleted.DONE) " Your Fenix Coins wallet is deleted." else " You had no Fenix Coins wallet."
     val c = when (account) {
-        Deleted.DONE -> " Your Fenix account, with its coins, items, profile and friends, is deleted and you're signed out."
-        Deleted.REFUSED -> " Your Fenix account wasn't deleted (the server said no). Try again later."
+        Deleted.DONE -> " Your Fenix ID, with its coins, items, profile and friends, is deleted and you're signed out."
+        Deleted.REFUSED -> " Your Fenix ID wasn't deleted (the server said no). Try again later."
         else -> ""
     }
     return "Deleted. $a$b$c Sharing is off."
@@ -455,7 +455,7 @@ private fun MyDataRow(vm: LauncherViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f)) {
                 BasicText("My Fenix data", style = Type.Body.copy(fontSize = 15.sp))
-                BasicText("Removes your name from the Fenix player list (if you shared it) and deletes your Fenix Coins wallet with the coins and items in it. If you're signed in, your Fenix account, profile and friends go too. This can't be undone. Your game and settings stay.", style = Type.Small)
+                BasicText("Removes your name from the Fenix player list (if you shared it) and deletes your Fenix Coins wallet with the coins and items in it. If you're signed in, your Fenix ID, its profile, friends and saved settings go too. This can't be undone. Your game and settings stay.", style = Type.Small)
             }
             com.xenoorigin.xenion.ui.pixel.XenionButton(
                 if (confirm) "Tap again to delete" else "Delete my data",

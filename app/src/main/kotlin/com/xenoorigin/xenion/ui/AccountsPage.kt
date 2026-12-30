@@ -177,7 +177,7 @@ private fun OwnSkinDialog(vm: LauncherViewModel, acc: com.xenoorigin.xenion.acco
     val has = remember(rev) { com.xenoorigin.xenion.ui.skin.OfflineSkin.has(ctx, acc.uuid) }
     val slim = remember(rev) { com.xenoorigin.xenion.ui.skin.OfflineSkin.slim(ctx, acc.uuid) }
     val io = kotlinx.coroutines.Dispatchers.IO
-    fun done(error: String?) { msg = error ?: "Saved. You see it on this phone only."; busy = false; rev++; if (error == null) vm.skinRev++ }
+    fun done(error: String?) { msg = error ?: "Saved. You see it on this phone only."; busy = false; rev++; if (error == null) { vm.skinRev++; vm.me.did("new_skin") } }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { busy = true; scope.launch {
             val err = kotlinx.coroutines.withContext(io) {

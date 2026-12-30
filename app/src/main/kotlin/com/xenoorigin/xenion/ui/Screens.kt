@@ -174,6 +174,8 @@ fun XenionApp(vm: LauncherViewModel) {
         LaunchOverlay(vm, haze, reduced)
         ModCheckDialog(vm)
         NoticeBar(vm, haze)
+        if (introDone && !vm.launching && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) AchievementBanner(vm, haze)
+        LaunchedEffect(vm.launching) { if (!vm.launching) vm.backFromGame() }
         if (introDone && vm.settings.int(Setting.AcceptedTerms) >= Legal.TERMS_VERSION) UpdateCard(vm, haze)
         if (introDone && vm.settings.int(Setting.AcceptedTerms) < Legal.TERMS_VERSION)
             Onboarding(vm, haze, reduced) { vm.settings.set(Setting.AcceptedTerms, Legal.TERMS_VERSION) }
@@ -328,25 +330,15 @@ private fun CoinChip(vm: LauncherViewModel) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(18.dp))
-        LaunchedEffect(vm.launching) { if (!vm.launching) { vm.refreshWallet(); vm.keepSettings(0) } }
         BasicText("${vm.wallet?.balance ?: 0}", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
     }
 }
 
-/** Your account at the right of the bar: your skin's face (with its hat layer); tap to manage accounts. */
+/** You, at the right of the bar: your profile picture; tap for your profile. */
 @Composable
 private fun AccountButton(vm: LauncherViewModel) {
     val acc = vm.accounts.activeAccount
     val name = acc?.name ?: "Add account"
-    val ctx = LocalContext.current
-    val face by androidx.compose.runtime.produceState<ImageBitmap?>(null, acc?.uuid, acc?.skinUrl, vm.skinRev, vm.installedRev) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val skin = com.xenoorigin.xenion.ui.skin.PlayerSkin.load(ctx, vm.gameDir, com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), acc?.uuid)
-                skin?.bitmap?.let { SkinFace.face(it) }?.asImageBitmap()
-            }.getOrNull()
-        }
-    }
     Box(
         Modifier.size(44.dp).pressable { vm.tab = Tab.PROFILE }.semantics { contentDescription = "Profile: ${vm.profile?.name ?: name}" },
         contentAlignment = Alignment.Center,
@@ -356,9 +348,7 @@ private fun AccountButton(vm: LauncherViewModel) {
                 .border(1.5.dp, if (vm.tab == Tab.SKINS || vm.tab == Tab.PROFILE) Xc.Accent else Xc.faint(0.12f), soft(9.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            val f = face
-            if (f != null) Image(f, null, Modifier.fillMaxSize(), filterQuality = FilterQuality.None, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
-            else BasicText(name.take(1).uppercase(), style = Type.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp))
+            Avatar(vm.me.look.copy(frame = "none"), myPictures(vm), 34.dp)
         }
     }
 }
@@ -395,7 +385,7 @@ private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, red
                     when (tab) {
                         Tab.COSMETICS -> ShopPage(vm)
                         Tab.SKINS -> { YouTabs(vm); AccountsPage(vm) }
-                        Tab.PROFILE -> { YouTabs(vm); ProfilePage(vm) }
+                        Tab.PROFILE -> ProfilePage(vm) { YouTabs(vm) }
                         Tab.NEWS -> { PageTitle("News"); NewsPage(vm) }
                         Tab.FRIENDS -> { PageTitle("Friends"); FriendsPage(vm) }
                         Tab.SETTINGS, Tab.HOME, Tab.GAMES, Tab.MODS -> SettingsPage(vm)

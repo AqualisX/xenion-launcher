@@ -61,7 +61,7 @@ private fun Context.activity(): Activity? {
 }
 
 /**
- * Sign in to (or make) a Fenix account, with Google or an email and password. Optional: it keeps
+ * Sign in to (or make) a Fenix ID, with Google or an email and password. Optional: it keeps
  * your Fenix Coins, items, profile and friends if you change or reset your phone.
  */
 @Composable
@@ -94,7 +94,7 @@ fun SignInSheet(vm: LauncherViewModel, googleClientId: String = BuildConfig.GOOG
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicText("Fenix account", style = Type.Title.copy(fontSize = 20.sp), modifier = Modifier.weight(1f))
+                BasicText("Fenix ID", style = Type.Title.copy(fontSize = 20.sp), modifier = Modifier.weight(1f))
                 Box(Modifier.size(36.dp).clip(CircleShape).pressable(onClick = onClose).semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.CLOSE, Xc.Muted, Modifier.size(14.dp))
                 }

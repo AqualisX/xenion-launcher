@@ -323,7 +323,7 @@ private fun ColumnScope.Wardrobe(vm: LauncherViewModel, look: GlovesLook, capes:
     }
     if (vm.cloudOn && vm.account == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Say("Keep these on any phone."); Spacer(Modifier.weight(1f))
-        XenionButton("Sign in", Modifier.semantics { contentDescription = "Sign in or create a Fenix account" }, size = ButtonSize.SM, enableParticles = false) { vm.signInOpen = true }
+        XenionButton("Sign in", Modifier.semantics { contentDescription = "Sign in or create a Fenix ID" }, size = ButtonSize.SM, enableParticles = false) { vm.signInOpen = true }
     }
 }
 

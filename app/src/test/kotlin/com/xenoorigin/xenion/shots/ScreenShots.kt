@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import com.xenoorigin.xenion.ui.HomeScreen
@@ -415,6 +416,31 @@ class ScreenShots {
         offline = true
         act { room.yours = false; room.open(com.xenoorigin.xenion.ui.Hall.MODS); room.shelf.query = "map"; room.shelf.look() }; shot("a_offline"); offline = false
         act { room.shelf.query = "sodium"; room.shelf.look(); vm.settings.set(com.xenoorigin.xenion.ui.Setting.PanelSide, "Left"); vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, "Light") }; shot("b_left_light")
+    }
+
+    /** Your profile: on this phone only, being changed, and signed in with a pretend server. */
+    @Test fun profile() {
+        assumeTrue(out != null)
+        val dir = (RuntimeEnvironment.getApplication() as Application).filesDir
+        val log = com.xenoorigin.xenion.ui.QuestLog(java.io.File(dir, "quests.json"))
+        log.note("first_flight"); log.note("mod_smith"); log.note("new_skin"); log.reach("collector", 12); log.note("new_world", "a"); log.note("new_world", "b"); log.note("regular", "x"); log.note("explorer", "y")
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        vm.previewShop(com.xenoorigin.xenion.engine.AquaCoins.Wallet(640, 35, listOf("vampire_gloves", "cape_ember", "aura_petals")), emptyList())
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        fun wait(n: Int = 40) = repeat(n) { Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100) }
+        rule.runOnUiThread { vm.tab = Tab.PROFILE }; wait(); save("profile_plain")
+        rule.runOnUiThread { vm.me.save(com.xenoorigin.xenion.cloud.Look("ember", "petals", "gold", "Building a castle in the snow", listOf("first_flight", "collector"), "storm")) {} }
+        wait(); save("profile_dressed")
+        fun down(by: Float) { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes().forEach { n -> rule.runOnUiThread { n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ScrollBy)?.action?.invoke(0f, by) } } }
+        down(420f); wait(14); save("profile_achievements"); down(1200f); wait(14); save("profile_bottom"); down(-3000f); wait(14)
+        rule.onNodeWithContentDescription("Edit profile").performClick(); wait(); save("profile_edit")
+        down(330f); wait(14); rule.onNodeWithContentDescription("Frame: Frost").performClick(); wait(14); save("profile_edit2"); down(900f); wait(14); save("profile_edit3")
+        rule.onNodeWithContentDescription("Cancel").performClick(); wait(10)
+        rule.runOnUiThread { vm.tab = Tab.HOME; vm.me.did("steady_hand") }; wait(12); save("profile_earned")
+        rule.runOnUiThread { vm.tab = Tab.FRIENDS }; wait(); save("profile_friends")
     }
 
     /** The Shop (wings on sale, free gloves) and My stuff (the cape). */

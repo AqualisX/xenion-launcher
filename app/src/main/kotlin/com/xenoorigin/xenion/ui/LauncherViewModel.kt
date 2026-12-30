@@ -58,10 +58,27 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("xenion", 0)
     val settings = Settings(ObservableKeyValue(object : KeyValue {
         override fun get(key: String) = prefs.getString(key, null)
-        override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply(); settingsRev++; keepSettings() }
+        override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply(); settingsRev++; keepSettings(); changedByYou(key, value) }
     }))
     var settingsRev by mutableStateOf(0)
         private set
+
+    /** Home is on the screen again after a game (or for the first time): what may have changed meanwhile. */
+    fun backFromGame() {
+        refreshWallet(); keepSettings(0)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { GameBridge.exportControls(getApplication())[com.xenoorigin.xenion.cloud.SettingsSync.LAYOUT] }.getOrNull() }
+                ?.let { me.layoutIs(com.xenoorigin.xenion.cloud.SettingsSync.hash(mapOf("layout" to String(it)))) }
+        }
+    }
+
+    private var quiet = false
+    /** Settings changed here are not the player's own doing (they came from the account, an import, a first start). */
+    internal fun quietly(change: () -> Unit) { val was = quiet; quiet = true; try { change() } finally { quiet = was } }
+    private fun changedByYou(key: String, value: String) {
+        if (key == Setting.WorldPlace.key) me.did("explorer", value)
+        if (!quiet && Setting.all.any { it.key == key && it.tab == Tab2.APPEARANCE }) me.did("decorator", key)
+    }
 
     // ---- which Minecraft (see GameVersions; the new ones are marked Testing) ----
     var testVersions by mutableStateOf(prefs.getString("test_versions", null) == "true")
@@ -171,6 +188,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private fun recordRecent(t: QuickTarget) {
         quickRecent = QuickTargets.pushRecent(quickRecent, t)
         prefs.edit().putString("quick_recent.${version.id}", QuickTargets.encodeRecent(quickRecent)).apply()
+        when (t) { // the count is of different ones, kept on this phone only
+            is QuickTarget.World -> me.did("new_world", t.toString())
+            is QuickTarget.Server -> me.did("server_hopper", t.toString())
+            else -> {}
+        }
     }
 
     /** Whether the player has changed their Home stand by tapping yet (the hint shows until they have). */
@@ -368,6 +390,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             editGame(g, name, about, tags, planet ?: g.planet)
             val made = games.first { it.id == id }
             leaveNewGame(); showGame(made); then(made)
+            me.did("mod_smith")
         }
         if (kind == GameKind.VANILLA) { shelf.addVanilla(v); finish("vanilla:${v.id}"); return }
         val second = mainFabric(v) != null
@@ -509,6 +532,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }.map { p -> facts[p.own?.projectId]?.let(p::with) ?: p }
         }
         room.setOwn(h, read())
+        if (h == Hall.MODS) me.reached("collector", room.own(h).orEmpty().size)
         if (!check || dir == null || mods == null) return
         val news = room.own(h).orEmpty().mapNotNull { it.own?.projectId }.filter { it !in facts }
         if (news.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { Modrinth.parseProjects(store.get(Modrinth.projectsUrl(news.take(100)))) }.getOrNull() }?.let { l ->
@@ -762,11 +786,22 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** The sign-in sheet is open. */
     var signInOpen by mutableStateOf(false)
-    /** Bumped when your profile banner picture changes, so it is fetched again. */
-    var profileBannerRev by mutableStateOf(0)
     val cloudOn: Boolean get() = com.xenoorigin.xenion.cloud.Cloud.enabled
 
-    init { refreshCloud() }
+    /** Your profile's look and your achievements. */
+    val me: Me by lazy {
+        Me(viewModelScope, files, prefs, { account?.userId }) { banner ->
+            val p = profile
+            if (p?.name == null || p.banner == banner) "ok"
+            else withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.update(files, p.name, banner, p.showActivity) }.also { if (it == "ok") profile = p.copy(banner = banner) }
+        }
+    }
+
+    init {
+        refreshCloud()
+        me.did("regular", java.time.LocalDate.now().toString())
+        me.did("explorer", settings.choice(Setting.WorldPlace))
+    }
 
     /** Reads the account (brought back from this phone's saved session) and its profile. */
     fun refreshCloud() {
@@ -776,7 +811,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val s = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.current(files) } ?: com.xenoorigin.xenion.cloud.Cloud.state.value
             account = s
             profile = if (s != null) withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.me(files) } else null
-            if (s != null) syncSettings()
+            if (s != null) { syncSettings(); me.sync() }
         }
     }
 
@@ -798,7 +833,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 if (r == "ok") p = p.copy(name = mc)
             }
             profile = p
-            val back = syncSettings()
+            syncSettings()
+            val back = cameBack; cameBack = false
+            me.sync()
             notice = when (linked) {
                 "merged" -> "Signed in. This phone's coins and items were added to your account."
                 "linked" -> "Signed in. Your coins and items are saved to your account now."
@@ -812,6 +849,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Whether this phone's settings are safe with your Fenix ID right now. */
     var keeping by mutableStateOf(Keeping.OFF)
         private set
+    /** Settings came down to this phone since the sign-in (whoever asked first: the start of the app or the sign-in). */
+    private var cameBack = false
     private var keepJob: kotlinx.coroutines.Job? = null
     /** Two of these at once could each send half a change. */
     private val keepLock = kotlinx.coroutines.sync.Mutex()
@@ -838,7 +877,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 com.xenoorigin.xenion.cloud.SettingsSync.Do.PUSH -> withContext(Dispatchers.IO) { sync.put(files, here) }
                     ?.also { sync.writeMark(files, com.xenoorigin.xenion.cloud.SettingsSync.Mark(user, it, sync.hash(here))) } != null
                 com.xenoorigin.xenion.cloud.SettingsSync.Do.PULL -> {
-                    useKept(a.kept!!.files); came = true
+                    useKept(a.kept!!.files); came = true; cameBack = true
                     val now = withContext(Dispatchers.IO) { keptHere() }
                     sync.writeMark(files, com.xenoorigin.xenion.cloud.SettingsSync.Mark(user, a.kept.rev, sync.hash(now))); true
                 }
@@ -890,34 +929,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         syncGloves()
     }
 
-    fun saveProfile(name: String, banner: String, show: Boolean, onDone: (String?) -> Unit) {
+    /** Your name and whether friends see what you play; [onDone] gets what went wrong, or null. */
+    fun saveProfile(name: String, show: Boolean, onDone: (String?) -> Unit) {
+        val p = profile ?: return onDone(null)
+        if (p.name == name && p.showActivity == show) return onDone(null)
         viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.update(files, name, banner, show) }
-            if (r == "ok") profile = profile?.copy(name = name, banner = banner, showActivity = show)
+            val r = withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Profiles.update(files, name, p.banner, show) }
+            if (r == "ok") profile = profile?.copy(name = name, showActivity = show)
             onDone(com.xenoorigin.xenion.cloud.Profiles.message(r))
-        }
-    }
-
-    /** Uploads a picked picture as your banner and switches the banner to it. */
-    fun uploadBanner(uri: android.net.Uri, onDone: (String?) -> Unit) {
-        val app = getApplication<Application>()
-        viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    app.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
-                    val sample = BannerArt.sampleSize(opts.outWidth, opts.outHeight, 2400)
-                    val bmp = app.contentResolver.openInputStream(uri)?.use {
-                        android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
-                    } ?: return@runCatching false
-                    com.xenoorigin.xenion.cloud.Profiles.uploadBanner(files, bmp)
-                }.getOrDefault(false)
-            }
-            if (!ok) { onDone("Couldn't upload that picture. Check your connection and try again."); return@launch }
-            account?.let { com.xenoorigin.xenion.cloud.Profiles.forgetCachedBanner(app.cacheDir, it.userId) }
-            profileBannerRev++
-            val p = profile
-            if (p?.name != null) saveProfile(p.name, com.xenoorigin.xenion.cloud.Profiles.CUSTOM, p.showActivity, onDone) else onDone(null)
         }
     }
 
@@ -966,8 +985,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             keepJob?.cancel(); syncSettings() // the last changes go along
             withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Cloud.signOut(files) }
-            keeping = Keeping.OFF
-            account = null; profile = null; friends = null
+            keeping = Keeping.OFF; cameBack = false
+            account = null; profile = null; friends = null; me.signedOut()
             wallet = null; shopState = ShopState.IDLE
             prefs.edit().remove(OWNED_CACHE).apply()
             refreshWallet()
@@ -1045,7 +1064,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return out
     }
 
-    private fun useLauncherValues(values: Map<String, String>) {
+    private fun useLauncherValues(values: Map<String, String>) = quietly {
         for ((k, v) in values) when (val s = SettingsBundle.portable.first { it.key == k }) {
             is Setting.Toggle -> settings.set(s, v.toBoolean())
             is Setting.Slider -> settings.set(s, v.toInt())
@@ -1142,7 +1161,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (launchStatus != null) return
         val p = selected
         val acc = accounts.activeAccount
-        if (acc == null) { launchError = "Add an account first: tap your picture at the top."; return }
+        if (acc == null) { launchError = "Add an account first: tap your picture, then Minecraft."; return }
         launchError = null
         launchStatus = "Getting ready"
         // the camera flies to the meteor first
@@ -1153,7 +1172,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val engine = EngineSettings(mem, settings.int(Setting.ResolutionScale), settings.choice(Setting.Renderer), steadyClocks = DeviceProfile.steadyClocks(tier), fullScreen = settings.bool(Setting.FullScreen))
         viewModelScope.launch {
             val err = withContext(Dispatchers.IO) {
-                val player = playerFor(acc) ?: return@withContext "Couldn't sign in to Microsoft again. Sign in once more in Accounts."
+                val player = playerFor(acc) ?: return@withContext "Couldn't sign in to Microsoft again. Sign in once more: tap your picture, then Minecraft."
                 splitSharedMods()
                 // a version's own folder (26.3…) gets the player's settings and this phone's tuning on its first start
                 if (dataDir != gameDir) runCatching { VersionSetup.seed(dataDir, gameDir, DeviceProfile.options(tier)) }
@@ -1197,6 +1216,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (err == null) {
                 launchStatus = "Minecraft is starting…"
+                me.did("first_flight")
                 if (!settings.bool(Setting.KeepOpen)) activity.finish()
             } else {
                 launchError = err

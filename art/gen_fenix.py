@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Fenix Client's logo, app icon and main cape, all made from art/fenix_logo_source.png.
+"""Fenix Client's logo and main cape, made from art/fenix_logo_source.png; its app icon (a blue star on
+white) and the white star in front of name tags, made from art/star_source.jpg.
 
 Run from the repo root:  python3 art/gen_fenix.py
-Two versions of the mark are written: "ink" (the logo as drawn, for light grounds and the app icon) and
+Two versions of the mark are written: "ink" (the logo as drawn, for light grounds) and
 "steel" (the same folds with the dark end lifted, so it still reads on black)."""
 import pathlib
 import numpy as np
@@ -44,6 +45,21 @@ def cut():
         known |= fill
     img = np.dstack([out, np.asarray(mask).astype(np.float32)]).clip(0, 255).astype(np.uint8)
     return Image.fromarray(img, "RGBA").crop(BOX)
+
+
+STAR_BLUE = (37, 99, 235)
+
+
+def star(colour, w):
+    """The four-pointed star, w px wide, in one colour on a clear ground."""
+    lum = np.asarray(Image.open(ROOT / "art/star_source.jpg").convert("L")).astype(np.float32)
+    # the source is white on black: its brightness is the shape, less the JPEG's noise at both ends
+    mask = Image.fromarray((((lum - 24) / 207).clip(0, 1) * 255).round().astype(np.uint8), "L")
+    mask = mask.crop(mask.getbbox())
+    mask = mask.resize((w, round(mask.height * w / mask.width)), Image.LANCZOS)
+    out = Image.new("RGBA", mask.size, colour + (255,))
+    out.putalpha(mask)
+    return out
 
 
 def steel(mark):
@@ -94,8 +110,8 @@ def main():
     ink = cut()
     st = steel(ink)
     nodpi = RES / "drawable-nodpi"
-    # adaptive icon: 432 px = 108 dp; the mark stays inside the 66 dp safe circle
-    fg = centred(Image.new("RGBA", (432, 432)), fit(ink, 212), dx=5)
+    # adaptive icon: 432 px = 108 dp; the star stays inside the 66 dp safe circle
+    fg = centred(Image.new("RGBA", (432, 432)), star(STAR_BLUE, 192))
     fg.save(nodpi / "ic_launcher_foreground.png", optimize=True)
     mono = Image.new("RGBA", fg.size, (255, 255, 255, 255))
     mono.putalpha(fg.split()[3])
@@ -103,10 +119,10 @@ def main():
     (RES / "drawable/ic_launcher_background.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<!-- made by art/gen_fenix.py -->\n'
         '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
-        '    <gradient android:type="linear" android:angle="270" android:startColor="#FFFFFFFF" android:endColor="#FFECECF0"/>\n</shape>\n')
+        '    <solid android:color="#FFFFFFFF"/>\n</shape>\n')
     leg = Image.new("RGBA", (192, 192))
-    ImageDraw.Draw(leg).rounded_rectangle((8, 8, 184, 184), 42, fill=(250, 250, 252, 255))
-    centred(leg, fit(ink, 118), dx=2).save(RES / "mipmap-xxxhdpi/ic_launcher.png", optimize=True)
+    ImageDraw.Draw(leg).rounded_rectangle((8, 8, 184, 184), 42, fill=(255, 255, 255, 255))
+    centred(leg, star(STAR_BLUE, 118)).save(RES / "mipmap-xxxhdpi/ic_launcher.png", optimize=True)
 
     fit(st, 512).save(nodpi / "logo_mark.png", optimize=True)
     fit(ink, 512).save(nodpi / "logo_mark_ink.png", optimize=True)
@@ -119,7 +135,7 @@ def main():
     g = fit(st, 256)
     g.save(MOD / "gui/logo.png", optimize=True)
     fit(ink, 256).save(MOD / "gui/logo_ink.png", optimize=True)
-    glyph = st.resize((round(st.width * 32 / st.height), 32), Image.LANCZOS)
+    glyph = star((255, 255, 255), 32)
     glyph.save(MOD / "font/aqualis_mark.png", optimize=True)
     print("logo", g.size, "(AqualisPause.LOGO_W/LOGO_H)  glyph", glyph.size)
 

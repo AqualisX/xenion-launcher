@@ -175,7 +175,7 @@ object ClientTools {
             Setting("wp_death", "Mark where you die", ON_OFF, "on"),
             Setting("wp_quick", "Quick button on screen", ON_OFF, "on"),
         )),
-        Tool("badge", "Fenix mark", "The Fenix logo in front of your name tag (turn on Own nametag to see it).", Group.UTILITY, listOf(
+        Tool("badge", "Fenix mark", "A white star in front of your name tag (turn on Own nametag to see it).", Group.UTILITY, listOf(
             Setting("badge_share", "Show to other Fenix players", ON_OFF, "off"),
         ), note = "Sharing sends your player name, UUID, Fenix cape design (never your own picture) and whether you wear the vampire gloves to the Fenix player list, and checks the names of players near you. Off: nothing is sent.", defaultOn = true),
         Tool("emotes", "Emotes", "A button on the screen opens the emote wheel: wave, dance, cheer, clap, bow, sit, point, shrug, facepalm. Moving ends an emote.", Group.UTILITY,

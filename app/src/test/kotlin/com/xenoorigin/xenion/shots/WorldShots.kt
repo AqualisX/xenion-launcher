@@ -43,7 +43,7 @@ class WorldShots {
     }
 
     /**
-     * Yourself in our own skin for the update pictures (art/update_cover.py), lit by a low red sun:
+     * Yourself in our own skin, cut out for promo pictures, lit by a low red sun:
      * "hero:<turned>:<from above>:<a move>@<seconds into it, x100>, or a stand 0-3>[:<w = wings, g = gloves>[:<a skin in HERO_SKINS>]]".
      */
     private fun hero(yaw: Float, pitch: Float, move: String, wear: String, file: String?): java.awt.image.BufferedImage {

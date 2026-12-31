@@ -42,8 +42,9 @@ class SkinRenderer : GLSurfaceView.Renderer {
     /** Still to wave. */
     private var hello = false
     fun busy(): Boolean = backdrop?.busy() == true
-    /** [here]: false when the player is somewhere the camera can't see. [glow]: how much of the glow outline shows; none up close, where it would be a thick band. */
-    class Stage(val lens: Mat4, val base: Mat4, val lit: Lit? = null, val here: Boolean = true, val glow: Float = 1f)
+    /** [here]: false when the player is somewhere the camera can't see. [glow]: how much of the glow outline shows; none up close, where it would be a thick band.
+     * [air]: how they float; [base] is then the middle of their body and not their feet. */
+    class Stage(val lens: Mat4, val base: Mat4, val lit: Lit? = null, val here: Boolean = true, val glow: Float = 1f, val air: Air? = null)
     /**
      * The light where the player stands: which way the sun and the sky are (as the camera sees them)
      * and how much light each gives. Without one, sides have the game's fixed shades.
@@ -267,15 +268,16 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val stand = stands.at(t, busy, reducedMotion, standPin)
         val alive = if (reducedMotion) 0f else Idle.amount(t, action, actionStart)
         glanced += ((if (reducedMotion) 0f else glance) - glanced) * (1f - kotlin.math.exp(-dt * 7f))
-        val pose = Idle.over(Pose.at(t, action, actionStart, reducedMotion, stand), t, alive).let { p ->
+        val air = stage?.air; val calm = if (reducedMotion) 2.0 else t; val down = 1f - (air?.air ?: 0f)
+        val pose = Idle.over(Pose.at(t, action, actionStart, reducedMotion, stand), t, alive).let { p -> if (air == null) p else Hover.over(p, calm, air) }.let { p ->
             if (kotlin.math.abs(glanced) < 0.01f) p else p + (PartName.HEAD to p.getValue(PartName.HEAD).let { it.copy(x = it.x + 4f * kotlin.math.abs(glanced), y = it.y * (1f - 0.7f * kotlin.math.abs(glanced)) + GLANCE * glanced) })
         }
         val idle = Idle.root(t, alive)
-        val root = Pose.root(t, action, actionStart, stand).let { it.copy(yaw = it.yaw + idle.yaw, side = idle.side) }
+        val root = Pose.root(t, action, actionStart, stand).let { Root(it.lift * down, (it.yaw + idle.yaw) * down, idle.side * down) }
         val lens = stage?.lens ?: projection(aspect)
         val far = maxOf(if (fitMoves) fitDistance(aspect) else 80f, if (wingBuffers.isNotEmpty()) wingsDistance(aspect) else 80f)
         // in a world the finger turns the player where they stand, a little to the side when at rest
-        val place = stage?.base?.let { it * Mat4.rotY(yaw - SkinSpin.REST_YAW + 18f) } ?: cameraMatrix(yaw, pitch, far)
+        val place = stage?.base?.let { it * Mat4.rotY(yaw - SkinSpin.REST_YAW + 18f) }?.let { if (air == null) it else floating(it, calm, air) } ?: cameraMatrix(yaw, pitch, far)
         val camera = place * Mat4.translate(0f, root.lift, 0f) * Mat4.rotY(root.yaw) * Mat4.translate(root.side, 0f, 0f)
         val global = lens * camera
 
@@ -295,7 +297,7 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val cb = capeBuffer
         if (hasCape && cb != null) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, capeTexture)
-            val swing = Pose.cape(t, action, actionStart, reducedMotion)
+            val swing = Pose.cape(t, action, actionStart, reducedMotion).let { if (air == null) it else Hover.cape(it, calm, air) }
             put(cb, capePart, swing)
         }
         val wings = wingBuffers
@@ -326,6 +328,13 @@ class SkinRenderer : GLSurfaceView.Renderer {
             if (aura) drawAura(t, lens, camera, pose)
         }
         auraKind?.let { if (auraSheet != null) drawShopAura(it, t, lens, camera) }
+    }
+
+    /** From the middle of the body at [middle] to the feet, swaying, leaning and squashed as [a] says. */
+    private fun floating(middle: Mat4, t: Double, a: Air): Mat4 {
+        val s = Hover.sway(t, a); val m = Hover.MIDDLE
+        val tall = Mat4().also { it.m[5] = a.squash; it.m[0] = 1f / kotlin.math.sqrt(a.squash); it.m[10] = it.m[0] }
+        return middle * Mat4.translate(s.x, s.y, 0f) * Mat4.rotY(s.yaw) * Mat4.rotX(a.lean + s.lean) * Mat4.rotZ(a.roll + s.roll) * Mat4.translate(0f, -m, 0f) * tall
     }
 
     /** Hands the scene's light to the player's shader (none = the game's fixed shades). */
@@ -503,8 +512,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
             void main() {
                 if (vKind > 2.5) {
                     vec4 c = texture2D(uTex, vUv);
-                    if (c.a < 0.5) discard;
-                    gl_FragColor = vec4(c.rgb * vColor.rgb, 1.0) * vColor.a;
+                    if (c.a < 0.02) discard; // its colours come already multiplied by how solid they are
+                    gl_FragColor = vec4(c.rgb * vColor.rgb, c.a) * vColor.a;
                 } else if (vKind > 1.5) {
                     vec4 c = texture2D(uTex, vUv);
                     if (c.a < 0.5) discard;

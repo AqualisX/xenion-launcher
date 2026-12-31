@@ -8,12 +8,23 @@ import numpy as np
 from PIL import Image
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../app/src/main/res/drawable-nodpi')
-SIZE, K, N = 192, 4, 32                   # the picture, how much larger it is drawn, squares along a side
+SIZE, K, N = 384, 3, 16                   # the picture, how much larger it is drawn, squares along a side (half the 3D map's: shown small, more of them only blur)
 c30, s30 = np.cos(np.pi / 6), 0.5
 # the cube from a corner, a little from above: where each side starts, and one step along and down it (in cube edges)
 SIDES = [((0, 4), (-c30, -s30), (c30, -s30), (c30, s30), 1.12, True),      # top: brightest
          ((0, 0), (-c30, -s30), (c30, s30), (0, 1), 0.92, False),          # left
          ((1, 0), (0, 0), (c30, -s30), (0, 1), 0.60, False)]               # right: in shade
+
+
+def coarse(m):
+    """Each 2x2 of the map as the one of its four squares nearest to their middle colour: no mixed colours, so edges stay clear."""
+    h, w = m.shape[0] // 2, m.shape[1] // 2
+    q = m.reshape(h, 2, w, 2, 4).transpose(0, 2, 1, 3, 4).reshape(h, w, 4, 4)
+    near = ((q - np.median(q, 2, keepdims=True)) ** 2).sum(-1).argmin(-1)
+    out = np.take_along_axis(q, near[..., None, None], 2)[:, :, 0]
+    grey = out[..., :3].mean(-1, keepdims=True)
+    out[..., :3] = np.clip(128 + (grey + (out[..., :3] - grey) * 1.12 - 128) * 1.08, 0, 255)
+    return out
 
 
 def picture(m):
@@ -36,5 +47,5 @@ def picture(m):
 
 for f in sorted(glob.glob(os.path.join(sys.argv[1], 'map_*.png'))):
     name = os.path.basename(f)[4:-4]
-    picture(np.array(Image.open(f).convert('RGBA')).astype(float)).save(f'{OUT}/planet_{name}.webp', quality=88, method=6)
+    picture(coarse(np.array(Image.open(f).convert('RGBA')).astype(float))).save(f'{OUT}/planet_{name}.webp', lossless=True, method=6)
     print(name)

@@ -17,8 +17,8 @@ public final class AuraMath {
     /** No aura has more things than this. */
     public static final int MOST = 64;
 
-    // the pictures in auras.png (128x32): the glow is 32x32 on the left, the others 8x8 in a row beside it
-    public static final int GLOW = 0, EMBER = 1, FEATHER = 2, PETAL = 3, CURL = 4, FLAKE = 5, STAR = 6, SHARD = 7, FLY = 8;
+    // the pictures in auras.png (128x32): the light (square steps, no blur) is 32x32 on the left, the others 8x8 in a row beside it
+    public static final int GLOW = 0, EMBER = 1, FLAME = 2, PETAL = 3, CURL = 4, FLAKE = 5, STAR = 6, SHARD = 7, FLY = 8;
     public static final float SHEET_W = 128f, SHEET_H = 32f;
 
     /** u0 v0 u1 v1 of a picture, 0..1. */
@@ -56,31 +56,33 @@ public final class AuraMath {
         };
     }
 
-    /** Sparks winding up from the feet, cooling from yellow to dark red, and four burning feathers going round. */
+    /** Little fires round your feet, four more going round you, and square sparks rising and cooling from yellow to dark red. */
     private static int embers(double t, float[] o) {
         int n = 0;
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 6; i++) {
             float[] s = SEEDS[i];
-            float a = s[0] * TAU + (float) (t * 0.25);
-            float beat = 0.75f + 0.25f * sin(t * (1.6 + s[1]) + i);
-            n = put(o, n, GLOW, cos(a) * (3f + 4f * s[2]), 1.5f + 3f * s[3], sin(a) * (3f + 4f * s[2]), 5f, 5f, 0f, 1f, 0.30f, 0.06f, 0.20f * beat);
+            float a = i * TAU / 6f + 0.5f * s[0];
+            float r = 6.6f + 2.4f * s[1];
+            float tall = (1.5f + 0.7f * s[2]) * (1f + 0.14f * sin(t * (6 + 3 * s[3]) + i * 2));
+            n = put(o, n, FLAME, cos(a) * r, tall + 0.1f, sin(a) * r, 1.5f + 0.4f * s[2], tall, 0f, 1f, 1f, 1f, 1f);
         }
         for (int i = 0; i < 4; i++) {
             float a = (float) (t * 0.7) + i * TAU / 4f;
-            float y = 13f + 5f * (i % 2) + 2.2f * sin(t * 1.3 + i * 1.7);
+            float y = 14f + 5f * (i % 2) + 2.2f * sin(t * 1.3 + i * 1.7);
             float r = 11.5f + 1.2f * sin(t * 0.8 + i);
-            n = put(o, n, GLOW, cos(a) * r, y, sin(a) * r, 4.6f, 4.6f, 0f, 1f, 0.36f, 0.08f, 0.26f);
-            n = put(o, n, FEATHER, cos(a) * r, y, sin(a) * r, 2.7f, 2.7f, 0.5f * sin(t * 1.9 + i * 2.1), 1f, 0.86f, 0.62f, 1f);
+            float tall = 2.1f * (1f + 0.12f * sin(t * 7.5 + i * 2.3));
+            n = put(o, n, GLOW, cos(a) * r, y, sin(a) * r, 4f, 4f, 0f, 1f, 0.42f, 0.10f, 0.42f);
+            n = put(o, n, FLAME, cos(a) * r, y, sin(a) * r, 2.1f, tall, 0f, 1f, 1f, 1f, 1f);
         }
-        for (int i = 0; i < 36; i++) {
+        for (int i = 0; i < 30; i++) {
             float[] s = SEEDS[i + 12];
             float life = frac(s[1] + t * (0.16 + 0.17 * s[2]));
             float a = s[0] * TAU + (float) (t * 0.5) + 2.2f * life;
-            float r = (4.6f + 5.4f * s[3]) * (1f - 0.35f * life);
-            float size = (0.75f + 0.6f * s[4]) * (1f - 0.5f * life);
+            float r = (5.4f + 5.4f * s[3]) * (1f - 0.35f * life);
+            float size = (0.55f + 0.5f * s[4]) * (1f - 0.45f * life);
             float hot = clamp(1f - life * 1.9f), cool = clamp(life * 1.9f - 0.7f);
-            n = put(o, n, EMBER, cos(a) * r, 0.5f + 35f * life, sin(a) * r, size, size, (float) t * (s[5] - 0.5f) * 3f,
-                1f - 0.10f * cool, 0.44f + 0.44f * hot - 0.26f * cool, 0.12f + 0.30f * hot, 0.95f * hump(life));
+            n = put(o, n, EMBER, cos(a) * r, 0.5f + 34f * life, sin(a) * r, size * 2f, size * 2f, 0f,
+                1f - 0.25f * cool, 0.42f + 0.42f * hot - 0.26f * cool, 0.10f + 0.28f * hot, hump(life));
         }
         return n;
     }
@@ -115,34 +117,37 @@ public final class AuraMath {
             float lit = 0.5f + 0.5f * sin(t * (1.3 + 0.9 * s[4]) + s[6] * TAU);
             lit = 0.12f + 0.88f * lit * lit;
             float x = cos(a) * r, z = sin(a) * r;
-            n = put(o, n, GLOW, x, y, z, 3.8f, 3.8f, 0f, 0.80f, 1f, 0.28f, 0.62f * lit);
-            n = put(o, n, FLY, x, y, z, 0.85f, 0.85f, 0f, 1f, 1f, 0.62f + 0.3f * lit, 0.35f + 0.65f * lit);
+            n = put(o, n, GLOW, x, y, z, 2.7f, 2.7f, 0f, 0.80f, 1f, 0.28f, 0.75f * lit);
+            n = put(o, n, FLY, x, y, z, 0.8f, 0.8f, 0f, 1f, 1f, 0.62f + 0.3f * lit, 0.35f + 0.65f * lit);
         }
         return n;
     }
 
-    /** Snowflakes in a leaning ring, shards of ice at your feet, and cold mist. */
+    /** Snowflakes in a leaning ring, shards of ice at your feet, and square snow drifting down. */
     private static int frost(double t, float[] o) {
         int n = 0;
-        for (int i = 0; i < 7; i++) {
-            float[] s = SEEDS[i + 40];
-            float a = s[0] * TAU - (float) (t * 0.2);
-            float r = 4f + 4.5f * s[1];
-            n = put(o, n, GLOW, cos(a) * r, 1.6f + 1.5f * s[2], sin(a) * r, 5f, 4f, 0f, 0.52f, 0.80f, 1f, 0.17f + 0.05f * sin(t * 1.1 + i));
-        }
         for (int i = 0; i < 6; i++) {
             float a = i * TAU / 6f - (float) (t * 0.35);
             float r = 8.6f + 0.9f * SEEDS[i][2];
             float tall = 1.9f + 0.9f * SEEDS[i][3];
-            n = put(o, n, SHARD, cos(a) * r, tall + 0.4f + 0.7f * sin(t * 1.2 + i * 1.3), sin(a) * r, tall * 0.8f, tall, 0.16f * sin(t * 0.9 + i), 0.86f, 0.96f, 1f, 0.95f);
+            n = put(o, n, SHARD, cos(a) * r, tall + 0.4f + 0.7f * sin(t * 1.2 + i * 1.3), sin(a) * r, tall, tall, 0f, 0.90f, 0.97f, 1f, 1f);
         }
         for (int i = 0; i < 16; i++) {
             float[] s = SEEDS[i + 20];
             float a = i * TAU / 16f + (float) (t * 0.55);
             float r = 12.2f + 0.9f * sin(t * 0.8 + s[0] * 6);
-            float size = i % 2 == 0 ? 1.25f + 0.35f * s[1] : 0.7f;
-            n = put(o, n, i % 2 == 0 ? FLAKE : STAR, cos(a) * r, 18.5f + 4.2f * sin(a * 1.0 + 0.6) + 0.7f * sin(t * 1.7 + i), sin(a) * r,
-                size, size, (float) (t * (0.5 + s[2]) * (i % 4 < 2 ? 1 : -1)), 0.90f, 0.97f, 1f, i % 2 == 0 ? 0.95f : 0.4f + 0.55f * Math.abs(sin(t * 2.1 + i)));
+            boolean big = i % 2 == 0;
+            float size = big ? 1.5f + 0.35f * s[1] : 1.1f;
+            n = put(o, n, big ? FLAKE : STAR, cos(a) * r, 18.5f + 4.2f * sin(a * 1.0 + 0.6) + 0.7f * sin(t * 1.7 + i), sin(a) * r,
+                size, size, 0f, 0.90f, 0.97f, 1f, big ? 1f : 0.35f + 0.65f * Math.abs(sin(t * 2.1 + i)));
+        }
+        for (int i = 0; i < 18; i++) {
+            float[] s = SEEDS[i + 40];
+            float life = frac(s[1] + t * (0.09 + 0.05 * s[2]));
+            float a = s[0] * TAU + 0.6f * sin(t * 0.7 + s[4] * 6);
+            float r = 5f + 7f * s[3];
+            float size = 0.7f + 0.5f * s[5];
+            n = put(o, n, EMBER, cos(a) * r, 36f - 36f * life, sin(a) * r, size, size, 0f, 0.86f, 0.95f, 1f, 0.9f * hump(life));
         }
         return n;
     }

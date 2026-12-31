@@ -33,14 +33,24 @@ class WorldRenderer : SkinRenderer.Backdrop {
     private var flyFor = LobbyCamera.FLY_SECONDS
 
     /** Puts the camera at [at] without flying (before the first frame, when the app opens). */
-    fun startAt(at: LobbyCamera.Shot) { shot = at; from = at; target = at; after = at }
+    fun startAt(at: LobbyCamera.Shot) { shot = at; from = at; target = at; after = at; flyer.settle(at) }
+    /** You, when the camera leaves the island. */
+    private val flyer = Flyer()
+    /** Which of the worlds you are about to go to (you shoot into it when the game starts), or -1. */
+    @Volatile var goingTo = -1
+    /** What you are shooting into, and its place. */
+    private var into: FloatArray? = null
+    private var intoHalo = PlanetKind.GREEN.halo
+    /** When you went into it, for the flash. */
+    private var hitAt = -10.0
+    private var hit = FloatArray(3)
     /** Whether the camera is flying right now (for drawing every frame while it moves). */
     @Volatile var flying = false
     @Volatile var reducedMotion = false
     /** Clouds, mirrors, drifting bits and lantern glow; off draws only the lit blocks (weak phones). */
     @Volatile var rich = true
     /** The app's colour, for the dust between the stars. */
-    @Volatile var tint: FloatArray = floatArrayOf(0.5f, 0.06f, 0.07f)
+    @Volatile var tint: FloatArray = floatArrayOf(0.07f, 0.16f, 0.5f)
 
     /** The island to show; a new one comes together piece by piece. */
     @Volatile var scene: Scene? = null
@@ -122,12 +132,18 @@ class WorldRenderer : SkinRenderer.Backdrop {
 
     override fun draw(t: Double): SkinRenderer.Stage {
         upload(t)
-        val dt = if (before < 0) 0f else (t - before).toFloat().coerceIn(0f, 0.25f); before = t
+        val dt = if (before < 0) 0f else (t - before).toFloat().coerceIn(0f, 0.25f); before = t; frame = dt
         val aim = target
-        if (aim != after) { from = shot; after = aim; flyStart = t; flyFor = LobbyCamera.seconds(from, aim) }
+        if (aim != after) {
+            from = shot; into = ahead(aim); after = aim; flyFor = LobbyCamera.seconds(from, aim)
+            flyStart = t + flyer.leave(t, from, aim, into != null, reducedMotion)
+        }
         val p = if (reducedMotion) 1f else ((t - flyStart) / flyFor).toFloat()
         shot = if (p >= 1f) after else LobbyCamera.between(from, after, LobbyCamera.ease(p))
-        flying = p < 1f
+        flying = p < 1f || t - flyStart - flyFor < 0.4
+        val here = flyer.now?.here
+        you = flyer.at(t, p, shot, after, aspect, worldsLeft, into, reducedMotion)
+        if (flyer.dashing && here == true && !you.here) into?.let { hitAt = t; hit = it }
         lens = LobbyCamera.lens(aspect, shot.shift); view = LobbyCamera.view(shot); cam = LobbyCamera.eye(shot)
         time = if (reducedMotion) 0f else (t % 3600.0).toFloat()
         space = ((cam.y - 700f) / 1100f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
@@ -135,7 +151,6 @@ class WorldRenderer : SkinRenderer.Backdrop {
         light = Light.mix(Light.mix(lightFrom, lightTo, k), Sky.SPACE, space)
         GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        val feet = Islands.FEET
         if (up != null && space < 1f) {
             val g = if (reducedMotion) 1f else ((t - growStart) / 1.5).toFloat().coerceIn(0f, 1f)
             blocks(solid, solid.texture, atlas, Mat4(), baked = true, grow = g)
@@ -147,9 +162,63 @@ class WorldRenderer : SkinRenderer.Backdrop {
         drawSky()
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        // in space you are only beside your worlds
-        if (space > 0.3f) return SkinRenderer.Stage(lens, view * Orrery.you(worldsLeft, aspect), rim(), here = out, glow = 0f)
-        return SkinRenderer.Stage(lens, view * Mat4.translate(feet[0], feet[1], feet[2]) * Mat4.rotY(LobbyCamera.facing(shot)), lit(), glow = ((shot.dist - 105f) / 60f).coerceIn(0f, 1f))
+        val sunny = ((shot.tx / Orrery.SUN[0] - 0.25f) / 0.6f).coerceIn(0f, 1f)
+        val on = if (sunny <= 0f) lit() else if (sunny >= 1f) rim() else mix(lit(), rim(), sunny)
+        return SkinRenderer.Stage(lens, Mat4.translate(you.x, you.y, you.z) * Mat4.rotX(you.pitch) * Mat4.rotY(you.yaw), on, here = you.here, glow = ((-you.z - 105f) / 60f).coerceIn(0f, 1f), air = you.air)
+    }
+    private var you = Flyer.ground(shot, 1f)
+
+    /** What you shoot into when the camera leaves for [aim]: the game's planet, or the world you chose. */
+    private fun ahead(aim: LobbyCamera.Shot): FloatArray? = when (Flyer.where(after)) {
+        Flyer.Where.GAMES -> if (Flyer.where(aim).let { it == Flyer.Where.WORLDS || it == Flyer.Where.AWAY }) planets.getOrNull(picked)?.let { intoHalo = it.kind.halo; Planets.place(picked) } else null
+        Flyer.Where.WORLDS -> worlds.getOrNull(goingTo)?.takeIf { goingTo < Orrery.SLOTS && Flyer.where(aim) == Flyer.Where.AWAY }?.let { intoHalo = it.kind.halo; Orrery.place(goingTo, aspect, worldsLeft) }
+        else -> null
+    }
+
+    private fun mix(a: SkinRenderer.Lit, b: SkinRenderer.Lit, k: Float): SkinRenderer.Lit {
+        fun m(x: FloatArray, y: FloatArray) = FloatArray(3) { x[it] + (y[it] - x[it]) * k }
+        return SkinRenderer.Lit(m(a.sun, b.sun), m(a.up, b.up), m(a.sunColour, b.sunColour), m(a.above, b.above), m(a.below, b.below))
+    }
+
+    /** What you leave behind: dust where you jump off, a trail while you rush, and light where you went in. */
+    private fun wake(t: Double, dt: Float) {
+        if (reducedMotion) return
+        val a = you.air
+        if (you.here && a.rush > 0.3f && a.air > 0.9f) {
+            trail += dt * 70f * a.rush
+            while (trail >= 1f) { trail -= 1f; spark(t, you.x + rand(5f), you.y + rand(6f), you.z + rand(5f), rand(6f), rand(6f), rand(6f), 0.55f) }
+        }
+        if (you.here && a.lift > 0f && wasUp <= 0f && you.z < -40f) for (i in 0 until 14) {
+            val r = i * 0.449f; val x = cos(r); val z = sin(r)
+            spark(t, you.x + x * 5f, you.y - 17f, you.z + z * 5f, x * 26f, 7f + 5f * (i % 3), z * 26f, 0.6f)
+        }
+        wasUp = a.lift
+        val back = LobbyCamera.unturn(shot)
+        for (i in 0 until SPARKS) {
+            val o = i * 8; val age = (t - sparkAt[i]).toFloat(); val life = sparks[o + 7]
+            if (life <= 0f || age > life) continue
+            val q = 1f - age / life; val slow = age * (1f - 0.5f * age / life)
+            val v = back.transform(Vec3(sparks[o] + sparks[o + 3] * slow, sparks[o + 1] + sparks[o + 4] * slow, sparks[o + 2] + sparks[o + 5] * slow))
+            bit(cam.x + v[0], cam.y + v[1], cam.z + v[2], (0.5f + 0.5f * (i % 3)) * (0.4f + 0.6f * q), 0f, 0.75f + 0.5f * tint[0], 0.85f + 0.5f * tint[1], 0.95f + 0.5f * tint[2], q, 0f)
+        }
+        val since = (t - hitAt).toFloat()
+        if (since in 0f..0.7f) {
+            val q = 1f - since / 0.7f; val big = if (Orrery.near(shot)) Orrery.HALF else Planets.HALF
+            bit(hit[0], hit[1], hit[2], big * (2.2f + 2.4f * (1f - q)), 0f, (0.6f + intoHalo[0]) * q * q, (0.6f + intoHalo[1]) * q * q, (0.6f + intoHalo[2]) * q * q, 1f, 1f)
+            for (i in 0 until 22) {
+                val r = i * 0.2856f; val far = big * (1.3f + 1.9f * (1f - q * q)) * (0.85f + 0.3f * (i * 37 % 10) / 10f)
+                val v = back.transform(Vec3(cos(r) * far, sin(r) * far, big))
+                bit(hit[0] + v[0], hit[1] + v[1], hit[2] + v[2], big * 0.035f * (1 + i % 3) * q, 0f, 0.4f + intoHalo[0], 0.4f + intoHalo[1], 0.4f + intoHalo[2], q, 0f)
+            }
+        }
+    }
+    private val sparks = FloatArray(SPARKS * 8); private val sparkAt = DoubleArray(SPARKS)
+    private var nextSpark = 0; private var trail = 0f; private var wasUp = 0f; private var frame = 0f
+    private val luck = kotlin.random.Random(9)
+    private fun rand(k: Float) = (luck.nextFloat() * 2f - 1f) * k
+    private fun spark(t: Double, x: Float, y: Float, z: Float, vx: Float, vy: Float, vz: Float, life: Float) {
+        val o = nextSpark * 8; nextSpark = (nextSpark + 1) % SPARKS
+        sparks[o] = x; sparks[o + 1] = y; sparks[o + 2] = z; sparks[o + 3] = vx; sparks[o + 4] = vy; sparks[o + 5] = vz; sparkAt[o / 8] = t; sparks[o + 7] = life * (0.6f + 0.4f * luck.nextFloat())
     }
 
     /** The light on the player, in the camera's directions. */
@@ -187,6 +256,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
             if (Meteor.near(shot)) burning(t)
             if (Orrery.near(shot)) sunshine(t) else if (space > 0f && !Meteor.alone(shot)) for (i in seen().reversed()) planets[i]?.let { halo(i, it.kind) }
         }
+        if (rich) wake(t, frame)
         flushBits()
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
@@ -257,7 +327,7 @@ class WorldRenderer : SkinRenderer.Backdrop {
         p.set("uFogStart", if (space > 0.5f) 4000f else maxOf(330f, shot.dist * 1.05f)); p.set("uFogEnd", if (space > 0.5f) 9000f else maxOf(1100f, shot.dist * 3f))
         p.set("uFog", light.horizon)
         val f = Islands.FEET
-        p.set("uPlayer", floatArrayOf(f[0], f[1], f[2], if (playerShown && baked) 1f else 0f))
+        p.set("uPlayer", floatArrayOf(f[0], f[1], f[2], if (playerShown && baked) 1f - you.air.air else 0f))
         if (baked) p.each("uFriends", friendSpots)
     }
 
@@ -352,10 +422,13 @@ class WorldRenderer : SkinRenderer.Backdrop {
             builtNow[i] = now
             val spin = (time * 5f) % 360f + 32f + i * 70f + if (i == picked) planetTurn else 0f; val lean = LEANS[i % LEANS.size]
             p.set("uBuilt", now); p.set("uAir", FloatArray(3) { kind.halo[it] * 0.10f })
-            box(p, map, Planets.place(i), 0f, Mat4.rotX(lean[0]) * Mat4.rotZ(lean[1]) * Mat4.rotY(spin), Planets.HALF, all = now >= 1f)
+            box(p, map, Planets.place(i), 0f, Mat4.rotX(lean[0]) * Mat4.rotZ(lean[1]) * Mat4.rotY(spin), Planets.HALF * if (i == picked && !Orrery.near(shot)) given(t) else 1f, all = now >= 1f)
         }
         boxesDone(p)
     }
+
+    /** A planet you shot into gives a little, and springs back. */
+    private fun given(t: Double): Float { val x = (t - hitAt).toFloat(); return if (reducedMotion || x !in 0f..0.8f) 1f else 1f - 0.09f * sin(x * 17f) * kotlin.math.exp(-x * 5f) }
 
     /** The light of a planet on the dust behind it. */
     private fun halo(i: Int, k: PlanetKind) {
@@ -564,6 +637,8 @@ class WorldRenderer : SkinRenderer.Backdrop {
 
     private companion object {
         val NO_BALL = FloatArray(4)
+        /** Specks behind you at once. */
+        const val SPARKS = 72
         val NO_LIGHT = FloatArray(3)
         /** The cold side of the meteor. */
         val STARLIGHT = floatArrayOf(0.20f, 0.19f, 0.30f)

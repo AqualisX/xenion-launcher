@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fenix Client's logo (a four-pointed star), app icon, name tag mark and main cape, all made from art/star_source.jpg.
+"""Fenix Client's logo (a four-pointed star), app icon and name tag mark, all made from art/star_source.jpg.
 
 Run from the repo root:  python3 art/gen_fenix.py
 The star is blue on light grounds and the app icon, white on dark ones."""
@@ -32,33 +32,6 @@ def centred(canvas, img, dx=0, dy=0):
     return canvas
 
 
-def cape():
-    """The Fenix cape (64x32 layout at 8x): black cloth, ember rising from the hem, the white star."""
-    s = 8
-    w, h = 10 * s, 16 * s
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    v = yy / (h - 1)
-    u = np.abs(xx / (w - 1) - 0.5) * 2
-    weave = 1 + 0.05 * np.where(((xx.astype(int) // 2) + (yy.astype(int) // 2)) % 2 == 0, 1, -1)
-    ember = np.clip((v - 0.42) / 0.58, 0, 1) ** 2.1 * (0.72 + 0.28 * np.cos(u * 2.6))
-    r = (15 + 6 * (1 - v) + 176 * ember) * weave
-    g = (15 + 6 * (1 - v) + 12 * ember) * weave
-    b = (17 + 6 * (1 - v) + 20 * ember) * weave
-    front = Image.fromarray(np.dstack([r, g, b, np.full_like(r, 255)]).clip(0, 255).astype(np.uint8), "RGBA")
-    d = ImageDraw.Draw(front)
-    d.rectangle((3, 3, w - 4, h - 4), outline=(92, 20, 27, 255))
-    big = star(WHITE, 50)
-    front.alpha_composite(big, ((w - 50) // 2, 30))
-    tex = Image.new("RGBA", (64 * s, 32 * s))
-    td = ImageDraw.Draw(tex)
-    td.rectangle((0, s, 22 * s - 1, 17 * s - 1), fill=(17, 15, 17, 255))
-    td.rectangle((s, 0, 21 * s - 1, s - 1), fill=(17, 15, 17, 255))
-    inside = Image.fromarray(np.dstack([20 + 60 * v, 14 + 4 * v, 16 + 6 * v, np.full_like(v, 255)]).astype(np.uint8), "RGBA")
-    tex.alpha_composite(inside, (12 * s, s))
-    tex.alpha_composite(front, (s, s))
-    return front, tex
-
-
 def main():
     nodpi = RES / "drawable-nodpi"
     # adaptive icon: 432 px = 108 dp; the star stays inside the 66 dp safe circle
@@ -77,11 +50,6 @@ def main():
 
     star(WHITE, 512).save(nodpi / "logo_mark.png", optimize=True)
     star(STAR_BLUE, 512).save(nodpi / "logo_mark_ink.png", optimize=True)
-
-    front, tex = cape()
-    front.save(nodpi / "cape_mark.png", optimize=True)
-    tex.save(nodpi / "cape_tex_mark.png", optimize=True)
-    tex.save(MOD / "cape/mark.png", optimize=True)
 
     g = star(WHITE, 256)
     g.save(MOD / "gui/logo.png", optimize=True)

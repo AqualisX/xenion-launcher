@@ -44,14 +44,6 @@ object Orrery {
         return floatArrayOf(SUN[0] + v[0], SUN[1] + v[1], SUN[2] + v[2])
     }
 
-    /** Where you stand (your feet, off the bottom of the screen): close to the camera, half turned to look at the worlds. */
-    fun you(left: Boolean, aspect: Float): Mat4 {
-        val s = shot(left); val near = 52f; val side = if (left) -1f else 1f
-        val half = near * kotlin.math.tan(Math.toRadians(LobbyCamera.FOV / 2.0)).toFloat()
-        val x = side * (0.70f + kotlin.math.abs(s.shift)) * half * aspect
-        return Mat4.translate(s.tx, s.ty, s.tz) * LobbyCamera.unturn(s) * Mat4.translate(x, -25f, s.dist - near) * Mat4.rotY(side * -148f)
-    }
-
     /** A look for each of [ids] that stays the same while the list does, whatever order or page it is shown in. */
     fun looks(ids: Collection<String>): Map<String, PlanetKind> {
         val used = HashMap<PlanetKind, Int>(); val n = PlanetKind.entries.size

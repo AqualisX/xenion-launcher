@@ -182,11 +182,17 @@ private fun LobbyPlayer(vm: LauncherViewModel, showSkin: Boolean, still: Boolean
         // names wait until the camera has come to where they belong
         var there by remember { mutableStateOf(!vm.party.together) }
         LaunchedEffect(vm.party.together, vm.lobbyBeside) { if (!vm.party.together) { there = true; return@LaunchedEffect }; there = false; delay(if (still) 0 else 900); there = true }
+        // your own name comes in softly once you stand still: the camera has a way to go, further from space
+        val named = remember { Animatable(if (still) 1f else 0f) }
+        LaunchedEffect(showSkin) {
+            if (!showSkin) { if (!still) named.snapTo(0f); return@LaunchedEffect }
+            if (named.value < 1f) { delay(150); var waited = 0; while (lobby?.world?.flying == true && waited < 4_000) { delay(40); waited += 40 }; named.animateTo(1f, tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        }
         with(density) {
             if (showSkin && there) FriendTags(vm, onFriend, quiet) { i, up -> com.xenoorigin.xenion.ui.world.LobbyCamera.SPOTS[i].let { s -> at(f[1] + up, s.x, s.z) } }
             if (showSkin) Box(
                 Modifier.offset { androidx.compose.ui.unit.IntOffset((head.x - 60.dp.toPx()).toInt(), (head.y - (if (vm.party.together) 26 else 30).dp.toPx()).toInt()) }
-                    .width(120.dp),
+                    .width(120.dp).graphicsLayer { alpha = named.value; translationY = (1f - named.value) * 8.dp.toPx() },
                 contentAlignment = Alignment.Center,
             ) { NameTag(acc?.name ?: "Player") }
             if (showSkin && there && !quiet) SaidOver(vm.party.lines.lastOrNull { it.mine }, still, head.x, head.y - (if (vm.party.together) 26 else 30).dp.toPx(), lean = -0.3f)
@@ -381,7 +387,7 @@ private fun PlayPanel(vm: LauncherViewModel, haze: GlassBackdrop, modifier: Modi
                 Modifier.fillMaxWidth().pressable { vm.tab = Tab.GAMES }.semantics(mergeDescendants = true) { contentDescription = "${g.name}, $line. Opens your games." },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                PlanetPicture(g.planet, on = false, faded = !enabled, Modifier.size(44.dp))
+                PlanetPicture(g.planet, on = false, faded = !enabled, Modifier.size(56.dp))
                 Column(Modifier.weight(1f)) {
                     BasicText(g.name, style = Type.Label.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BasicText(line, style = Type.Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)

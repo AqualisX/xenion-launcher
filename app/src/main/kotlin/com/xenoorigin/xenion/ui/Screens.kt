@@ -143,14 +143,15 @@ fun XenionApp(vm: LauncherViewModel) {
         // out in space the panel waits until the camera is nearly there
         AnimatedVisibility(
             vm.tab == Tab.GAMES && !vm.choosing && pages, Modifier.fillMaxSize().padding(insets),
-            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 900)),
+            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 1_250)),
             exit = fadeOut(tween(140)),
         ) { Later(2) { GamesScreen(vm, haze, space, reduced) } }
         // choosing a world has the whole screen: the tabs step out too
         LaunchedEffect(vm.tab) { if (vm.tab != Tab.GAMES) vm.choosing = false }
         AnimatedVisibility(
             vm.tab == Tab.GAMES && vm.choosing && pages, Modifier.fillMaxSize(),
-            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 800)),
+            // you shoot into the planet first, then the camera sets out
+            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 800 + com.xenoorigin.xenion.ui.world.Flyer.DASH_MS.toInt())),
             exit = fadeOut(tween(140)),
         ) { Later(2) { WorldsScreen(vm, haze, reduced) } }
         AnimatedVisibility(

@@ -136,7 +136,7 @@ internal fun LaunchOverlay(vm: LauncherViewModel, haze: GlassBackdrop, still: Bo
     val ctx = LocalContext.current
     AnimatedVisibility(
         vm.launching, Modifier.fillMaxSize(),
-        enter = fadeIn(tween(if (still) 120 else 420, delayMillis = if (still) 0 else 800)), exit = fadeOut(tween(160)),
+        enter = fadeIn(tween(if (still) 120 else 420, delayMillis = if (still) 0 else 800 + com.xenoorigin.xenion.ui.world.Flyer.DASH_MS.toInt())), exit = fadeOut(tween(160)),
     ) {
         // the words stay as they were while they fade out
         val title = remember { vm.launchTitle }

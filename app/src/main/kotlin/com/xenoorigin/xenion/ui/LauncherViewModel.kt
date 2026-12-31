@@ -1198,7 +1198,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         launchError = null
         launchStatus = "Getting ready"
         // the camera flies to the meteor first
-        val notBefore = if (settings.bool(Setting.ReduceMotion)) 0L else android.os.SystemClock.uptimeMillis() + com.xenoorigin.xenion.ui.world.Meteor.ARRIVE_MS
+        val notBefore = if (settings.bool(Setting.ReduceMotion)) 0L else android.os.SystemClock.uptimeMillis() + com.xenoorigin.xenion.ui.world.Meteor.ARRIVE_MS + com.xenoorigin.xenion.ui.world.Flyer.DASH_MS
         val opening = launchTitle
         val low = settings.bool(Setting.LowMemory)
         val mem = settings.int(Setting.JavaMemory).coerceIn(Setting.javaMemoryRange(totalRamMb)).let { if (low) LowMemory.memory(it) else it }

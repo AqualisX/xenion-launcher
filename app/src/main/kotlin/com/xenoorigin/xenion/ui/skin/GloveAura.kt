@@ -102,10 +102,9 @@ object GloveAura {
         var i = 0
         for (b in 0 until n) {
             val o = b * AuraMath.STRIDE
-            val glow = bits[o].toInt() == AuraMath.GLOW
             val c = camera.transform(Vec3(bits[o + 1], bits[o + 2], bits[o + 3]))
             val hw = bits[o + 4]; val hh = bits[o + 5]; val co = cos(bits[o + 6]); val si = sin(bits[o + 6])
-            val uv = if (glow) WHOLE else UV[bits[o].toInt()]
+            val uv = UV[bits[o].toInt()]
             for (k in CORNERS) {
                 val sx = if (k == 0 || k == 3) -hw else hw
                 val sy = if (k == 0 || k == 1) hh else -hh
@@ -113,12 +112,11 @@ object GloveAura {
                 out[i++] = p[0]; out[i++] = p[1]; out[i++] = p[2]; out[i++] = p[3]
                 out[i++] = if (sx < 0) uv[0] else uv[2]; out[i++] = if (sy > 0) uv[1] else uv[3]
                 for (x in 7..10) out[i++] = bits[o + x]
-                out[i++] = if (glow) 0f else 3f
+                out[i++] = 3f
             }
         }
         return i
     }
     private val CORNERS = intArrayOf(0, 1, 2, 0, 2, 3)
-    private val WHOLE = floatArrayOf(0f, 0f, 1f, 1f)
     private val UV = Array(AuraMath.FLY + 1) { AuraMath.uv(it) }
 }

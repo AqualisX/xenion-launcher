@@ -52,6 +52,7 @@ internal object Art {
     suspend fun read(c: Context, @DrawableRes id: Int): ImageBitmap? = kept[id] ?: withContext(reading) {
         kept[id] ?: BitmapFactory.decodeResource(c.resources, id, BitmapFactory.Options().apply { inScaled = false })?.let { b ->
             lastReadOn = Thread.currentThread()
+            b.setHasMipMap(true) // drawn much smaller than it is, it stays clear instead of crumbling
             b.prepareToDraw() // handed to the GPU before it is needed, too
             kept.getOrPut(id) { b.asImageBitmap() }
         }
@@ -60,7 +61,7 @@ internal object Art {
     /** Unpacks what the pages open with, one after the other, while nothing else is going on. */
     suspend fun readAhead(c: Context) { for (id in PAGES) read(c, id) }
 
-    /** The pictures a page can open with, about 10 MB unpacked. */
+    /** The pictures a page can open with, about 14 MB unpacked. */
     val PAGES: List<Int> = (PlanetKind.entries.map { WorldArt.of(it) } + LookCode.READY.map { lookArt(it.name) } + CapeArt.PRESETS.map { it.art } +
         listOfNotNull(itemArt(WingsGate.ITEM), itemArt(GlovesGate.ITEM)) + (Wear.CAPE.items + Wear.AURA.items).mapNotNull { itemArt(it) } + Island.entries.flatMap { i -> Sky.entries.map { WorldArt.of(i, it, dark = true) } }).distinct()
 

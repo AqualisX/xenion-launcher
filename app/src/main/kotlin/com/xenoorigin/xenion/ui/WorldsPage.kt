@@ -181,7 +181,7 @@ internal fun WorldsScreen(vm: LauncherViewModel, haze: GlassBackdrop, still: Boo
         val from = android.os.SystemClock.uptimeMillis()
         for (p in shown) if (WorldShop.readyPlanet(p.look) == null) withContext(Dispatchers.Default) { WorldShop.planet(p.look) }
         // the first ones come out as the camera gets there
-        if (first && !still) delay((950 - (android.os.SystemClock.uptimeMillis() - from)).coerceAtLeast(0))
+        if (first && !still) delay((950 + com.xenoorigin.xenion.ui.world.Flyer.DASH_MS - (android.os.SystemClock.uptimeMillis() - from)).coerceAtLeast(0))
         first = false
         lobby?.world?.let { w -> w.worlds = shown.map { WorldShop.readyPlanet(it.look) }; w.worldsRound++ }
         if (!still) arrive.animateTo(1f, tween(1150, easing = androidx.compose.animation.core.LinearEasing)) else arrive.snapTo(1f)
@@ -190,6 +190,7 @@ internal fun WorldsScreen(vm: LauncherViewModel, haze: GlassBackdrop, still: Boo
     fun go(t: QuickTarget) {
         if (busyWith(vm) != null) return
         vm.selectQuickTarget(t)
+        lobby?.world?.goingTo = shown.indexOfFirst { it.target == t } // you shoot into it once the game starts
         val r = riskyWorld(vm)
         if (r != null) old = r else vm.play()
     }

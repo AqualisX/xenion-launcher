@@ -104,6 +104,24 @@ class WorldShots {
                 for (k in PlanetKind.entries) { val m = com.xenoorigin.xenion.ui.world.Planets.map(k); val im = java.awt.image.BufferedImage(m.w, m.h, java.awt.image.BufferedImage.TYPE_INT_ARGB); im.setRGB(0, 0, m.w, m.h, m.argb, 0, m.w); ImageIO.write(im, "png", File(out, "map_${k.name.lowercase()}.png")) }
                 continue
             }
+            // a flight in one strip: "fly:<up|cross|dash|down|go|near>:<first ms>:<step ms>:<how many>"
+            if (p[0] == "fly") {
+                fun res(n: String) = android.graphics.BitmapFactory.decodeFile("src/main/res/drawable-nodpi/$n.png", android.graphics.BitmapFactory.Options().apply { inScaled = false })
+                fun pass(ms: Long) { var left = ms; while (left > 0) { val s = minOf(left, 16L); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + s); player.onDrawFrame(null); left -= s } }
+                val orrery = com.xenoorigin.xenion.ui.world.Orrery.shot(false)
+                player.setCape(res("cape_tex_ember")); player.standPin = 0
+                if (System.getenv("WORLD_SKIN") == null) player.setSkin(res("skin_fenix"), slim(res("skin_fenix")))
+                world.scene = WorldShop.scene(Island.CHERRY, Sky.SUNSET, false, null, null); world.playerShown = true; world.reducedMotion = false
+                world.planets = PlanetKind.entries.map { WorldShop.planet(it) }; world.picked = 0; world.meteor = WorldShop.meteor()
+                world.worlds = PlanetKind.entries.take(5).map { WorldShop.planet(it) }; world.worldPicked = 1; world.worldsRound++; world.goingTo = 1
+                val a = LobbyCamera.planet(0, -0.395f)
+                val (from, to) = when (p[1]) { "up" -> LobbyCamera.HOME to a; "down" -> a to LobbyCamera.HOME; "dash" -> a to orrery; "go" -> orrery to com.xenoorigin.xenion.ui.world.Meteor.SHOT; else -> a to LobbyCamera.planet(1, -0.395f) }
+                world.startAt(from); pass(4_000)
+                if (p[1] != "near") { if (p[1] == "cross") world.picked = 1; world.target = to; player.onDrawFrame(null) }
+                val n = p[4].toInt(); val cols = 3; val strip = java.awt.image.BufferedImage(w * cols, h * ((n + cols - 1) / cols), java.awt.image.BufferedImage.TYPE_INT_RGB)
+                for (i in 0 until n) { pass(if (i == 0) p[2].toLong() else p[3].toLong()); strip.graphics.drawImage(PcGl.picture(), w * (i % cols), h * (i / cols), null) }
+                File(out).mkdirs(); ImageIO.write(strip, "png", File(out, job.replace(':', '_') + ".png")); continue
+            }
             when (p[0]) {
                 "island" -> {
                     val t0 = System.nanoTime()

@@ -136,7 +136,13 @@ fun GamesScreen(vm: LauncherViewModel, haze: GlassBackdrop, space: GameSpace, st
     Box(Modifier.fillMaxSize().padding(start = if (Xc.nav == NavPlace.SIDE && left) 0.dp else 14.dp, end = 14.dp, bottom = 12.dp)) {
         if (lobby != null) PlanetSpots(vm, lobby, space, still)
         val open = Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart).fillMaxWidth(1f - GAMES_WIDTH - 0.02f)
-        Box(open, contentAlignment = Alignment.Center) { PlanetStrip(vm, haze) }
+        // the arrows go to the next game either way round; you float over to it
+        Row(open, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            val more = vm.games.size > 1 && vm.newGame == null
+            if (more) NextGame(vm, haze, -1)
+            Box(Modifier.weight(1f, fill = false)) { PlanetStrip(vm, haze) }
+            if (more) NextGame(vm, haze, 1)
+        }
         Box(Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(GAMES_WIDTH).glass(haze, 12.dp)) {
             val making = vm.newGame
             val shown = vm.shownGame
@@ -231,6 +237,13 @@ private fun planetOnScreen(shot: LobbyCamera.Shot, aspect: Float, i: Int): Pair<
     val (_, top) = LobbyCamera.onScreen(shot, aspect, p[0] + up[0] * r, p[1] + up[1] * r, p[2] + up[2] * r) ?: return null
     return Offset(x, y) to kotlin.math.abs(y - top)
 }
+
+@Composable
+private fun NextGame(vm: LauncherViewModel, haze: GlassBackdrop, by: Int) = Box(
+    Modifier.size(48.dp).glass(haze, 10.dp).pressable { val all = vm.games; vm.showGame(all[Math.floorMod(all.indexOfFirst { it.id == vm.shownGame.id } + by, all.size)]) }
+        .semantics { contentDescription = if (by < 0) "Previous game" else "Next game" },
+    contentAlignment = Alignment.Center,
+) { GlyphIcon(if (by < 0) Glyph.LEFT else Glyph.RIGHT, Xc.Text, Modifier.size(18.dp)) }
 
 /** All your games as small planets, and a plus for a new one. */
 @Composable

@@ -227,12 +227,12 @@ private fun ForSale(vm: LauncherViewModel, item: ShopItem, on: Boolean, modifier
     }
 }
 
-/** The dark red ground everything in the Shop stands on, with a line of light round what is picked. */
+/** The dark ground, in the app's colour, everything in the Shop stands on, with a line of light round what is picked. */
 @Composable
 private fun Modifier.shopGround(on: Boolean, radius: Dp = 18.dp): Modifier {
     val lit by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "lit")
     val shape = soft(radius); val a = Xc.aBase
-    return clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF2A0C12), Color(0xFF12070A))))
+    return clip(shape).background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(Color(0xFF0B0C12), a, 0.20f), androidx.compose.ui.graphics.lerp(Color(0xFF07080C), a, 0.05f))))
         .drawBehind { drawRect(Brush.radialGradient(listOf(a.copy(alpha = 0.34f + 0.3f * lit), Color.Transparent), Offset(size.width / 2, size.height * 0.36f), size.maxDimension * 0.62f)) }
         .border((1f + 0.8f * lit).dp, androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = 0.10f), Xc.aTop, lit), shape)
 }

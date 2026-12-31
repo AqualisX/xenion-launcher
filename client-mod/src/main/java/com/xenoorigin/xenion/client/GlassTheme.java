@@ -11,7 +11,7 @@ public final class GlassTheme {
     public enum Style { FROST, CLEAR, BLOCK }
 
     /** Accent colours the player can pick from; the first is the Fenix default. */
-    public static final int[] ACCENTS = { 0xFFD61F35, 0xFF4C6FFF, 0xFF8B5CF6, 0xFF36C6FF, 0xFF30A46C, 0xFFF5A524, 0xFFF2F3F5 };
+    public static final int[] ACCENTS = { 0xFF1D5FE6, 0xFF4C6FFF, 0xFF8B5CF6, 0xFF36C6FF, 0xFF30A46C, 0xFFF5A524, 0xFFF2F3F5 };
 
     private GlassTheme() {}
 
@@ -25,7 +25,7 @@ public final class GlassTheme {
         };
     }
 
-    /** The accent as 0xAARRGGBB; a bad or missing value gives the Fenix red. */
+    /** The accent as 0xAARRGGBB; a bad or missing value gives the Fenix blue. */
     public static int accent() { return parseColor(AqualisConfig.str("ui_accent", ""), ACCENTS[0]); }
 
     /** "#RRGGBB" or "RRGGBB" to an opaque colour, or {@code fallback}. */
@@ -46,16 +46,16 @@ public final class GlassTheme {
     public static int panel() {
         boolean l = light();
         return switch (style()) {
-            case CLEAR -> l ? 0x73F4F6FA : 0x59120609;
-            case BLOCK -> l ? 0xF0E9EBEF : 0xF0130A0C;
-            default -> l ? 0xC7F4F6FA : 0xB3120609;
+            case CLEAR -> l ? 0x73F4F6FA : 0x59060B12;
+            case BLOCK -> l ? 0xF0E9EBEF : 0xF00A0F16;
+            default -> l ? 0xC7F4F6FA : 0xB3060B12;
         };
     }
 
     /** Fill of a card or row inside a panel. */
     public static int card(boolean hot) {
         boolean l = light();
-        if (style() == Style.BLOCK) return l ? (hot ? 0xFFD9DCE2 : 0xFFE1E4E9) : (hot ? 0xFF2C1C20 : 0xFF1F1215);
+        if (style() == Style.BLOCK) return l ? (hot ? 0xFFD9DCE2 : 0xFFE1E4E9) : (hot ? 0xFF1C242C : 0xFF121820);
         return l ? (hot ? 0x26000000 : 0x14000000) : (hot ? 0x26FFFFFF : 0x12FFFFFF);
     }
 
@@ -73,11 +73,11 @@ public final class GlassTheme {
 
     public static int shadow() { return style() == Style.CLEAR ? 0x40000000 : 0x73000000; }
 
-    public static int text() { return light() ? 0xFF14161B : 0xFFF4EEEF; }
+    public static int text() { return light() ? 0xFF14161B : 0xFFEEF1F4; }
 
-    public static int textDim() { return light() ? 0xFF5B606B : 0xFFB0A3A6; }
+    public static int textDim() { return light() ? 0xFF5B606B : 0xFFA3AAB6; }
 
-    public static int textFaint() { return light() ? 0xFF8A8F99 : 0xFF7E7074; }
+    public static int textFaint() { return light() ? 0xFF8A8F99 : 0xFF70767E; }
 
     public static int line() { return light() ? 0x1F000000 : 0x1AFFFFFF; }
 

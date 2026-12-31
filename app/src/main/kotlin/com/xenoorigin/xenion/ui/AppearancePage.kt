@@ -103,7 +103,7 @@ internal fun AppearancePage(vm: LauncherViewModel) {
             }
             Tiles(vm, Setting.UiMode, 46.dp) { name, _ ->
                 val light = name == "Light"
-                drawRect(if (light) Color(0xFFF1EBEC) else Color(0xFF0D0809))
+                drawRect(if (light) Color(0xFFE8EDF4) else Color(0xFF080B10))
                 drawRoundRect(if (light) Color.White else Color(0xFF241A1D), Offset(size.width * 0.18f, size.height * 0.26f), Size(size.width * 0.64f, size.height * 0.74f), CornerRadius(5.dp.toPx()))
                 bars(size.width * 0.27f, size.height * 0.48f, size.width * 0.3f, if (light) Color(0xFF17131A) else Color.White, 2)
             }

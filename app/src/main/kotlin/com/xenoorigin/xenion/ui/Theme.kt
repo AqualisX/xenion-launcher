@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 
 /**
  * Fenix Client's colour themes. Each one is a whole set: the ground the app stands on, the tint of
- * the glass, the quiet grey for small text and the highlight (see [Accent]). Red on black is ours;
+ * the glass, the quiet grey for small text and the highlight (see [Accent]). Blue on black is ours;
  * the player picks another in Settings > Appearance, and a colour picked there replaces the highlight.
  */
 enum class XTheme(
@@ -30,7 +30,7 @@ enum class XTheme(
     /** the theme's own highlight colour */
     val accent: Accent,
 ) {
-    FENIX("Fenix", Color(0xFF080506), Color(0xFF14090C), Color(0xFFA89C9F), Color(0xFFF1EBEC), Accent.AQUALIS),
+    FENIX("Fenix", Color(0xFF05060B), Color(0xFF0B0F1C), Color(0xFF94A0AF), Color(0xFFE8EDF4), Accent.AQUALIS),
     OCEAN("Ocean", Color(0xFF04070C), Color(0xFF0A111C), Color(0xFF94A0AF), Color(0xFFE8EDF4), Accent.BLUE),
     LAGOON("Lagoon", Color(0xFF040909), Color(0xFF091616), Color(0xFF90A5A5), Color(0xFFE6F0F0), Accent.CYAN),
     MIDNIGHT("Midnight", Color(0xFF07060D), Color(0xFF110E1E), Color(0xFF9D99AF), Color(0xFFECEAF4), Accent.VIOLET),
@@ -56,14 +56,14 @@ internal val Muted0 get() = if (Xc.light) Color(0xFF625C62) else Xc.sMuted.value
 
 /**
  * The colour the player picks for buttons, the selected tab and highlights (Settings > Appearance).
- * AQUALIS is the Fenix red and, as a pick, means "follow the theme"; the others replace its highlight.
+ * AQUALIS is the Fenix blue and, as a pick, means "follow the theme"; the others replace its highlight.
  * [ink] is the text on a filled button; [onPaper] is the highlight as text in light mode.
  */
 enum class Accent(
     val label: String, val base: Color, val top: Color, val lip: Color, val rim: Color, val link: Color,
     val ink: Color = Color.White, val onPaper: Color = base,
 ) {
-    AQUALIS("Theme", Color(0xFFC9142F), Color(0xFFF0404F), Color(0xFF560813), Color(0xFFFF9BA3), Color(0xFFFF6470)),
+    AQUALIS("Theme", Color(0xFF1D5FE6), Color(0xFF4AA8FF), Color(0xFF0B2A73), Color(0xFF9CCBFF), Color(0xFF7DB8FF)),
     RED("Red", Color(0xFFDB2F2A), Color(0xFFFF6A5C), Color(0xFF6A1512), Color(0xFFFFA79E), Color(0xFFFF8074), onPaper = Color(0xFFB8231F)),
     AMBER("Amber", Color(0xFFA95F08), Color(0xFFF7B955), Color(0xFF5E3506), Color(0xFFFFD69A), Color(0xFFFFC36B), onPaper = Color(0xFF8F5106)),
     GREEN("Green", Color(0xFF1A8349), Color(0xFF45D68A), Color(0xFF0A4D2A), Color(0xFF9AF0C2), Color(0xFF74E3A7), onPaper = Color(0xFF14693A)),

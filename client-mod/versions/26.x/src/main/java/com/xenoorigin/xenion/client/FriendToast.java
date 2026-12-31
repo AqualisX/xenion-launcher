@@ -79,11 +79,11 @@ public final class FriendToast {
         if (info != null) PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x + 8, y + 5, 16);
         else {
             // no face to show (they're on another server): a small person mark
-            Glass.box(g, x + 8, y + 5, 16, 16, 4, 0xFF2C1C20);
+            Glass.box(g, x + 8, y + 5, 16, 16, 4, 0xFF1C242C);
             Glass.box(g, x + 13, y + 7, 6, 6, 2, GlassTheme.accent());
             Glass.box(g, x + 11, y + 14, 10, 6, 2, GlassTheme.accent());
         }
         Glass.draw(g, current, x + 30, y + 9, 0xFFFFFFFF, Glass.Weight.SEMIBOLD);
-        Glass.draw(g, rest, x + 30 + nw, y + 9, 0xFFB0A3A6, Glass.Weight.REGULAR);
+        Glass.draw(g, rest, x + 30 + nw, y + 9, 0xFFA3AAB6, Glass.Weight.REGULAR);
     }
 }

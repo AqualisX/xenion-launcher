@@ -20,7 +20,7 @@ object Surf {
  * lip = เงาใต้ปุ่ม, rim = วงโฟกัส  (ชื่อแบบเดิมคงไว้เพื่อไม่ต้องแก้ทุกที่ที่เรียก)
  */
 enum class ButtonVariant(private val b0: Color, private val h0: Color, private val t0: Color, private val l0: Color, private val r0: Color) {
-    EMERALD(Color(0xFFC9142F), Color(0xFFD92B40), Color(0xFFF0404F), Color(0xFF560813), Color(0xFFFF9BA3)),   // หลัก: สีของธีม (ค่านี้ไม่ได้ใช้ ดู main)
+    EMERALD(Color(0xFF1D5FE6), Color(0xFF2F74F0), Color(0xFF4AA8FF), Color(0xFF0B2A73), Color(0xFF9CCBFF)),   // หลัก: สีของธีม (ค่านี้ไม่ได้ใช้ ดู main)
     MOSS(Color(0xFF1C8FD6), Color(0xFF27A0E8), Color(0xFF55CCFF), Color(0xFF0B4D7A), Color(0xFF9FE3FF)),      // ฟ้าอ่อน
     PRISMARINE(Color(0xFF138A9C), Color(0xFF1A9DB0), Color(0xFF3CC9D6), Color(0xFF0A4B57), Color(0xFF8AEFF5)),// น้ำทะเล
     COPPER(Color(0xFFD9822B), Color(0xFFE8913A), Color(0xFFF5B262), Color(0xFF7A4210), Color(0xFFFFCB8A)),    // อุ่น (Fabric)

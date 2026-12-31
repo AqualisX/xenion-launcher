@@ -18,7 +18,7 @@ public final class AqualisPause {
     public static final Identifier LOGO = Identifier.fromNamespaceAndPath("xenion-client", "textures/gui/logo.png");
     /** The same mark in its dark colours, for light glass. */
     public static final Identifier LOGO_INK = Identifier.fromNamespaceAndPath("xenion-client", "textures/gui/logo_ink.png");
-    static final int LOGO_W = 256, LOGO_H = 240;
+    static final int LOGO_W = 256, LOGO_H = 256;
     /** Height of the logo row above the first button. */
     public static final int HEAD = 26;
     /** Space between the sheet's left edge and its buttons. */

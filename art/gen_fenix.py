@@ -1,53 +1,18 @@
 #!/usr/bin/env python3
-"""Fenix Client's logo and main cape, made from art/fenix_logo_source.png; its app icon (a blue star on
-white) and the white star in front of name tags, made from art/star_source.jpg.
+"""Fenix Client's logo (a four-pointed star), app icon, name tag mark and main cape, all made from art/star_source.jpg.
 
 Run from the repo root:  python3 art/gen_fenix.py
-Two versions of the mark are written: "ink" (the logo as drawn, for light grounds) and
-"steel" (the same folds with the dark end lifted, so it still reads on black)."""
+The star is blue on light grounds and the app icon, white on dark ones."""
 import pathlib
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RES = ROOT / "app/src/main/res"
 MOD = ROOT / "client-mod/src/main/resources/assets/xenion-client/textures"
 
-# the two folded bars, traced on the 1254 px source
-TOP = [(599, 343.5), (1036, 343), (828, 544.5), (580, 544.5), (340, 777), (340, 590)]
-LOW = [(611.5, 582.5), (925, 582.5), (773, 727.5), (635, 728.5), (635, 818), (455, 996), (455, 733)]
-BOX = (340, 343, 1036, 996)
-
-
-def cut():
-    """The mark on a clear ground: the source's own colours inside the traced shapes, smooth edges."""
-    src = Image.open(ROOT / "art/fenix_logo_source.png").convert("RGB")
-    k = 4
-    mask = Image.new("L", (src.width * k, src.height * k))
-    d = ImageDraw.Draw(mask)
-    for shape in (TOP, LOW):
-        d.polygon([(x * k, y * k) for x, y in shape], fill=255)
-    mask = mask.resize(src.size, Image.LANCZOS)
-    inner = np.asarray(mask.filter(ImageFilter.MinFilter(7))) > 250
-    rgb = np.asarray(src).astype(np.float32)
-    # spread the inside colours over the edge pixels, which the white page had mixed into
-    known = inner.copy()
-    out = rgb * known[..., None]
-    for _ in range(16):
-        w = np.zeros(known.shape, np.float32)
-        acc = np.zeros_like(out)
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
-            r = np.roll(known, (dy, dx), (0, 1))
-            acc += np.roll(out, (dy, dx), (0, 1)) * r[..., None]
-            w += r
-        fill = (~known) & (w > 0)
-        out[fill] = acc[fill] / w[fill][..., None]
-        known |= fill
-    img = np.dstack([out, np.asarray(mask).astype(np.float32)]).clip(0, 255).astype(np.uint8)
-    return Image.fromarray(img, "RGBA").crop(BOX)
-
-
 STAR_BLUE = (37, 99, 235)
+WHITE = (255, 255, 255)
 
 
 def star(colour, w):
@@ -62,25 +27,13 @@ def star(colour, w):
     return out
 
 
-def steel(mark):
-    a = np.asarray(mark).astype(np.float32)
-    lum = a[..., :3].mean(axis=2) / 255
-    v = 0.30 + 0.70 * lum ** 0.62
-    out = np.dstack([v * 252, v * 252, v * 255, a[..., 3]])
-    return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA")
-
-
-def fit(img, w):
-    return img.resize((w, round(img.height * w / img.width)), Image.LANCZOS)
-
-
 def centred(canvas, img, dx=0, dy=0):
     canvas.alpha_composite(img, ((canvas.width - img.width) // 2 + dx, (canvas.height - img.height) // 2 + dy))
     return canvas
 
 
-def cape(mark):
-    """The Fenix cape (64x32 layout at 8x): black cloth, ember rising from the hem, the steel mark."""
+def cape():
+    """The Fenix cape (64x32 layout at 8x): black cloth, ember rising from the hem, the white star."""
     s = 8
     w, h = 10 * s, 16 * s
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -94,7 +47,7 @@ def cape(mark):
     front = Image.fromarray(np.dstack([r, g, b, np.full_like(r, 255)]).clip(0, 255).astype(np.uint8), "RGBA")
     d = ImageDraw.Draw(front)
     d.rectangle((3, 3, w - 4, h - 4), outline=(92, 20, 27, 255))
-    big = fit(mark, 50)
+    big = star(WHITE, 50)
     front.alpha_composite(big, ((w - 50) // 2, 30))
     tex = Image.new("RGBA", (64 * s, 32 * s))
     td = ImageDraw.Draw(tex)
@@ -107,8 +60,6 @@ def cape(mark):
 
 
 def main():
-    ink = cut()
-    st = steel(ink)
     nodpi = RES / "drawable-nodpi"
     # adaptive icon: 432 px = 108 dp; the star stays inside the 66 dp safe circle
     fg = centred(Image.new("RGBA", (432, 432)), star(STAR_BLUE, 192))
@@ -124,18 +75,18 @@ def main():
     ImageDraw.Draw(leg).rounded_rectangle((8, 8, 184, 184), 42, fill=(255, 255, 255, 255))
     centred(leg, star(STAR_BLUE, 118)).save(RES / "mipmap-xxxhdpi/ic_launcher.png", optimize=True)
 
-    fit(st, 512).save(nodpi / "logo_mark.png", optimize=True)
-    fit(ink, 512).save(nodpi / "logo_mark_ink.png", optimize=True)
+    star(WHITE, 512).save(nodpi / "logo_mark.png", optimize=True)
+    star(STAR_BLUE, 512).save(nodpi / "logo_mark_ink.png", optimize=True)
 
-    front, tex = cape(st)
+    front, tex = cape()
     front.save(nodpi / "cape_mark.png", optimize=True)
     tex.save(nodpi / "cape_tex_mark.png", optimize=True)
     tex.save(MOD / "cape/mark.png", optimize=True)
 
-    g = fit(st, 256)
+    g = star(WHITE, 256)
     g.save(MOD / "gui/logo.png", optimize=True)
-    fit(ink, 256).save(MOD / "gui/logo_ink.png", optimize=True)
-    glyph = star((255, 255, 255), 32)
+    star(STAR_BLUE, 256).save(MOD / "gui/logo_ink.png", optimize=True)
+    glyph = star(WHITE, 32)
     glyph.save(MOD / "font/aqualis_mark.png", optimize=True)
     print("logo", g.size, "(AqualisPause.LOGO_W/LOGO_H)  glyph", glyph.size)
 

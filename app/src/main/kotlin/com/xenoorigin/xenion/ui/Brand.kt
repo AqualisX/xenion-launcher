@@ -35,7 +35,7 @@ import com.xenoorigin.xenion.ui.pixel.Surf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The Fenix mark, traced by art/gen_fenix.py: steel on dark glass, ink on light. */
+/** The Fenix star, made by art/gen_fenix.py: white on dark glass, blue on light. */
 @Composable
 fun XenionMark(size: Dp, modifier: Modifier = Modifier) {
     Image(painterResource(if (Xc.light) R.drawable.logo_mark_ink else R.drawable.logo_mark), null, modifier.size(size), contentScale = ContentScale.Fit)

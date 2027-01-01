@@ -6,6 +6,15 @@ export type News = { intro: string; parts: [string, string[]][]; cover: string }
 const art = (commit: string, file: string) => `https://raw.githubusercontent.com/AqualisX/xenion-launcher/${commit}/art/news/${file}`;
 
 export const NEWS: Record<string, News> = {
+  "build-130": {
+    intro: "**New waypoints**, and blocks no longer break by themselves.",
+    parts: [
+      ["Fixed", ["26.3 and 26.4.1: the game kept breaking or placing blocks after you let go"]],
+      ["Waypoints", ["14 icons to pick from", "A beam of light that stands in the world", "Names never cover each other", "New page with a round map and an arrow to each point", "Move a point to where you stand, hide or show them all"]],
+      ["Versions", ["1.21.11 · 26.1.2 · 26.2 · 26.3 · 26.4.1"]],
+    ],
+    cover: art("39a1348a4a0a2605df4dffb71a8f0e5c52a030ec", "fenix-3.1.jpg"),
+  },
   "build-129": {
     intro: "**This is Fenix.** A new name and a new look in blue.",
     parts: [

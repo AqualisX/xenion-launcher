@@ -1,4 +1,4 @@
-// The Discord bot. Discord calls this address for every command; there is no machine to keep on.
+// The Discord bot. Discord calls this address for every command and button; there is no machine to keep on.
 //   POST            what Discord sends; anything without Discord's signature gets 401
 //   GET ?connect    connects the bot to Discord (see _shared/setup.ts)
 //   GET ?news       posts the newest release if it is new (release.yml opens it after a release)

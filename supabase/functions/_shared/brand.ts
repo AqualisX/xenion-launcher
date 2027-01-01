@@ -10,9 +10,6 @@ export const BLUE = 0x4aa8ff;
 /** Our own Discord server. The commands exist only there, and only there does the bot work. */
 export const GUILD = "1579530397812007065";
 
-/** The last release under the old name; anything newer is Fenix 3.0 or later. */
-export const LAST_OLD_BUILD = 94;
-
 /** Newest first, as in the app's GameVersions.kt (the test compares them). */
 export const VERSIONS = [
   { id: "26.4.1", name: "Deep Freeze", test: true },

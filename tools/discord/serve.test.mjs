@@ -18,10 +18,6 @@ globalThis.fetch = async (url, o = {}) => {
     if (fn === "discord_config_set") { config[a.p_k] = a.p_v; return Response.json(true); }
     return Response.json(fn === "discord_turn");
   }
-  if (path.startsWith("https://api.github.com/")) {
-    await pause(slow * 2);
-    return Response.json([{ tag_name: "build-120", name: "Fenix Client 3.0.0", assets: [{ name: "a.apk", browser_download_url: "https://x/a.apk" }] }]);
-  }
   if (path.startsWith("https://")) return new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "image/png" } });
   auth.push(o.headers.Authorization);
   return Response.json(answers[path] ?? {});
@@ -43,16 +39,16 @@ assert.match(said, /เสร็จแล้ว/); assert.ok(!said.includes("sec
 assert.ok(auth.every((x) => x === "Bot secret-token"), "trimmed");
 // just woken, far from the database: Discord gives 3 seconds from when it asked, the key lookup included
 slow = 1200;
-const download = { type: 2, application_id: "4", token: "t", guild_id: "1579530397812007065", member: { user: { id: "1" } }, locale: "en-US", data: { name: "download" } };
+const announce = { type: 2, application_id: "4", token: "t", guild_id: "1579530397812007065", member: { user: { id: "1" }, permissions: "32" }, locale: "en-US", data: { name: "announce" } };
 const began = Date.now();
-const first = await (await post(download)).json();
+const first = await (await post(announce)).json();
 assert.ok(Date.now() - began < 2000, `answered after ${Date.now() - began} ms`);
 assert.equal(first.type, 5, "told to wait");
 await Promise.all(later); slow = 0;
 assert.equal((await post({ type: 1 })).status, 200); assert.deepEqual(await (await post({ type: 1 })).json(), { type: 1 });
 for (let n = 0; n < 5; n++) assert.equal((await post({ type: 1 }, false)).status, 401);
 assert.ok(looks <= 2, "strangers don't make it ask the database: " + looks);
-const r = await (await post({ ...download, data: { name: "versions" } })).json();
+const r = await (await post({ ...announce, type: 3, data: { custom_id: "versions" } })).json();
 assert.match(r.data.embeds[0].description, /26\.3/);
 assert.match(await (await get("?news")).text(), /^off/);
 console.log("serve: ok");

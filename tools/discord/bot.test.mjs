@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { DiscordError, verifyRequest } from "../../supabase/functions/_shared/discord.ts";
-import { answer, faqText } from "../../supabase/functions/_shared/bot.ts";
+import { answer, faqText, panel } from "../../supabase/functions/_shared/bot.ts";
 import { COMMANDS, FAQ_TOPICS } from "../../supabase/functions/_shared/commands.ts";
 import { announcement, newest, toRelease, whatsNew } from "../../supabase/functions/_shared/release.ts";
 import { connect, news, PERMISSIONS } from "../../supabase/functions/_shared/setup.ts";
@@ -54,16 +54,22 @@ test("only what Discord signed is believed", async () => {
   assert.deepEqual(await answer({ type: 1 }, world().deps), { type: 1 });
 });
 
-test("only the commands that stayed, within Discord's limits, in both languages", () => {
-  assert.deepEqual(COMMANDS.map((c) => c.name), ["download", "versions", "faq", "setup", "announce"]);
+test("admins have the only commands; each room gets its buttons", () => {
+  assert.deepEqual(COMMANDS.map((c) => c.name), ["setup", "announce"]);
   const ok = (c) => {
     assert.match(c.name, /^[a-z-]{1,32}$/);
     for (const s of [c.description, c.description_localizations.th]) assert.ok(s.length >= 1 && s.length <= 100, c.name + ": " + s);
     (c.options ?? []).forEach(ok);
   };
   COMMANDS.forEach(ok);
+  for (const c of COMMANDS) assert.equal(c.default_member_permissions, "32");
+  assert.deepEqual(COMMANDS[0].options.map((o) => o.name), ["download", "versions", "faq", "news"]);
   for (const t of FAQ_TOPICS) for (const l of ["th", "en"]) assert.ok(faqText(t, l).body.length > 20);
-  for (const c of COMMANDS.filter((c) => ["setup", "announce"].includes(c.name))) assert.equal(c.default_member_permissions, "32");
+  const buttons = (room) => panel(room).components.flatMap((r) => r.components);
+  assert.deepEqual(buttons("download").map((b) => b.url), ["https://aqualisx.github.io/xe-launcher/#download"]);
+  assert.deepEqual(buttons("versions").map((b) => b.custom_id), ["versions"]);
+  assert.deepEqual(buttons("faq").map((b) => b.custom_id), FAQ_TOPICS.map((t) => `faq:${t}`));
+  for (const room of ["download", "versions", "faq"]) assert.deepEqual(panel(room).allowed_mentions, { parse: [] });
 });
 
 test("versions are the app's", () => {
@@ -72,29 +78,26 @@ test("versions are the app's", () => {
   assert.deepEqual(VERSIONS, app);
 });
 
-test("info for everyone, no pings, Thai for Thai people", async () => {
+const press = (custom_id, over = {}) => cmd("x", {}, { type: 3, data: { custom_id }, ...over });
+
+test("a button answers only the one who pressed, in their language", async () => {
   const w = world();
-  for (const [c, o] of [["download", {}], ["versions", {}], ["faq", { topic: "install" }], ["faq", { topic: "update" }], ["faq", { topic: "performance" }]]) {
+  for (const id of ["versions", ...FAQ_TOPICS.map((t) => `faq:${t}`)]) {
     for (const locale of ["en-US", "th"]) {
-      const r = await ask(w, cmd(c, o, { locale }));
-      assert.equal(r.type, 4); assert.equal(r.data.flags, undefined, c); assert.deepEqual(r.data.allowed_mentions, { parse: [] });
-      assert.equal(/[\u0e00-\u0e7f]/.test(text(r)), locale === "th", c + " " + locale);
+      const r = await ask(w, press(id, { locale }));
+      assert.equal(r.type, 4); assert.equal(r.data.flags, 64, id);
+      assert.equal(/[\u0e00-\u0e7f]/.test(text(r)), locale === "th", id + " " + locale);
     }
   }
-  assert.ok(!/coming soon/.test(text(await ask(w, cmd("download")))));
-  w.release = toRelease(gh(94)); assert.match(text(await ask(w, cmd("download"))), /coming soon/);
-  for (const release of [toRelease(gh(120)), null]) { // the file comes from our website, with or without GitHub
-    w.release = release;
-    const buttons = (await ask(w, cmd("download"))).data.components.flatMap((r) => r.components);
-    assert.deepEqual(buttons.map((b) => b.url), ["https://aqualisx.github.io/xe-launcher/#download"]);
-  }
+  assert.equal(w.calls.length, 0, "no database or Discord needed");
 });
 
 test("nothing works in somebody else's server; removed commands and buttons say so", async () => {
   const w = world();
   assert.match((await ask(w, cmd("announce", {}, { ...admin, guild_id: "1" }))).data.content, /only in the/);
-  assert.match((await ask(w, cmd("daily"))).data.content, /no longer here/);
-  assert.match((await ask(w, cmd("download", {}, { type: 3, data: { custom_id: "bug" } }))).data.content, /no longer works/);
+  assert.match((await ask(w, cmd("download"))).data.content, /no longer here/);
+  assert.match((await ask(w, press("bug"))).data.content, /no longer works/);
+  assert.match((await ask(w, press("faq:coins"))).data.content, /no longer works/);
   assert.equal(w.calls.length, 0);
 });
 
@@ -109,6 +112,7 @@ test("admin commands: not for everyone", async () => {
 test("setup remembers the channel and posts nothing; announce posts the newest", async () => {
   const w = world();
   assert.match((await ask(w, cmd("announce", {}, admin))).data.content, /setup news/);
+  assert.match((await ask(w, cmd("setup", {}, admin))).data.content, /download/, "nothing picked: says what can be");
   assert.match((await ask(w, cmd("setup", { news: "104000" }, admin))).data.content, /<#104000>/);
   assert.equal(w.config.news, "104000"); assert.equal(w.config.announced, "build-120");
   assert.equal(w.did("POST").length, 0, "the version that is out already isn't news");
@@ -116,6 +120,16 @@ test("setup remembers the channel and posts nothing; announce posts the newest",
   assert.deepEqual(w.did("POST /channels/104000")[0][2].allowed_mentions, { parse: [] });
   w.fail["POST /channels/104000"] = 403;
   assert.match((await ask(w, cmd("announce", {}, admin))).data.content, /not allowed/);
+});
+
+test("setup puts each room's buttons in that room", async () => {
+  const w = world({ fail: { "POST /channels/300000": 403 } });
+  const r = await ask(w, cmd("setup", { download: "100000", versions: "200000", faq: "300000" }, admin));
+  assert.equal(r.data.flags, 64);
+  assert.match(r.data.content, /✅.*<#100000>/); assert.match(r.data.content, /✅.*<#200000>/); assert.match(r.data.content, /❌.*<#300000>.*permissions/);
+  assert.equal(w.did("POST /channels/100000/messages").length, 1);
+  assert.equal(w.did("POST /channels/200000/messages")[0][2].components[0].components[0].custom_id, "versions");
+  assert.equal(w.config.news, undefined, "news only when asked");
 });
 
 test("releases: only ours with an app file, without the checksum part", () => {
@@ -150,11 +164,11 @@ test("connecting: the key, the endpoint and only these commands", async () => {
 });
 
 test("a slow answer comes after one moment", async () => {
-  const w = world();
+  const w = world({ config: { news: "104000" } });
   const slow = { ...w.deps, latest: () => new Promise((r) => setTimeout(() => r(w.release), 60)) };
-  const r = await answer(cmd("download"), slow, 10);
-  assert.deepEqual(r, { type: 5, data: { flags: undefined } });
+  const r = await answer(cmd("announce", {}, admin), slow, 10);
+  assert.deepEqual(r, { type: 5, data: { flags: 64 } });
   await w.idle();
   assert.equal(w.did("PATCH /webhooks/4/tok/messages/@original").length, 1);
-  assert.equal((await answer(cmd("setup", { news: "104000" }, admin), { ...w.deps, db: async () => { throw new Error("down"); } })).data.flags, 64, "an error is an answer too");
+  assert.equal((await answer(cmd("announce", {}, admin), { ...w.deps, db: async () => { throw new Error("down"); } })).data.flags, 64, "an error is an answer too")
 });

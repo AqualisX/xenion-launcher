@@ -320,6 +320,7 @@ object GameBridge {
         p.lastVersionId = versionId
         p.javaDir = Tools.LAUNCHERPROFILES_RTPREFIX + runtime
         p.pojavRendererName = renderer
+        p.javaArgs = JavaFlags.forGame(com.xenoorigin.xenion.ui.VersionLabel.gameVersion(versionId), LauncherPreferences.PREF_CUSTOM_JAVA_ARGS)
         // the engine opens the game in this folder (relative to its game home); 1.21.11 keeps the default .minecraft
         p.gameDir = game.folder.takeIf { it != ".minecraft" }
         LauncherProfiles.write()

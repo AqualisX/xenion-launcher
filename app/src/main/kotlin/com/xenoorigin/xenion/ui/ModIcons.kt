@@ -29,11 +29,12 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * ไอคอนม็อดจาก Modrinth: โหลดจาก cdn.modrinth.com เท่านั้น ย่อให้เล็ก เก็บไว้ในหน่วยความจำ + cache/mod-icons
+ * ไอคอนม็อดจาก Modrinth และภาพของแต่ละเวอร์ชันจาก minecraft.net: โหลดจากสองที่นี้เท่านั้น ย่อให้เล็ก เก็บไว้ในหน่วยความจำ + cache/mod-icons
  * โหลดไม่ได้ (ไม่มีเน็ต, เป็น SVG ฯลฯ) = null แล้วแสดงไอคอนสำรอง
  */
 object ModIcons {
     private const val HOST = "cdn.modrinth.com"
+    private const val MOJANG = "https://www.minecraft.net/content/dam/"
     private const val MAX_BYTES = 1_000_000
     /** A picture of how a pack looks may be bigger than an icon. */
     private const val MAX_WIDE = 6_000_000
@@ -42,7 +43,7 @@ object ModIcons {
 
     fun isAllowed(url: String?): Boolean {
         val u = runCatching { URL(url) }.getOrNull() ?: return false
-        return u.protocol == "https" && u.host == HOST
+        return u.protocol == "https" && (u.host == HOST || url!!.startsWith(MOJANG) && ".." !in url)
     }
 
     private fun key(url: String) = MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }

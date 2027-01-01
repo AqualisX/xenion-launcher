@@ -360,6 +360,7 @@ class ScreenShots {
         assumeTrue(out != null)
         val app = RuntimeEnvironment.getApplication() as Application
         val first = LauncherViewModel(app)
+        System.getenv("AQUALIS_STORE")?.let { File(it, "mod-icons").copyRecursively(File(app.cacheDir, "mod-icons"), overwrite = true) } // the versions' pictures
         com.xenoorigin.xenion.ui.FakeGame.install(first.gameDir, com.xenoorigin.xenion.ui.GameVersions.ALL.first { it.id == "1.21.11" })
         val vm = LauncherViewModel(app)
         vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
@@ -375,6 +376,7 @@ class ScreenShots {
         act { vm.newGame = vm.newGame!!.copy(step = com.xenoorigin.xenion.ui.NewGame.Step.BRING, kind = com.xenoorigin.xenion.ui.GameKind.IMPORTED) }; shot("5_bring")
         act { vm.newGame = vm.newGame!!.copy(step = com.xenoorigin.xenion.ui.NewGame.Step.DETAILS, kind = com.xenoorigin.xenion.ui.GameKind.FENIX) }; shot("6_details")
         act { vm.leaveNewGame(); vm.showGame(vm.games.first()); vm.editing = true }; shot("7_edit")
+        act { vm.editing = false; vm.tab = Tab.NEWS }; shot("8_news")
     }
 
     /**

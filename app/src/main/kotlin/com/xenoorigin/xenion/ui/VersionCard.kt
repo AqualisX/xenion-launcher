@@ -1,5 +1,7 @@
 package com.xenoorigin.xenion.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -46,14 +50,34 @@ import com.xenoorigin.xenion.ui.pixel.ButtonSize
 import com.xenoorigin.xenion.ui.pixel.ButtonVariant
 import com.xenoorigin.xenion.ui.pixel.ExpBar
 import com.xenoorigin.xenion.ui.pixel.XenionButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** เวอร์ชันที่ Fenix รองรับตอนนี้ (ทดสอบบนมือถือแล้ว) */
 object MainVersion {
-    /** The picture on a version's card: one of our own islands. */
+    /** The picture on a version's card until Mojang's own is there (see [VersionPicture]): one of our islands. */
     fun art(v: GameVersion) = when (v.id) {
         "26.4.1" -> R.drawable.world_pines_night
         "26.3" -> R.drawable.world_autumn_sunset
         else -> R.drawable.world_meadow_day
+    }
+}
+
+/**
+ * The picture Mojang made for the update, loaded once and then kept on the phone. Until it is there, or without
+ * internet, one of our islands stands in its place.
+ */
+@Composable
+internal fun VersionPicture(v: GameVersion, modifier: Modifier, alpha: Float = 1f) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val pic by androidx.compose.runtime.produceState(v.art?.let { ModCovers.cached(it) }?.asImageBitmap(), v.art) {
+        val url = v.art
+        if (value == null && url != null) value = withContext(Dispatchers.IO) { ModCovers.load(url, ctx) }?.asImageBitmap()
+    }
+    val there by animateFloatAsState(if (pic != null) 1f else 0f, tween(260), label = "art")
+    Box(modifier) {
+        if (there < 1f) ArtImage(MainVersion.art(v), Modifier.fillMaxSize(), alpha = alpha)
+        pic?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = there * alpha, filterQuality = FilterQuality.Medium) }
     }
 }
 

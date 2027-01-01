@@ -306,9 +306,9 @@ internal fun PlanetPicture(k: PlanetKind, on: Boolean, faded: Boolean, modifier:
 private fun ColumnScope.GameDetails(vm: LauncherViewModel, g: Game) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // a picture of the version's world with the name on it
-        Box(Modifier.fillMaxWidth().height(104.dp).clip(soft(12.dp))) {
-            ArtImage(MainVersion.art(g.version), Modifier.fillMaxSize(), alpha = if (g.ready) 1f else 0.6f)
-            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color(0x33050A16), 0.35f to Color(0x55050A16), 1f to Color(0xF2050A16))))
+        Box(Modifier.fillMaxWidth().height(122.dp).clip(soft(12.dp))) {
+            VersionPicture(g.version, Modifier.fillMaxSize(), alpha = if (g.ready) 1f else 0.8f)
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color(0x1A050A16), 0.4f to Color(0x26050A16), 1f to Color(0xE6050A16))))
             Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 OnPicture { StatusLine(if (g.ready) "Ready" else "Not downloaded", g.ready) }
                 if (g.version.test) TestPill()
@@ -477,7 +477,7 @@ private fun ColumnScope.NewGameSteps(vm: LauncherViewModel, step: NewGame.Step) 
             Options {
                 GameVersions.offered().forEach { gv ->
                     val here = vm.isDownloaded(gv)
-                    Option(gv.name, "Minecraft ${gv.id}" + if (gv.test) " · Testing" else "", { ArtImage(MainVersion.art(gv), Modifier.size(80.dp, 46.dp).clip(soft(8.dp))) },
+                    Option(gv.name, "Minecraft ${gv.id}" + if (gv.test) " · Testing" else "", { VersionPicture(gv, Modifier.size(80.dp, 46.dp).clip(soft(8.dp))) },
                         end = { if (!here) GlyphIcon(Glyph.DOWNLOAD, Xc.Muted, Modifier.size(18.dp)) }) { vm.addGame(gv) }
                 }
             }

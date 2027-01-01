@@ -35,15 +35,15 @@ export function announcement(r: Release) {
       color: BLUE,
       title: r.name.startsWith(NAME) ? r.name : `${NAME}: ${r.name}`,
       url: r.url,
-      description: `**มีอัปเดตใหม่แล้ว • A new update is out**\n\n${news ? news + "\n\n" : ""}แอปจะบอกให้อัปเดตเอง หรือกดดาวน์โหลดด้านล่าง\nThe app offers the update by itself, or download it below.`,
+      description: `**A new update is out**\n\n${news ? news + "\n\n" : ""}The app offers the update by itself, or download it below.`,
       thumbnail: { url: ICON },
       timestamp: r.date || undefined,
     }],
     components: [{
       type: 1,
       components: [
-        { type: 2, style: 5, label: "ดาวน์โหลด • Download", url: r.apk ?? r.url },
-        { type: 2, style: 5, label: "รายละเอียด • Details", url: r.url },
+        { type: 2, style: 5, label: "Download", url: r.apk ?? r.url },
+        { type: 2, style: 5, label: "Details", url: r.url },
       ],
     }],
     allowed_mentions: { parse: [] },

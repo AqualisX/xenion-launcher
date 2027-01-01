@@ -58,13 +58,13 @@ test("admins have the only commands; each room gets its buttons", () => {
   assert.deepEqual(COMMANDS.map((c) => c.name), ["setup", "announce"]);
   const ok = (c) => {
     assert.match(c.name, /^[a-z-]{1,32}$/);
-    for (const s of [c.description, c.description_localizations.th]) assert.ok(s.length >= 1 && s.length <= 100, c.name + ": " + s);
+    assert.ok(c.description.length >= 1 && c.description.length <= 100, c.name);
     (c.options ?? []).forEach(ok);
   };
   COMMANDS.forEach(ok);
   for (const c of COMMANDS) assert.equal(c.default_member_permissions, "32");
   assert.deepEqual(COMMANDS[0].options.map((o) => o.name), ["download", "versions", "faq", "news"]);
-  for (const t of FAQ_TOPICS) for (const l of ["th", "en"]) assert.ok(faqText(t, l).body.length > 20);
+  for (const t of FAQ_TOPICS) assert.ok(faqText(t).body.length > 20);
   const buttons = (room) => panel(room).components.flatMap((r) => r.components);
   assert.deepEqual(buttons("download").map((b) => b.url), ["https://aqualisx.github.io/xe-launcher/#download"]);
   assert.deepEqual(buttons("versions").map((b) => b.custom_id), ["versions"]);
@@ -78,15 +78,16 @@ test("versions are the app's", () => {
   assert.deepEqual(VERSIONS, app);
 });
 
+const thai = /[\u0e00-\u0e7f]/;
 const press = (custom_id, over = {}) => cmd("x", {}, { type: 3, data: { custom_id }, ...over });
 
-test("a button answers only the one who pressed, in their language", async () => {
+test("a button answers only the one who pressed, in English", async () => {
   const w = world();
   for (const id of ["versions", ...FAQ_TOPICS.map((t) => `faq:${t}`)]) {
     for (const locale of ["en-US", "th"]) {
       const r = await ask(w, press(id, { locale }));
       assert.equal(r.type, 4); assert.equal(r.data.flags, 64, id);
-      assert.equal(/[\u0e00-\u0e7f]/.test(text(r)), locale === "th", id + " " + locale);
+      assert.ok(!thai.test(text(r)), id + " " + locale);
     }
   }
   assert.equal(w.calls.length, 0, "no database or Discord needed");
@@ -130,6 +131,15 @@ test("setup puts each room's buttons in that room", async () => {
   assert.equal(w.did("POST /channels/100000/messages").length, 1);
   assert.equal(w.did("POST /channels/200000/messages")[0][2].components[0].components[0].custom_id, "versions");
   assert.equal(w.config.news, undefined, "news only when asked");
+});
+
+test("everything the bot writes is English, whatever the user's Discord speaks", async () => {
+  const said = [COMMANDS, ["download", "versions", "faq"].map(panel), announcement(toRelease(gh(5)))];
+  const w = world({ fail: { "POST /channels/300000": 403 } });
+  const th = { ...admin, locale: "th" };
+  for (const i of [cmd("announce", {}, th), cmd("setup", {}, th), cmd("setup", { download: "100000", faq: "300000", news: "104000" }, th),
+    cmd("announce", {}, th), cmd("announce", {}, { locale: "th" }), cmd("daily", {}, th), cmd("announce", {}, { ...th, guild_id: "1" }), press("bug", th)]) said.push(await ask(w, i));
+  assert.ok(!thai.test(text(said)), text(said).match(/.{0,40}[\u0e00-\u0e7f].{0,40}/)?.[0]);
 });
 
 test("releases: only ours with an app file, without the checksum part", () => {

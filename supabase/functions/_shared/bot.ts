@@ -3,7 +3,7 @@
 
 import { APPLICATION_COMMAND, CHANNEL_MESSAGE, DEFERRED, DiscordError, EPHEMERAL, PING, PONG } from "./discord.ts";
 import { FAQ_TOPICS, type FaqTopic } from "./commands.ts";
-import { BLUE, GUILD, ICON, LAST_OLD_BUILD, NAME, RELEASES_PAGE, SHORT, SITE, VERSIONS } from "./brand.ts";
+import { BLUE, GUILD, ICON, LAST_OLD_BUILD, NAME, SHORT, SITE, VERSIONS } from "./brand.ts";
 import { announcement, type Release } from "./release.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -24,6 +24,7 @@ export const langOf = (i: Any): Lang => (String(i?.locale ?? "").startsWith("th"
 const t = (l: Lang, th: string, en: string) => (l === "th" ? th : en);
 
 const NO_PINGS = { parse: [] as string[] };
+const DOWNLOAD = SITE + "#download";
 const ADMIN = 1n << 3n, MANAGE_GUILD = 1n << 5n;
 
 const open = (label: string, url: string) => ({ type: 2, style: 5, label, url });
@@ -50,9 +51,9 @@ export function faqText(topic: FaqTopic, l: Lang): { title: string; body: string
   const F: Record<FaqTopic, [string, string, string, string]> = {
     install: [
       "วิธีติดตั้ง",
-      `1. ใช้ \`/download\` แล้วกดดาวน์โหลด\n2. เปิดไฟล์ ถ้ามือถือถาม ให้อนุญาตการติดตั้งแอปจากแหล่งนี้\n3. เปิดแอปแล้วล็อกอินด้วยบัญชี Microsoft ที่มี Minecraft: Java Edition\n\nต้องใช้ Android 12 ขึ้นไป`,
+      `1. ใช้ \`/download\` เปิดเว็บแล้วกดดาวน์โหลด\n2. เปิดไฟล์ ถ้ามือถือถาม ให้อนุญาตการติดตั้งแอปจากแหล่งนี้\n3. เปิดแอปแล้วล็อกอินด้วยบัญชี Microsoft ที่มี Minecraft: Java Edition\n\nต้องใช้ Android 12 ขึ้นไป`,
       "How to install",
-      "1. Use `/download` and press the download button.\n2. Open the file. If your phone asks, allow installing unknown apps.\n3. Open the app and sign in with the Microsoft account that owns Minecraft: Java Edition.\n\nNeeds Android 12 or newer.",
+      "1. Use `/download`, open the website and press Download.\n2. Open the file. If your phone asks, allow installing unknown apps.\n3. Open the app and sign in with the Microsoft account that owns Minecraft: Java Edition.\n\nNeeds Android 12 or newer.",
     ],
     update: [
       "การอัปเดต",
@@ -80,16 +81,11 @@ async function command(i: Any, d: Deps, l: Lang): Promise<Any> {
   switch (i.data?.name) {
     case "download": {
       const r = await d.latest();
-      if (!r) {
-        return reply(t(l, "ตอนนี้ดึงข้อมูลจาก GitHub ไม่ได้ กดดูที่หน้าดาวน์โหลดแทนได้เลย", "GitHub isn't answering right now. Try the download page."), {
-          components: [row(open(t(l, "หน้าดาวน์โหลด", "Download page"), RELEASES_PAGE))],
-        });
-      }
-      const soon = r.build <= LAST_OLD_BUILD
+      const soon = r && r.build <= LAST_OLD_BUILD
         ? t(l, `\n\nตัวนี้ยังใช้ชื่อเก่า (Aqualis) ${SHORT} 3.0 กำลังจะมา`, `\n\nThis one still has our old name, Aqualis. ${SHORT} 3.0 is coming soon.`) : "";
-      return card(r.name, t(l, "เวอร์ชันล่าสุด สำหรับ Android 12 ขึ้นไป", "The newest version, for Android 12 or newer.") + (r.mb ? ` (${r.mb} MB)` : "") + soon,
-        { thumbnail: { url: ICON }, timestamp: r.date || undefined },
-        { components: [row(open(t(l, "ดาวน์โหลด", "Download"), r.apk ?? r.url), open(t(l, "มีอะไรใหม่", "What's new"), r.url), open(t(l, "เว็บไซต์", "Website"), SITE))] });
+      return card(r?.name ?? NAME, t(l, "โหลดได้ที่เว็บของเรา สำหรับ Android 12 ขึ้นไป", "Download it from our website. For Android 12 or newer.") + (r?.mb ? ` (${r.mb} MB)` : "") + soon,
+        { thumbnail: { url: ICON }, url: DOWNLOAD },
+        { components: [row(open(t(l, "เปิดเว็บดาวน์โหลด", "Open the download page"), DOWNLOAD))] });
     }
     case "versions":
       return card(t(l, `${SHORT} 3.0 เล่นเวอร์ชันไหนได้บ้าง`, `What ${SHORT} 3.0 can play`),

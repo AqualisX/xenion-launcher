@@ -83,7 +83,11 @@ test("info for everyone, no pings, Thai for Thai people", async () => {
   }
   assert.ok(!/coming soon/.test(text(await ask(w, cmd("download")))));
   w.release = toRelease(gh(94)); assert.match(text(await ask(w, cmd("download"))), /coming soon/);
-  w.release = null; assert.match(text(await ask(w, cmd("download"))), /releases/);
+  for (const release of [toRelease(gh(120)), null]) { // the file comes from our website, with or without GitHub
+    w.release = release;
+    const buttons = (await ask(w, cmd("download"))).data.components.flatMap((r) => r.components);
+    assert.deepEqual(buttons.map((b) => b.url), ["https://aqualisx.github.io/xe-launcher/#download"]);
+  }
 });
 
 test("nothing works in somebody else's server; removed commands and buttons say so", async () => {

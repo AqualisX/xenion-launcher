@@ -5,7 +5,6 @@ export const SHORT = "Fenix";
 export const SITE = "https://aqualisx.github.io/xe-launcher/";
 export const ICON = SITE + "assets/fenix/icon-192.png";
 export const REPO = "AqualisX/xenion-launcher";
-export const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
 export const BLUE = 0x4aa8ff;
 
 /** Our own Discord server. The commands exist only there, and only there does the bot work. */

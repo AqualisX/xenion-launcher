@@ -154,7 +154,7 @@ class LyricsFeed(
     }
 
     companion object {
-        val USER_AGENT = "Fenix Client v${BuildConfig.VERSION_NAME} (https://discord.gg/stuVdXYj6)"
+        val USER_AGENT = "Fenix Client v${BuildConfig.VERSION_NAME} (https://discord.gg/xXrbhbZU8c)"
 
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 

@@ -7,7 +7,7 @@ import android.widget.Toast
 
 /** Fenix's own links. Only these are ever opened on request from the game. */
 object Links {
-    const val DISCORD = "https://discord.gg/stuVdXYj6"
+    const val DISCORD = "https://discord.gg/xXrbhbZU8c"
 
     /** Opens [url] in the phone's browser or app; says so if nothing can open it. */
     fun open(context: Context, url: String) {

@@ -6,7 +6,7 @@ import java.io.File
  * A Minecraft version Fenix can install and play. Each has its own game folder (worlds, options, mods),
  * because Minecraft upgrades a world when a newer version opens it and the older one can't open it again.
  * [test] versions are still being tested: they are listed with a "Testing" badge.
- * [art] is the picture Mojang made for the update, on minecraft.net (one without writing on it). It is shown from there and never shipped with Fenix.
+ * [art] is the picture Mojang made for the update, on minecraft.net. It is shown from there and never shipped with Fenix.
  */
 /**
  * The picture Mojang made for an update, on minecraft.net. [x] is what to keep in view where the whole width doesn't
@@ -24,8 +24,8 @@ object GameVersions {
 
     val ALL = listOf(
         GameVersion("1.21.11", 21, ".minecraft", "Mounts of Mayhem", "Dec 9, 2025", test = false, art = VersionArt(ART + "key-art/Mounts_of_mayhem_1920x1080.png", x = 0.56f, top = 0.18f, bottom = 0.79f)),
-        GameVersion("26.3", 25, "aqualis-26.3", "Wilderness Bound", "Sep 15, 2026", test = true, art = VersionArt(ART + "key-art/FGD-26_Tiled-Hero_Dappled-Forest_01_1920x1080.png", x = 0.34f, y = 0.70f)),
-        GameVersion("26.4.1", 25, "aqualis-26.4.1", "Deep Freeze", "Dec 17, 2026", test = true, art = VersionArt(ART + "key-art/WGD-26_Tiled-Hero_Blocks_01_1920x1080.jpg", y = 0.44f)),
+        GameVersion("26.3", 25, "aqualis-26.3", "Wilderness Bound", "Sep 15, 2026", test = true, art = VersionArt(ART + "key-art/Minecraft_WildernessBound.Net_1170x500.jpg", x = 0.49f, top = 0.19f, bottom = 0.775f)),
+        GameVersion("26.4.1", 25, "aqualis-26.4.1", "Deep Freeze", "Dec 17, 2026", test = true, art = VersionArt(ART + "key-art/Minecraft_DeepFreeze_NetBlog_1170x500.jpg", x = 0.46f, top = 0.15f, bottom = 0.815f)),
     )
     val DEFAULT = ALL.first()
 

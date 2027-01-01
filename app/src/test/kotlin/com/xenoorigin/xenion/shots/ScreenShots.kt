@@ -370,7 +370,7 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(12_000)
         fun shot(name: String) { rule.mainClock.advanceTimeBy(3_000); repeat(60) { Thread.sleep(25); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("games_$name") }
         act { vm.tab = Tab.GAMES }; shot("1_one")
-        act { vm.showGame(vm.games.first { !it.ready }) }; shot("2_not_downloaded")
+        vm.games.filter { !it.ready }.forEachIndexed { i, g -> act { vm.showGame(g) }; shot("2_not_downloaded" + if (i == 0) "" else "_$i") }
         act { vm.addGame() }; shot("3_new")
         act { vm.addGame(vm.version) }; shot("4_kind")
         act { vm.newGame = vm.newGame!!.copy(step = com.xenoorigin.xenion.ui.NewGame.Step.BRING, kind = com.xenoorigin.xenion.ui.GameKind.IMPORTED) }; shot("5_bring")

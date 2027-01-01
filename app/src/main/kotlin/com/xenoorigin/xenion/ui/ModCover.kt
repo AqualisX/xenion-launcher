@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 internal object ModCovers {
     private const val WIDE = 640
     /** For a picture that fills a whole panel. */
-    const val FULL = 1280
+    const val FULL = 1920
     private val kept = LruCache<String, Bitmap>(12)
 
     /** Mods show their icon; what changes how the game looks shows that, when Modrinth has a picture of it. */

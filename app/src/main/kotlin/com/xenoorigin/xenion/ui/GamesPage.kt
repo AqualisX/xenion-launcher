@@ -301,7 +301,7 @@ internal fun PlanetPicture(k: PlanetKind, on: Boolean, faded: Boolean, modifier:
 /** The update's picture is the whole card; what the game is called and what you can do with it stand at the bottom of it. */
 @Composable
 private fun GameDetails(vm: LauncherViewModel, g: Game) = Box(Modifier.fillMaxSize()) {
-    VersionPicture(g.version, Modifier.fillMaxSize())
+    VersionPicture(g.version, Modifier.fillMaxSize(), share = 0.64f)
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 9.dp, top = 9.dp).height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         OnPicture { StatusLine(if (g.ready) "Ready" else "Not downloaded", g.ready) }
         if (g.version.test) TestPill()

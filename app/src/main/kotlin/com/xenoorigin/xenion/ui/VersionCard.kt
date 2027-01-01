@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -70,10 +72,11 @@ object MainVersion {
 
 /**
  * The picture Mojang made for the update, loaded once and then kept on the phone. Until it is there, or without
- * internet, one of our islands stands in its place.
+ * internet, one of our islands stands in its place. In a tall card the picture can take only the upper [share], so that more
+ * of it is seen; below, it goes on as if mirrored in water, for words to stand on.
  */
 @Composable
-internal fun VersionPicture(v: GameVersion, modifier: Modifier) {
+internal fun VersionPicture(v: GameVersion, modifier: Modifier, share: Float = 1f) {
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val art = v.art
     val pic by androidx.compose.runtime.produceState(art?.let { ModCovers.cached(it.url) }?.asImageBitmap(), art) {
@@ -84,8 +87,9 @@ internal fun VersionPicture(v: GameVersion, modifier: Modifier) {
         if (there < 1f) ArtImage(MainVersion.art(v), Modifier.fillMaxSize())
         val p = pic
         if (p != null && art != null) Canvas(Modifier.fillMaxSize()) {
-            val (at, part) = artWindow(art, p.width, p.height, size.width / size.height)
-            drawImage(p, at, part, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = there, filterQuality = FilterQuality.Medium)
+            val high = size.height * share; val (at, part) = artWindow(art, p.width, p.height, size.width / high)
+            fun draw() = drawImage(p, at, part, dstSize = IntSize(size.width.roundToInt(), high.roundToInt()), alpha = there, filterQuality = FilterQuality.Medium)
+            draw(); if (share < 1f) scale(1f, -1f, Offset(0f, high.roundToInt().toFloat())) { draw() }
         }
     }
 }

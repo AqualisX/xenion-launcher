@@ -134,8 +134,8 @@ private val PAINTS = Side.entries.associateWith { side ->
  * [phase] 0.25 gives a still picture.
  */
 @Composable
-fun EmoteFigure(id: String, skin: Bitmap, slim: Boolean, modifier: Modifier = Modifier, phase: Float = 0.25f) {
-    Canvas(modifier) { figure(id, skin, slim, phase) }
+fun EmoteFigure(id: String, skin: Bitmap, slim: Boolean, modifier: Modifier = Modifier, phase: () -> Float = { 0.25f }) {
+    Canvas(modifier) { figure(id, skin, slim, phase()) }
 }
 
 private fun DrawScope.figure(id: String, skin: Bitmap, slim: Boolean, phase: Float) {

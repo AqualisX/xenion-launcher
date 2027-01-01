@@ -164,7 +164,7 @@ object ClientTools {
         Tool("badge", "Fenix mark", "A white star in front of your name tag (turn on Own nametag to see it).", Group.UTILITY, listOf(
             Setting("badge_share", "Show to other Fenix players", ON_OFF, "off"),
         ), note = "Sharing sends your player name, UUID, Fenix cape design (never your own picture) and whether you wear the vampire gloves to the Fenix player list, and checks the names of players near you. Off: nothing is sent.", defaultOn = true),
-        Tool("emotes", "Emotes", "A button on the screen opens the emote wheel: wave, dance, cheer, clap, bow, sit, point, shrug, facepalm. Moving ends an emote.", Group.UTILITY,
+        Tool("emotes", "Emotes", "A button on the screen opens your emotes in a row over the game: wave, dance, cheer, clap, bow, sit, point, shrug, facepalm. Moving ends an emote.", Group.UTILITY,
             note = "Other Fenix players on the same server see your emotes when you share in Fenix mark.", defaultOn = true),
         Tool("title_screen", "Fenix main menu", "Your island from the app behind the game's main menu, with you standing on it.", Group.UTILITY,
             note = "Off: the game's own main menu. Changes show the next time the game starts.", defaultOn = true),

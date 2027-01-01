@@ -147,14 +147,10 @@ fun GamesScreen(vm: LauncherViewModel, haze: GlassBackdrop, space: GameSpace, st
                     else (fadeIn(tween(260, delayMillis = 80)) + slideInHorizontally(spring(0.9f, 320f)) { (if (left) -it else it) / 12 }).togetherWith(fadeOut(tween(110)))
                 }, label = "game",
             ) { (step, id, edit) ->
-                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val g = vm.games.firstOrNull { it.id == id }
-                    when {
-                        step != null -> NewGameSteps(vm, step)
-                        g == null -> {}
-                        edit -> EditGame(vm, g)
-                        else -> GameDetails(vm, g)
-                    }
+                val g = vm.games.firstOrNull { it.id == id }
+                if (step == null && g != null && !edit) GameDetails(vm, g)
+                else Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (step != null) NewGameSteps(vm, step) else if (g != null) EditGame(vm, g)
                 }
             }
         }
@@ -302,60 +298,62 @@ internal fun PlanetPicture(k: PlanetKind, on: Boolean, faded: Boolean, modifier:
 
 // ------------------------------------------------------------------------------------------------ one game
 
+/** The update's picture is the whole card; what the game is called and what you can do with it stand at the bottom of it. */
 @Composable
-private fun ColumnScope.GameDetails(vm: LauncherViewModel, g: Game) {
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // a picture of the version's world with the name on it
-        Box(Modifier.fillMaxWidth().height(122.dp).clip(soft(12.dp))) {
-            VersionPicture(g.version, Modifier.fillMaxSize(), alpha = if (g.ready) 1f else 0.8f)
-            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color(0x1A050A16), 0.4f to Color(0x26050A16), 1f to Color(0xE6050A16))))
-            Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OnPicture { StatusLine(if (g.ready) "Ready" else "Not downloaded", g.ready) }
-                if (g.version.test) TestPill()
-            }
-            if (g.ready) Box(
-                Modifier.align(Alignment.TopEnd).size(48.dp).pressable { vm.planetDraft = null; vm.editing = true }.semantics { contentDescription = "Change name, text, tags and planet" }, contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xB3050A16)), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PENCIL, Color.White, Modifier.size(16.dp)) } }
-            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 9.dp)) {
-                BasicText(g.name, style = Type.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText("Minecraft ${g.version.id} · ${g.kind.label}", style = Type.Small.copy(fontSize = 12.sp, color = Color(0xFFD5DCEA)), maxLines = 1)
-            }
+private fun GameDetails(vm: LauncherViewModel, g: Game) = Box(Modifier.fillMaxSize()) {
+    VersionPicture(g.version, Modifier.fillMaxSize())
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 9.dp, top = 9.dp).height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        OnPicture { StatusLine(if (g.ready) "Ready" else "Not downloaded", g.ready) }
+        if (g.version.test) TestPill()
+        Spacer(Modifier.weight(1f))
+        if (g.ready) Box(
+            Modifier.size(44.dp).pressable { vm.planetDraft = null; vm.editing = true }.semantics { contentDescription = "Change name, text, tags and planet" }, contentAlignment = Alignment.Center,
+        ) { Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xB3050A16)), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PENCIL, Color.White, Modifier.size(16.dp)) } }
+    }
+    // dark only behind the words, and coming on softly above them
+    Column(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 0.28f to Color(0x8C050A16), 0.6f to Color(0xCC050A16), 1f to Color(0xF2050A16)))
+            .padding(start = 14.dp, end = 14.dp, top = 34.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column {
+            BasicText(g.name, style = Type.Title.copy(fontSize = 25.sp, lineHeight = 30.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText((listOf("Minecraft ${g.version.id}", g.kind.label) + g.tags).joinToString(" · "), style = Type.Small.copy(fontSize = 12.5.sp, color = Color(0xFFE2E8F3)), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        val about = g.about.ifEmpty { if (g.ready) "" else "Download it once, then play it any time." }
+        if (about.isNotEmpty()) BasicText(about, style = Type.Body.copy(fontSize = 13.sp, lineHeight = 18.sp, color = Color(0xFFE2E8F3)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (g.ready) {
             val f by produceState<LauncherViewModel.GameFacts?>(null, g.id, vm.modsRev, vm.launching) { value = vm.gameFacts(g) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (g.kind != GameKind.VANILLA) Fact(Glyph.MODS, f?.mods?.toString() ?: "–", "Mods", Modifier.weight(1f).clip(soft(10.dp)).pressable { vm.showGame(g); vm.tab = Tab.MODS }.semantics(mergeDescendants = true) { contentDescription = "${f?.mods ?: 0} mods. Opens Mods." })
-                Fact(Glyph.PLANET, f?.worlds?.toString() ?: "–", if (f?.worlds == 1) "World" else "Worlds", Modifier.weight(1f))
-                Fact(Glyph.CLOCK, f?.lastPlayed?.takeIf { it > 0 }?.let { playedAgo(it).replaceFirstChar { c -> c.uppercase() } } ?: if (f == null) "–" else "Never", "Last played", Modifier.weight(1.25f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (g.kind != GameKind.VANILLA) Fact(Glyph.MODS, f?.mods.of("mod"), Modifier.pressable { vm.showGame(g); vm.tab = Tab.MODS }.semantics(mergeDescendants = true) { contentDescription = "${f?.mods.of("mod")}. Open the Mods page" })
+                Fact(Glyph.PLANET, f?.worlds.of("world"))
+                Fact(Glyph.CLOCK, f?.lastPlayed?.takeIf { it > 0 }?.let { playedAgo(it).replaceFirstChar { c -> c.uppercase() } } ?: if (f == null) "–" else "Never played")
             }
-        } else BasicText("Download it once, then play it any time. Your other games stay as they are.", style = Type.Small.copy(fontSize = 13.sp, lineHeight = 18.sp))
-        if (g.about.isNotEmpty()) BasicText(g.about, style = Type.Body.copy(fontSize = 13.sp, lineHeight = 19.sp))
-        if (g.tags.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { g.tags.forEach { TagChip(it, on = false) } }
-    }
-    val loading = vm.installingId == LauncherViewModel.mainKey(g.version)
-    if (loading) Downloading(vm)
-    PlayButton(
-        busyWith(vm) ?: when {
-            loading -> "Downloading…"
-            !g.ready -> "Download"
-            else -> ServerModes.launchLabel(vm.serverMode)
-        },
-        Modifier.fillMaxWidth(), enabled = !loading && !vm.launching && busyWith(vm) == null, showIcon = g.ready, height = 54.dp,
-    ) {
-        if (!g.ready) vm.addGame(g.version)
-        // a mode with a server of its own always goes there; otherwise on to your worlds
-        else { vm.showGame(g); if (ServerModes.joinAddress(vm.serverMode) != null) vm.play() else vm.choosing = true }
+        }
+        val loading = vm.installingId == LauncherViewModel.mainKey(g.version)
+        if (loading) Downloading(vm)
+        PlayButton(
+            busyWith(vm) ?: when {
+                loading -> "Downloading…"
+                !g.ready -> "Download"
+                else -> ServerModes.launchLabel(vm.serverMode)
+            },
+            Modifier.fillMaxWidth(), enabled = !loading && !vm.launching && busyWith(vm) == null, showIcon = g.ready, height = 50.dp,
+        ) {
+            if (!g.ready) vm.addGame(g.version)
+            // a mode with a server of its own always goes there; otherwise on to your worlds
+            else { vm.showGame(g); if (ServerModes.joinAddress(vm.serverMode) != null) vm.play() else vm.choosing = true }
+        }
     }
 }
 
+private fun Int?.of(thing: String) = if (this == null) "–" else "$this $thing" + if (this == 1) "" else "s"
+
 @Composable
-private fun Fact(glyph: Glyph, value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier.background(Xc.faint(0.06f), soft(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp)) {
-        BasicText(value, style = Type.Label.copy(fontSize = 15.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            GlyphIcon(glyph, Xc.Accent, Modifier.size(12.dp))
-            BasicText(label, style = Type.Small.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+private fun Fact(glyph: Glyph, text: String, modifier: Modifier = Modifier) {
+    Row(Modifier.clip(soft(9.dp)).then(modifier).background(Color(0x99050A16)).height(32.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        GlyphIcon(glyph, Color(0xFFBBD2FF), Modifier.size(13.dp))
+        BasicText(text, style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -474,12 +472,9 @@ private fun ColumnScope.NewGameSteps(vm: LauncherViewModel, step: NewGame.Step) 
     when (step) {
         NewGame.Step.VERSION -> {
             StepTitle("New game") { vm.leaveNewGame() }
-            Options {
-                GameVersions.offered().forEach { gv ->
-                    val here = vm.isDownloaded(gv)
-                    Option(gv.name, "Minecraft ${gv.id}" + if (gv.test) " · Testing" else "", { VersionPicture(gv, Modifier.size(80.dp, 46.dp).clip(soft(8.dp))) },
-                        end = { if (!here) GlyphIcon(Glyph.DOWNLOAD, Xc.Muted, Modifier.size(18.dp)) }) { vm.addGame(gv) }
-                }
+            // all of them in view at once, each on its own picture
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GameVersions.offered().forEach { gv -> VersionRow(gv, vm.isDownloaded(gv), Modifier.weight(1f)) { vm.addGame(gv) } }
             }
         }
         NewGame.Step.LOADING -> {
@@ -509,6 +504,21 @@ private fun ColumnScope.NewGameSteps(vm: LauncherViewModel, step: NewGame.Step) 
             })
             if (vm.installingId != null) Downloading(vm)
         }
+    }
+}
+
+/** A version to pick: its picture from edge to edge, with the name on it. */
+@Composable
+private fun VersionRow(v: GameVersion, here: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val about = "Minecraft ${v.id}" + if (v.test) " · Testing" else ""
+    Box(modifier.fillMaxWidth().clip(soft(12.dp)).pressable(onClick = onClick).semantics(mergeDescendants = true) { contentDescription = "${v.name}. $about" + if (here) "" else ", not downloaded" }) {
+        VersionPicture(v, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.30f to Color.Transparent, 1f to Color(0xD9050A16))))
+        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            BasicText(v.name, style = Type.Title.copy(fontSize = 17.sp, lineHeight = 21.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(about, style = Type.Small.copy(fontSize = 12.sp, color = Color(0xFFE2E8F3)), maxLines = 1)
+        }
+        if (!here) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(32.dp).clip(CircleShape).background(Color(0xB3050A16)), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DOWNLOAD, Color.White, Modifier.size(15.dp)) }
     }
 }
 

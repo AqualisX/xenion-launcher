@@ -62,9 +62,6 @@ class SkinRenderer : GLSurfaceView.Renderer {
     @Volatile var reducedMotion = false
     /** Step the camera back in narrow views so big moves stay inside. */
     @Volatile var fitMoves = false
-    /** Something beside the player to look at: -1 on the left of the picture, 1 on the right, 0 nothing. */
-    @Volatile var glance = 0f
-    private var glanced = 0f
     /** The way the player faces when nobody holds them. */
     @Volatile var rest = SkinSpin.REST_YAW
     /** Finger on the model: no spin, no settling. */
@@ -267,11 +264,8 @@ class SkinRenderer : GLSurfaceView.Renderer {
         val busy = a != null && st != null && t - st <= a.seconds
         val stand = stands.at(t, busy, reducedMotion, standPin)
         val alive = if (reducedMotion) 0f else Idle.amount(t, action, actionStart)
-        glanced += ((if (reducedMotion) 0f else glance) - glanced) * (1f - kotlin.math.exp(-dt * 7f))
         val air = stage?.air; val calm = if (reducedMotion) 2.0 else t; val down = 1f - (air?.air ?: 0f)
-        val pose = Idle.over(Pose.at(t, action, actionStart, reducedMotion, stand), t, alive).let { p -> if (air == null) p else Hover.over(p, calm, air) }.let { p ->
-            if (kotlin.math.abs(glanced) < 0.01f) p else p + (PartName.HEAD to p.getValue(PartName.HEAD).let { it.copy(x = it.x + 4f * kotlin.math.abs(glanced), y = it.y * (1f - 0.7f * kotlin.math.abs(glanced)) + GLANCE * glanced) })
-        }
+        val pose = Idle.over(Pose.at(t, action, actionStart, reducedMotion, stand), t, alive).let { p -> if (air == null) p else Hover.over(p, calm, air) }
         val idle = Idle.root(t, alive)
         val root = Pose.root(t, action, actionStart, stand).let { Root(it.lift * down, (it.yaw + idle.yaw) * down, idle.side * down) }
         val lens = stage?.lens ?: projection(aspect)
@@ -527,8 +521,6 @@ class SkinRenderer : GLSurfaceView.Renderer {
                 }
             }
         """
-        /** how far the head turns to look at something (degrees) */
-        const val GLANCE = 38f
         /** a friend coming in: from how high (model pixels), and for how long (seconds) */
         const val DROP = 150f
         const val PLACES = 3

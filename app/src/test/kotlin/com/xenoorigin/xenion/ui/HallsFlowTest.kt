@@ -67,7 +67,7 @@ class HallsFlowTest {
         assertEquals("SOD", vm.workedOn); assertEquals(Showroom.Step.LIST, vm.room.step)
         settle { vm.working == null }
         assertTrue(File(Mods.dir(vm.dataDir, "26.3"), "SOD.jar").isFile)
-        assertEquals("26.3", vm.game.version.id); assertEquals(1, vm.room.cheers)
+        assertEquals("26.3", vm.game.version.id)
         assertTrue(asked.any { "game_versions=[\"26.3\"]" in it } && asked.none { "game_versions=[\"1.21.11\"]" in it })
         assertTrue(own(Hall.MODS).any { it.title == "Sodium" && it.own!!.on }); assertTrue(vm.room.has(Hall.MODS, "SOD"))
     }

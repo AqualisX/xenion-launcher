@@ -108,12 +108,12 @@ fun XenionApp(vm: LauncherViewModel) {
     LaunchedEffect(Unit) { if (!landing) { delay(750); landing = true } }
     // once the app stands still, the pictures of the pages you haven't opened yet are unpacked
     LaunchedEffect(introDone) { if (introDone) { delay(400); Art.readAhead(context.applicationContext) } }
-    // ขนาด UI ตามจอ: ปรับ density ของทั้งแอป (จอเตี้ยย่อลง แท็บเล็ตขยายขึ้น)
+    // ขนาด UI ตามจอ: ปรับ density ของทั้งแอป; ตัวหนังสือใหญ่ของเครื่องมีผลได้แค่นิดหน่อย ไม่งั้นล้นปุ่ม (อยากใหญ่กว่านี้มี Interface size)
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
-    val scale = Setting.uiScale(vm.settings.choice(Setting.UiSize), cfg.screenHeightDp)
+    val scale = Setting.uiScale(vm.settings.choice(Setting.UiSize), cfg.screenWidthDp, cfg.screenHeightDp)
     androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale),
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale.coerceAtMost(1.15f)),
         com.xenoorigin.xenion.ui.pixel.LocalParticles provides particles,
         com.xenoorigin.xenion.ui.world.LocalLobby provides lobby,
     ) {
@@ -156,9 +156,8 @@ fun XenionApp(vm: LauncherViewModel) {
         ) { Later(2) { WorldsScreen(vm, haze, reduced) } }
         AnimatedVisibility(
             vm.tab == Tab.MODS && pages, Modifier.fillMaxSize().padding(insets),
-            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 700)),
-            exit = fadeOut(tween(140)),
-        ) { Later(2) { ModsPage(vm, haze, reduced) } }
+            enter = fadeIn(tween(120)), exit = fadeOut(tween(90)),
+        ) { Later { ModsPage(vm, haze) } }
         fun paged(t: Tab) = t != Tab.HOME && t != Tab.GAMES && t != Tab.MODS
         var page by remember { mutableStateOf(vm.tab.takeIf(::paged) ?: Tab.SETTINGS) }
         if (paged(vm.tab)) page = vm.tab

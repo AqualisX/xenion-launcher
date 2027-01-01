@@ -20,6 +20,8 @@ internal val Hall.label get() = when (this) { Hall.MODS -> "Mods"; Hall.TEXTURES
 /** One of them, in a sentence. */
 internal val Hall.noun get() = when (this) { Hall.MODS -> "mod"; Hall.TEXTURES -> "texture pack"; Hall.SHADERS -> "shader"; Hall.PACKS -> "modpack" }
 internal val Hall.kind get() = when (this) { Hall.MODS -> null; Hall.TEXTURES -> PackKind.RESOURCE; Hall.SHADERS -> PackKind.SHADER; Hall.PACKS -> PackKind.MODPACK }
+/** A project's page on Modrinth. */
+internal fun Hall.page(id: String) = "https://modrinth.com/" + when (this) { Hall.MODS -> "mod"; Hall.TEXTURES -> "resourcepack"; Hall.SHADERS -> "shader"; Hall.PACKS -> "modpack" } + "/$id"
 internal val PackKind.hall get() = Hall.entries.first { it.kind == this }
 
 /** Mods that go in with one tap, each fetched from Modrinth. */
@@ -145,8 +147,8 @@ class Shelf internal constructor(
 }
 
 /**
- * The Mods page: which part of it is open, what that shows, and which two things you see (one on each side
- * of your player). Each part keeps its own search and its own place, for what is on Modrinth and for what you have.
+ * The Mods page: which part of it is open, what that lists, and which one of them you picked. Each part keeps
+ * its own search and its own place, for what is on Modrinth and for what you have.
  */
 class Showroom(scope: CoroutineScope, gameVersion: () -> String?, fetch: (String) -> String = Modrinth::get, io: CoroutineDispatcher = Dispatchers.IO) {
     enum class Step { LIST, VERSIONS, GAMES }
@@ -154,7 +156,7 @@ class Showroom(scope: CoroutineScope, gameVersion: () -> String?, fetch: (String
     var hall by mutableStateOf(Hall.MODS); private set
     /** Showing what the player has, not what there is to get. */
     var yours by mutableStateOf(false)
-    /** The two cards, or on one side the other one's versions or which game to install it to. */
+    /** What stands beside the list: the picked one, its versions, or which game to install it to. */
     var step by mutableStateOf(Step.LIST)
     /** What the other steps are about; null when [Step.GAMES] only changes which game the page is for. */
     var asking by mutableStateOf<Piece?>(null)
@@ -170,22 +172,21 @@ class Showroom(scope: CoroutineScope, gameVersion: () -> String?, fetch: (String
     /** Changes when other things are shown, so they can come in anew. */
     val showing: String get() = "$hall $yours $listNow"
 
-    /** Which of [pieces] you were at: the left one of the two you see. */
-    private val first: Int get() {
+    /** Which of [pieces] is picked; it stays picked when the list changes around it. */
+    val at: Int get() {
         val s = spots[hall to yours] ?: return 0
         if (s.list != listNow) return 0
         val l = pieces
         val i = if (l.getOrNull(s.index)?.id == s.id) s.index else l.indexOfFirst { it.id == s.id }
         return if (i >= 0) i else s.index.coerceIn(0, maxOf(0, l.size - 1))
     }
-    /** Two things a page; [page] stays with what you were looking at when the list changes. */
-    val pages: Int get() = maxOf(1, (pieces.size + 1) / 2)
-    val page: Int get() = first / 2
-    fun pair(page: Int): List<Piece> = pieces.let { it.subList((page * 2).coerceIn(0, it.size), (page * 2 + 2).coerceIn(0, it.size)) }
+    /** The picked one: the first of a new list, until you pick another. */
+    val chosen: Piece? get() = pieces.getOrNull(at)
 
-    fun turn(to: Int) {
-        val at = to.coerceIn(0, pages - 1) * 2
-        spots[hall to yours] = Spot(pieces.getOrNull(at)?.id, at, listNow)
+    fun pick(p: Piece) {
+        val i = pieces.indexOfFirst { it.id == p.id }
+        if (i < 0) return
+        spots[hall to yours] = Spot(p.id, i, listNow)
         step = Step.LIST
     }
 
@@ -197,9 +198,8 @@ class Showroom(scope: CoroutineScope, gameVersion: () -> String?, fetch: (String
     private val there = mutableStateMapOf<Hall, Set<String>>()
     /** Whether the player has Modrinth's project [id]. */
     fun has(h: Hall, id: String): Boolean = there[h]?.contains(id) == true
-
-    /** Goes up when something was installed. */
-    var cheers by mutableStateOf(0)
+    /** Whether the player has [p]: the project itself, or all of a bundle. */
+    fun has(h: Hall, p: Piece): Boolean = p.bundle?.let { b -> b.there { has(Hall.MODS, it) } == b.mods.size } ?: p.hit?.let { has(h, it.id) } ?: false
 
     companion object {
         /** The mods in [dir], the app's own first; [verdicts] by file name, from the mod check. */

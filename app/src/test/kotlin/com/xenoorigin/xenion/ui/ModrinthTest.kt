@@ -160,7 +160,7 @@ class ModrinthTest {
         assertTrue(ModIcons.isAllowed("https://cdn.modrinth.com/data/a/icon.png"))
         assertFalse(ModIcons.isAllowed("https://evil.example/icon.png"))
         assertFalse(ModIcons.isAllowed("http://cdn.modrinth.com/a.png"))
-        GameVersions.ALL.forEach { assertTrue(it.id, ModIcons.isAllowed(it.art)) } // every version has its picture from Mojang
+        GameVersions.ALL.forEach { assertTrue(it.id, ModIcons.isAllowed(it.art!!.url)) } // every version has its picture from Mojang
         assertFalse(ModIcons.isAllowed("https://www.minecraft.net/en-us/login"))
         assertFalse(ModIcons.isAllowed("https://www.minecraft.net.evil.example/content/dam/a.jpg"))
     }

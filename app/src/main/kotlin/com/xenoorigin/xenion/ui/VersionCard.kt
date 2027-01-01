@@ -42,6 +42,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,17 +73,29 @@ object MainVersion {
  * internet, one of our islands stands in its place.
  */
 @Composable
-internal fun VersionPicture(v: GameVersion, modifier: Modifier, alpha: Float = 1f) {
+internal fun VersionPicture(v: GameVersion, modifier: Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val pic by androidx.compose.runtime.produceState(v.art?.let { ModCovers.cached(it) }?.asImageBitmap(), v.art) {
-        val url = v.art
-        if (value == null && url != null) value = withContext(Dispatchers.IO) { ModCovers.load(url, ctx) }?.asImageBitmap()
+    val art = v.art
+    val pic by androidx.compose.runtime.produceState(art?.let { ModCovers.cached(it.url) }?.asImageBitmap(), art) {
+        if (value == null && art != null) value = withContext(Dispatchers.IO) { ModCovers.load(art.url, ctx, ModCovers.FULL) }?.asImageBitmap()
     }
     val there by animateFloatAsState(if (pic != null) 1f else 0f, tween(260), label = "art")
-    Box(modifier) {
-        if (there < 1f) ArtImage(MainVersion.art(v), Modifier.fillMaxSize(), alpha = alpha)
-        pic?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = there * alpha, filterQuality = FilterQuality.Medium) }
+    Box(modifier.clipToBounds()) {
+        if (there < 1f) ArtImage(MainVersion.art(v), Modifier.fillMaxSize())
+        val p = pic
+        if (p != null && art != null) Canvas(Modifier.fillMaxSize()) {
+            val (at, part) = artWindow(art, p.width, p.height, size.width / size.height)
+            drawImage(p, at, part, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = there, filterQuality = FilterQuality.Medium)
+        }
     }
+}
+
+/** The biggest part of a [w] x [h] picture that has the shape [aspect] and keeps to what [art] wants shown. */
+internal fun artWindow(art: VersionArt, w: Int, h: Int, aspect: Float): Pair<IntOffset, IntSize> {
+    val band = h * (art.bottom - art.top)
+    val high = minOf(band, w / aspect); val wide = minOf(high * aspect, w.toFloat())
+    val x = (w * art.x - wide / 2f).coerceIn(0f, w - wide); val y = h * art.top + (band * art.y - high / 2f).coerceIn(0f, band - high)
+    return IntOffset(x.toInt(), y.toInt()) to IntSize(wide.toInt().coerceAtLeast(1), high.toInt().coerceAtLeast(1))
 }
 
 /** ไอคอน loader Fabric (จาก Modrinth) */

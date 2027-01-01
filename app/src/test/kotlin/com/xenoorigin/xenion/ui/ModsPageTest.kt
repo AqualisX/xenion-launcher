@@ -4,6 +4,11 @@ import android.app.Application
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -22,7 +27,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 
-/** The Mods page: two cards at a time, one on each side of you. Modrinth is played by eight made-up mods. */
+/** The Mods page: the list, and beside it the one you picked. Modrinth is played by eight made-up mods. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w800dp-h380dp-land-hdpi")
 class ModsPageTest {
@@ -48,55 +53,56 @@ class ModsPageTest {
             }
             override fun download(d: ModDownload, dir: File, ext: String): File = error("nothing is downloaded here")
         }
-        rule.setContent { ModsPage(vm, GlassBackdrop(), still = true) }
-        until("Modrinth answered") { vm.room.pages > 1 }
-        rule.runOnIdle { vm.room.turn(1) }
+        rule.setContent { ModsPage(vm, GlassBackdrop()) }
+        until("Modrinth answered") { vm.room.pieces.size > 2 }
+        rule.runOnIdle { vm.room.pick(vm.room.pieces[2]) }
         rule.waitForIdle()
     }
 
     private fun until(what: String, done: () -> Boolean) = rule.waitUntil(what, 8_000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); done() }
     private fun sees(vararg t: String) { for (x in t) rule.onNodeWithText(x).assertExists() }
 
-    @Test fun twoModsAtATime() {
-        sees("Mod 0", "Mod 1", "Does 0"); rule.onNodeWithText("Mod 2").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Next two").performClick(); rule.waitForIdle()
-        sees("Mod 2", "Mod 3"); rule.onNodeWithText("Mod 0").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Previous two").performClick(); rule.waitForIdle()
-        sees("Mod 0", "Mod 1")
+    /** In the list and, when picked, beside it too. */
+    private fun times(text: String, n: Int) = rule.onAllNodesWithText(text).assertCountEquals(n)
+
+    @Test fun tappingOneShowsItBesideTheList() {
+        times("Mod 0", 2); times("Mod 1", 1); sees("Does 0")
+        rule.onNodeWithText("Mod 1").performClick(); rule.waitForIdle()
+        times("Mod 0", 1); times("Mod 1", 2); sees("Does 1")
     }
 
-    @Test fun aSwipeTurnsThePage() {
-        rule.onNodeWithContentDescription("Swipe for the next two").performTouchInput { swipeLeft(durationMillis = 400) }
-        rule.waitForIdle()
-        assertTrue("went on: ${vm.room.page}", vm.room.page > 1)
-        val p = vm.room.pair(vm.room.page); sees(p[0].title, p[1].title)
-    }
-
-    @Test fun installAsksWhichGameBesideTheCard() {
-        rule.onAllNodesWithText("Install").assertCountEquals(2)[0].performClick(); rule.waitForIdle()
-        // its own card and what the question is about
-        sees("Install to"); rule.onAllNodesWithText("Mod 0").assertCountEquals(2); rule.onNodeWithText("Mod 1").assertDoesNotExist()
+    @Test fun installAsksWhichGameBesideTheList() {
+        // the last Install is the big one beside the list
+        rule.onAllNodesWithText("Install").onLast().performClick(); rule.waitForIdle()
+        sees("Install to"); times("Mod 0", 2); assertEquals("m0", vm.room.asking?.id)
         rule.onNodeWithContentDescription("Back").performClick(); rule.waitForIdle()
-        sees("Mod 0", "Mod 1")
-        rule.onAllNodesWithText("Install")[1].performClick(); rule.waitForIdle()
-        sees("Install to"); rule.onAllNodesWithText("Mod 1").assertCountEquals(2); rule.onNodeWithText("Mod 0").assertDoesNotExist()
+        sees("Does 0")
     }
 
-    @Test fun versionsAreListedBesideTheCard() {
-        rule.onAllNodesWithText("Versions")[0].performClick()
+    @Test fun installOnARowPicksItToo() {
+        rule.onNode(hasText("Mod 1") and hasClickAction()).onChildren().filterToOne(hasText("Install")).performClick(); rule.waitForIdle()
+        sees("Install to"); assertEquals("m1", vm.room.asking?.id); assertEquals("m1", vm.room.chosen?.id)
+    }
+
+    @Test fun versionsAreListedBesideTheList() {
+        rule.onNodeWithText("Versions").performClick()
         until("the versions came") { vm.pieceVersions != null }; rule.waitForIdle()
         sees("9.9"); assertEquals("m0", vm.room.asking?.id)
-        rule.onAllNodesWithText("Mod 0").assertCountEquals(2)
     }
 
-    @Test fun thePartsAndYoursChangeWhatIsShown() {
+    @Test fun thePartsAndInstalledChangeWhatIsShown() {
         rule.onNodeWithContentDescription("Shaders").performClick(); assertEquals(Hall.SHADERS, vm.room.hall)
-        rule.onNodeWithContentDescription("Mods").performClick(); rule.onNodeWithContentDescription("Yours").performClick()
+        rule.onNodeWithContentDescription("Mods").performClick(); rule.onNodeWithContentDescription("Installed").performClick()
         until("yours were read") { vm.room.own(Hall.MODS) != null }; rule.waitForIdle()
-        rule.onNode(hasText("No mods yet.") or hasContentDescription("Fenix Client")).assertExists()
+        assertTrue(rule.onAllNodes(hasText("No mods yet", substring = true) or hasText("Fenix Client")).fetchSemanticsNodes().isNotEmpty())
     }
 
-    @Test fun thePlanetChangesTheGame() {
+    @Test fun searchingAndClearing() {
+        rule.onNodeWithContentDescription("Search mods").performTextInput("map"); assertEquals("map", vm.room.shelf.query)
+        rule.onNodeWithContentDescription("Clear search").performClick(); assertEquals("", vm.room.shelf.query)
+    }
+
+    @Test fun theChipChangesTheGame() {
         rule.onNode(hasContentDescription("Change game", substring = true)).performClick(); rule.waitForIdle()
         sees("Which game?", "Mod 0")
     }

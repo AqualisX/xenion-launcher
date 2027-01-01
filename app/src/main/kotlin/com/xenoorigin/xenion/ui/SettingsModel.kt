@@ -76,15 +76,16 @@ sealed class Setting(val key: String, val tab: Tab2, val title: String, val help
         }
 
         /**
-         * ขนาด UI: Auto คิดจากความสูงจอ (แอปออกแบบให้พอดีจอแนวนอนสูง ~380dp)
-         * มือถือจอเตี้ยจะย่อลงนิด แท็บเล็ตจะขยายขึ้น
+         * How big everything is. Auto gives every screen the same room: as much as one 420 dp high and 800 dp wide
+         * has, so a low phone shows as much as a tall one and a tablet isn't all empty space. It never goes so
+         * small that a button is hard to hit.
          */
-        fun uiScale(choice: String, screenHeightDp: Int): Float = when (choice) {
+        fun uiScale(choice: String, screenWidthDp: Int, screenHeightDp: Int): Float = when (choice) {
             "Small" -> 0.85f
             "Normal" -> 1f
             "Large" -> 1.15f
             "Huge" -> 1.3f
-            else -> (screenHeightDp / 380f).coerceIn(0.82f, 1.35f)
+            else -> minOf(screenHeightDp / 420f, screenWidthDp / 800f).coerceIn(0.84f, 1.5f)
         }
 
         /** ช่วงหน่วยความจำ Java ตามแรมเครื่อง: 512 MB ถึงครึ่งหนึ่งของแรม (ไม่เกิน 4096) */

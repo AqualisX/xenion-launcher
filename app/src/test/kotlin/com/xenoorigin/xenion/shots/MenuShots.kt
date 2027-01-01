@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import com.xenoorigin.xenion.engine.CinemaStage
 import com.xenoorigin.xenion.engine.EmoteBar
 import com.xenoorigin.xenion.engine.FenixMenu
@@ -120,6 +121,8 @@ class MenuShots {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF7EC8F2), Color(0xFF5E9E4A), Color(0xFF3F6B2E))))) {
+                // AQUALIS_GAME = a picture of the game, to see what the row covers
+                System.getenv("AQUALIS_GAME")?.let { g -> androidx.compose.foundation.Image(androidx.compose.runtime.remember { android.graphics.BitmapFactory.decodeFile(g).asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
                 EmoteBar(close = {}, play = { played = it })
             }
         }

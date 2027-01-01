@@ -90,46 +90,48 @@ class ShowroomTest {
         assertTrue("from the front, for the new game: $asked", asked.size == 1 && "offset=0" in asked[0] && "versions:26.3" in asked[0])
     }
 
-    @Test fun twoAtATime() {
+    private fun Showroom.pickAt(i: Int) = pick(pieces[i])
+
+    @Test fun theFirstIsPickedUntilYouPickAnother() {
         val r = room(); r.shelf.look()
-        assertEquals(16, r.pages); assertEquals(0, r.page)
-        assertEquals("the bundles first", Bundle.ALL, r.pair(0).map { it.bundle })
-        assertEquals(listOf("0", "1"), r.pair(1).map { it.id })
-        r.turn(99); assertEquals("never past the end", 15, r.page); r.turn(-3); assertEquals(0, r.page)
-        assertTrue(r.pair(-1).isEmpty() && r.pair(16).isEmpty())
-        r.yours = true; r.setOwn(Hall.MODS, own("a", "b", "c"))
-        assertEquals(2, r.pages); assertEquals("an odd one stands alone", listOf("c"), r.pair(1).map { it.id })
+        assertEquals("the bundles first", Bundle.ALL, r.pieces.take(2).map { it.bundle }); assertEquals(Bundle.ALL[0], r.chosen?.bundle)
+        r.pickAt(3); assertEquals("1", r.chosen?.id)
+        r.pick(Piece("not here", "")); assertEquals("something that isn't listed changes nothing", "1", r.chosen?.id)
     }
 
     @Test fun eachPartKeepsItsPlace() {
         val r = room(); r.shelf.look()
-        r.turn(4); val two = r.pair(4)
-        r.shelf.more(); assertEquals(4, r.page); assertEquals(two, r.pair(4))
-        r.open(Hall.SHADERS); assertEquals(0, r.page)
-        r.open(Hall.MODS); assertEquals(4, r.page)
-        r.shelf.query = "map"; r.shelf.look(); assertEquals("another list starts at its front", 0, r.page)
-        assertEquals(1, r.pages)
+        r.pickAt(8); val p = r.chosen
+        r.shelf.more(); assertEquals(8, r.at); assertEquals(p, r.chosen)
+        r.open(Hall.SHADERS); assertEquals(0, r.at)
+        r.open(Hall.MODS); assertEquals(p, r.chosen)
+        r.shelf.query = "map"; r.shelf.look(); assertEquals("another list starts at its front", 0, r.at)
     }
 
     @Test fun anotherGameVersionKeepsYouWhereYouAre() {
-        val r = room(); r.shelf.look(); r.turn(3); val two = r.pair(3).map { it.id }; val list = r.shelf.list
+        val r = room(); r.shelf.look(); r.pickAt(6); val p = r.chosen?.id; val list = r.shelf.list
         gv = "26.3"; r.shelf.look()
-        assertEquals(two, r.pair(r.page).map { it.id }); assertEquals("the same list, for another version", list, r.shelf.list)
+        assertEquals(p, r.chosen?.id); assertEquals("the same list, for another version", list, r.shelf.list)
     }
 
     private fun own(vararg n: String) = n.map { Piece(it, it, own = Own(it, on = true)) }
 
     @Test fun takingSomeAwayStaysAsNearAsItCan() {
         val r = room(); r.yours = true
-        r.setOwn(Hall.MODS, own("a", "b", "c", "d", "e")); r.turn(1)
-        r.setOwn(Hall.MODS, own("a", "b", "d", "e")); assertEquals(listOf("d", "e"), r.pair(r.page).map { it.id })
-        r.setOwn(Hall.MODS, own("a")); assertEquals(0, r.page)
-        r.setOwn(Hall.MODS, emptyList()); assertEquals(0, r.page); assertEquals(1, r.pages)
+        r.setOwn(Hall.MODS, own("a", "b", "c", "d", "e")); r.pickAt(2)
+        r.setOwn(Hall.MODS, own("a", "b", "d", "e")); assertEquals("d", r.chosen?.id)
+        r.setOwn(Hall.MODS, own("a")); assertEquals("a", r.chosen?.id)
+        r.setOwn(Hall.MODS, emptyList()); assertEquals(null, r.chosen)
     }
 
-    @Test fun turningThePageLeavesAQuestion() {
+    @Test fun pickingAnotherLeavesAQuestion() {
         val r = room(); r.shelf.look(); r.step = Showroom.Step.GAMES
-        r.turn(1); assertEquals(Showroom.Step.LIST, r.step)
+        r.pickAt(1); assertEquals(Showroom.Step.LIST, r.step)
+    }
+
+    @Test fun aBundleIsInstalledWhenAllOfItIs() {
+        val r = room(); val b = Piece.of(Bundle.FPS); fun have(l: List<Bundle.Mod>) = r.setOwn(Hall.MODS, l.map { Piece(it.slug, it.slug, own = Own(it.slug, on = true, projectId = it.id)) })
+        have(Bundle.FPS.mods.drop(1)); assertTrue(!r.has(Hall.MODS, b)); have(Bundle.FPS.mods); assertTrue(r.has(Hall.MODS, b))
     }
 
     @Test fun aBundleSaysHowMuchOfItIsThere() {

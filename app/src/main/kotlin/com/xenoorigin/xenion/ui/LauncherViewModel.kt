@@ -496,7 +496,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
             working = null; modsRev++
             if (h == Hall.PACKS && r.isSuccess) followSet()
-            if (r.isSuccess) room.cheers++
             workStatus = r.getOrElse { "Couldn't install ${p.title}: ${it.message ?: "network error"}" }
         }
     }

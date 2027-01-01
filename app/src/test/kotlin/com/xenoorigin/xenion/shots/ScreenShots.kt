@@ -356,7 +356,7 @@ class ScreenShots {
     }
 
     /** Space: a game's planet, the whole shelf, the steps to a new game, and the edit form. */
-    @Test fun games() {
+    @Test @Config(qualifiers = "w873dp-h393dp-land-xhdpi") fun games() {
         assumeTrue(out != null)
         val app = RuntimeEnvironment.getApplication() as Application
         val first = LauncherViewModel(app)
@@ -383,7 +383,7 @@ class ScreenShots {
      * The Mods page's four parts, what is already installed, one mod's versions and "Install to". AQUALIS_STORE names a folder with
      * Modrinth's answers (mods.json, textures.json, shaders.json, packs.json, versions.json) and its pictures (mod-icons/).
      */
-    @Test fun mods() {
+    @Test @Config(qualifiers = "w873dp-h393dp-land-xhdpi") fun mods() {
         val store = System.getenv("AQUALIS_STORE"); assumeTrue(out != null && store != null)
         val app = RuntimeEnvironment.getApplication() as Application
         File(store!!, "mod-icons").copyRecursively(File(app.cacheDir, "mod-icons"), overwrite = true)
@@ -411,13 +411,13 @@ class ScreenShots {
         fun shot(name: String) { rule.mainClock.advanceTimeBy(3_000); repeat(90) { Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("mods_$name") }
         val room = vm.room
         act { vm.tab = Tab.MODS }; shot("1_first")
-        act { room.turn(1) }; rule.mainClock.advanceTimeBy(190); save("mods_1b_turning"); shot("2_next")
+        act { room.pick(room.pieces[4]) }; shot("2_next")
         act { room.open(com.xenoorigin.xenion.ui.Hall.TEXTURES) }; shot("3_textures")
         act { room.open(com.xenoorigin.xenion.ui.Hall.SHADERS) }; shot("4_shaders")
         act { room.open(com.xenoorigin.xenion.ui.Hall.PACKS) }; shot("5_packs")
         act { room.open(com.xenoorigin.xenion.ui.Hall.MODS); room.yours = true }; shot("6_yours")
-        act { room.yours = false; room.turn(1); vm.openVersions(room.pair(1)[0]) }; shot("7_versions")
-        act { vm.install(room.pair(1)[1]) }; shot("8_which")
+        act { room.yours = false; vm.openVersions(room.pieces[2]) }; shot("7_versions")
+        act { vm.install(room.pieces[3]) }; shot("8_which")
         act { room.open(com.xenoorigin.xenion.ui.Hall.TEXTURES); room.yours = true }; shot("9_none_yet")
         offline = true
         act { room.yours = false; room.open(com.xenoorigin.xenion.ui.Hall.MODS); room.shelf.query = "map"; room.shelf.look() }; shot("a_offline"); offline = false
@@ -557,7 +557,7 @@ class ScreenShots {
         save("shop_mine")
     }
 
-    @Test fun app() {
+    @Test @Config(qualifiers = "w873dp-h393dp-land-xhdpi") fun app() {
         assumeTrue(out != null)
         val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
         // a made-up skin so the face has something to show (no network in tests)

@@ -4,7 +4,7 @@
 import { APPLICATION_COMMAND, CHANNEL_MESSAGE, DEFERRED, DiscordError, EPHEMERAL, MESSAGE_COMPONENT, PING, PONG, UPDATE_MESSAGE } from "./discord.ts";
 import { type Part, partOf, PARTS, type Question, QUESTIONS, TITLE } from "./faq.ts";
 import { BLUE, GUILD, ICON, NAME, SHORT, SITE, VERSIONS } from "./brand.ts";
-import { HELP_COVER } from "./news.ts";
+import { QUESTIONS_COVER } from "./news.ts";
 import { announcement, type Release } from "./release.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -61,7 +61,7 @@ export function panel(room: Room) {
   if (room === "faq") {
     return {
       embeds: [{
-        color: BLUE, title: TITLE, image: { url: HELP_COVER },
+        color: BLUE, title: TITLE, image: { url: QUESTIONS_COVER },
         description: `${QUESTIONS.length} answers. Pick your question below, only you see the answer.\n\nNot in the list? Write it in this channel.`,
       }],
       components: [...PARTS.map((p) => menu(p)), row(open("Download", DOWNLOAD), open("Website", SITE))],

@@ -82,4 +82,4 @@ export const PARTS: Part[] = [
 
 export const QUESTIONS = PARTS.flatMap((p) => p.questions);
 export const partOf = (q: Question) => PARTS.find((p) => p.questions.includes(q))!;
-export const TITLE = `${NAME} help`;
+export const TITLE = `${NAME} questions`;

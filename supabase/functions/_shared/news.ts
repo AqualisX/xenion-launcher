@@ -6,7 +6,7 @@ export type News = { intro: string; parts: [string, string[]][]; cover: string }
 const art = (commit: string, file: string) => `https://raw.githubusercontent.com/AqualisX/xenion-launcher/${commit}/art/news/${file}`;
 
 /** Over the questions in Discord (faq.ts). */
-export const HELP_COVER = art("a93640505c326c9c0c6934d473b96aedbf2cb06d", "help.jpg");
+export const QUESTIONS_COVER = art("c72d4cd6c016d09f114f271c3b62abb2621953b3", "questions.jpg");
 
 export const NEWS: Record<string, News> = {
   "build-130": {

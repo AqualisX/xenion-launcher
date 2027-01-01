@@ -8,7 +8,7 @@ import { answer, panel } from "../../supabase/functions/_shared/bot.ts";
 import { COMMANDS } from "../../supabase/functions/_shared/commands.ts";
 import { PARTS, QUESTIONS } from "../../supabase/functions/_shared/faq.ts";
 import { announcement, newest, toRelease, whatsNew } from "../../supabase/functions/_shared/release.ts";
-import { HELP_COVER, NEWS } from "../../supabase/functions/_shared/news.ts";
+import { QUESTIONS_COVER, NEWS } from "../../supabase/functions/_shared/news.ts";
 import { connect, news, PERMISSIONS } from "../../supabase/functions/_shared/setup.ts";
 import { GUILD, VERSIONS } from "../../supabase/functions/_shared/brand.ts";
 
@@ -91,8 +91,8 @@ test("questions: within what Discord takes, and the app's own names", () => {
   walk("app/src/main/kotlin/com/xenoorigin/xenion");
   const src = app.join("\n"), elsewhere = ["Microsoft", "Fenix ID", "Minecraft: Java Edition", ...VERSIONS.map((v) => v.id)];
   for (const q of QUESTIONS) for (const [, name] of q.answer.matchAll(/\*\*(.+?)\*\*/g)) assert.ok(elsewhere.includes(name) || src.includes(`"${name}"`), `${q.id}: ${name}`);
-  assert.match(HELP_COVER, /\/[0-9a-f]{40}\/art\/news\/help\.jpg$/);
-  assert.ok(readFileSync("art/news/help.jpg").length < 8e6);
+  assert.match(QUESTIONS_COVER, /\/[0-9a-f]{40}\/art\/news\/questions\.jpg$/);
+  assert.ok(readFileSync("art/news/questions.jpg").length < 8e6);
 });
 
 test("an old message with the questions turns into the new one; an answer turns into the next", async () => {

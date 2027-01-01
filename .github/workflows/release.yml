@@ -36,7 +36,7 @@ jobs:
       - name: Engine source (LGPL-3.0)
         run: |
           ec=$(git -C third_party/amethyst rev-parse HEAD)
-          SRC="aqualis-engine-source-${ec:0:12}.zip"
+          SRC="Fenix-Client-${{ steps.ver.outputs.name }}-engine-source.zip"
           git -C third_party/amethyst archive --format=zip --prefix=aqualis-engine/ -o "$GITHUB_WORKSPACE/$SRC" HEAD -- . \
             ':(exclude)app_pojavlauncher/aamc_upload.jks' ':(exclude)app_pojavlauncher/debug.keystore'
           echo "SRC=$SRC" >> "$GITHUB_ENV"
@@ -76,7 +76,7 @@ jobs:
           want=5d5c4f8d647596d104e6d968d814287b353b1c3700f78eaec233b336f2d1794d
           got=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
           if [ "$got" != "$want" ]; then echo "::error::The APK is signed with a different key ($got); check the XENION_KEYSTORE_B64 secret"; exit 1; fi
-          APK="aqualis-${{ steps.ver.outputs.name }}-build-${{ steps.ver.outputs.code }}.apk"
+          APK="Fenix-Client-${{ steps.ver.outputs.name }}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           rm -f "$RUNNER_TEMP/xenion.jks"
           # the app and the website read these two lines to tell an official APK from any other
@@ -99,12 +99,12 @@ jobs:
         if: steps.key.outputs.ok == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: 'aqualis-*-build-*.apk'
+          subject-path: 'Fenix-Client-*.apk'
       - name: Publish release
         if: steps.key.outputs.ok == 'true'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          APK="aqualis-${{ steps.ver.outputs.name }}-build-${{ steps.ver.outputs.code }}.apk"
+          APK="Fenix-Client-${{ steps.ver.outputs.name }}.apk"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --clobber
             gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

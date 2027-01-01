@@ -153,9 +153,9 @@ object ClientTools {
         )),
         Tool("freelook", "Freelook", "Adds a hold button: look around your player without turning.", Group.UTILITY,
             note = "Some servers don't allow it."),
-        Tool("waypoints", "Waypoints", "Mark places with a name and colour: a beam of light, a frame around the block and how far it is.", Group.UTILITY, listOf(
+        Tool("waypoints", "Waypoints", "Mark places with a name, a colour and an icon: a beam of light you see from far away, and how far it is.", Group.UTILITY, listOf(
             Setting("wp_beam", "Beam of light", ON_OFF, "on"),
-            Setting("wp_box", "Frame around the block", ON_OFF, "on"),
+            Setting("wp_box", "Glow on the ground", ON_OFF, "on"),
             Setting("wp_arrows", "Arrow when off screen", ON_OFF, "on"),
             Setting("wp_arrive", "Message when you arrive", ON_OFF, "on"),
             Setting("wp_death", "Mark where you die", ON_OFF, "on"),

@@ -145,7 +145,7 @@ private fun ModSettings(state: PanelState, t: ClientTools.Tool) {
         BasicText(t.help, style = Type.Body.copy(color = Xc.Muted, fontSize = 13.sp, lineHeight = 18.sp))
         t.note?.let { BasicText(it, style = Type.Small.copy(color = PanelWarn)) }
         if (t.settings.isNotEmpty()) Section("sliders", "Settings") { t.settings.forEach { s -> ChoiceRow(state, s) } }
-        if (t.key == "waypoints") BigRow("waypoints", "My waypoints", "See, add and share your points", state.clientOn) { state.open = false; state.waypointsOpen = true }
+        if (t.key == "waypoints") BigRow("waypoints", "My waypoints", "See, add and change your points", state.clientOn) { state.open = false; state.waypointsOpen = true }
         if (t.onHud) {
             Section("hit_color", "Look of every HUD mod") { ClientTools.HUD_SETTINGS.forEach { s -> ChoiceRow(state, s) } }
             BigRow("hitbox", "Move HUD", "Drag it to where you want it on the screen", state.clientOn) { state.open = false; state.hudEdit = true }

@@ -34,7 +34,7 @@ public abstract class GuiMixin {
         p.popPush("replay"); com.xenoorigin.xenion.client.Replay.tick();
         p.popPush("low_hp"); com.xenoorigin.xenion.client.LowHp.render(graphics);
         p.popPush("sword_trail"); com.xenoorigin.xenion.client.SwordTrail.render(graphics);
-        p.popPush("waypoints"); com.xenoorigin.xenion.client.Waypoints.render(graphics);
+        p.popPush("waypoints"); com.xenoorigin.xenion.client.WaypointHud.render(graphics);
         p.popPush("hud"); Hud.render(graphics);
         p.popPush("kill_hud"); com.xenoorigin.xenion.client.KillFx.renderHud(graphics);
         p.popPush("friend_toast"); com.xenoorigin.xenion.client.FriendToast.render(graphics);

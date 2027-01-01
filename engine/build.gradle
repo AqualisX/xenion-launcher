@@ -28,7 +28,7 @@ android {
         main {
             manifest.srcFile 'src/main/AndroidManifest.xml'
             java.srcDirs = [new File(upstream, 'src/main/java'), 'src/patched/java']
-            java.exclude 'net/kdt/pojavlaunch/JavaGUILauncherActivity.java'
+            java.exclude 'net/kdt/pojavlaunch/JavaGUILauncherActivity.java', 'org/lwjgl/glfw/CallbackBridge.java'
             res.srcDirs = [new File(upstream, 'src/main/res')]
             assets.srcDirs = [new File(upstream, 'src/main/assets')]
             jniLibs.srcDirs = [new File(upstream, 'src/main/jniLibs')]

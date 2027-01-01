@@ -1,4 +1,4 @@
-"""The picture of Fenix 3.0 for Discord: you and a friend in the clouds round the app, under a real blue sky.
+"""The picture of a Fenix version for Discord: you and a friend in the clouds round the app, under a real blue sky.
 
   HERO_LIGHT=day WORLD_SIZE=3000x3000 WORLD_SHOTS="hero:16:-12:CHEER@30:w,hero:-26:-12:DANCE@180:g" ... --tests '*WorldShots*'
   python3 art/update_cover_sky.py <folder with hero_*.png> <sky.jpg> <folder with cut-out clouds a..e.png> number.png out.png

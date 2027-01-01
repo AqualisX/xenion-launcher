@@ -27,6 +27,10 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import com.xenoorigin.xenion.ui.glassPanel
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -82,6 +86,34 @@ class MenuShots {
         MenuPage.entries.forEach { p -> rule.runOnUiThread { state.page = p }; rule.mainClock.advanceTimeBy(1500); save("menu_${p.name.lowercase()}") }
         rule.runOnUiThread { state.page = MenuPage.MODS; state.tool = "crosshair" }
         rule.mainClock.advanceTimeBy(1500); save("menu_mod")
+    }
+
+    @Test fun waypoints() {
+        assumeTrue(out != null)
+        val state = PanelState(statsOn = false, reduceMotion = true).apply { clientOn = true }
+        state.values["waypoints"] = "1"
+        val r = com.xenoorigin.xenion.engine.WaypointLink.parse("wps My+World minecraft:overworld -24 111 -27 -20\n" +
+            "1 Home -28 111 -20 3aa8ff 1 0 minecraft:overworld 9 home\n2 Loot -12 111 -60 facc15 1 0 minecraft:overworld 35 chest\n3 Village -10 112 90 4ade80 1 0 minecraft:overworld 118 castle\n" +
+            "4 Farm 160 100 30 f472b6 0 0 minecraft:overworld 193 farm\n5 Death -420 30 -300 ff5555 1 1 minecraft:overworld 486 death\n6 Fortress 40 70 12 a78bfa 1 0 minecraft:the_nether -1 battle")
+        var shown by androidx.compose.runtime.mutableStateOf(r)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF7EC8F2), Color(0xFF5E9E4A), Color(0xFF3F6B2E))))) { com.xenoorigin.xenion.engine.WaypointPanel(state, shown) }
+        }
+        save("waypoints")
+        shown = com.xenoorigin.xenion.engine.WaypointLink.parse("wps My+World minecraft:overworld -24 111 -27 -20"); save("waypoints_empty")
+    }
+
+    @Test fun waypointForm() {
+        assumeTrue(out != null)
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Color(0xFF3F6B2E)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                androidx.compose.foundation.layout.Column(Modifier.width(420.dp).glassPanel(22.dp, 0.96f).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                    com.xenoorigin.xenion.engine.WaypointForm("Home", {}, "home", {}, 0x3AA8FF, {}, "-28  111  -20  ·  Overworld")
+                }
+            }
+        }
+        save("waypoint_form")
     }
 
     @Test fun buttonEditor() {

@@ -34,6 +34,9 @@ ICONS = dict(
     options='sliders-horizontal', world='globe-hemisphere-west', host='broadcast', report='flag', trophy='trophy', stats='chart-bar', discord='discord-logo',
 )
 # in the game's picture, left to right (see the numbers in Glass.java)
+# a waypoint's own icon (solid, so it reads when it is small); the last one is set by the game where you die
+WAYPOINTS = dict(pin='map-pin', flag='flag', home='house', bed='bed', chest='treasure-chest', mine='hammer', farm='plant', animals='cow', tree='tree',
+                 water='anchor', castle='castle-turret', battle='sword', portal='door-open', star='star', death='skull')
 GAME = ['play', 'options', 'world', 'host', 'report', 'trophy', 'stats', 'settings', 'waypoints', 'discord', 'quit']
 
 
@@ -87,17 +90,26 @@ open(f'{ROOT}/app/src/main/assets/licenses/MIT-phosphor.txt', 'w').write('Phosph
 
 # the game's: white, 64 px each, side by side
 S = 64
-svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{S*len(GAME)}" height="{S}">']
+svg = []
 for i, k in enumerate(GAME):
     s, m = paths(ICONS[k])
     svg.append(f'<g transform="translate({i*S},0) scale({S/256})" fill="#fff">' + (f'<path d="{s}" opacity="0.3"/>' if s else '') + f'<path d="{m}"/></g>')
-svg.append('</svg>')
 MOD = f'{ROOT}/client-mod/src/main/resources/assets/xenion-client'
-open(TMP, 'w').write(''.join(svg))
-js = ("const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:%d,height:%d}});"
+def shot(w, to): return ("const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:%d,height:%d}});"
       "await p.setContent('<style>body{margin:0}svg{display:block}</style>'+require('fs').readFileSync(%r,'utf8'));"
-      "await p.screenshot({path:%r,omitBackground:true});await b.close()})()") % (S*len(GAME), S, TMP, f'{MOD}/textures/gui/icons.png')
-subprocess.run(['node', '-e', js], check=True)
-open(f'{MOD}/textures/gui/icons.png.mcmeta', 'w').write('{ "texture": { "blur": true } }\n')
+      "await p.screenshot({path:%r,omitBackground:true});await b.close()})()") % (w, S, TMP, to)
+def sheet(svg, n, name):
+    open(TMP, 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{S*n}" height="{S}">{svg}</svg>')
+    subprocess.run(['node', '-e', shot(S*n, f'{MOD}/textures/gui/{name}.png')], check=True)
+    open(f'{MOD}/textures/gui/{name}.png.mcmeta', 'w').write('{ "texture": { "blur": true } }\n')
+sheet(''.join(svg), len(GAME), 'icons')
+
+# the waypoints': the same solid shapes for the app and the game, in this order
+solid = {k: smooth(' '.join(re.findall(r'<path[^>]* d="([^"]+)"', open(f'{SRC}/../fill/{v}-fill.svg').read()))) for k, v in WAYPOINTS.items()}
+assert all(solid.values())
+sheet(''.join(f'<g transform="translate({i*S},0) scale({S/256})" fill="#fff"><path d="{d}"/></g>' for i, d in enumerate(solid.values())), len(solid), 'waypoints')
+open(f'{ROOT}/app/src/main/kotlin/com/xenoorigin/xenion/engine/WaypointIcons.kt', 'w').write('\n'.join(
+    ['package com.xenoorigin.xenion.engine', '', '/** Made by art/gen_icons.py from Phosphor Icons (MIT): a waypoint\'s icons, on a 256 grid. The game has the same ones in the same order. */',
+     'internal object WaypointIcons {', '    val SHAPES: Map<String, String> = linkedMapOf('] + [f'        "{k}" to "{d}",' for k, d in solid.items()] + ['    )', '}', '']))
 open(f'{MOD}/licenses_phosphor.txt', 'w').write('Phosphor Icons, https://phosphoricons.com\n\n' + lic)
 print(len(used), 'icons')

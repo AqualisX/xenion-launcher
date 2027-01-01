@@ -23,7 +23,7 @@ public final class OnScreen {
         p.popPush("replay"); Replay.tick();
         p.popPush("low_hp"); LowHp.render(graphics);
         p.popPush("sword_trail"); SwordTrail.render(graphics);
-        p.popPush("waypoints"); Waypoints.render(graphics);
+        p.popPush("waypoints"); WaypointHud.render(graphics);
         p.popPush("hud"); Hud.render(graphics);
         p.popPush("kill_hud"); KillFx.renderHud(graphics);
         p.popPush("friend_toast"); FriendToast.render(graphics);

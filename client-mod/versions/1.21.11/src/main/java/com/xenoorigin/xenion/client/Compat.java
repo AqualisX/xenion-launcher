@@ -29,6 +29,12 @@ final class Compat {
     static net.minecraft.client.gui.screens.Screen screen(Minecraft mc) { return mc.screen; }
     static net.minecraft.client.gui.screens.Overlay overlay(Minecraft mc) { return mc.getOverlay(); }
 
+    /** The hotbar and all around it are hidden (F1). */
+    static boolean hudHidden(Minecraft mc) { return mc.options.hideGui; }
+    /** A short line of text above the hotbar. */
+    static void note(Minecraft mc, net.minecraft.network.chat.Component text, boolean rainbow) { mc.gui.setOverlayMessage(text, rainbow); }
+    static net.minecraft.client.Camera camera(Minecraft mc) { return mc.gameRenderer.getMainCamera(); }
+
     static boolean shown(AbstractWidget w) { return w.visible; }
     static void show(AbstractWidget w, boolean on) { w.visible = on; }
 

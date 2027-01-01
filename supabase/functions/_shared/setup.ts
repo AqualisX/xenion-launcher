@@ -76,3 +76,19 @@ export async function news(d: Deps): Promise<string> {
   return `done: posted ${r.tag}`;
 }
 
+
+/** One message in the news channel to see that posting works, only when `test` was set in the database. */
+export async function testPost(d: Deps): Promise<string> {
+  const c = await d.db("discord_config_get");
+  if (!c.test || !c.news || !await d.db("discord_config_set", { p_k: "test", p_v: "" })) return "off";
+  try {
+    await d.rest("POST", `/channels/${c.news}/messages`, {
+      content: `🔧 ทดสอบระบบประกาศของ ${NAME} ไม่ใช่อัปเดตใหม่ ลบได้เลย\nTesting ${NAME} announcements. This is not a new update.`,
+      allowed_mentions: { parse: [] },
+    });
+  } catch (e) {
+    console.error("test", e instanceof Error ? e.message : e);
+    return `failed: ${e instanceof DiscordError ? e.status : "no answer"}`;
+  }
+  return "done: posted the test message";
+}

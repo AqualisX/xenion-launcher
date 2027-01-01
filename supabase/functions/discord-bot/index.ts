@@ -2,11 +2,12 @@
 //   POST            what Discord sends; anything without Discord's signature gets 401
 //   GET ?connect    connects the bot to Discord (see _shared/setup.ts)
 //   GET ?news       posts the newest release if it is new (release.yml opens it after a release)
+//   GET ?test       one test message in the news channel, only after `test` was set in discord_config
 // Secret: DISCORD_BOT_TOKEN, set in Supabase. How to start: supabase/DISCORD-BOT.md
 
 import { json, rest, verifyRequest } from "../_shared/discord.ts";
 import { answer, type Deps } from "../_shared/bot.ts";
-import { connect, news, star } from "../_shared/setup.ts";
+import { connect, news, star, testPost } from "../_shared/setup.ts";
 import { db, latestRelease } from "../_shared/data.ts";
 import { NAME } from "../_shared/brand.ts";
 
@@ -32,11 +33,11 @@ Deno.serve(async (req) => {
   const came = Date.now();
   if (req.method === "GET") {
     const q = new URL(req.url).searchParams;
-    if (!q.has("connect") && !q.has("news")) return say(`${NAME} bot`);
+    if (!q.has("connect") && !q.has("news") && !q.has("test")) return say(`${NAME} bot`);
     if (!token()) return say("ยังไม่ได้ใส่ DISCORD_BOT_TOKEN ใน Supabase (Edge Functions > Secrets)", 503);
     keyAt = 0; // connecting may bring a new key
     try {
-      return say(q.has("news") ? await news(deps) : await connect(deps, `${Deno.env.get("SUPABASE_URL")}/functions/v1/discord-bot`, star));
+      return say(q.has("test") ? await testPost(deps) : q.has("news") ? await news(deps) : await connect(deps, `${Deno.env.get("SUPABASE_URL")}/functions/v1/discord-bot`, star));
     } catch (e) {
       console.error("get", e instanceof Error ? e.message : e);
       return say("ไม่สำเร็จ รอ 1 นาทีแล้วลองใหม่ (wait: failed)", 502);

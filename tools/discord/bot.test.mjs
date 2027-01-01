@@ -7,7 +7,7 @@ import { DiscordError, verifyRequest } from "../../supabase/functions/_shared/di
 import { answer, faqText, ROLES, rolesMessage } from "../../supabase/functions/_shared/bot.ts";
 import { COMMANDS, FAQ_TOPICS, GROUP_CHOICES } from "../../supabase/functions/_shared/commands.ts";
 import { announcement, newest, toRelease, whatsNew } from "../../supabase/functions/_shared/release.ts";
-import { connect, news, PERMISSIONS } from "../../supabase/functions/_shared/setup.ts";
+import { connect, news, PERMISSIONS, testPost } from "../../supabase/functions/_shared/setup.ts";
 import { GUILD, VERSIONS } from "../../supabase/functions/_shared/brand.ts";
 import { MODS } from "../../supabase/functions/_shared/mods.ts";
 
@@ -286,4 +286,15 @@ test("connecting: key first, then the address, then the commands; no server yet 
   assert.match(await connect(world({ fail: { "GET /applications/@me": 401 } }).deps, "u", async () => null), /Token/);
   assert.match(await connect(world({ turns: false }).deps, "u", async () => null), /1 นาที/);
   assert.equal(BigInt(PERMISSIONS) & 8n, 0n, "never administrator");
+});
+
+test("a test message goes to the news channel once, only when asked for in the database", async () => {
+  const off = world({ config: { news: "104" } });
+  assert.match(await testPost(off.deps), /^off/); assert.equal(off.did("POST").length, 0, "the address alone does nothing");
+  const w = world({ config: { news: "104", test: "1" } });
+  assert.match(await testPost(w.deps), /^done: posted/); assert.match(await testPost(w.deps), /^off/);
+  assert.equal(w.did("POST /channels/104").length, 1);
+  assert.deepEqual(w.did("POST /channels/104")[0][2].allowed_mentions, { parse: [] }, "nobody is called");
+  const no = world({ config: { news: "104", test: "1" }, fail: { "POST /channels/104": 403 } });
+  assert.match(await testPost(no.deps), /^failed: 403/);
 });

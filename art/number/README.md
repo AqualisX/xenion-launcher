@@ -6,6 +6,6 @@ Beside it go `node_modules` (three 0.170), `sky.jpg` (the sky photo, 4096 x 2048
 
     node shot.js 2880 v=G      # writes out_v_G.png
 
-The question mark over the questions in Discord is `ask.json`, drawn the same way; `questions_cover.py` puts it in its picture.
+The signs over the bot's rooms in Discord are `ask.json` (a question mark) and `load.json` (a download arrow, drawn by hand), made the same way; `room_covers.py` puts them in their pictures.
 
-    node shot.js 2880 "v=G&word=ask&k=1.5&y=0.02&turn=-.5" "v=W&word=ask&k=1.2&y=0.02&turn=.45"
+    node shot.js 2880 "v=G&word=ask&k=1.5&y=0.02&turn=-.5" "v=W&word=ask&k=1.2&y=0.02&turn=.45"      # and with word=load

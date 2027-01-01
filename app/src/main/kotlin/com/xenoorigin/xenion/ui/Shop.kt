@@ -215,7 +215,7 @@ private fun ForSale(vm: LauncherViewModel, item: ShopItem, on: Boolean, modifier
                     BasicText("$price", style = Type.Title.copy(fontSize = 17.sp, color = Color.White), modifier = Modifier.semantics { contentDescription = "Price: $price Fenix Coins" })
                 } else BasicText("Free", style = Type.Title.copy(fontSize = 17.sp, color = Color.White))
                 val online = vm.shopState == LauncherViewModel.ShopState.READY
-                val short = (price - (vm.wallet?.balance ?: 0)).coerceAtLeast(0)
+                val short = if (vm.wallet?.endless == true) 0 else (price - (vm.wallet?.balance ?: 0)).coerceAtLeast(0)
                 val busy = vm.buying || vm.redeeming
                 if (price == 0) PlayButton("Get", Modifier.weight(1f).semantics { contentDescription = "Get ${item.title} for free" }, enabled = !busy && vm.shopState != LauncherViewModel.ShopState.OFFLINE, showIcon = false, height = 40.dp) { onPick(); vm.redeemGloves() }
                 else if (short > 0 && online) XenionButton("$short more", Modifier.weight(1f).semantics { contentDescription = "You need $short more Fenix Coins for ${item.title}" }, variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false, enabled = false) {}
@@ -268,7 +268,7 @@ private fun Earned(vm: LauncherViewModel) {
         }
         return
     }
-    val today = vm.wallet?.earnedToday ?: return
+    val today = vm.wallet?.takeIf { !it.endless }?.earnedToday ?: return // nothing to earn when they never run out
     val part = (today / AquaCoins.DAILY_CAP.toFloat()).coerceIn(0f, 1f)
     Row(
         Modifier.fillMaxWidth().height(20.dp).semantics(mergeDescendants = true) { contentDescription = "Play to earn coins, one a minute. $today of ${AquaCoins.DAILY_CAP} today." },

@@ -328,12 +328,13 @@ private fun TabButton(vm: LauncherViewModel, t: TabItem, vertical: Boolean, modi
 private fun CoinChip(vm: LauncherViewModel) {
     Row(
         Modifier.height(34.dp).clip(soft(12.dp)).background(Xc.faint(0.06f))
-            .pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Fenix Coins: ${vm.wallet?.balance ?: 0}. Opens the Shop." }
+            .pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Fenix Coins: ${if (vm.wallet?.endless == true) "endless" else "${vm.wallet?.balance ?: 0}"}. Opens the Shop." }
             .padding(start = 8.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(18.dp))
-        BasicText("${vm.wallet?.balance ?: 0}", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+        if (vm.wallet?.endless == true) GlyphIcon(Glyph.ENDLESS, Xc.Text, Modifier.size(20.dp))
+        else BasicText("${vm.wallet?.balance ?: 0}", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
     }
 }
 

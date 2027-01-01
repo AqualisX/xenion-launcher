@@ -8,7 +8,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The Fenix pause menu: the player standing on the left and a full-height glass sheet on the
- * right with one column of buttons (see PauseScreenMixin). Buttons that belong to the launcher
+ * right: Back to Game, then tiles with icons (see PauseScreenMixin). Buttons that belong to the launcher
  * (Client settings, Waypoints, Discord) send "ui <token> <action>" to the launcher over loopback;
  * the launcher opens its own screens, and opens only its own Discord invite.
  */
@@ -38,7 +38,7 @@ public final class AqualisPause {
     }
 
     /** Width of the glass sheet on the right. */
-    public static int sheetWidth(int screenW) { return Math.max(150, Math.min(200, screenW * 34 / 100)); }
+    public static int sheetWidth(int screenW) { return Math.max(190, Math.min(250, screenW * 40 / 100)); }
 
     /** Left edge of the glass sheet. */
     public static int sheetX(int screenW) { return screenW - sheetWidth(screenW); }
@@ -62,12 +62,14 @@ public final class AqualisPause {
         // the player, standing on a soft shadow and turning to follow the pointer
         int cx = sx / 2;
         if (mc.player != null && sx >= 120) {
-            int ph = Math.min(height - 96, 170);          // how tall the player stands
+            int ph = Math.min(Math.min(height - 84, 190), sx);          // how tall the player stands
             int size = ph * 10 / 18;
             int boxTop = (height - 36 - ph) / 2, feet = boxTop + ph;
             int sw = size + size / 2;
             g.blitSprite(Compat.TEXTURED, SHADOW, cx - sw / 2, feet - 5, sw, 12, 0x66000000);
-            Compat.figure(g, cx - ph / 2, boxTop, cx + ph / 2, feet, size, mc.player);
+            // the figure is cut off at this box: room on every side for wings, capes and a turning body
+            int room = ph * 3 / 4;
+            Compat.figure(g, cx - ph / 2 - room, boxTop - room, cx + ph / 2 + room, feet + room, size, mc.player);
             String name = mc.player.getGameProfile().name();
             String where = mc.isLocalServer() ? "Singleplayer" : "Multiplayer";
             Glass.center(g, name, cx, feet + 10, 0xFFFFFFFF, Glass.Weight.SEMIBOLD);

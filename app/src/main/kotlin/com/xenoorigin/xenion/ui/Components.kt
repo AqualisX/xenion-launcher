@@ -36,7 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, NEWS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN, PEOPLE, PLANET, PENCIL, LEFT, MIC, MIC_OFF }
+enum class Glyph { HOME, PROFILES, MODS, SKINS, SETTINGS, PLAY, UP, PLUS, FOLDER, ACCOUNTS, DOWNLOAD, RIGHT, IMAGE, CLOCK, INFO, CLOSE, CHECK, SEARCH, EXTERNAL, STORE, NEWS, PALETTE, GAMEPAD, DISPLAY, TOUCH, CHIP, SHIELD, COIN, PEOPLE, PLANET, PENCIL, LEFT, MIC, MIC_OFF, ENDLESS }
 
 /** ไอคอนเส้นเรียบของ Fenix */
 @Composable
@@ -142,6 +142,8 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
         }
         Glyph.SHIELD -> { shape(12f, 3f, 19.5f, 6f, 19.5f, 11.5f, 18f, 16f, 12f, 21f, 6f, 16f, 4.5f, 11.5f, 4.5f, 6f); line(8.8f, 12f, 11.2f, 14.4f, 15.4f, 9.8f) }
         Glyph.COIN -> { ring(12f, 12f, 8.5f); ring(12f, 12f, 4.5f) }
+        Glyph.ENDLESS -> drawPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M12 12 C10 8.6 8.4 7.5 6.6 7.5 A4.5 4.5 0 0 0 6.6 16.5 C8.4 16.5 10 15.4 12 12 C14 8.6 15.6 7.5 17.4 7.5 A4.5 4.5 0 0 1 17.4 16.5 C15.6 16.5 14 15.4 12 12 Z").toPath()
+            .apply { transform(androidx.compose.ui.graphics.Matrix().apply { translate(ox, oy); scale(u, u) }) }, c, style = st)
         Glyph.STORE -> { shape(4.5f, 8f, 19.5f, 8f, 18.5f, 20.5f, 5.5f, 20.5f); line(8.5f, 10.5f, 8.5f, 6.5f, 10f, 4f, 14f, 4f, 15.5f, 6.5f, 15.5f, 10.5f) }
     }
 }

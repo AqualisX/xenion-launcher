@@ -17,7 +17,12 @@ object AquaCoins {
     private val ITEM = Regex("[a-z0-9_]{1,32}")
     private const val KEY_FILE = "aqua-wallet.key"
 
-    data class Wallet(val balance: Int, val earnedToday: Int, val owned: List<String>)
+    /** [endless]: the coins never run out (a maker's account, switched on by hand on the server; or the test app). */
+    data class Wallet(val balance: Int, val earnedToday: Int, val owned: List<String>, val endless: Boolean = false) {
+        /** How many, as the app writes it. */
+        val shown: String get() = if (endless) "∞" else "$balance"
+        fun pays(price: Int) = endless || balance >= price
+    }
     data class Offer(val item: String, val kind: String, val title: String, val price: Int, val nextInSeconds: Int)
     enum class Buy { OK, OWNED, NOT_TODAY, TOO_POOR, REFUSED, OFFLINE }
     enum class Redeem { OK, OWNED, REFUSED, OFFLINE }
@@ -99,13 +104,13 @@ object AquaCoins {
         return b to (int(o, "earned_today") ?: 0).coerceIn(0, DAILY_CAP)
     }
 
-    fun parseLineup(json: String): List<Offer> =
+    fun parseLineup(json: String, most: Int = 3): List<Offer> =
         Regex("""\{[^{}]*\}""").findAll(json).mapNotNull { m ->
             val o = m.value
             val item = str(o, "item")?.takeIf { ITEM.matches(it) } ?: return@mapNotNull null
             val price = int(o, "price")?.takeIf { it > 0 } ?: return@mapNotNull null
             Offer(item, str(o, "kind").orEmpty(), str(o, "title")?.take(40) ?: item, price, (int(o, "next_in") ?: 0).coerceIn(0, 86_400))
-        }.take(3).toList()
+        }.take(most).toList()
 
     /** `[{"result":"ok","balance":0}]` → result and the balance after. */
     fun parseBuy(json: String?): Pair<Buy, Int?> {
@@ -130,9 +135,10 @@ object AquaCoins {
 
     /** Makes the wallet on first use (with the starting coins) and returns it. */
     fun open(filesDir: File): Wallet? {
-        if (sandbox) return Wallet(SANDBOX_BALANCE, 0, sandboxOwned(filesDir))
+        if (sandbox) return Wallet(SANDBOX_BALANCE, 0, sandboxOwned(filesDir), endless = true)
         if (!configured) return null
         if (signedIn(filesDir)) return Cloud.rpc(filesDir, "me_coins_open", "{}")?.let(::parseWallet)
+            ?.let { it.copy(endless = Cloud.rpc(filesDir, "me_coins_unlimited", "{}")?.trim() == "true") }
         return AqualisList.rpc("coins_open", secretBody(secret(filesDir)))?.let(::parseWallet)
     }
 
@@ -145,9 +151,11 @@ object AquaCoins {
         return AqualisList.rpc("coins_beat", secretBody(s))?.let(::parseBeat)
     }
 
-    fun lineup(): List<Offer>? {
+    /** What is for sale now. Whose coins are [endless] can have all of it on any day. */
+    fun lineup(filesDir: File, endless: Boolean = false): List<Offer>? {
         if (sandbox) return SANDBOX_OFFERS // the test app sells all of it, whatever is on the server today
         if (!configured) return null
+        if (endless) Cloud.rpc(filesDir, "me_coins_lineup", "{}")?.let { parseLineup(it, 64) }?.let { return it }
         return AqualisList.rpc("coins_lineup", "{}")?.let(::parseLineup)
     }
 

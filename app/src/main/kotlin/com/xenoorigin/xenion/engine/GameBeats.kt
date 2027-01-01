@@ -135,7 +135,7 @@ internal object FriendBeat {
         FpsListener.onWhere = { packet -> com.xenoorigin.xenion.cloud.Friends.parseWhere(packet, token)?.let { where = it } }
         fun tick() = io.execute {
             // this app is still open, and friends in your lobby still see you there
-            runCatching { com.xenoorigin.xenion.cloud.Lobbies.key(activity.cacheDir)?.let(com.xenoorigin.xenion.cloud.Lobbies::online) }
+            runCatching { com.xenoorigin.xenion.cloud.Lobbies.key(activity.cacheDir)?.let { com.xenoorigin.xenion.cloud.Lobbies.count(activity.cacheDir, it) } }
             runCatching {
                 if (com.xenoorigin.xenion.cloud.Cloud.current(dir) == null) return@runCatching
                 com.xenoorigin.xenion.cloud.Friends.beat(dir, version, com.xenoorigin.xenion.cloud.ActivityText.server(where))

@@ -147,6 +147,35 @@ public final class Glass {
         draw(g, s, tx + iconW, ty, fg, wt);
     }
 
+    /** Where each icon is in textures/gui/icons.png (made by art/gen_icons.py). */
+    public static final int PLAY = 0, OPTIONS = 1, WORLD = 2, HOST = 3, REPORT = 4, TROPHY = 5, STATS = 6, SETTINGS = 7, WAYPOINTS = 8, DISCORD = 9, QUIT = 10;
+    private static final int ICONS = 11, ICON_PX = 64;
+    private static final Identifier ICON_SHEET = Identifier.fromNamespaceAndPath("xenion-client", "textures/gui/icons.png");
+
+    /** One of the icons above, {@code size} pixels across. */
+    public static void icon(GuiGraphicsExtractor g, int icon, int x, int y, int size, int argb) {
+        g.blit(Compat.TEXTURED, ICON_SHEET, x, y, (float) (icon * ICON_PX), 0f, size, size, ICON_PX, ICON_PX, ICONS * ICON_PX, ICON_PX, argb);
+    }
+
+    /** A button with an icon: over its name when there is room, else before it. No name = the icon alone. */
+    public static void tile(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, Kind kind, float t, boolean active, int icon) {
+        button(g, x, y, w, h, "", kind, t, active, "");
+        int fg = !active ? GlassTheme.textFaint() : kind == Kind.PRIMARY ? GlassTheme.onAccent() : kind == Kind.DANGER ? GlassTheme.mix(GlassTheme.text(), 0xFFFF7A7E, t) : GlassTheme.text();
+        int ic = kind == Kind.NORMAL && active ? GlassTheme.mix(GlassTheme.accentText(), GlassTheme.text(), t * 0.5f) : fg;
+        Weight wt = kind == Kind.PRIMARY ? Weight.SEMIBOLD : Weight.MEDIUM;
+        if (label.isEmpty()) { icon(g, icon, x + (w - 14) / 2, y + (h - 14) / 2, 14, fg); return; }
+        if (h >= 32) {
+            int top = y + (h - 27) / 2;
+            icon(g, icon, x + (w - 16) / 2, top, 16, ic);
+            center(g, fit(label, w - 8, wt), x + w / 2, top + 19, fg, wt);
+        } else {
+            String s = fit(label, w - 28, wt);
+            int tx = x + (w - 17 - width(s, wt)) / 2;
+            icon(g, icon, tx, y + (h - 13) / 2, 13, ic);
+            draw(g, s, tx + 17, y + (h - 8) / 2, fg, wt);
+        }
+    }
+
     /** A pill-shaped toggle between choices; returns nothing, callers hit-test with {@link #segment}. */
     public static void segments(GuiGraphicsExtractor g, int x, int y, int w, int h, String[] labels, int picked) {
         int r = GlassTheme.radius(1);

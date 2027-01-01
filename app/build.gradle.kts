@@ -183,3 +183,37 @@ android.sourceSets.getByName("main").java.srcDir(rootProject.file("client-mod/sr
 android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("clientModAssets").get().asFile)
 tasks.matching { (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.contains("lint", ignoreCase = true) }
     .configureEach { dependsOn(copyClientMod) }
+
+// ---- Minecraft 26.x: looking around ----
+// 26.x reads the mouse through SDL. The engine's own SDLMouse also tells the launcher when the game takes the
+// mouse, and that is what turns a finger into the camera instead of a cursor. The engine's source has it, but
+// the jar it ships doesn't, so build that one class here and ship the jar with it (the app's assets win over the engine's).
+val lwjglFolder = rootProject.file("third_party/amethyst/app_pojavlauncher/src/main/assets/components/lwjgl3/3.4.1")
+val lwjglNotes: Configuration = configurations.create("lwjglNotes")
+dependencies { lwjglNotes("org.jspecify:jspecify:1.0.0") }
+
+val compileSdlMouse = tasks.register<JavaCompile>("compileSdlMouse") {
+    source(rootProject.file("third_party/amethyst/jre_lwjgl3glfw/lwjgl-3.4.1/src/main/java/org/lwjgl/sdl/SDLMouse.java"))
+    classpath = files(listOf("lwjgl.jar", "lwjgl-sdl.jar", "lwjgl-3.4.1-merged-modules.jar").map { File(lwjglFolder, it) }) + lwjglNotes
+    options.sourcepath = files()
+    options.compilerArgs.add("-Xlint:-options")
+    sourceCompatibility = "1.8"; targetCompatibility = "1.8"
+    destinationDirectory = layout.buildDirectory.dir("sdlMouse")
+}
+val lwjglAssets = layout.buildDirectory.dir("lwjglAssets")
+val patchLwjglSdl = tasks.register<Zip>("patchLwjglSdl") {
+    val made = compileSdlMouse.flatMap { it.destinationDirectory }
+    from(zipTree(File(lwjglFolder, "lwjgl-sdl.jar"))) { exclude("org/lwjgl/sdl/SDLMouse.class", "org/lwjgl/sdl/SDLMouse$*.class") }
+    from(made)
+    archiveFileName = "lwjgl-sdl.jar"
+    destinationDirectory = lwjglAssets.map { it.dir("components/lwjgl3/3.4.1") }
+    isPreserveFileTimestamps = false; isReproducibleFileOrder = true
+    // the engine unpacks the jars again when this text changes
+    val was = File(lwjglFolder, "version"); val now = lwjglAssets.map { it.file("components/lwjgl3/3.4.1/version") }
+    inputs.file(was); outputs.file(now)
+    doLast { now.get().asFile.writeText(was.readText().trim() + "-look1") }
+}
+android.sourceSets.getByName("main").assets.srcDir(lwjglAssets.get().asFile)
+tasks.matching { (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.contains("lint", ignoreCase = true) }
+    .configureEach { dependsOn(patchLwjglSdl) }
+tasks.withType<Test>().configureEach { dependsOn(patchLwjglSdl); systemProperty("fenix.lwjglSdl", lwjglAssets.get().file("components/lwjgl3/3.4.1/lwjgl-sdl.jar").asFile.path) }

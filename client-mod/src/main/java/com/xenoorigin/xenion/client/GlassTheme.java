@@ -89,6 +89,9 @@ public final class GlassTheme {
     public static int onAccent() { return luminance(accent()) > 0.6 ? 0xFF0B0B0D : 0xFFFFFFFF; }
 
     /** The accent at a given alpha (0..255). */
+    public static int accentText() { return light() ? accent() : mix(accent(), 0xFFFFFFFF, 0.45f); }
+
+    /** The accent colour, see-through. */
     public static int accentAlpha(int alpha) { return (accent() & 0x00FFFFFF) | (Math.max(0, Math.min(255, alpha)) << 24); }
 
     /** Mixes two colours, t = 0 gives a, 1 gives b. */

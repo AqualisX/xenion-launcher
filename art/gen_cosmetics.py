@@ -16,8 +16,6 @@ def colour(h):
 # The outside of a cape is 10x16: colours, the edge's, the inside's, then its rows.
 # A row of 5 is the left half of one that is the same on both sides.
 CAPES = {
-    'mark': ({'k': '0b1430', 'n': '122250', 'b': '1d3f96', 'l': '4f8dfb', 'w': 'f4f9ff', 's': 'a9ccff'}, 'k', 'n',
-             'bbbbb bnnnn bnnnn bnnnl bnnnw bnnnw bnnls bnlsw blwww bnlsw bnnls bnnnw bnnnw bnnnl bnnnn bbbbb'),
     'ember': ({'k': '2a0b10', 'r': '55131a', 'R': '86201c', 'o': 'd4501f', 'y': 'f5a131', 'w': 'ffe28c'}, 'k', 'r',
               'kkkkk krrrr krrrr yrrry yorrw yyorw oyyoy royyw kroyy krroy krrRy krroy kryRo RorRy oyoRo yoyoR'),
     'night': ({'n': '121737', 'N': '1a2250', 'p': '27316b', 'h': '0a0c20', 'm': 'f5eecb', 'M': 'c9bd86', 's': 'dfe8ff', 'w': 'ffc65c'}, 'h', 'n',

@@ -59,12 +59,23 @@ object Lobbies {
 
     // ---- how many have Fenix open ----
     private const val KEY = "open.key"
-    /** A new random number for this start of the app; the game goes on with the same one. It says nothing about you or the phone. */
-    fun newKey(cacheDir: File): String {
+    /** The server counts a number for 5 minutes after it was last heard; past this it is surely forgotten. */
+    private const val FORGOTTEN_MS = 10 * 60_000L
+
+    /**
+     * The random number this phone is counted by. It says nothing about you or the phone. Coming back from
+     * the game starts the app again: the number is still counted then, so it goes on with the same one
+     * (a new one would count you twice). Once the server has forgotten it, there is a new one.
+     */
+    fun openKey(cacheDir: File, now: Long = System.currentTimeMillis()): String {
+        val f = File(cacheDir, KEY)
+        key(cacheDir)?.let { if (now - f.lastModified() in 0..FORGOTTEN_MS) return it }
         val k = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-        runCatching { File(cacheDir, KEY).writeText(k) }
+        runCatching { f.writeText(k) }
         return k
     }
+    /** Counts this phone and says how many have Fenix open, or null. Remembers when it was last counted. */
+    fun count(cacheDir: File, k: String): Int? { runCatching { File(cacheDir, KEY).setLastModified(System.currentTimeMillis()) }; return online(k) }
     fun key(cacheDir: File): String? = runCatching { File(cacheDir, KEY).readText() }.getOrNull()?.takeIf { it.matches(Regex("[0-9a-f]{32}")) }
 
     /** Counts this app ([key]; null only asks) and says how many are open now, or null. */

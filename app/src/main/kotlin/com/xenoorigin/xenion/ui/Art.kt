@@ -19,8 +19,10 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -65,7 +67,46 @@ internal object Art {
     val PAGES: List<Int> = (PlanetKind.entries.map { WorldArt.of(it) } + LookCode.READY.map { lookArt(it.name) } + CapeArt.PRESETS.map { it.art } +
         listOfNotNull(itemArt(WingsGate.ITEM), itemArt(GlovesGate.ITEM)) + (Wear.CAPE.items + Wear.AURA.items).mapNotNull { itemArt(it) } + Island.entries.flatMap { i -> Sky.entries.map { WorldArt.of(i, it, dark = true) } }).distinct()
 
-    internal fun forget() = kept.clear()
+    private data class Small(val id: Int, val w: Int, val h: Int)
+    private val small = android.util.LruCache<Small, ImageBitmap>(40)
+    fun smallReady(@DrawableRes id: Int, w: Int, h: Int): ImageBitmap? = small[Small(id, w, h)]
+
+    /**
+     * The picture made exactly [w] x [h], every point the mean of all it covers. The GPU only mixes the two
+     * nearest of its half-size copies, which makes a picture shown at a third of its size soft.
+     */
+    suspend fun smaller(@DrawableRes id: Int, from: ImageBitmap, w: Int, h: Int): ImageBitmap = smallReady(id, w, h) ?: withContext(Dispatchers.Default) {
+        val b = from.asAndroidBitmap(); val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+        android.graphics.Bitmap.createBitmap(shrink(px, b.width, b.height, w, h), w, h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+            .also { it.prepareToDraw(); small.put(Small(id, w, h), it) }
+    }
+
+    /** [px] ([w] x [h], ARGB) made [tw] x [th] by averaging what each new point covers, see-through ones counting less. */
+    internal fun shrink(px: IntArray, w: Int, h: Int, tw: Int, th: Int): IntArray {
+        val out = IntArray(tw * th)
+        for (y in 0 until th) {
+            val y0 = y * h / th.toFloat(); val y1 = (y + 1) * h / th.toFloat()
+            for (x in 0 until tw) {
+                val x0 = x * w / tw.toFloat(); val x1 = (x + 1) * w / tw.toFloat()
+                var a = 0f; var r = 0f; var g = 0f; var b = 0f; var all = 0f
+                var sy = y0.toInt()
+                while (sy < y1 && sy < h) {
+                    val ky = minOf(y1, sy + 1f) - maxOf(y0, sy.toFloat())
+                    var sx = x0.toInt()
+                    while (sx < x1 && sx < w) {
+                        val k = ky * (minOf(x1, sx + 1f) - maxOf(x0, sx.toFloat())); val c = px[sy * w + sx]; val ca = (c ushr 24) * k
+                        all += k; a += ca; r += (c shr 16 and 255) * ca; g += (c shr 8 and 255) * ca; b += (c and 255) * ca
+                        sx++
+                    }
+                    sy++
+                }
+                if (a > 0f) out[y * tw + x] = ((a / all).roundToInt() shl 24) or ((r / a).roundToInt() shl 16) or ((g / a).roundToInt() shl 8) or (b / a).roundToInt()
+            }
+        }
+        return out
+    }
+
+    internal fun forget() { kept.clear(); small.evictAll() }
 }
 
 /** One of the app's own pictures. Not there yet: its place stays free, and it comes in softly. */
@@ -75,10 +116,20 @@ internal fun ArtImage(@DrawableRes id: Int, modifier: Modifier, contentScale: Co
     var pic by remember(id) { mutableStateOf(Art.ready(id)) }
     val there = remember(id) { Animatable(if (pic != null) 1f else 0f) }
     LaunchedEffect(id) { if (pic == null) { pic = Art.read(c.applicationContext, id); there.animateTo(1f, tween(160)) } }
-    Spacer(modifier.clipToBounds().drawBehind {
-        val p = pic ?: return@drawBehind
-        val f = contentScale.computeScaleFactor(Size(p.width.toFloat(), p.height.toFloat()), size)
-        val w = p.width * f.scaleX; val h = p.height * f.scaleY
+    // shown well below its own size: a copy made for exactly this size stays sharp
+    var place by remember { mutableStateOf(IntSize.Zero) }
+    fun sized(p: ImageBitmap): IntSize? {
+        if (place.width <= 0 || place.height <= 0) return null
+        val f = contentScale.computeScaleFactor(Size(p.width.toFloat(), p.height.toFloat()), Size(place.width.toFloat(), place.height.toFloat()))
+        return IntSize((p.width * f.scaleX).roundToInt(), (p.height * f.scaleY).roundToInt()).takeIf { f.scaleX < 0.75f && f.scaleY < 0.75f && it.width in 1..480 && it.height in 1..480 }
+    }
+    var fit by remember(id) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(id, pic, place) { val p = pic ?: return@LaunchedEffect; fit = sized(p)?.let { Art.smaller(id, p, it.width, it.height) } }
+    Spacer(modifier.clipToBounds().onSizeChanged { place = it }.drawBehind {
+        val whole = pic ?: return@drawBehind
+        val f = contentScale.computeScaleFactor(Size(whole.width.toFloat(), whole.height.toFloat()), size)
+        val w = whole.width * f.scaleX; val h = whole.height * f.scaleY
+        val p = (fit ?: Art.smallReady(id, w.roundToInt(), h.roundToInt()))?.takeIf { it.width == w.roundToInt() && it.height == h.roundToInt() } ?: whole
         drawImage(p, dstOffset = IntOffset(((size.width - w) / 2).roundToInt(), ((size.height - h) / 2).roundToInt()), dstSize = IntSize(w.roundToInt(), h.roundToInt()), alpha = alpha * there.value)
     })
 }

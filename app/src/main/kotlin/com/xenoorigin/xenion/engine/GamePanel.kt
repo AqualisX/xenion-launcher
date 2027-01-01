@@ -120,6 +120,7 @@ object GamePanel {
         state.pickGloves = { on -> prefs.edit().putString(GlovesGate.CHOICE, if (on) "1" else "0").apply() }
         state.dropCape = { Wear.CAPE.choose(prefs, null) }
         state.refuse = { msg -> activity.runOnUiThread { android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_LONG).show() } }
+        state.padIcons = host.buttonIcons
         state.look = DockLook(host.buttonStyle, host.buttonColor, host.buttonOpacity, host.buttonRound)
         // Fenix Client (the Fabric mod) and the tools the player picked for it
         runCatching {
@@ -176,7 +177,7 @@ object GamePanel {
             prefs.edit().putString(DockLayout.PREF, DockLayout.encode(state.dock)).apply()
             content.post { placers.forEach { it() } }
         }
-        (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.menuOpen && !state.hudEdit && !state.waypointsOpen }.start() }
+        (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.buttonsEdit && !state.hudEdit && !state.waypointsOpen }.start() }
 
         // The Fenix pause menu's launcher buttons (see ClientTools.parseUi)
         var lastLink = 0L
@@ -184,8 +185,8 @@ object GamePanel {
             ClientTools.parseUi(packet, state.token)?.let { action ->
                 activity.runOnUiThread {
                     when (action) {
-                        "menu" -> { state.open = false; state.waypointsOpen = false; state.menuOpen = true }
-                        "waypoints" -> { state.open = false; state.menuOpen = false; state.waypointsOpen = true }
+                        "menu" -> { state.waypointsOpen = false; state.open = true }
+                        "waypoints" -> { state.open = false; state.waypointsOpen = true }
                         "discord" -> {
                             val now = android.os.SystemClock.elapsedRealtime()
                             if (now - lastLink > 2000) { lastLink = now; com.xenoorigin.xenion.ui.Links.open(activity, com.xenoorigin.xenion.ui.Links.DISCORD) }
@@ -294,10 +295,14 @@ object GamePanel {
         }
 
         // The engine's menu button and the MENU button in the control layout now open our panel,
-        // except inside the controls editor, which keeps the engine's own editor menu.
+        // except inside the full controls editor, which keeps the engine's own editor menu.
         val open = { if (inEditor(activity)) activity.onClickedMenu() else state.open = true }
         activity.findViewById<View>(EngineR.id.drawer_button)?.setOnClickListener { open() }
-        activity.findViewById<ControlLayout>(EngineR.id.main_control_layout)?.setMenuListener { open() }
+        activity.findViewById<ControlLayout>(EngineR.id.main_control_layout)?.let { pad ->
+            pad.setMenuListener { open() }
+            // icons instead of names, but not while the full editor shows what each button is called
+            PadIcons.watch(pad) { state.padIcons && !inEditor(activity) }
+        }
     }
 
     private fun inEditor(a: Activity): Boolean = runCatching {
@@ -309,35 +314,30 @@ object GamePanel {
     }
 }
 
-internal val PanelSheet = androidx.compose.ui.graphics.Color(0xFF10264A)
-internal val PanelTile = com.xenoorigin.xenion.ui.pixel.Surf.Card
 internal val PanelWarn = Color(0xFFFFB26B)
 internal val PanelDanger = Color(0xFFFF9A8F)
-internal val TABS = listOf("Play", "Mods", "Graphics", "Controls", "Performance")
 
 @Composable
 private fun Overlay(state: PanelState, host: GameHost) {
     val dur = if (state.reduceMotion) 0 else 220
     // the engine's on-screen buttons (MENU, SHIFT, LEFT CLICK…) fade away while a menu covers the game
-    val covered = state.booting || state.open || state.menuOpen || state.waypointsOpen || state.musicOpen || state.voiceOpen || state.emotesOpen || state.settingsFor != null
+    val covered = state.booting || state.open || state.waypointsOpen || state.musicOpen || state.voiceOpen || state.emotesOpen || state.buttonsEdit
     LaunchedEffect(covered) { host.fadeControls(covered, if (state.reduceMotion) 0L else 240L) }
     CompositionLocalProvider(LocalCineStill provides state.reduceMotion) {
     Box(Modifier.fillMaxSize()) {
         CinemaStage(state.open, onDismiss = { close(state, host) }) { cine ->
-            GameMenu(state, cine, onClose = { close(state, host) }) { tab ->
-                when (tab) {
-                    "Play" -> PlayTab(state, host)
-                    "Mods" -> ModsTab(state)
-                    "Graphics" -> GraphicsTab(state, host)
-                    "Controls" -> ControlsTab(state, host)
-                    else -> PerformanceTab(host)
+            FenixMenu(state, cine, onClose = { close(state, host) }) { page ->
+                when (page) {
+                    MenuPage.QUICK -> QuickPage(state, host)
+                    MenuPage.MODS -> ModsPage(state)
+                    MenuPage.BUTTONS -> ButtonsPage(state, host)
+                    MenuPage.VIDEO -> VideoPage(state, host)
                 }
             }
         }
-        CinemaStage(state.menuOpen, onDismiss = { state.menuOpen = false }) { cine -> ClientMenu(state, cine) }
         val fade = fadeIn(tween(dur)) to fadeOut(tween(dur * 3 / 4))
         if (state.hudEdit) HudEditor(state)
-        if (state.buttonsEdit) DockEditor(state)
+        if (state.buttonsEdit) ButtonEditor(state, host)
         if (state.waypointsOpen) WaypointSheet(state)
         AnimatedVisibility(state.musicOpen, enter = fade.first, exit = fade.second) { state.music?.let { MusicSheet(it) { state.musicOpen = false } } }
         state.voice?.let { v ->
@@ -347,9 +347,6 @@ private fun Overlay(state: PanelState, host: GameHost) {
         }
         AnimatedVisibility(state.emotesOpen, enter = fade.first, exit = fade.second) {
             EmoteBar(close = { state.emotesOpen = false }, play = { state.playEmote(it) }, still = state.reduceMotion, skin = state.skin?.bitmap, slim = state.skin?.slim ?: false)
-        }
-        AnimatedVisibility(state.settingsFor != null, enter = fade.first, exit = fade.second) {
-            state.settingsFor?.let { ToolSettings(state, it) }
         }
         // over everything while Minecraft starts, until you can play
         BootCurtain(state.bootStage, state.reduceMotion, state.bootPart, state.bootTitle, onHide = { state.bootStage = BootStages.DONE })
@@ -382,76 +379,6 @@ private fun watchBoot(activity: EngineActivity, state: PanelState) {
         if (state.booting) { state.bootStage = BootStages.DONE; runCatching { net.kdt.pojavlaunch.Logger.removeLogListener(listener) } }
     }.also { main.postDelayed(it, BOOT_TIMEOUT_MS) }
 }
-
-/** The Game menu: sections on the left, the picked section on the right, sliding in the way you moved. */
-@Composable
-internal fun BoxScope.GameMenu(state: PanelState, cine: CinemaScope, onClose: () -> Unit, section: @Composable (String) -> Unit) {
-    val still = LocalCineStill.current
-    Row(
-        Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 18.dp).widthIn(max = 820.dp).fillMaxSize()
-            .then(cine.enter).glassPanel(16.dp, 0.97f).then(cine.sweep)
-            // keep taps inside the panel from reaching the dark area behind it
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
-    ) {
-        Column(Modifier.width(168.dp).fillMaxHeight().padding(10.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
-                modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 12.dp).cineIn(0, from = CineFrom.LEFT),
-            ) {
-                XenionMark(22.dp)
-                Column {
-                    BasicText("Fenix Client", style = Type.Label.copy(fontSize = 12.sp, color = Xc.Accent))
-                    BasicText("Game menu", style = Type.Body.copy(fontSize = 14.sp, color = Xc.Text))
-                }
-            }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                CineRail(TABS, TABS.indexOf(state.tab), { state.tab = TABS[it] }, icon = { i, c -> TabIcon(TABS[i], c) })
-            }
-            com.xenoorigin.xenion.ui.pixel.XenionButton(
-                "Back to game", Modifier.fillMaxWidth().cineIn(TABS.size + 1, from = CineFrom.LEFT),
-                variant = com.xenoorigin.xenion.ui.pixel.ButtonVariant.EMERALD, size = com.xenoorigin.xenion.ui.pixel.ButtonSize.SM,
-            ) { onClose() }
-        }
-        Box(Modifier.width(1.dp).fillMaxHeight().background(com.xenoorigin.xenion.ui.pixel.Surf.Border))
-        androidx.compose.animation.AnimatedContent(
-            targetState = state.tab,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            transitionSpec = {
-                val dir = if (TABS.indexOf(targetState) >= TABS.indexOf(initialState)) 1 else -1
-                if (still) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                else (slideInVertically(spring(dampingRatio = 0.86f, stiffness = 300f, visibilityThreshold = IntOffset.VisibilityThreshold)) { dir * it / 9 } +
-                    fadeIn(tween(240, delayMillis = 50)) + scaleIn(tween(340), initialScale = 0.975f)) togetherWith
-                    (slideOutVertically(tween(170)) { -dir * it / 16 } + fadeOut(tween(140)))
-            },
-            label = "game-menu",
-        ) { tab ->
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                CineTitle(tab)
-                Box(Modifier.height(10.dp))
-                section(tab)
-            }
-        }
-    }
-}
-
-@Composable
-private fun TabIcon(tab: String, c: Color) {
-    val m = Modifier.size(17.dp)
-    when (tab) {
-        "Play" -> GlyphIcon(Glyph.PLAY, c, m)
-        "Mods" -> GlyphIcon(Glyph.MODS, c, m)
-        "Graphics" -> GlyphIcon(Glyph.IMAGE, c, m)
-        "Controls" -> ToolIcon("keystrokes", c, m)
-        else -> ToolIcon("fps", c, m)
-    }
-}
-
-/** One row of a section, coming in after the rows above it. */
-@Composable
-internal fun Cue(i: Int, content: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().cineIn(i + 1)) { content() }
 
 internal fun close(state: PanelState, host: GameHost) {
     state.open = false

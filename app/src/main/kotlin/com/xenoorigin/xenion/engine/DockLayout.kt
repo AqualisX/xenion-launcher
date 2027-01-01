@@ -9,18 +9,17 @@ object DockLayout {
     const val PREF = "dock_layout_v2"
     const val MIN_SIZE = 32
     const val MAX_SIZE = 112
-    const val DEFAULT_SIZE = 48
+    const val DEFAULT_SIZE = 44
 
-    /** Every button, top to bottom in the default column. */
+    /** Every button, in the order of the default row. */
     val KEYS = listOf("menu", "zoom", "freelook", "waypoint", "emote", "music", "voice")
 
     data class Slot(val x: Float, val y: Float, val size: Int)
 
-    /** A column on the right edge, the Fenix button on top. */
+    /** A row under the game's own top right buttons, the Fenix button at the edge: clear of everything a thumb needs. */
     fun default(key: String): Slot {
-        if (key == "voice") return Slot(0.915f, 0.04f, DEFAULT_SIZE) // beside the Fenix button: the column is full
         val i = KEYS.indexOf(key).coerceAtLeast(0)
-        return Slot(0.985f, 0.04f + 0.184f * i, DEFAULT_SIZE)
+        return Slot(0.987f - 0.065f * i, 0.175f, DEFAULT_SIZE)
     }
 
     fun clamp(s: Slot) = Slot(s.x.coerceIn(0f, 1f), s.y.coerceIn(0f, 1f), s.size.coerceIn(MIN_SIZE, MAX_SIZE))

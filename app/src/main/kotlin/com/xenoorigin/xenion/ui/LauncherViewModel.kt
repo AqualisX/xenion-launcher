@@ -694,7 +694,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val w = withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }
             if (w != null) { wallet = w; rememberOwned(w); syncGloves() }
-            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.lineup() }?.let { offers = it }
+            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.lineup(files, w?.endless == true) }?.let { offers = it }
             shopState = if (w != null) ShopState.READY else ShopState.OFFLINE
         }
     }
@@ -773,7 +773,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (shopPreview) return
         if (!com.xenoorigin.xenion.engine.AquaCoins.configured || !com.xenoorigin.xenion.engine.AquaCoins.hasWallet(files)) return
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it; syncGloves() }
+            withContext(Dispatchers.IO) { com.xenoorigin.xenion.engine.AquaCoins.open(files) }?.let { wallet = it; rememberOwned(it); syncGloves() }
         }
     }
 
@@ -826,8 +826,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** How many have Fenix open right now, or null when that isn't known. */
     var openNow by mutableStateOf<Int?>(null)
         private set
-    private val openKey by lazy { com.xenoorigin.xenion.cloud.Lobbies.newKey(getApplication<Application>().cacheDir) }
-    suspend fun countOpen() { withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Lobbies.online(openKey) }?.let { openNow = it } }
+    private val openKey by lazy { com.xenoorigin.xenion.cloud.Lobbies.openKey(getApplication<Application>().cacheDir) }
+    suspend fun countOpen() { withContext(Dispatchers.IO) { com.xenoorigin.xenion.cloud.Lobbies.count(getApplication<Application>().cacheDir, openKey) }?.let { openNow = it } }
     internal fun previewOpen(n: Int) { openNow = n }
 
     /** Goes to the server a friend is on, with the game you have picked. */

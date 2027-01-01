@@ -277,7 +277,7 @@ internal fun MusicButton(btn: Dp, state: PanelState) {
         Modifier.dockFace(state.look, btn, false).semantics { contentDescription = "Music" }.pressable { state.musicOpen = true },
         contentAlignment = Alignment.Center,
     ) {
-        ToolIcon("music", if (m.playing) Xc.Accent else Xc.Text, Modifier.size(btn * 0.46f))
+        ToolIcon("music", if (m.playing) Xc.Accent else Xc.Text, Modifier.size(btn * 0.52f))
     }
 }
 

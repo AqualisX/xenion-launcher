@@ -35,6 +35,16 @@ class LobbyTest {
         assertEquals("a picture of your own stays on the phone", Worn(null, null, emptyList()), Worn.of(mapOf("cape" to "1", "cape_style" to "custom")))
         assertEquals(Worn(null, null, emptyList()), Worn.of(emptyMap()))
     }
+    @Test fun comingBackFromTheGameIsStillOnePlayer() {
+        val dir = java.nio.file.Files.createTempDirectory("open").toFile(); val now = System.currentTimeMillis()
+        val first = Lobbies.openKey(dir, now)
+        assertEquals("the app started again while the server still counts it", first, Lobbies.openKey(dir, now + 4 * 60_000L))
+        java.io.File(dir, "open.key").setLastModified(now - 60 * 60_000L)
+        val later = Lobbies.openKey(dir, now)
+        assertTrue(later != first && later.matches(Regex("[0-9a-f]{32}")))
+        assertEquals(later, Lobbies.key(dir))
+        dir.deleteRecursively()
+    }
     @Test fun friendsComeWithTheirProfile() {
         val f = Friends.parseCards("""[{"id":"$a","state":"friend","online":true,"version":"26.3","server":"play.example.net","lobby":"asked","card":{"id":"$a","name":"Kim","banner":"storm","avatar":"ember","about":"hi"}},
             {"id":"$b","state":"incoming","online":false,"version":null,"server":null,"lobby":null,"card":null}]""")!!

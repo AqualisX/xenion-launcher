@@ -5,14 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DockLayoutTest {
-    @Test fun defaultsAreAColumnOnTheRightThatFits() {
+    @Test fun defaultsAreOnScreen() {
         DockLayout.KEYS.forEach { k ->
             val s = DockLayout.default(k)
             assertTrue("$k x", s.x in 0f..1f)
             assertTrue("$k y", s.y in 0f..1f)
             assertEquals(DockLayout.DEFAULT_SIZE, s.size)
         }
-        assertTrue(DockLayout.default("menu").y < DockLayout.default("music").y)
+        assertTrue("the Fenix button is nearest the edge", DockLayout.default("menu").x > DockLayout.default("zoom").x)
     }
 
     @Test fun savesAndReadsBack() {

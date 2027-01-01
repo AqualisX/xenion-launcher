@@ -9,11 +9,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.xenoorigin.xenion.engine.CinemaStage
-import com.xenoorigin.xenion.engine.ClientMenu
 import com.xenoorigin.xenion.engine.EmoteBar
-import com.xenoorigin.xenion.engine.GameMenu
+import com.xenoorigin.xenion.engine.FenixMenu
+import com.xenoorigin.xenion.engine.MenuPage
+import com.xenoorigin.xenion.engine.ModsPage
+import com.xenoorigin.xenion.engine.Quick
+import com.xenoorigin.xenion.engine.QuickTiles
 import com.xenoorigin.xenion.engine.PanelState
-import com.xenoorigin.xenion.engine.ToolSettings
 import androidx.compose.ui.test.onRoot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -38,6 +40,7 @@ class MenuShots {
     private val out = System.getenv("AQUALIS_SHOTS")
 
     private fun save(name: String) {
+        rule.waitForIdle(); rule.mainClock.advanceTimeBy(200); rule.waitForIdle()
         rule.runOnUiThread {
             val v = rule.activity.window.decorView
             val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
@@ -49,35 +52,54 @@ class MenuShots {
 
     @Test fun menus() {
         assumeTrue(out != null)
-        val state = PanelState(statsOn = false, reduceMotion = false)
-        listOf("fps", "keystrokes", "coords", "zoom", "freelook").forEach { state.values[it] = "1" }
+        val state = PanelState(statsOn = false, reduceMotion = true).apply { clientOn = true }
+        listOf("fps", "keystrokes", "coords", "zoom", "freelook", "waypoints", "emotes").forEach { state.values[it] = "1" }
+        state.favorites = setOf("fps")
         rule.mainClock.autoAdvance = false
         rule.setContent {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF7EC8F2), Color(0xFF5E9E4A), Color(0xFF3F6B2E))))) {
-                CinemaStage(state.open, onDismiss = { state.open = false }) { cine ->
-                    GameMenu(state, cine, onClose = { state.open = false }) { tab -> BasicText("$tab section") }
+            androidx.compose.runtime.CompositionLocalProvider(com.xenoorigin.xenion.engine.LocalCineStill provides true) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF7EC8F2), Color(0xFF5E9E4A), Color(0xFF3F6B2E))))) {
+                    CinemaStage(state.open, onDismiss = { state.open = false }) { cine ->
+                        FenixMenu(state, cine, onClose = { state.open = false }) { p ->
+                            when (p) {
+                                MenuPage.QUICK -> QuickTiles("60 FPS · RAM 3.1 / 7.6 GB · 34.2 °C · 78%", listOf("Screenshot" to "camera", "Chat" to "chat", "Keyboard" to "keystrokes", "Emotes" to "emotes", "Waypoints" to "waypoints",
+                                    "Move buttons" to "move", "Move HUD" to "hitbox", "Hide HUD" to "hide_scoreboard", "Mouse pointer" to "pointer", "Debug screen" to "debug", "Press a key" to "key", "Game log" to "log").map { Quick(it.first, it.second) {} }) {}
+                                MenuPage.MODS -> ModsPage(state)
+                                MenuPage.BUTTONS -> com.xenoorigin.xenion.engine.Page {
+                                    com.xenoorigin.xenion.engine.BigRow("move", "Move buttons", "Drag every button to where your thumbs are. They line up by themselves.", lit = true) {}
+                                    com.xenoorigin.xenion.engine.Section("view", "Looking around") { com.xenoorigin.xenion.engine.SliderRow("Look speed", "How fast the view turns when you drag", 100, 25, 300, 5, "%") {}; com.xenoorigin.xenion.engine.SwitchRow("Turn with the phone", "Tilt the phone to aim (gyro)", true) {} }
+                                }
+                                else -> com.xenoorigin.xenion.engine.Page { com.xenoorigin.xenion.engine.Presets(com.xenoorigin.xenion.engine.Preset.BALANCED) {}; com.xenoorigin.xenion.engine.Section("screen", "Picture") { com.xenoorigin.xenion.engine.SliderRow("Sharpness", "Lower runs faster and cooler. You see it right away.", 75, 25, 100, 5, "%") {} } }
+                            }
+                        }
+                    }
                 }
-                CinemaStage(state.menuOpen, onDismiss = { state.menuOpen = false }) { cine -> ClientMenu(state, cine) }
-                // the clip player needs a real GPU, so the picture shows its still and play button (the reduce-motion look)
-                state.settingsFor?.let { androidx.compose.runtime.CompositionLocalProvider(com.xenoorigin.xenion.engine.LocalCineStill provides true) { ToolSettings(state, it) } }
             }
         }
         rule.mainClock.advanceTimeBy(500)
         rule.runOnUiThread { state.open = true }
-        rule.mainClock.advanceTimeBy(140); save("game_menu_opening")
-        rule.mainClock.advanceTimeBy(2000); save("game_menu")
-        rule.runOnUiThread { state.tab = "Controls" }
-        rule.mainClock.advanceTimeBy(2000); save("game_menu_controls")
-        rule.runOnUiThread { state.open = false; state.menuOpen = true }
-        rule.mainClock.advanceTimeBy(260); save("client_mods_opening")
-        rule.mainClock.advanceTimeBy(2500); save("client_mods")
-        // two favourites, then the favourites filter (heart in the top right corner of the panel)
-        rule.runOnUiThread { state.favorites = setOf("fps", "zoom") }
-        rule.mainClock.advanceTimeBy(600); save("client_mods_hearts")
-        rule.onNodeWithTag("fav_filter").performClick()
-        rule.mainClock.advanceTimeBy(1500); save("client_mods_favs")
-        rule.runOnUiThread { state.menuOpen = false; state.settingsFor = "shulker_preview" }
-        rule.mainClock.advanceTimeBy(1500); save("mod_detail")
+        MenuPage.entries.forEach { p -> rule.runOnUiThread { state.page = p }; rule.mainClock.advanceTimeBy(1500); save("menu_${p.name.lowercase()}") }
+        rule.runOnUiThread { state.page = MenuPage.MODS; state.tool = "shulker_preview" }
+        rule.mainClock.advanceTimeBy(1500); save("menu_mod")
+    }
+
+    @Test fun buttonEditor() {
+        assumeTrue(out != null)
+        val state = PanelState(statsOn = false, reduceMotion = true).apply { clientOn = true; buttonsEdit = true }
+        listOf("zoom", "freelook", "waypoints", "emotes").forEach { state.values[it] = "1" }
+        fun layout() = com.xenoorigin.xenion.engine.PadLayout.parse(rule.activity.assets.open("default.json").bufferedReader().readText())
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF7EC8F2), Color(0xFF5E9E4A), Color(0xFF3F6B2E))))) {
+                com.xenoorigin.xenion.engine.ButtonEditor(state, object : com.xenoorigin.xenion.engine.PadHost {
+                    override val scale = 100f
+                    override fun current() = layout(); override fun fresh() = layout(); override fun save(layout: com.xenoorigin.xenion.engine.PadLayout) {}
+                })
+            }
+        }
+        rule.mainClock.advanceTimeBy(800); save("button_editor")
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Jump button. Drag to move.")).performClick()
+        rule.mainClock.advanceTimeBy(500); save("button_editor_picked")
     }
 
     @Test fun bootCurtain() {

@@ -32,6 +32,33 @@ def centred(canvas, img, dx=0, dy=0):
     return canvas
 
 
+def cape():
+    """The Fenix cape (64x32 layout at 8x): near-black blue cloth, blue light rising from the hem, the white star."""
+    s = 8
+    w, h = 10 * s, 16 * s
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    v = yy / (h - 1)
+    u = np.abs(xx / (w - 1) - 0.5) * 2
+    weave = 1 + 0.05 * np.where(((xx.astype(int) // 2) + (yy.astype(int) // 2)) % 2 == 0, 1, -1)
+    glow = np.clip((v - 0.42) / 0.58, 0, 1) ** 2.1 * (0.72 + 0.28 * np.cos(u * 2.6))
+    r = (12 + 5 * (1 - v) + 18 * glow) * weave
+    g = (15 + 6 * (1 - v) + 84 * glow) * weave
+    b = (24 + 8 * (1 - v) + 206 * glow) * weave
+    front = Image.fromarray(np.dstack([r, g, b, np.full_like(r, 255)]).clip(0, 255).astype(np.uint8), "RGBA")
+    d = ImageDraw.Draw(front)
+    d.rectangle((3, 3, w - 4, h - 4), outline=(24, 56, 122, 255))
+    big = star(WHITE, 50)
+    front.alpha_composite(big, ((w - 50) // 2, 30))
+    tex = Image.new("RGBA", (64 * s, 32 * s))
+    td = ImageDraw.Draw(tex)
+    td.rectangle((0, s, 22 * s - 1, 17 * s - 1), fill=(13, 16, 26, 255))
+    td.rectangle((s, 0, 21 * s - 1, s - 1), fill=(13, 16, 26, 255))
+    inside = Image.fromarray(np.dstack([14 + 6 * v, 18 + 26 * v, 30 + 70 * v, np.full_like(v, 255)]).astype(np.uint8), "RGBA")
+    tex.alpha_composite(inside, (12 * s, s))
+    tex.alpha_composite(front, (s, s))
+    return front, tex
+
+
 def main():
     nodpi = RES / "drawable-nodpi"
     # adaptive icon: 432 px = 108 dp; the star stays inside the 66 dp safe circle
@@ -50,6 +77,12 @@ def main():
 
     star(WHITE, 512).save(nodpi / "logo_mark.png", optimize=True)
     star(STAR_BLUE, 512).save(nodpi / "logo_mark_ink.png", optimize=True)
+
+    front, tex = cape()
+    front.save(nodpi / "cape_mark.png", optimize=True)
+    tex.save(nodpi / "cape_tex_mark.png", optimize=True)
+    tex.save(MOD / "cape/mark.png", optimize=True)
+    (MOD / "cape/mark.png.mcmeta").write_text('{ "texture": { "blur": true } }\n')
 
     g = star(WHITE, 256)
     g.save(MOD / "gui/logo.png", optimize=True)

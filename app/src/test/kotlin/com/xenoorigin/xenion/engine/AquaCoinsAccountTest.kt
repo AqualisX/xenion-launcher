@@ -26,6 +26,8 @@ class AquaCoinsAccountTest {
 
     private val token = """{"access_token":"acc","expires_in":3600,"refresh_token":"ref","user":{"id":"u1","email":"a@b.co"}}"""
 
+    private var endless = "false"
+
     @Before fun setUp() {
         dir = Files.createTempDirectory("acct").toFile()
         AquaCoins.sandbox = false
@@ -37,6 +39,8 @@ class AquaCoinsAccountTest {
                 url.contains("grant_type=password") -> 200 to token
                 url.endsWith("/rpc/me_coins_buy") -> 200 to """[{"result":"ok","balance":100}]"""
                 url.endsWith("/rpc/me_coins_open") -> 200 to """[{"balance":300,"earned_today":5,"owned":["vampire_gloves"]}]"""
+                url.endsWith("/rpc/me_coins_unlimited") -> 200 to endless
+                url.endsWith("/rpc/me_coins_lineup") -> 200 to (1..5).joinToString(",", "[", "]") { """{"item":"thing_$it","kind":"cape","title":"Thing","price":900,"next_in":0}""" }
                 url.endsWith("/rpc/me_coins_beat") -> 200 to """[{"balance":305,"earned_today":10}]"""
                 url.endsWith("/rpc/me_coins_redeem") -> 200 to "\"ok\""
                 url.endsWith("/rpc/account_link_wallet") -> link
@@ -61,7 +65,7 @@ class AquaCoinsAccountTest {
     @Test fun signedInWalletCallsAreTheAccountOnes() {
         signIn()
         assertEquals(AquaCoins.Wallet(300, 5, listOf("vampire_gloves")), AquaCoins.open(dir))
-        assertTrue(urls.last().endsWith("/rpc/me_coins_open"))
+        assertTrue(urls.any { it.endsWith("/rpc/me_coins_open") })
         assertEquals(305 to 10, AquaCoins.beat(dir))
         assertTrue(urls.last().endsWith("/rpc/me_coins_beat"))
         assertEquals(AquaCoins.Redeem.OK, AquaCoins.redeem(dir, "vampire_gloves"))
@@ -70,12 +74,22 @@ class AquaCoinsAccountTest {
         assertFalse("no device key is made while signed in", AquaCoins.keyFile(dir).exists())
     }
 
+    @Test fun aMakersAccountHasCoinsWithoutEndAndTheWholeShop() {
+        endless = "true"
+        signIn()
+        val w = AquaCoins.open(dir)!!
+        assertEquals("∞", w.shown); assertTrue(w.pays(1_000_000)); assertEquals(5, AquaCoins.lineup(dir, w.endless)!!.size)
+        endless = "false"
+        val plain = AquaCoins.open(dir)!!
+        assertEquals("300", plain.shown); assertFalse(plain.pays(301)); assertTrue(plain.pays(300))
+    }
+
     @Test fun theTestAppLeavesTheAccountsWalletAlone() {
         signIn(); urls.clear(); AquaCoins.sandbox = true
         try {
             assertEquals(AquaCoins.SANDBOX_BALANCE, AquaCoins.open(dir)!!.balance)
             assertEquals(AquaCoins.Buy.OK, AquaCoins.buy(dir, "vampire_wings").first)
-            AquaCoins.redeem(dir, "vampire_gloves"); AquaCoins.beat(dir); AquaCoins.lineup(); AquaCoins.linkAfterSignIn(dir); AquaCoins.deleteMyData(dir)
+            AquaCoins.redeem(dir, "vampire_gloves"); AquaCoins.beat(dir); AquaCoins.lineup(dir); AquaCoins.linkAfterSignIn(dir); AquaCoins.deleteMyData(dir)
             assertEquals(emptyList<String>(), urls.toList())
         } finally { AquaCoins.sandbox = false }
     }

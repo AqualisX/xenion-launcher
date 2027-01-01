@@ -117,7 +117,7 @@ internal fun Modifier.dockFace(look: DockLook, size: androidx.compose.ui.unit.Dp
 
 /** Which round buttons show right now. */
 internal fun dockShown(state: PanelState, key: String): Boolean {
-    if (state.booting || state.open || state.menuOpen || state.hudEdit || state.waypointsOpen || state.emotesOpen || state.buttonsEdit || state.musicOpen || state.voiceOpen) return false
+    if (state.booting || state.open || state.hudEdit || state.waypointsOpen || state.emotesOpen || state.buttonsEdit || state.musicOpen || state.voiceOpen) return false
     return dockWanted(state, key)
 }
 
@@ -138,7 +138,7 @@ internal fun DockButton(state: PanelState, key: String) {
     val btn = (state.dock[key] ?: DockLayout.default(key)).size.dp
     when (key) {
         "menu" -> Box(
-            Modifier.dockFace(state.look, btn, false).semantics { contentDescription = "Fenix Client menu" }.pressable { state.menuOpen = true },
+            Modifier.dockFace(state.look, btn, false).semantics { contentDescription = "Fenix menu" }.pressable { state.open = true },
             contentAlignment = Alignment.Center,
         ) { XenionMark(btn * 0.55f) }
         "zoom" -> HoldButton(btn, state.look, "zoom", "Hold to zoom", state::zoom)
@@ -148,7 +148,7 @@ internal fun DockButton(state: PanelState, key: String) {
         "music" -> MusicButton(btn, state)
         "voice" -> state.voice?.let { v ->
             Box(Modifier.dockFace(state.look, btn, v.voice.mic).micTouch(v, { state.askMic() }) { state.voiceOpen = true }, contentAlignment = Alignment.Center) {
-                com.xenoorigin.xenion.voice.MicFace(v, Modifier.size(btn * 0.46f))
+                com.xenoorigin.xenion.voice.MicFace(v, Modifier.size(btn * 0.52f))
             }
         }
     }
@@ -159,10 +159,9 @@ internal fun DockButton(state: PanelState, key: String) {
 internal fun DockFaceIcon(key: String, size: androidx.compose.ui.unit.Dp) {
     when (key) {
         "menu" -> XenionMark(size * 0.55f)
-        "emote" -> EmoteGlyph("wave", Modifier.size(size * 0.5f))
-        "waypoint" -> ToolIcon("waypoints", Xc.Text, Modifier.size(size * 0.46f))
-        "voice" -> GlyphIcon(Glyph.MIC, Xc.Text, Modifier.size(size * 0.46f))
-        else -> ToolIcon(key, Xc.Text, Modifier.size(size * 0.46f))
+        "emote" -> ToolIcon("emotes", Xc.Text, Modifier.size(size * 0.5f))
+        "waypoint" -> ToolIcon("waypoints", Xc.Text, Modifier.size(size * 0.52f))
+                else -> ToolIcon(key, Xc.Text, Modifier.size(size * 0.52f))
     }
 }
 
@@ -174,7 +173,7 @@ private fun EmoteButton(btn: androidx.compose.ui.unit.Dp, state: PanelState) {
             .semantics { contentDescription = "Emotes" }
             .pressable { state.emotesOpen = true },
         contentAlignment = Alignment.Center,
-    ) { EmoteGlyph("wave", Modifier.size(btn * 0.5f)) }
+    ) { ToolIcon("emotes", Xc.Text, Modifier.size(btn * 0.5f)) }
 }
 
 @Composable
@@ -192,9 +191,9 @@ private fun QuickWaypointButton(btn: androidx.compose.ui.unit.Dp, state: PanelSt
             },
         contentAlignment = Alignment.Center,
     ) {
-        ToolIcon("waypoints", if (flash) Xc.Ground else Xc.Text, Modifier.size(btn * 0.46f))
+        ToolIcon("waypoints", if (flash) Xc.Ground else Xc.Text, Modifier.size(btn * 0.52f))
         Box(Modifier.align(Alignment.BottomEnd).padding(btn * 0.1f).size(btn * 0.29f).clip(CircleShape).background(Xc.Accent), contentAlignment = Alignment.Center) {
-            GlyphIcon(Glyph.PLUS, Xc.Ground, Modifier.size(9.dp))
+            ToolIcon("plus", Xc.Ground, Modifier.size(9.dp))
         }
     }
 }
@@ -219,5 +218,5 @@ private fun HoldButton(btn: androidx.compose.ui.unit.Dp, look: DockLook, icon: S
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { ToolIcon(icon, if (held) Xc.Ground else Xc.Text, Modifier.size(btn * 0.46f)) }
+    ) { ToolIcon(icon, if (held) Xc.Ground else Xc.Text, Modifier.size(btn * 0.52f)) }
 }

@@ -10,6 +10,7 @@ import android.util.Log
 import android.widget.Toast
 import net.kdt.pojavlaunch.LwjglGlfwKeycode
 import net.kdt.pojavlaunch.MainActivity
+import java.io.File
 import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.customcontrols.AqualisStyle
 import net.kdt.pojavlaunch.customcontrols.ControlLayout
@@ -22,7 +23,7 @@ import net.kdt.pojavlaunch.R as EngineR
  * called directly; the few screens the engine keeps private (log, custom key, controls editor)
  * are reached by name, and a missing one shows a short message instead of crashing the game.
  */
-class GameHost(val activity: MainActivity) {
+class GameHost(val activity: MainActivity) : PadHost {
     // ---------------------------------------------------------------- actions
     fun pressKey(glfwKey: Int) {
         CallbackBridge.sendKeyPress(glfwKey)
@@ -74,7 +75,11 @@ class GameHost(val activity: MainActivity) {
         LauncherPreferences.PREF_BUTTONSIZE = percent.toFloat()
         save { putInt("buttonscale", percent) }
     }
-    fun reloadButtons() = runCatching { activity.exitEditor() }.onFailure { Log.w(TAG, "reload buttons", it) }
+    fun reloadButtons() = runCatching {
+        activity.exitEditor()
+        // new buttons all show at first: put away those that only belong in a menu, or in the game
+        activity.findViewById<ControlLayout>(EngineR.id.main_control_layout)?.let { it.setControlVisible(it.areControlVisible()) }
+    }.onFailure { Log.w(TAG, "reload buttons", it) }
 
     /** Button look, picked by the player (Fenix engine). Applies to the buttons on screen right away. */
     val buttonStyle: String get() = AqualisStyle.style
@@ -85,6 +90,40 @@ class GameHost(val activity: MainActivity) {
         AqualisStyle.save(style, color, opacity, round)
         runCatching { AqualisStyle.applyTo(activity.findViewById<ControlLayout>(EngineR.id.main_control_layout)) }
             .onFailure { Log.w(TAG, "button look", it) }
+    }
+
+    /** Icons on the buttons, or their names (see [PadIcons]). */
+    val buttonIcons: Boolean get() = LauncherPreferences.DEFAULT_PREF?.getString(PadIcons.PREF, "1") != "0"
+    fun setButtonIcons(on: Boolean) {
+        save { putString(PadIcons.PREF, if (on) "1" else "0") }
+        runCatching { PadIcons.apply(activity.findViewById(EngineR.id.main_control_layout), on) }.onFailure { Log.w(TAG, "button icons", it) }
+    }
+
+    // ---------------------------------------------------------------- the button editor
+    override val scale: Float get() = LauncherPreferences.PREF_BUTTONSIZE
+
+    /** The layout file this game uses: the one picked for this game, else the player's own, else the one that comes with Fenix. */
+    private fun layoutFile(): File = runCatching { net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles.getCurrentProfile().controlFile }.getOrNull()
+        ?.let { File(Tools.CTRLMAP_PATH, it) }?.takeIf { it.isFile } ?: File(LauncherPreferences.PREF_DEFAULTCTRL_PATH).takeIf { it.isFile } ?: File(Tools.CTRLDEF_FILE)
+
+    override fun current(): PadLayout? = runCatching {
+        // older layouts are read by the engine and come back in today's form
+        PadLayout.parse(Tools.GLOBAL_GSON.toJson(net.kdt.pojavlaunch.customcontrols.LayoutConverter.loadAndConvertIfNecessary(layoutFile().path).apply { version = 8 }))
+    }.onFailure { Log.w(TAG, "read buttons", it) }.getOrNull()
+
+    override fun fresh(): PadLayout? = runCatching { PadLayout.parse(activity.assets.open("default.json").bufferedReader().use { it.readText() }) }.getOrNull()
+
+    /** Fenix's own layout is never written over: a changed one becomes "My buttons", which the game then uses. */
+    override fun save(layout: PadLayout) {
+        runCatching {
+            val now = layoutFile()
+            val to = if (now.canonicalPath == File(Tools.CTRLDEF_FILE).canonicalPath) File(Tools.CTRLMAP_PATH, "My buttons.json") else now
+            to.parentFile?.mkdirs()
+            val part = File(to.path + ".part"); part.writeText(layout.json.toString())
+            if (!part.renameTo(to)) { part.delete(); error("couldn't save") }
+            if (to != now) { save { putString("defaultCtrl", to.absolutePath) }; LauncherPreferences.PREF_DEFAULTCTRL_PATH = to.absolutePath }
+            reloadButtons()
+        }.onFailure { Log.w(TAG, "save buttons", it); Toast.makeText(activity, "Couldn't save the buttons.", Toast.LENGTH_SHORT).show() }
     }
 
     val longPressMs: Int get() = LauncherPreferences.PREF_LONGPRESS_TRIGGER

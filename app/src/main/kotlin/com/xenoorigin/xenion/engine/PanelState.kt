@@ -93,7 +93,11 @@ import net.kdt.pojavlaunch.prefs.LauncherPreferences
 
 class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var open by mutableStateOf(false)
-    var tab by mutableStateOf("Play")
+    var page by mutableStateOf(MenuPage.QUICK)
+    /** The mod whose settings show on the Mods page. */
+    var tool by mutableStateOf<String?>(null)
+    /** Icons on the game's own buttons, else their names (see [PadIcons]). */
+    var padIcons by mutableStateOf(true)
     var statsOn by mutableStateOf(statsOn)
     /** Button size changed while open: rebuild the buttons when the panel closes. */
     var buttonsDirty = false
@@ -105,8 +109,6 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var token = ""
     /** Fenix Client values: tools "1"/"0", settings, HUD places (see [ClientTools]). */
     val values = mutableStateMapOf<String, String>()
-    /** The Client menu (card grid) is open. */
-    var menuOpen by mutableStateOf(false)
     /** The HUD editor is open over the game. */
     var hudEdit by mutableStateOf(false)
     /** Voice with the lobby you came from. */
@@ -114,13 +116,11 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var voiceOpen by mutableStateOf(false)
     /** The waypoint list is open. */
     var waypointsOpen by mutableStateOf(false)
-    /** Tool whose settings sheet is open. */
-    var settingsFor by mutableStateOf<String?>(null)
     /** Where each round button sits and its size (see [DockLayout]). */
     val dock = mutableStateMapOf<String, DockLayout.Slot>()
     /** The look of the game's own buttons, which the round buttons follow. */
     var look by mutableStateOf(DockLook("glass", 0xFF2E8BFF.toInt(), 60, 100))
-    /** The round-button editor is open. */
+    /** The button editor is open. */
     var buttonsEdit by mutableStateOf(false)
     /** How far the game's start-up is (see [BootStages]); the loading scene shows until [BootStages.DONE]. */
     var bootStage by mutableStateOf(0)
@@ -129,7 +129,7 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     /** What is being opened: the world, the server or the game's name. */
     var bootTitle = "Minecraft"
     val booting: Boolean get() = bootStage < BootStages.DONE
-    /** Mods with a heart in the Client menu (see [ModFavorites]). */
+    /** Mods with a heart in the menu (see [ModFavorites]). */
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** Keeps the favourites on the phone (set by GamePanel). */
     var saveFavorites: (Set<String>) -> Unit = {}

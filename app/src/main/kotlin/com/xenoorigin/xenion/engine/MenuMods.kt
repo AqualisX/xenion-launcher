@@ -53,7 +53,7 @@ import com.xenoorigin.xenion.ui.pixel.Surf
 import com.xenoorigin.xenion.ui.pressable
 import com.xenoorigin.xenion.ui.soft
 
-private val GROUP_ICONS = mapOf("HUD" to "hide_hud", "PvP" to "attack", "Visual" to "hit_color", "Sky" to "skybox", "Utility" to "sliders", "Performance" to "boost")
+private val GROUP_ICONS = mapOf("HUD" to "hide_hud", "PvP" to "attack", "Visual" to "hit_color", "Sky" to "clear_weather", "Utility" to "sliders", "Performance" to "boost")
 
 /** Every mod as a row: its icon, its name and what it does, and its switch. Tap the row for its settings. */
 @Composable

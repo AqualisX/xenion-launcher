@@ -56,31 +56,22 @@ public final class SwordTrail {
         float ease = 1f - (float) Math.pow(1f - Math.min(1f, t * 1.2f), 2);
         float head = ease, tail = Math.max(0f, ease - 0.55f) + Math.max(0f, t - 0.65f) * 1.6f;
         if (tail >= head) return;
-        int n = 28;
-        float fade = t < 0.7f ? 1f : 1f - (t - 0.7f) / 0.3f;
+        int n = 44;
+        float fade = t < 0.6f ? 1f : Anim.clamp(1f - (t - 0.6f) / 0.4f);
         for (int i = 0; i < n; i++) {
-            float a0 = tail + (head - tail) * i / n, a1 = tail + (head - tail) * (i + 1) / n;
+            float a0 = tail + (head - tail) * i / n, a1 = tail + (head - tail) * (i + 1.04f) / n;
             float along = (i + 0.5f) / n; // 0 at the tail, 1 at the head
             double ang0 = from + (to - from) * (back ? 1 - a0 : a0), ang1 = from + (to - from) * (back ? 1 - a1 : a1);
             float x0 = cx + (float) Math.cos(ang0) * r, y0 = cy + (float) Math.sin(ang0) * r;
             float x1 = cx + (float) Math.cos(ang1) * r, y1 = cy + (float) Math.sin(ang1) * r;
-            float width = 3f + 16f * along;
+            // the shape of a blade: thin at the tail, full near the front, pointed at the tip
+            float tip = Math.min(1f, (1f - along) / 0.1f);
+            float width = (2f + 22f * along * along) * (0.25f + 0.75f * tip);
             int rgb = color(along);
-            line(g, x0, y0, x1, y1, width, argb(fade * along * 0.55f, rgb));
-            line(g, x0, y0, x1, y1, Math.max(1f, width * 0.35f), argb(fade * along * 0.95f, 0xFFFFFF));
+            Draw.glow(g, x0, y0, x1, y1, width * 1.5f, argb(fade * along * 0.45f, rgb));
+            Draw.glow(g, x0, y0, x1, y1, width * 0.8f, argb(fade * along * 0.7f, rgb));
+            Draw.glow(g, x0, y0, x1, y1, Math.max(0.8f, width * 0.28f), argb(fade * along, 0xFFFFFF));
         }
-    }
-
-    private static void line(GuiGraphicsExtractor g, float x1, float y1, float x2, float y2, float width, int argb) {
-        double dx = x2 - x1, dy = y2 - y1;
-        double len = Math.hypot(dx, dy);
-        if (len < 0.3) return;
-        int half = Math.max(1, Math.round(width / 2));
-        g.pose().pushMatrix();
-        g.pose().translate(x1, y1);
-        g.pose().rotate((float) Math.atan2(dy, dx));
-        g.fill(0, -half, (int) Math.ceil(len) + 1, half, argb);
-        g.pose().popMatrix();
     }
 
     private static int argb(float a, int rgb) {

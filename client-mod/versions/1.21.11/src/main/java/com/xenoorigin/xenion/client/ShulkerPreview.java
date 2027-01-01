@@ -61,12 +61,12 @@ public final class ShulkerPreview implements ClientTooltipComponent {
         int gw = 9 * SLOT + PAD * 2, gh = 3 * SLOT + PAD * 2;
         int y0 = y + 2;
         // frame in the box's colour, a darker inside, and darker wells for the slots
-        g.fill(x, y0, x + gw, y0 + gh, shade(tint, 0.55f));
-        g.fill(x + 1, y0 + 1, x + gw - 1, y0 + gh - 1, shade(tint, 0.85f));
+        Draw.round(g, x, y0, gw, gh, 4, shade(tint, 0.5f));
+        Draw.round(g, x + 1, y0 + 1, gw - 2, gh - 2, 4, shade(tint, 0.82f));
+        Draw.edge(g, x + 1, y0 + 1, gw - 2, gh - 2, 4, 0x26FFFFFF);
         for (int i = 0; i < 27; i++) {
             int sx = x + PAD + (i % 9) * SLOT, sy = y0 + PAD + (i / 9) * SLOT;
-            g.fill(sx, sy, sx + SLOT - 1, sy + SLOT - 1, shade(tint, 0.42f));
-            g.fill(sx, sy + SLOT - 2, sx + SLOT - 1, sy + SLOT - 1, shade(tint, 0.3f));
+            slot(g, sx, sy, shade(tint, items.get(i).isEmpty() ? 0.5f : 0.36f));
         }
         for (int i = 0; i < 27; i++) {
             ItemStack s = items.get(i);
@@ -75,6 +75,15 @@ public final class ShulkerPreview implements ClientTooltipComponent {
             g.renderItem(s, sx, sy);
             g.renderItemDecorations(font, s, sx, sy);
         }
+    }
+
+    /** One slot with small round corners; empty ones step back. */
+    private static void slot(GuiGraphics g, int x, int y, int argb) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(0.5f, 0.5f);
+        Draw.round(g, 0, 0, (SLOT - 1) * 2, (SLOT - 1) * 2, 4, argb);
+        g.pose().popMatrix();
     }
 
     private static int shade(int argb, float k) {

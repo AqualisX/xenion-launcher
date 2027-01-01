@@ -84,11 +84,11 @@ public final class Combat {
         // the hit landed: the target shows damage
         if (pendingId >= 0) {
             Entity e = level.getEntity(pendingId);
-            if (now - pendingAt > 600 || e == null) pendingId = -1;
-            else if (e instanceof LivingEntity le && le.hurtTime > 0) {
+            // looked at before giving up on it, so a slow frame doesn't lose the hit
+            if (e instanceof LivingEntity le && le.hurtTime > 0) {
                 landed(now);
                 pendingId = -1;
-            }
+            } else if (now - pendingAt > 600 || e == null) pendingId = -1;
         }
 
         // you got hit: the combo ends

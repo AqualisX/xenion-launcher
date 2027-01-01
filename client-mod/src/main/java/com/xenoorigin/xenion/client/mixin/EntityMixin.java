@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EntityMixin {
     @Inject(method = "turn", at = @At("HEAD"), cancellable = true)
     private void aqualis$freelook(double dx, double dy, CallbackInfo ci) {
-        if (Freelook.active && (Object) this == Minecraft.getInstance().player) {
+        if (Freelook.holding() && (Object) this == Minecraft.getInstance().player) {
             Freelook.turn(dx, dy);
             ci.cancel();
         }

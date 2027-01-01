@@ -53,7 +53,7 @@ public final class CommandLink {
                 job = () -> AqualisConfig.set(key, value);
                 break;
             case "zoom": { boolean v = w[2].equals("1"); job = () -> Zoom.held = v && AqualisConfig.on("zoom"); break; }
-            case "freelook": { boolean v = w[2].equals("1"); job = () -> { if (v && AqualisConfig.on("freelook")) Freelook.press(); else Freelook.release(); }; break; }
+            case "freelook": { boolean v = w[2].equals("1"); job = () -> { if (v && AqualisConfig.on("freelook")) Freelook.press(); else Freelook.letGo(); }; break; }
             case "edit": { boolean v = w[2].equals("1"); job = () -> Hud.editing = v; break; }
             case "peers": { String[] rest = java.util.Arrays.copyOfRange(w, 2, w.length); job = () -> Badges.setPeers(rest); break; }
             case "emote": { String id = w[2]; job = () -> Emotes.playMine(id); break; }

@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class ClientToolsTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -26,7 +27,7 @@ class ClientToolsTest {
     }
 
     @Test fun catalogHasEveryGroupAndUniqueKeys() {
-        ClientTools.Group.entries.forEach { g -> assertTrue(g.title, ClientTools.TOOLS.count { it.group == g } >= 4) }
+        ClientTools.Group.entries.forEach { g -> assertTrue(g.title, ClientTools.TOOLS.count { it.group == g } >= 2) }
         val keys = ClientTools.TOOLS.map { it.key } + ClientTools.TOOLS.flatMap { t -> t.settings.map { it.key } } + ClientTools.HUD_SETTINGS.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
         // every setting's default is one of its choices
@@ -39,12 +40,18 @@ class ClientToolsTest {
 
     @Test fun skyGroupHoldsEverySkyTool() {
         val sky = ClientTools.TOOLS.filter { it.group == ClientTools.Group.SKY }.map { it.key }
-        assertEquals(listOf("sky_colors", "skybox", "time_changer", "clear_weather"), sky) // clear_weather is the weather changer
-        assertTrue(ClientTools.valid("skybox_style", "nebula"))
-        assertFalse(ClientTools.valid("skybox_style", "custom"))
-        assertEquals("always", ClientTools.read(tmp.root)["skybox_show"]) // shows right away, day or night
-        assertTrue(ClientTools.save(tmp.root, "skybox_show", "night"))
-        assertEquals("night", ClientTools.read(tmp.root)["skybox_show"])
+        assertEquals(listOf("time_changer", "clear_weather"), sky) // clear_weather is the weather changer
+    }
+
+    /** Taken out of the game: a file from before must not bring them back. */
+    @Test fun modsThatLookLikeCheatsAreGone() {
+        val gone = listOf("trajectory", "target_hud", "sky_colors", "skybox")
+        File(tmp.root, "config").mkdirs()
+        ClientTools.file(tmp.root).writeText(gone.joinToString("\n") { "$it=1" } + "\nfps=1\nhud.target_hud=0.1,0.1,1\n")
+        val v = ClientTools.read(tmp.root)
+        gone.forEach { assertEquals(it, null, ClientTools.tool(it)); assertFalse(it, it in v); assertFalse(it, ClientTools.valid(it, "1")) }
+        assertFalse("hud.target_hud" in v)
+        assertTrue(ClientTools.isOn(v, "fps"))
     }
 
     @Test fun motionBlurStartsOffAtMediumStrength() {

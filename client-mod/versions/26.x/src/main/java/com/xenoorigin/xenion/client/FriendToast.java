@@ -72,8 +72,11 @@ public final class FriendToast {
         float in = Math.min(1f, age / (float) SLIDE_MS), out = Math.min(1f, (SHOW_MS - age) / (float) SLIDE_MS);
         float t = Math.min(in, out);
         float ease = 1f - (1f - t) * (1f - t);
-        int x = g.guiWidth() - 6 - Math.round(w * ease), y = 6;
-        Glass.box(g, x, y, w, h, 8, 0xE6120609);
+        float from = g.guiWidth() - 6 - w * ease;
+        int x = 0, y = 6;
+        g.pose().pushMatrix();
+        g.pose().translate(from, 0);
+        Glass.box(g, x, y, w, h, 8, 0xE60A0E16);
         Glass.rim(g, x, y, w, h, 8, 0x26FFFFFF);
         PlayerInfo info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(current);
         if (info != null) PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x + 8, y + 5, 16);
@@ -85,5 +88,6 @@ public final class FriendToast {
         }
         Glass.draw(g, current, x + 30, y + 9, 0xFFFFFFFF, Glass.Weight.SEMIBOLD);
         Glass.draw(g, rest, x + 30 + nw, y + 9, 0xFFA3AAB6, Glass.Weight.REGULAR);
+        g.pose().popMatrix();
     }
 }

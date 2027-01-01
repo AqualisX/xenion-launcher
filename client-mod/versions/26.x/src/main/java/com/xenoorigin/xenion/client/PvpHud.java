@@ -1,137 +1,95 @@
 package com.xenoorigin.xenion.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.PlayerFaceExtractor;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.server.packs.repository.Pack;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** The HUD blocks of the PvP tools (combo, reach, W-tap, target) and the resource pack list. */
+/** The HUD blocks of the PvP tools (combo, reach, W-tap) and the resource pack list. */
 final class PvpHud {
     private PvpHud() {}
 
-    private static float spring(float t) {
-        if (t <= 0f) return 0f;
-        if (t >= 0.35f) return 1f;
-        float x = t / 0.35f;
-        return 1f - (float) (Math.exp(-6 * x) * Math.cos(10 * x));
-    }
-
-    /** "COMBO" over a big number that pops when it goes up. */
-    static Hud.Block combo(Minecraft mc) {
-        int n = Combat.combo;
-        if (Hud.editing && n == 0) n = 5;
-        Font font = mc.font;
+    /** "COMBO" over a big number that pops when it goes up, and a line that runs out when the combo is about to end. */
+    static Hud.Block combo() {
+        final int n = Hud.editing && Combat.combo == 0 ? 5 : Combat.combo;
+        long since = System.currentTimeMillis() - Combat.comboAt;
         String num = String.valueOf(n);
-        final int count = n;
-        float pop = spring((System.currentTimeMillis() - Combat.comboAt) / 1000f);
-        int w = Math.max(font.width("COMBO") + 6, font.width(num) * 2 + 8), h = 28;
+        int w = Math.max(44, Draw.width(num) * 2 + 14);
         return new Hud.Block() {
-            public int w() { return w; }
-            public int h() { return h; }
-            public void draw(GuiGraphicsExtractor g) {
-                if (Hud.bg() != 0) g.fill(0, 0, w, h, Hud.bg());
-                g.pose().pushMatrix(); g.pose().translate(w / 2f, 2); g.pose().scale(0.75f, 0.75f);
-                String label = "COMBO";
-                g.text(font, label, -font.width(label) / 2, 0, Hud.dim(), Hud.shadow());
+            public float w() { return w; }
+            public float h() { return 35; }
+            public void draw(GuiGraphicsExtractor g, float w, float h) {
+                Draw.small(g, "COMBO", w / 2 - Draw.width("COMBO") * 0.35f + 0.3f, 4, 0.7f, Hud.dim());
+                // white, then gold at 5 and red at 10, blending on the way
+                float heat = Anim.to("combo.heat", n, 9f);
+                int col = GlassTheme.mix(GlassTheme.mix(Hud.textColor(), 0xFFFACC15, heat / 5f), 0xFFFF5A5A, (heat - 5f) / 5f);
+                float here = Anim.to("combo.on", n > 0 ? 1f : 0f, 10f);
+                float pop = n == 0 ? 1f : 0.72f + 0.28f * Anim.spring(since / 1000f);
+                g.pose().pushMatrix();
+                g.pose().translate(w / 2, 19);
+                g.pose().scale(2f * pop, 2f * pop);
+                Draw.roll(g, "combo", num, -Draw.width(num) / 2f + 0.5f, -3.5f, Anim.color(0.45f + 0.55f * here, col));
                 g.pose().popMatrix();
-                int col = count == 0 ? Hud.dim() : count >= 10 ? 0xFFFF5A5A : count >= 5 ? 0xFFFACC15 : Hud.textColor();
-                float s = 2f * (count == 0 ? 1f : 0.8f + 0.2f * pop);
-                g.pose().pushMatrix(); g.pose().translate(w / 2f, 18); g.pose().scale(s, s);
-                g.text(font, num, -font.width(num) / 2, -4, col, Hud.shadow());
-                g.pose().popMatrix();
+                float left = Hud.editing ? 0.7f : n == 0 ? 0f : 1f - since / 3000f;
+                Draw.bar(g, 7, h - 5, w - 14, 1.6f, 0x30FFFFFF);
+                if (here > 0.02f && left > 0f) Draw.bar(g, 7, h - 5, Math.max(1.6f, (w - 14) * Anim.clamp(left)), 1.6f, Anim.color(here, col));
             }
         };
     }
 
-    /** "Reach 2.87 m" for your last landed hit; dims after a few seconds. */
-    static Hud.Block reach(Minecraft mc) {
+    /** "Reach 2.87 m" for your last landed hit: lights up on the hit and goes quiet after a few seconds. */
+    static Hud.Block reach() {
         double r = Combat.reach;
         if (r < 0 && Hud.editing) r = 2.87;
-        String text = r < 0 ? "Reach -" : String.format(Locale.US, "Reach %.2f m", r);
-        return Hud.text(mc.font, text);
+        final boolean any = r >= 0;
+        final String num = any ? String.format(Locale.US, "%.2f", r) : "-", unit = any ? " m" : "";
+        long since = System.currentTimeMillis() - Combat.reachAt;
+        int w = 2 * Hud.PAD - 1 + Draw.width("Reach ") + Draw.width(num) + Draw.width(unit);
+        return new Hud.Block() {
+            public float w() { return w; }
+            public float h() { return Hud.LINE; }
+            public void draw(GuiGraphicsExtractor g, float w, float h) {
+                float fresh = Anim.to("reach.fresh", Hud.editing || (any && since < 4000) ? 1f : 0f, 5f);
+                float flash = any ? Anim.clamp(1f - since / 450f) : 0f;
+                float x = Hud.PAD;
+                Draw.text(g, "Reach ", x, 3, Hud.dim());
+                x += Draw.width("Reach ");
+                Draw.roll(g, "reach", num, x, 3, Anim.color(0.55f + 0.45f * fresh, GlassTheme.mix(Hud.textColor(), 0xFF7FD4FF, flash)));
+                Draw.text(g, unit, x + Draw.width(num), 3, Hud.dim());
+            }
+        };
     }
 
-    /** W-tap: how many of your sprint hits came after a sprint reset, and a tick or cross for the last one. */
-    static Hud.Block wtap(Minecraft mc) {
+    /** W-tap: how many of your sprint hits came after a sprint reset, and a dot, green or red, for the last one. */
+    static Hud.Block wtap() {
         int good = Combat.wtapGood, all = Combat.wtapAll;
         boolean ok = Combat.wtapOk;
         long since = System.currentTimeMillis() - Combat.wtapAt;
-        if (Hud.editing && all == 0) { good = 4; all = 5; ok = true; since = 0; }
-        Font font = mc.font;
-        String text = all == 0 ? "W-Tap -" : "W-Tap " + Math.round(100f * good / all) + "%  " + good + "/" + all;
-        boolean flash = all > 0 && since < 700;
-        final boolean last = ok;
-        int w = font.width(text) + 16, h = font.lineHeight + 3;
+        if (Hud.editing && all == 0) { good = 4; all = 5; ok = true; since = 200; }
+        final boolean any = all > 0, last = ok;
+        final String pct = any ? String.valueOf(Math.round(100f * good / all)) : "-", rest = any ? "%  " + good + "/" + all : "";
+        final float age = since / 1000f;
+        int w = 2 * Hud.PAD + Draw.width("W-Tap ") + Draw.width(pct) + Draw.width(rest) + 8;
         return new Hud.Block() {
-            public int w() { return w; }
-            public int h() { return h; }
-            public void draw(GuiGraphicsExtractor g) {
-                if (Hud.bg() != 0) g.fill(0, 0, w, h, Hud.bg());
-                g.text(font, text, 2, 2, Hud.textColor(), Hud.shadow());
-                if (flash) {
-                    int c = last ? 0xFF4ADE80 : 0xFFFF5A5A;
-                    g.text(font, last ? "✔" : "✖", w - 10, 2, c, Hud.shadow());
-                }
-            }
-        };
-    }
-
-    /** Who you're fighting: face, name, health bar, armor and distance. */
-    static Hud.Block target(Minecraft mc) {
-        LivingEntity t = Combat.target();
-        if (t == null && Hud.editing) t = mc.player;
-        if (t == null) return null;
-        final LivingEntity e = t;
-        Font font = mc.font;
-        String name = e.getDisplayName() == null ? "?" : e.getDisplayName().getString();
-        if (name.length() > 18) name = name.substring(0, 17) + "…";
-        final String nm = name;
-        float hp = Math.max(0f, e.getHealth()), max = Math.max(1f, e.getMaxHealth()), abs = e.getAbsorptionAmount();
-        String hpText = String.format(Locale.US, "%.1f ❤", (hp + abs) / 2f);
-        double dist = mc.player == null || e == mc.player ? 0 : mc.player.distanceTo(e);
-        String dText = String.format(Locale.US, "%.1f m", dist);
-        List<ItemStack> gear = new ArrayList<>();
-        for (EquipmentSlot s : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND}) {
-            ItemStack st = e.getItemBySlot(s);
-            if (!st.isEmpty()) gear.add(st);
-        }
-        boolean face = e instanceof AbstractClientPlayer;
-        int left = face ? 30 : 4;
-        int w = Math.max(124, left + Math.max(font.width(nm) + 4 + font.width(dText), 90) + 4), h = 40;
-        return new Hud.Block() {
-            public int w() { return w; }
-            public int h() { return h; }
-            public void draw(GuiGraphicsExtractor g) {
-                g.fill(0, 0, w, h, Hud.bg() != 0 ? Hud.bg() : 0x40000000);
-                if (face) PlayerFaceExtractor.extractRenderState(g, ((AbstractClientPlayer) e).getSkin(), 4, 4, 22);
-                g.text(font, nm, left, 4, Hud.textColor(), Hud.shadow());
-                g.text(font, dText, w - 4 - font.width(dText), 4, Hud.dim(), Hud.shadow());
-                // health bar: red to green, absorption in gold on top
-                int bx = left, by = 15, bw = w - left - 4, bh = 5;
-                g.fill(bx, by, bx + bw, by + bh, 0xFF2A2A2A);
-                float f = Math.min(1f, hp / max);
-                int col = f > 0.6f ? 0xFF4ADE80 : f > 0.3f ? 0xFFFACC15 : 0xFFFF5A5A;
-                g.fill(bx, by, bx + Math.round(bw * f), by + bh, col);
-                if (abs > 0) g.fill(bx, by, bx + Math.round(bw * Math.min(1f, abs / max)), by + 2, 0xFFFFC94A);
-                g.pose().pushMatrix(); g.pose().translate(bx, by + 8); g.pose().scale(0.75f, 0.75f);
-                g.text(font, hpText, 0, 0, Hud.textColor(), Hud.shadow());
-                g.pose().popMatrix();
-                int ix = w - 4 - gear.size() * 13;
-                for (ItemStack st : gear) {
-                    g.pose().pushMatrix(); g.pose().translate(ix, by + 7); g.pose().scale(0.75f, 0.75f);
-                    g.item(st, 0, 0);
-                    g.pose().popMatrix();
-                    ix += 13;
-                }
+            public float w() { return w; }
+            public float h() { return Hud.LINE; }
+            public void draw(GuiGraphicsExtractor g, float w, float h) {
+                float x = Hud.PAD;
+                Draw.text(g, "W-Tap ", x, 3, Hud.dim());
+                x += Draw.width("W-Tap ");
+                Draw.roll(g, "wtap", pct, x, 3, Hud.textColor());
+                Draw.text(g, rest, x + Draw.width(pct), 3, Hud.dim());
+                float cx = w - Hud.PAD - 2.5f, cy = h / 2;
+                Draw.bar(g, cx - 1.25f, cy - 1.25f, 2.5f, 2.5f, 0x40FFFFFF);
+                float show = any ? 1f - Anim.clamp((age - 0.7f) / 0.5f) : 0f;
+                if (show <= 0f) return;
+                float size = 2.5f + 2.5f * Anim.spring(age);
+                int col = last ? 0xFF4ADE80 : 0xFFFF5A5A;
+                Draw.bar(g, cx - size / 2 - 1.5f, cy - size / 2 - 1.5f, size + 3, size + 3, Anim.color(show * 0.25f, col));
+                Draw.bar(g, cx - size / 2, cy - size / 2, size, size, Anim.color(show, col));
             }
         };
     }
@@ -149,22 +107,21 @@ final class PvpHud {
             ls.add(t);
             if (ls.size() >= 6) break;
         }
-        if (ls.isEmpty()) ls.add("No resource packs");
-        ls.add(0, "Packs");
-        Font font = mc.font;
-        Hud.Block inner = Hud.lines(font, ls.subList(1, ls.size()));
-        int w = Math.max(inner.w(), font.width("Packs") + 4), h = inner.h() + 9;
+        final boolean none = ls.isEmpty();
+        if (none) ls.add("No resource packs");
+        float wide = Draw.width("RESOURCE PACKS") * 0.7f;
+        for (String s : ls) wide = Math.max(wide, Draw.width(s) + (none ? 0 : 6));
+        final float w = wide + 2 * Hud.PAD - 1;
         return new Hud.Block() {
-            public int w() { return w; }
-            public int h() { return h; }
-            public void draw(GuiGraphicsExtractor g) {
-                if (Hud.bg() != 0) g.fill(0, 0, w, 9, Hud.bg());
-                g.pose().pushMatrix(); g.pose().translate(2, 2); g.pose().scale(0.75f, 0.75f);
-                g.text(font, "RESOURCE PACKS", 0, 0, Hud.dim(), Hud.shadow());
-                g.pose().popMatrix();
-                g.pose().pushMatrix(); g.pose().translate(0, 9);
-                inner.draw(g);
-                g.pose().popMatrix();
+            public float w() { return w; }
+            public float h() { return 12 + ls.size() * 11 + 1; }
+            public void draw(GuiGraphicsExtractor g, float w, float h) {
+                Draw.small(g, "RESOURCE PACKS", Hud.PAD, 4, 0.7f, Hud.dim());
+                for (int i = 0; i < ls.size(); i++) {
+                    float y = 12 + i * 11;
+                    if (!none) Draw.bar(g, Hud.PAD, y + 1, 1.6f, 6, i == 0 ? GlassTheme.mix(GlassTheme.accent(), 0xFFFFFFFF, 0.3f) : 0x50FFFFFF);
+                    Draw.text(g, ls.get(i), Hud.PAD + (none ? 0 : 6), y, none ? Hud.dim() : Hud.textColor());
+                }
             }
         };
     }

@@ -1,6 +1,5 @@
 package com.xenoorigin.xenion.client;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
@@ -57,22 +56,19 @@ public final class Music {
         return 1f + amount * shownBeat;
     }
 
-    /** Eight bars that move with the music. */
-    static Hud.Block bars(Minecraft mc) {
+    /** Eight rounded bars that move with the music; at rest they are a row of dots. */
+    static Hud.Block bars() {
         if (style().equals("pulse")) return null;
         boolean sample = Hud.editing && !live();
-        int w = 8 * 5 + 3, h = 22;
         return new Hud.Block() {
-            public int w() { return w; }
-            public int h() { return h; }
-            public void draw(GuiGraphics g) {
-                if (Hud.bg() != 0) g.fill(0, 0, w, h, Hud.bg());
+            public float w() { return 8 * 5 + 8; }
+            public float h() { return 24; }
+            public void draw(GuiGraphics g, float w, float h) {
                 int col = Hud.textColor();
                 for (int i = 0; i < 8; i++) {
                     float v = sample ? 0.3f + 0.6f * (float) Math.abs(Math.sin(i * 1.3 + System.currentTimeMillis() / 300.0)) : shown[i];
-                    int bh = Math.max(1, Math.round(v * (h - 4)));
-                    int x = 2 + i * 5;
-                    g.fill(x, h - 2 - bh, x + 4, h - 2, col);
+                    float bh = 3.4f + v * (h - 8 - 3.4f);
+                    Draw.bar(g, 4.8f + i * 5, h - 4 - bh, 3.4f, bh, Anim.color(0.45f + 0.55f * v, col));
                 }
             }
         };

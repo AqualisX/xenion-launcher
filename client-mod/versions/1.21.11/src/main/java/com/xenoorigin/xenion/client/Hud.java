@@ -1,10 +1,10 @@
 package com.xenoorigin.xenion.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -14,8 +14,10 @@ import net.minecraft.world.item.Items;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Fenix HUD: each tool is a block the player can move and resize in the launcher's HUD editor.
@@ -28,22 +30,37 @@ public final class Hud {
 
     static final String[] ORDER = {"fps", "ping", "cps", "coords", "direction", "biome", "speed", "clock", "day",
             "session", "potions", "items", "armor", "keystrokes", "lyrics",
-            "combo", "reach", "wtap", "target_hud", "pack_display", "music_hud"};
+            "combo", "reach", "wtap", "pack_display", "music_hud"};
 
-    private static final int ON_BG = 0xD9FFFFFF, ON_TEXT = 0xFF0B1220;
+    private static final int ON_TEXT = 0xFF0B1220;
     private static long lastReport = 0, sessionStart = 0;
     private static boolean inWorld = false;
 
     private Hud() {}
 
-    /** One drawn tool: its size in GUI pixels at scale 1 and how to draw it at 0,0. */
-    interface Block { int w(); int h(); void draw(GuiGraphics g); }
+    /** One drawn tool: the size it wants in GUI pixels at scale 1, and how to draw it at 0,0. */
+    interface Block {
+        float w();
+        float h();
+        /** On the dark plate every block shares; keystrokes bring their own. */
+        default boolean plate() { return true; }
+        /** {@code w} and {@code h} are the size right now, on the way to the one it wants. */
+        void draw(GuiGraphics g, float w, float h);
+    }
+
+    /** A tool on the screen: it fades in, glides to its size and place, and fades out after it is turned off. */
+    private static final class Live { Block block; float show, w, h, y; }
+    private static final Map<String, Live> live = new HashMap<>();
 
     public static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
+        Anim.frame();
         Tweaks.ensureApplied();
+        Tweaks.frame();
+        Freelook.frame();
         boolean world = mc.player != null && mc.level != null;
         if (world && !inWorld) sessionStart = System.currentTimeMillis();
+        if (!world && inWorld) { live.clear(); Anim.clear(); }
         inWorld = world;
         if (!world || mc.options.hideGui || mc.getDebugOverlay().showDebugScreen()) return;
 
@@ -51,22 +68,40 @@ public final class Hud {
         float autoY = 4;
         StringBuilder report = editing ? new StringBuilder("hud") : null;
         for (String key : ORDER) {
-            if (!AqualisConfig.on(key)) continue;
-            Block b = build(key, mc);
-            if (b == null) continue;
+            Block b = AqualisConfig.on(key) ? build(key, mc) : null;
+            Live l = live.get(key);
+            if (b == null && l == null) continue;
             float[] place = place(key);
+            if (l == null) {
+                live.put(key, l = new Live());
+                l.w = b.w(); l.h = b.h(); l.y = autoY;
+            }
+            boolean wanted = b != null;
+            if (wanted) l.block = b; else b = l.block;
+            l.show = editing || Anim.still() ? (wanted ? 1f : 0f) : Anim.clamp(l.show + (wanted ? 1f : -1f) * Anim.dt / 0.2f);
+            if (!wanted && l.show <= 0f) { live.remove(key); continue; }
+            l.w = editing ? b.w() : Anim.step(l.w, b.w(), 20f);
+            l.h = editing ? b.h() : Anim.step(l.h, b.h(), 16f);
+
             float s = (place == null ? 1f : place[2]) * Music.pulse(key);
-            float w = b.w() * s, h = b.h() * s;
+            float w = l.w * s, h = l.h * s;
             float x, y;
-            if (place == null) { x = 4; y = autoY; autoY += h + 3; }
-            else { x = place[0] * sw; y = place[1] * sh; }
+            if (place == null) {
+                l.y = editing ? autoY : Anim.step(l.y, autoY, 16f);
+                x = 4; y = l.y;
+                if (wanted) autoY += b.h() * s + 3;
+            } else { x = place[0] * sw; y = place[1] * sh; l.y = y; }
             x = Math.max(0, Math.min(sw - w, x));
             y = Math.max(0, Math.min(sh - h, y));
+            float e = Anim.easeOut(l.show), grow = 0.92f + 0.08f * e;
+            Draw.alpha = e;
             g.pose().pushMatrix();
-            g.pose().translate(x, y);
-            g.pose().scale(s, s);
-            b.draw(g);
+            g.pose().translate(x + w * (1 - grow) / 2, y + h * (1 - grow) / 2);
+            g.pose().scale(s * grow, s * grow);
+            if (b.plate()) Draw.plate(g, l.w, l.h);
+            b.draw(g, l.w, l.h);
             g.pose().popMatrix();
+            Draw.alpha = 1f;
             if (report != null) report.append(' ').append(key).append(',').append(f(x / sw)).append(',').append(f(y / sh))
                     .append(',').append(f(w / sw)).append(',').append(f(h / sh)).append(',').append(f(s));
         }
@@ -104,102 +139,146 @@ public final class Hud {
     static int dim() { return (textColor() & 0x00FFFFFF) | 0xB0000000; }
     static boolean box() { return "box".equals(AqualisConfig.str("hud_style", "box")); }
     static boolean shadow() { return "shadow".equals(AqualisConfig.str("hud_style", "box")); }
-    static int bg() { return box() ? 0x66000000 : 0; }
 
     // ---------------------------------------------------------------- blocks
 
     private static Block build(String key, Minecraft mc) {
         switch (key) {
-            case "fps": return text(mc.font, mc.getFps() + " FPS");
-            case "ping": return text(mc.font, ping(mc));
-            case "cps": return text(mc.font, "CPS " + Cps.leftCps() + " | " + Cps.rightCps());
-            case "coords": return text(mc.font, String.format(Locale.US, "XYZ %d %d %d",
-                    (int) Math.floor(mc.player.getX()), (int) Math.floor(mc.player.getY()), (int) Math.floor(mc.player.getZ())));
-            case "direction": return text(mc.font, direction(mc.player.getYRot()));
-            case "biome": return text(mc.font, "Biome " + biome(mc));
+            case "fps": return tile(roll("fps", String.valueOf(mc.getFps())), dim(" FPS"));
+            case "ping": return ping(mc);
+            case "cps": return tile(dim("CPS "), roll("cps.l", String.valueOf(Cps.leftCps())), dim(" | "), roll("cps.r", String.valueOf(Cps.rightCps())));
+            case "coords": {
+                BlockPos p = mc.player.blockPosition();
+                return tile(dim("X "), roll("at.x", String.valueOf(p.getX())), dim("  Y "), roll("at.y", String.valueOf(p.getY())), dim("  Z "), roll("at.z", String.valueOf(p.getZ())));
+            }
+            case "direction": return compass(mc);
+            case "biome": return tile(dim("Biome "), roll("biome", biome(mc)));
             case "speed": {
                 double v = Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z) * 20;
-                return text(mc.font, String.format(Locale.US, "%.1f m/s", v));
+                return tile(value(String.format(Locale.US, "%.1f", Anim.to("speed", (float) v, 7f))), dim(" m/s"));
             }
-            case "clock": { LocalTime t = LocalTime.now(); return text(mc.font, String.format(Locale.US, "%02d:%02d", t.getHour(), t.getMinute())); }
-            case "day": return text(mc.font, "Day " + (Visuals.realDayTime(mc) / 24000L));
+            case "clock": { LocalTime t = LocalTime.now(); return tile(roll("clock", String.format(Locale.US, "%02d:%02d", t.getHour(), t.getMinute()))); }
+            case "day": return tile(dim("Day "), roll("day", String.valueOf(Visuals.realDayTime(mc) / 24000L)));
             case "session": {
                 long s = (System.currentTimeMillis() - sessionStart) / 1000;
-                return text(mc.font, s >= 3600 ? String.format(Locale.US, "Session %d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
-                        : String.format(Locale.US, "Session %d:%02d", s / 60, s % 60));
+                return tile(dim("Session "), roll("session", s >= 3600 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                        : String.format(Locale.US, "%d:%02d", s / 60, s % 60)));
             }
             case "potions": return potions(mc);
             case "items": return items(mc);
             case "armor": return armor(mc);
             case "keystrokes": return keystrokes(mc);
-            case "lyrics": return lyrics(mc);
-            case "combo": return PvpHud.combo(mc);
-            case "reach": return PvpHud.reach(mc);
-            case "wtap": return PvpHud.wtap(mc);
-            case "target_hud": return PvpHud.target(mc);
+            case "lyrics": return lyrics();
+            case "combo": return PvpHud.combo();
+            case "reach": return PvpHud.reach();
+            case "wtap": return PvpHud.wtap();
             case "pack_display": return PvpHud.packs(mc);
-            case "music_hud": return Music.bars(mc);
+            case "music_hud": return Music.bars();
             default: return null;
         }
     }
 
-    static Block text(Font font, String s) { return lines(font, List.of(s)); }
+    /** A piece of a one-line block. {@code key} set: its digits roll when they change. */
+    record Part(String text, boolean quiet, String key) {}
+    static Part dim(String s) { return new Part(s, true, null); }
+    static Part value(String s) { return new Part(s, false, null); }
+    static Part roll(String key, String s) { return new Part(s, false, key); }
 
-    /** Song on the first line (dim, small), the current lyrics line under it. */
-    private static Block lyrics(Minecraft mc) {
+    static final int PAD = 5, LINE = 13;
+
+    /** One line: names quiet, values bright. */
+    static Block tile(Part... parts) {
+        int w = 2 * PAD - 1;
+        for (Part p : parts) w += Draw.width(p.text);
+        final int width = w;
+        return new Block() {
+            public float w() { return width; }
+            public float h() { return LINE; }
+            public void draw(GuiGraphics g, float w, float h) { parts(g, PAD, 3, parts); }
+        };
+    }
+
+    static float parts(GuiGraphics g, float x, float y, Part... parts) {
+        for (Part p : parts) {
+            int col = p.quiet ? dim() : textColor();
+            if (p.key == null) Draw.text(g, p.text, x, y, col); else Draw.roll(g, p.key, p.text, x, y, col);
+            x += Draw.width(p.text);
+        }
+        return x;
+    }
+
+    /** Song on the first line (quiet, small), the current lyrics line under it; a new line pushes the old one up. */
+    private static Block lyrics() {
         String song, line;
         if (Lyrics.showing()) { song = Lyrics.song(); line = Lyrics.line(); }
         else if (editing) { song = "Song - Artist"; line = "Lyrics show here"; }
         else return null;
-        Font font = mc.font;
         String top = song.isEmpty() ? "" : "\u266A " + song;
-        int w = Math.max(font.width(line), (int) (font.width(top) * 0.75f)) + 6;
-        int h = (top.isEmpty() ? 0 : 8) + font.lineHeight + 5;
+        float w = Math.max(Draw.width(line), Draw.width(top) * 0.75f) + 2 * PAD;
+        float h = (top.isEmpty() ? 0 : 9) + LINE;
         return new Block() {
-            public int w() { return w; }
-            public int h() { return h; }
-            public void draw(GuiGraphics g) {
-                if (bg() != 0) g.fill(0, 0, w, h, bg());
-                int y = 2;
-                if (!top.isEmpty()) {
-                    g.pose().pushMatrix(); g.pose().translate(3, y); g.pose().scale(0.75f, 0.75f);
-                    g.drawString(font, top, 0, 0, dim(), shadow());
-                    g.pose().popMatrix();
-                    y += 8;
+            public float w() { return w; }
+            public float h() { return h; }
+            public void draw(GuiGraphics g, float w, float h) {
+                float y = 3;
+                if (!top.isEmpty()) { Draw.small(g, top, PAD, y, 0.75f, dim()); y += 9; }
+                Draw.roll(g, "lyrics", line, PAD, y, textColor());
+            }
+        };
+    }
+
+    /** Signal bars that fill and change colour with the delay, then the number. */
+    private static Block ping(Minecraft mc) {
+        PlayerInfo info = mc.hasSingleplayerServer() || mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
+        int ms = info == null ? -1 : info.getLatency();
+        int level = ms < 0 ? 0 : ms <= 75 ? 4 : ms <= 150 ? 3 : ms <= 300 ? 2 : 1;
+        String num = ms < 0 ? "-" : String.valueOf(ms), unit = ms < 0 ? "" : " ms";
+        int label = Draw.width("Ping "), w = PAD + label + 14 + Draw.width(num) + Draw.width(unit) + PAD - 1;
+        return new Block() {
+            public float w() { return w; }
+            public float h() { return LINE; }
+            public void draw(GuiGraphics g, float w, float h) {
+                Draw.text(g, "Ping ", PAD, 3, dim());
+                float shown = Anim.to("ping", level, 8f);
+                int col = GlassTheme.mix(GlassTheme.mix(0xFFFF6B6B, 0xFFFACC15, Anim.clamp(shown - 1.5f)), 0xFF4ADE80, Anim.clamp(shown - 2.5f));
+                for (int i = 0; i < 4; i++) {
+                    float x = PAD + label + i * 2.8f, tall = 2f + i * 1.7f;
+                    Draw.bar(g, x, 10 - tall, 1.9f, tall, 0x40FFFFFF);
+                    Draw.bar(g, x, 10 - tall, 1.9f, tall, Anim.color(Anim.clamp(shown - i), col));
                 }
-                g.drawString(font, line, 3, y + 1, textColor(), shadow());
+                float x = PAD + label + 14;
+                Draw.roll(g, "ping.ms", num, x, 3, textColor());
+                Draw.text(g, unit, x + Draw.width(num), 3, dim());
             }
         };
     }
 
-    static Block lines(Font font, List<String> ls) {
-        int w = 0;
-        for (String s : ls) w = Math.max(w, font.width(s));
-        final int width = w + 4, height = ls.size() * (font.lineHeight + 2) + 1;
+    /** A strip of the horizon that slides as you turn, with your heading under it. */
+    private static Block compass(Minecraft mc) {
+        float yaw = mc.player.getYRot();
+        float heading = (((yaw + 180) % 360) + 360) % 360; // 0 = north
         return new Block() {
-            public int w() { return width; }
-            public int h() { return height; }
-            public void draw(GuiGraphics g) {
-                if (bg() != 0) g.fill(0, 0, width, height, bg());
-                int y = 2;
-                for (String s : ls) { g.drawString(font, s, 2, y, textColor(), shadow()); y += font.lineHeight + 2; }
+            public float w() { return 104; }
+            public float h() { return 21; }
+            public void draw(GuiGraphics g, float w, float h) {
+                for (int a = 0; a < 360; a += 15) {
+                    float off = ((a - heading + 540) % 360) - 180;
+                    float edge = Math.abs(off) / 84f;
+                    if (edge >= 1f) continue;
+                    float x = w / 2 + off * 0.58f, show = 1f - edge * edge;
+                    if (a % 45 != 0) { Draw.bar(g, x - 0.4f, 5.7f, 0.9f, 3f, Anim.color(show * 0.45f, textColor())); continue; }
+                    String n = POINTS[a / 45];
+                    float size = a % 90 == 0 ? 1f : 0.7f;
+                    int col = a == 0 ? 0xFFFF7A7E : a % 90 == 0 ? textColor() : dim();
+                    Draw.small(g, n, x - Draw.width(n) * size / 2 + 0.5f, 7.2f - 3.5f * size, size, Anim.color(show, col));
+                }
+                Draw.bar(g, w / 2 - 3.5f, 0.9f, 7, 1.2f, GlassTheme.mix(GlassTheme.accent(), 0xFFFFFFFF, 0.3f));
+                String deg = Math.round(heading) % 360 + "\u00B0";
+                Draw.small(g, deg, w / 2 - Draw.width(deg) * 0.35f + 0.7f, 14, 0.7f, dim());
             }
         };
     }
-
-    private static String ping(Minecraft mc) {
-        if (mc.hasSingleplayerServer() || mc.getConnection() == null) return "Ping -";
-        PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-        return info == null ? "Ping -" : "Ping " + info.getLatency() + " ms";
-    }
-
-    static String direction(float yaw) {
-        float deg = ((yaw % 360) + 360) % 360; // 0 = south in Minecraft
-        String[] names = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
-        int i = Math.round(deg / 45f) % 8;
-        int heading = Math.round((deg + 180) % 360); // compass heading: 0 = north
-        return "Facing " + names[i] + " " + heading + "°";
-    }
+    private static final String[] POINTS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
     private static String biome(Minecraft mc) {
         BlockPos pos = mc.player.blockPosition();
@@ -216,18 +295,52 @@ public final class Hud {
         return b.toString();
     }
 
+    private record Effect(String id, Identifier icon, String name, String time, float left, int color, boolean ending) {}
+    /** The longest time seen for each effect, for how full its line is. */
+    private static final Map<String, Integer> longest = new HashMap<>();
+
+    /** Each effect with its picture, the time left and a line that runs out. */
     private static Block potions(Minecraft mc) {
-        List<String> ls = new ArrayList<>();
+        List<Effect> ls = new ArrayList<>();
         float tick = mc.level.tickRateManager().tickrate();
-        for (MobEffectInstance e : mc.player.getActiveEffects()) {
+        List<MobEffectInstance> on = new ArrayList<>(mc.player.getActiveEffects());
+        on.sort((a, b) -> Integer.compare(b.isInfiniteDuration() ? Integer.MAX_VALUE : b.getDuration(), a.isInfiniteDuration() ? Integer.MAX_VALUE : a.getDuration()));
+        for (MobEffectInstance e : on) {
             if (!e.showIcon()) continue; // as the game itself does: effects given without particles still count
             String name = e.getEffect().value().getDisplayName().getString();
             int lvl = e.getAmplifier() + 1;
             if (lvl > 1) name += " " + roman(lvl);
-            ls.add(name + "  " + MobEffectUtil.formatDuration(e, 1.0f, tick).getString());
+            String id = e.getEffect().unwrapKey().map(k -> k.identifier().toString()).orElse(name);
+            int left = e.getDuration();
+            Integer most = longest.get(id);
+            if (most == null || left > most) longest.put(id, most = left);
+            ls.add(new Effect(id, net.minecraft.client.gui.Gui.getMobEffectSprite(e.getEffect()), name, MobEffectUtil.formatDuration(e, 1.0f, tick).getString(),
+                    e.isInfiniteDuration() ? 1f : left / (float) Math.max(1, most), 0xFF000000 | e.getEffect().value().getColor(), !e.isInfiniteDuration() && left < 200));
         }
-        if (ls.isEmpty()) { if (!editing) return null; ls.add("Effects"); }
-        return lines(mc.font, ls);
+        longest.keySet().removeIf(id -> ls.stream().noneMatch(x -> x.id.equals(id)));
+        if (ls.isEmpty()) { if (!editing) return null; return tile(value("Effects")); }
+        int names = 0, times = 0;
+        for (Effect e : ls) { names = Math.max(names, Draw.width(e.name)); times = Math.max(times, Draw.width(e.time)); }
+        final int w = 20 + names + 10 + times + PAD - 1, rows = ls.size();
+        return new Block() {
+            public float w() { return w; }
+            public float h() { return rows * 15 + 2; }
+            public void draw(GuiGraphics g, float w, float h) {
+                float base = Draw.alpha;
+                for (int i = 0; i < rows; i++) {
+                    Effect e = ls.get(i);
+                    float y = Anim.to("fx.y." + e.id, 2 + i * 15, 14f);
+                    // the last ten seconds breathe instead of blinking
+                    float breath = e.ending ? 0.62f + 0.38f * (float) Math.sin(System.currentTimeMillis() / 160.0) : 1f;
+                    Draw.alpha = base * Math.max(0.25f, breath);
+                    Draw.sprite(g, e.icon, 4, Math.round(y), 12, 12, 0xFFFFFFFF);
+                    Draw.alpha = base;
+                    Draw.text(g, e.name, 20, y + 1, textColor());
+                    Draw.text(g, e.time, w - PAD + 1 - Draw.width(e.time), y + 1, e.ending ? 0xFFFF8A8A : dim());
+                    Draw.meter(g, 20, y + 10.4f, w - 20 - PAD, 1.3f, Anim.to("fx.p." + e.id, e.left, 10f), GlassTheme.mix(e.color, 0xFFFFFFFF, 0.25f));
+                }
+            }
+        };
     }
 
     static String roman(int n) {
@@ -235,37 +348,53 @@ public final class Hud {
         return n >= 0 && n < r.length ? r[n] : String.valueOf(n);
     }
 
+    /** Arrows and blocks as their own pictures with how many you carry. */
     private static Block items(Minecraft mc) {
-        int arrows = 0, blocks = 0;
+        int arrows = 0, blocks = 0, most = 0;
+        ItemStack block = new ItemStack(Items.COBBLESTONE), arrow = new ItemStack(Items.ARROW);
         var inv = mc.player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
             if (s.isEmpty()) continue;
             if (s.getItem() == Items.ARROW || s.getItem() == Items.SPECTRAL_ARROW || s.getItem() == Items.TIPPED_ARROW) arrows += s.getCount();
-            else if (s.getItem() instanceof BlockItem) blocks += s.getCount();
+            else if (s.getItem() instanceof BlockItem) { blocks += s.getCount(); if (s.getCount() > most) { most = s.getCount(); block = s; } }
         }
-        return text(mc.font, "Arrows " + arrows + "  Blocks " + blocks);
+        final String a = String.valueOf(arrows), b = String.valueOf(blocks);
+        final ItemStack shown = block;
+        final int second = 16 + Draw.width(a) + 8, w = second + 13 + Draw.width(b) + PAD - 1;
+        return new Block() {
+            public float w() { return w; }
+            public float h() { return 15; }
+            public void draw(GuiGraphics g, float w, float h) {
+                Draw.item(g, arrow, 3, 2, 11);
+                Draw.roll(g, "items.a", a, 16, 4, textColor());
+                Draw.item(g, shown, second, 2, 11);
+                Draw.roll(g, "items.b", b, second + 13, 4, textColor());
+            }
+        };
     }
 
+    /** Your armour and what you hold: what is left as a number and a line that turns from green to red. */
     private static Block armor(Minecraft mc) {
         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND};
         List<ItemStack> stacks = new ArrayList<>();
         for (EquipmentSlot s : slots) { ItemStack st = mc.player.getItemBySlot(s); if (!st.isEmpty()) stacks.add(st); }
-        if (stacks.isEmpty()) { if (!editing) return null; return text(mc.font, "Armor"); }
-        Font font = mc.font;
+        if (stacks.isEmpty()) { if (!editing) return null; return tile(value("Armor")); }
         int tw = 0;
-        for (ItemStack st : stacks) tw = Math.max(tw, font.width(label(st)));
-        final int width = 20 + tw + 2, height = stacks.size() * 17 + 1;
+        for (ItemStack st : stacks) tw = Math.max(tw, Math.max(Draw.width(label(st)), st.isDamageableItem() ? 24 : 0));
+        final int width = 21 + tw + (tw == 0 ? 0 : PAD - 1), rows = stacks.size();
         return new Block() {
-            public int w() { return width; }
-            public int h() { return height; }
-            public void draw(GuiGraphics g) {
-                if (bg() != 0) g.fill(0, 0, width, height, bg());
-                int y = 1;
-                for (ItemStack st : stacks) {
-                    g.renderItem(st, 1, y);
-                    g.drawString(font, label(st), 19, y + 4, color(st), shadow());
-                    y += 17;
+            public float w() { return width; }
+            public float h() { return rows * 17 + 3; }
+            public void draw(GuiGraphics g, float w, float h) {
+                for (int i = 0; i < rows; i++) {
+                    ItemStack st = stacks.get(i);
+                    float y = 2 + i * 17;
+                    Draw.item(g, st, 2, y, 16);
+                    if (!st.isDamageableItem()) { Draw.text(g, label(st), 21, y + 5, textColor()); continue; }
+                    float left = Anim.to("gear." + i, 1f - st.getDamageValue() / (float) Math.max(1, st.getMaxDamage()), 10f);
+                    Draw.roll(g, "gear.n" + i, label(st), 21, y + 2, left < 0.15f ? 0xFFFF8A8A : textColor());
+                    Draw.meter(g, 21, y + 12, 24, 1.8f, left, wear(left));
                 }
             }
         };
@@ -276,38 +405,75 @@ public final class Hud {
         return st.getCount() > 1 ? String.valueOf(st.getCount()) : "";
     }
 
-    private static int color(ItemStack st) {
-        if (!st.isDamageableItem() || st.getMaxDamage() <= 0) return textColor();
-        float left = 1f - st.getDamageValue() / (float) st.getMaxDamage();
-        return left < 0.15f ? 0xFFFF6B6B : left < 0.4f ? 0xFFFACC15 : textColor();
+    /** Green when new, through gold, to red when nearly broken. */
+    static int wear(float left) {
+        return left > 0.5f ? GlassTheme.mix(0xFFFACC15, 0xFF4ADE80, (left - 0.5f) * 2) : GlassTheme.mix(0xFFFF5A5A, 0xFFFACC15, left * 2);
     }
 
+    // ---- keystrokes: each key remembers how far down it is and when it was pressed
+
+    private static final float[] press = new float[7];
+    private static final boolean[] down = new boolean[7];
+    private static final long[] pressedAt = new long[7];
+    private static final int[] lastCps = new int[2];
+
     private static Block keystrokes(Minecraft mc) {
-        Font font = mc.font;
         final int s = 18, gap = 2, full = 3 * s + 2 * gap;
         return new Block() {
-            public int w() { return full; }
-            public int h() { return 3 * (s + gap) + 10; }
-            public void draw(GuiGraphics g) {
+            public float w() { return full; }
+            public float h() { return 3 * (s + gap) + 10; }
+            public boolean plate() { return false; }
+            public void draw(GuiGraphics g, float w, float h) {
                 int y = 0;
-                key(g, font, "W", mc.options.keyUp.isDown(), s + gap, y, s, s);
+                key(g, 0, "W", mc.options.keyUp.isDown(), s + gap, y, s, s, -1);
                 y += s + gap;
-                key(g, font, "A", mc.options.keyLeft.isDown(), 0, y, s, s);
-                key(g, font, "S", mc.options.keyDown.isDown(), s + gap, y, s, s);
-                key(g, font, "D", mc.options.keyRight.isDown(), 2 * (s + gap), y, s, s);
+                key(g, 1, "A", mc.options.keyLeft.isDown(), 0, y, s, s, -1);
+                key(g, 2, "S", mc.options.keyDown.isDown(), s + gap, y, s, s, -1);
+                key(g, 3, "D", mc.options.keyRight.isDown(), 2 * (s + gap), y, s, s, -1);
                 y += s + gap;
                 int half = (full - gap) / 2;
-                key(g, font, "LMB", mc.options.keyAttack.isDown(), 0, y, half, s);
-                key(g, font, "RMB", mc.options.keyUse.isDown(), half + gap, y, full - half - gap, s);
+                key(g, 4, "LMB", mc.options.keyAttack.isDown(), 0, y, half, s, Cps.leftCps());
+                key(g, 5, "RMB", mc.options.keyUse.isDown(), half + gap, y, full - half - gap, s, Cps.rightCps());
                 y += s + gap;
-                key(g, font, "———", mc.options.keyJump.isDown(), 0, y, full, 10);
+                key(g, 6, "", mc.options.keyJump.isDown(), 0, y, full, 10, -1);
             }
         };
     }
 
-    private static void key(GuiGraphics g, Font font, String label, boolean down, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, down ? ON_BG : 0x66000000);
-        int tw = font.width(label);
-        g.drawString(font, label, x + (w - tw) / 2, y + (h - font.lineHeight) / 2 + 1, down ? ON_TEXT : (h < 14 ? dim() : textColor()), false);
+    /** One key: sinks and lights up as you press it, sends out a ring, and lets go softly. */
+    private static void key(GuiGraphics g, int i, String label, boolean on, int x, int y, int w, int h, int cps) {
+        long now = System.currentTimeMillis();
+        if (on && !down[i]) pressedAt[i] = now;
+        down[i] = on;
+        float p = press[i] = Anim.step(press[i], on ? 1f : 0f, on ? 34f : 11f);
+        int bright = textColor();
+        float ring = (now - pressedAt[i]) / 340f;
+        g.pose().pushMatrix();
+        g.pose().translate(x + w / 2f, y + h / 2f);
+        if (ring < 1f && !Anim.still()) {
+            float out = 3.2f * Anim.easeOut(ring);
+            Draw.edge(g, -w / 2f - out, -h / 2f - out, w + 2 * out, h + 2 * out, 6, Anim.color((1f - ring) * 0.55f, bright));
+        }
+        float sink = 1f - 0.07f * p;
+        g.pose().scale(sink, sink);
+        g.pose().translate(-w / 2f, -h / 2f);
+        Draw.round(g, 0, 1, w, h, 4, 0x24000000);
+        Draw.round(g, 0, 0, w, h, 4, GlassTheme.mix(box() ? Draw.PLATE : 0x40090C12, (bright & 0xFFFFFF) | 0xE8000000, p));
+        Draw.edge(g, 0, 0, w, h, 4, GlassTheme.mix(0x26FFFFFF, 0x66FFFFFF, p));
+        int col = GlassTheme.mix(bright, ON_TEXT, p);
+        if (label.isEmpty()) Draw.bar(g, w * 0.3f, h / 2f - 0.9f, w * 0.4f, 1.8f, col);
+        else {
+            // while you click, the name moves up to make room for how fast
+            float c = cps < 0 ? 0f : Anim.to(i == 4 ? "ks.l" : "ks.r", cps > 0 ? 1f : 0f, 12f);
+            Draw.text(g, label, (w - Draw.width(label) + 1) / 2f, (h - 7) / 2f - 3f * c, col, false);
+            if (c > 0.02f) {
+                if (cps > 0) lastCps[i - 4] = cps; // fades out on the last number, not on 0
+                String n = lastCps[i - 4] + " CPS";
+                g.pose().translate((w - Draw.width(n) * 0.6f) / 2f + 0.3f, h - 6.6f + 2f * (1f - c));
+                g.pose().scale(0.6f, 0.6f);
+                Draw.text(g, n, 0, 0, Anim.color(c * 0.8f, col), false);
+            }
+        }
+        g.pose().popMatrix();
     }
 }

@@ -4,10 +4,12 @@ package com.xenoorigin.xenion.client;
 public final class Cps {
     private static final long[] left = new long[64], right = new long[64];
     private static int li = 0, ri = 0;
+    /** When you last attacked, for the crosshair's kick. */
+    static volatile long lastLeft;
 
     private Cps() {}
 
-    public static void left() { left[li++ & 63] = System.currentTimeMillis(); }
+    public static void left() { lastLeft = System.currentTimeMillis(); left[li++ & 63] = lastLeft; }
     public static void right() { right[ri++ & 63] = System.currentTimeMillis(); }
     public static int leftCps() { return count(left); }
     public static int rightCps() { return count(right); }

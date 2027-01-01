@@ -229,15 +229,15 @@ public final class KillFx {
         float mLen = markKill ? 0.45f : 0.22f;
         if (markAt > 0 && mt >= 0f && mt < mLen) {
             float a = 1f - mt / mLen;
-            int gap = 4 + Math.round((markKill ? 3f : 1.5f) * spring(mt, 0.12f));
-            int arm = markKill ? 5 : 4;
+            float gap = 5f + (markKill ? 4f : 2f) * spring(mt, 0.12f), arm = markKill ? 6.5f : 5f;
             int col = argb(a, markKill ? 0xFF4C9BFF : 0xFFFFFFFF);
-            for (int i = 0; i < arm; i++) {
-                int d = gap + i;
-                g.fill(cx + d, cy + d, cx + d + 1, cy + d + 1, col);
-                g.fill(cx - d - 1, cy + d, cx - d, cy + d + 1, col);
-                g.fill(cx + d, cy - d - 1, cx + d + 1, cy - d, col);
-                g.fill(cx - d - 1, cy - d - 1, cx - d, cy - d, col);
+            for (int i = 0; i < 4; i++) {
+                g.pose().pushMatrix();
+                g.pose().translate(cx + 0.5f, cy + 0.5f);
+                g.pose().rotate((float) (Math.PI / 4 + i * Math.PI / 2));
+                Draw.bar(g, gap - 0.4f, -1.1f, arm + 0.8f, 2.2f, argb(a * 0.45f, 0xFF000000));
+                Draw.bar(g, gap, -0.7f, arm, 1.4f, col);
+                g.pose().popMatrix();
             }
         }
         if (!mode.equals("all")) return;
@@ -249,15 +249,15 @@ public final class KillFx {
         String label = streak >= 2 ? "KILL  ×" + streak : "KILL";
         int lw = font.width(label), nw = font.width(popName);
         int w = Math.max(lw, nw);
-        int y = cy + 18 - Math.round(4f * Math.max(0f, pt - 1.8f) / 0.4f);
+        float y = cy + 20 - 4f * Math.max(0f, pt - 1.8f) / 0.4f;
         g.pose().pushMatrix();
         g.pose().translate(cx, y);
         g.pose().scale(s, s);
         // a thin line that grows from the centre, then the label and the name
-        int lineW = Math.round((w / 2f + 6) * Math.min(1f, pt / 0.25f));
-        g.fill(-lineW, 0, lineW, 1, argb(alpha * 0.6f, 0xFFFFFFFF));
-        g.drawString(font, label, -lw / 2, 4, argb(alpha, 0xFF4C9BFF), false);
-        if (!popName.isEmpty()) g.drawString(font, popName, -nw / 2, 15, argb(alpha * 0.9f, 0xFFF2F3F5), true);
+        float lineW = (w / 2f + 6) * easeOut(pt / 0.3f);
+        Draw.bar(g, -lineW, 0, 2 * lineW, 1f, argb(alpha * 0.6f, 0xFFFFFFFF));
+        Draw.text(g, label, -lw / 2f, 4, argb(alpha, 0xFF4C9BFF), true);
+        if (!popName.isEmpty()) Draw.text(g, popName, -nw / 2f, 15, argb(alpha * 0.9f, 0xFFF2F3F5), true);
         g.pose().popMatrix();
     }
 

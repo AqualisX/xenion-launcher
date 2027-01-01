@@ -14,7 +14,7 @@ public abstract class ClientLevelDataMixin {
     private void aqualis$time(CallbackInfoReturnable<Long> cir) {
         long real = cir.getReturnValueJ();
         Visuals.realDayTime = real;
-        long fixed = Visuals.fixedDayTime();
-        if (fixed >= 0) cir.setReturnValue((real / 24000L) * 24000L + fixed);
+        long shown = Visuals.time(real);
+        if (shown != real) cir.setReturnValue(shown);
     }
 }

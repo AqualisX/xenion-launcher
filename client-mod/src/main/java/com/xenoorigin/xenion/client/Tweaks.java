@@ -120,20 +120,37 @@ public final class Tweaks {
         }
     }
 
-    @SuppressWarnings("unchecked")
+    private static double gamma = -1, gammaTo;
+    private static boolean gammaDone;
+
+    /** Fullbright: the world brightens over half a second, and dims back to your own setting when turned off. */
     static void fullbright() {
         Options o = options();
-        boolean on = AqualisConfig.on("fullbright");
-        if (on) {
+        if (AqualisConfig.on("fullbright")) {
             if (!saved("gamma")) save("gamma", "value", String.valueOf(Math.min(1.0, o.gamma().get())));
-            // above the slider's range on purpose; set() would refuse it
-            ((OptionInstanceAccessor<Double>) (Object) o.gamma()).aqualis$setValue(16.0);
+            glide(o.gamma().get(), 16.0, false);
         } else if (saved("gamma")) {
             double v;
             try { v = Double.parseDouble(saved("gamma", "value", "0.5")); } catch (NumberFormatException e) { v = 0.5; }
-            ((OptionInstanceAccessor<Double>) (Object) o.gamma()).aqualis$setValue(Math.max(0.0, Math.min(1.0, v)));
-            drop("gamma");
+            glide(o.gamma().get(), Math.max(0.0, Math.min(1.0, v)), true);
         }
+    }
+
+    private static void glide(double from, double to, boolean done) { gamma = Math.max(0.05, from); gammaTo = to; gammaDone = done; }
+
+    /** Every frame: moves what is on its way to a new value. */
+    @SuppressWarnings("unchecked")
+    static void frame() {
+        if (gamma < 0) return;
+        double goal = Math.max(0.05, gammaTo);
+        // by ratio, because most of what you see changes at the low end
+        gamma *= Math.pow(goal / gamma, Anim.still() ? 1 : 1 - Math.exp(-Anim.dt * 7));
+        boolean there = Math.abs(gamma / goal - 1) < 0.01;
+        // above the slider's range on purpose; set() would refuse it
+        ((OptionInstanceAccessor<Double>) (Object) options().gamma()).aqualis$setValue(there ? gammaTo : gamma);
+        if (!there) return;
+        gamma = -1;
+        if (gammaDone) drop("gamma");
     }
 
     static void tilt() {

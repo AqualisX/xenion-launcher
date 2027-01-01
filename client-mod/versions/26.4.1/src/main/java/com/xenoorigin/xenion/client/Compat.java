@@ -2,13 +2,10 @@ package com.xenoorigin.xenion.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.xenoorigin.xenion.client.mixin.OverlayTextureAccessor;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
@@ -16,8 +13,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
-import net.minecraft.client.renderer.SkyRenderer;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureResources;
@@ -28,7 +23,6 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.CommonColors;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.material.FogType;
 
 /** What the shared 26.x code needs that 26.4.1 does its own way (26.3 has its own copy of this class). */
 public final class Compat {
@@ -65,19 +59,6 @@ public final class Compat {
 
     // ---- pictures on the GPU
 
-    /** A picture our own drawing uses directly. */
-    public static final class Tex {
-        private final TextureResources res;
-        private Tex(TextureResources res) { this.res = res; }
-        public GpuTextureView view() { return res.textureView(); }
-        public GpuSampler sampler() { return res.sampler(); }
-        /** Shows another picture of the same size (and takes it over). */
-        public void set(NativeImage img) {
-            upload(img, res.texture());
-            img.close();
-        }
-    }
-
     private static void upload(NativeImage img, GpuTexture to) {
         img.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), to);
     }
@@ -89,8 +70,6 @@ public final class Compat {
         img.close(); // the GPU has its own copy now
         return r;
     }
-
-    static Tex texture(String label, NativeImage img, boolean smooth) { return new Tex(resources(label, img, smooth)); }
 
     /** Gives a picture to the game under this name. {@code smooth} draws it without blocky pixels. */
     static void register(Identifier id, String label, NativeImage img, boolean smooth) {
@@ -115,15 +94,6 @@ public final class Compat {
     }
 
     // ---- the world
-
-    /** The see-through textured pipeline the game draws the End sky with: what our skybox needs. */
-    static void skyPipeline(RenderPass pass) {
-        var end = RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.END_SKY));
-        pass.setPipeline(RenderSystem.getCompiledPipeline(end, pass.activeSubpass()));
-    }
-
-    /** The camera is in plain air (not in water, lava or powder snow). */
-    static boolean inAir(Camera camera) { return camera.getFogType() == FogType.ATMOSPHERIC; }
 
     static int dye(DyeColor c) { return CommonColors.TEXTURE_TINT_COLORS.pick(c); }
 

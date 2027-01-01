@@ -56,13 +56,13 @@ object ClientTools {
     val TOOLS = listOf(
         // HUD
         Tool("fps", "FPS", "Frames per second.", Group.HUD),
-        Tool("ping", "Ping", "Your latency to the server. Shows - in single player.", Group.HUD),
+        Tool("ping", "Ping", "Your latency to the server, with signal bars. Shows - in single player.", Group.HUD),
         Tool("cps", "CPS", "Clicks per second: attack | use.", Group.HUD),
-        Tool("keystrokes", "Keystrokes", "W A S D, attack, use and jump, lit while held.", Group.HUD),
+        Tool("keystrokes", "Keystrokes", "W A S D, attack, use and jump. Keys sink and light up as you press them, and show your clicks per second.", Group.HUD),
         Tool("coords", "Coordinates", "Your X Y Z position.", Group.HUD),
-        Tool("direction", "Direction", "The way you're facing, like N 0° or SE 135°.", Group.HUD),
-        Tool("armor", "Armor status", "Your armor and held item with durability left.", Group.HUD),
-        Tool("potions", "Potion effects", "Active effects with time left.", Group.HUD),
+        Tool("direction", "Direction", "A compass strip that slides as you turn, with your heading under it.", Group.HUD),
+        Tool("armor", "Armor status", "Your armor and held item, with what is left of each as a number and a coloured line.", Group.HUD),
+        Tool("potions", "Potion effects", "Active effects with their picture, the time left and a line that runs out.", Group.HUD),
         Tool("clock", "Clock", "The time on your phone.", Group.HUD),
         Tool("biome", "Biome", "The biome you're standing in.", Group.HUD),
         Tool("speed", "Speed", "How fast you're moving, in blocks per second.", Group.HUD),
@@ -86,10 +86,6 @@ object ClientTools {
             Setting("hitbox_look", "Where they look", ON_OFF, "off"),
         ), note = "Walls hide the boxes, the same as the game's own F3 + B."),
         Tool("wtap", "W-Tap indicator", "Shows whether you reset your sprint between hits (let go of forward, then press it again) and how often you do it in this fight.", Group.PVP, movable = true),
-        Tool("target_hud", "Target HUD", "The player or mob you're fighting: face, name, health bar, armor and how far away it is.", Group.PVP, movable = true),
-        Tool("trajectory", "Projectile trajectory", "While you draw a bow, hold a charged crossbow or a trident, or hold a snowball, egg, ender pearl, potion or wind charge, a line shows where it will fly and a box shows where it lands.", Group.PVP, listOf(
-            Setting("traj_color", "Colour", c("white", "White", "aqua", "Aqua", "green", "Green", "red", "Red", "yellow", "Yellow", "pink", "Pink"), "aqua"),
-        ), note = "Many PvP servers don't allow trajectory lines and may ban you for them. Check the rules before you use it there."),
         Tool("low_hp", "Low HP warning", "When your health is low, the edges of the screen glow red and beat like a heart.", Group.PVP, listOf(
             Setting("low_hp_at", "Warn at", c("3", "3 hearts", "4", "4 hearts", "5", "5 hearts", "6", "6 hearts"), "4"),
             Setting("low_hp_text", "LOW HP text", ON_OFF, "on"),
@@ -101,7 +97,7 @@ object ClientTools {
         Tool("crosshair", "Custom crosshair", "Your own crosshair shape and colour.", Group.VISUAL, listOf(
             Setting("crosshair_style", "Shape", c("plus", "Plus", "dot", "Dot", "circle", "Circle", "cross", "Cross"), "plus"),
             Setting("crosshair_color", "Colour", c("white", "White", "aqua", "Aqua", "green", "Green", "red", "Red", "yellow", "Yellow", "pink", "Pink"), "white"),
-        ), note = "Hides the attack cooldown under the crosshair."),
+        ), note = "It kicks a little when you attack, and a thin line under it shows when your next hit is ready."),
         Tool("outline", "Block outline", "Colour and thickness of the box around the block you look at.", Group.VISUAL, listOf(
             Setting("outline_color", "Colour", c("aqua", "Aqua", "white", "White", "blue", "Blue", "green", "Green", "red", "Red", "yellow", "Yellow"), "aqua"),
             Setting("outline_width", "Thickness", c("thin", "Thin", "normal", "Normal", "thick", "Thick"), "normal"),
@@ -145,16 +141,6 @@ object ClientTools {
             Setting("music_pulse", "Pulse", c("soft", "Soft", "strong", "Strong"), "soft"),
         ), note = "Needs permission to listen to the sound your phone plays. Only how loud it is reaches the game; nothing is recorded or saved.", movable = true),
         // Sky
-        Tool("sky_colors", "Sky colours", "A richer sky: deeper blues, brighter sunrises and sunsets, and stars that stand out. Only on your screen.", Group.SKY, listOf(
-            Setting("sky_palette", "Look", c("vivid", "Vivid", "deep", "Deep blue", "aqua", "Aqua", "pastel", "Pastel"), "vivid"),
-            Setting("sky_sunset", "Sunrise & sunset", c("strong", "Strong", "normal", "Normal", "soft", "Soft"), "strong"),
-            Setting("sky_stars", "Stars", c("bright", "Bright", "normal", "Normal"), "bright"),
-        )),
-        Tool("skybox", "Skybox", "A painted sky over the world: northern lights, a starry nebula or a sunset sky. Only on your screen.", Group.SKY, listOf(
-            Setting("skybox_style", "Sky", c("aurora", "Northern lights", "nebula", "Nebula", "dusk", "Sunset"), "aurora"),
-            Setting("skybox_show", "Show", c("always", "All the time", "night", "At night"), "always"),
-            Setting("skybox_motion", "Turns slowly", ON_OFF, "on"),
-        ), note = "Overworld only. Made on your phone the first time you pick one, so it can take a second to appear."),
         Tool("time_changer", "Time changer", "Pick the time of day you see. Only on your screen.", Group.SKY, listOf(
             Setting("time_of_day", "Time", c("sunrise", "Sunrise", "day", "Day", "sunset", "Sunset", "night", "Night"), "day"),
         )),

@@ -15,7 +15,7 @@ public final class Zoom {
         lastNs = now;
         float level = Math.max(2, Math.min(10, AqualisConfig.num("zoom_level", 4)));
         float target = held && AqualisConfig.on("zoom") ? 1f / level : 1f;
-        current += (target - current) * Math.min(1f, dt * 12f);
+        current = Anim.still() ? target : current + (target - current) * (1f - (float) Math.exp(-dt * 13f));
         if (Math.abs(target - current) < 0.002f) current = target;
         return current;
     }

@@ -330,13 +330,31 @@ public final class Waypoints {
         String d = distance(dist);
         int rgb = p.color & 0xFFFFFF;
         if (s != null && s[0] >= m && s[0] <= v.w - m && s[1] >= m && s[1] <= v.h - m) {
-            int tw = Math.max(font.width(p.name), font.width(d)) + 10;
-            int x = Math.round(s[0]) - tw / 2, y = Math.round(s[1]) - 22;
-            g.fill(x, y, x + tw, y + 21, 0x99000000);
-            g.fill(x, y, x + 2, y + 21, 0xFF000000 | rgb);
-            g.drawCenteredString(font, p.name, x + tw / 2 + 1, y + 2, 0xFF000000 | rgb);
-            g.drawCenteredString(font, d, x + tw / 2 + 1, y + 11, 0xFFFFFFFF);
-            g.fill(Math.round(s[0]) - 1, y + 21, Math.round(s[0]) + 1, y + 25, 0xFF000000 | rgb);
+            // far points are a little smaller; the one you look at comes forward
+            boolean aimed = Math.hypot(s[0] - v.w / 2.0, s[1] - v.h / 2.0) < 36;
+            float look = Anim.to("wp." + p.id, aimed ? 1f : 0f, 10f);
+            float size = (float) Math.max(0.72, 1.0 - dist / 700.0) + 0.1f * look;
+            float tw = Math.max(Draw.width(p.name), Draw.width(d) * 0.8f) + 15;
+            Draw.alpha = 0.78f + 0.22f * look;
+            g.pose().pushMatrix();
+            g.pose().translate(s[0], s[1]);
+            g.pose().scale(size, size);
+            g.pose().pushMatrix();
+            g.pose().translate(0, -3.4f);
+            g.pose().rotate((float) Math.PI / 4);
+            Draw.round(g, -2.6f, -2.6f, 5.2f, 5.2f, 0, 0xFF000000 | rgb);
+            g.pose().popMatrix();
+            g.pose().translate(-tw / 2, -28);
+            Draw.round(g, 0, 1, tw, 23, 4, 0x24000000);
+            Draw.round(g, 0, 0, tw, 23, 4, 0xA6090C12);
+            Draw.edge(g, 0, 0, tw, 23, 4, Anim.color(0.35f + 0.4f * look, 0xFF000000 | rgb));
+            Draw.bar(g, 4, 4.5f, 2, 14, 0xFF000000 | rgb);
+            Draw.text(g, p.name, 10, 4, GlassTheme.mix(0xFF000000 | rgb, 0xFFFFFFFF, 0.35f), false);
+            g.pose().translate(10, 13.5f);
+            g.pose().scale(0.8f, 0.8f);
+            Draw.text(g, d, 0, 0, 0xFFC9CFD8, false);
+            g.pose().popMatrix();
+            Draw.alpha = 1f;
             return;
         }
         if (!arrows) return;
@@ -352,16 +370,22 @@ public final class Waypoints {
         g.pose().pushMatrix();
         g.pose().translate(ax, ay);
         g.pose().rotate((float) Math.atan2(dy, dx));
-        for (int i = 0; i < 9; i++) g.fill(i - 4, -(8 - i), i - 3, 8 - i + 1, 0xFF000000 | rgb); // triangle pointing right
+        float nudge = Anim.still() ? 0f : 1.4f * (float) Math.sin(System.currentTimeMillis() / 320.0); // points the way
+        Draw.mark(g, "arrow", nudge, 0, 17, 0x66000000);
+        Draw.mark(g, "arrow", nudge, 0, 14, 0xFF000000 | rgb);
         g.pose().popMatrix();
-        String text = p.name + " " + d;
-        int tw = font.width(text);
-        int tx = (int) Math.round(ax - dx * 16 - (dx > 0.3 ? tw : dx < -0.3 ? 0 : tw / 2.0));
-        int ty = (int) Math.round(ay - dy * 16 - 4);
-        tx = Math.max(2, Math.min(v.w - tw - 2, tx));
-        ty = Math.max(2, Math.min(v.h - 10, ty));
-        g.fill(tx - 2, ty - 1, tx + tw + 2, ty + 9, 0x88000000);
-        g.drawString(font, text, tx, ty, 0xFFFFFFFF, false);
+        float tw = Draw.width(p.name) + 5 + Draw.width(d) * 0.8f;
+        float tx = (float) (ax - dx * 17 - (dx > 0.3 ? tw : dx < -0.3 ? 0 : tw / 2.0));
+        float ty = (float) (ay - dy * 17 - 4);
+        tx = Math.max(6, Math.min(v.w - tw - 6, tx));
+        ty = Math.max(4, Math.min(v.h - 12, ty));
+        Draw.panel(g, tx - 5, ty - 3, tw + 10, 13);
+        Draw.text(g, p.name, tx, ty, 0xFFFFFFFF, false);
+        g.pose().pushMatrix();
+        g.pose().translate(tx + Draw.width(p.name) + 5, ty + 0.9f);
+        g.pose().scale(0.8f, 0.8f);
+        Draw.text(g, d, 0, 0, 0xFFC9CFD8, false);
+        g.pose().popMatrix();
     }
 
     /** Projects world points to the GUI with the camera the world was drawn with. */
@@ -421,15 +445,8 @@ public final class Waypoints {
         }
 
         private static void line(GuiGraphics g, float x1, float y1, float x2, float y2, float width, int argb) {
-            double dx = x2 - x1, dy = y2 - y1;
-            double len = Math.hypot(dx, dy);
-            if (len < 0.5 || len > 1e5) return;
-            int half = Math.max(1, Math.round(width / 2));
-            g.pose().pushMatrix();
-            g.pose().translate(x1, y1);
-            g.pose().rotate((float) Math.atan2(dy, dx));
-            g.fill(0, -half, (int) Math.ceil(len), width < 2 ? 1 : half, argb);
-            g.pose().popMatrix();
+            // soft edges: the line itself is about half as wide as the picture of it
+            Draw.glow(g, x1, y1, x2, y2, Math.max(1.6f, width * 1.8f), argb);
         }
     }
 }

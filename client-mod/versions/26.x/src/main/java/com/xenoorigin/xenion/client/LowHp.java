@@ -1,7 +1,6 @@
 package com.xenoorigin.xenion.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -40,31 +39,46 @@ public final class LowHp {
         float beat = (float) (Math.exp(-t * 9) + 0.6 * Math.exp(-Math.max(0, t - 0.18f) * 9) * (t > 0.18f ? 1 : 0));
         float a = shown * (0.35f + 0.45f * Math.min(1f, beat));
         int w = g.guiWidth(), h = g.guiHeight();
-        int depth = Math.max(18, h / 6);
-        int steps = 12;
-        for (int i = 0; i < steps; i++) {
-            float f = 1f - i / (float) steps;
-            int col = argb(a * f * f * 0.9f, 0xE01010);
-            int d0 = depth * i / steps, d1 = depth * (i + 1) / steps;
-            g.fill(0, d0, w, d1, col);                 // top
-            g.fill(0, h - d1, w, h - d0, col);         // bottom
-            g.fill(d0, d1, d1, h - d1, col);           // left
-            g.fill(w - d1, d1, w - d0, h - d1, col);   // right
-        }
-        if (low && !"off".equals(AqualisConfig.str("low_hp_text", "on"))) {
-            Font font = mc.font;
+        // two soft layers from every edge: a wide faint one and a narrow strong one
+        float depth = Math.max(22f, h / 4.5f) * (0.92f + 0.08f * Math.min(1f, beat));
+        glow(g, w, h, Math.round(depth), argb(a * 0.5f, 0xE01010));
+        glow(g, w, h, Math.round(depth * 0.45f), argb(a * 0.6f, 0xFF1414));
+        if (!"off".equals(AqualisConfig.str("low_hp_text", "on"))) {
             String s = "LOW HP";
+            float sc = 1.15f + 0.1f * Math.min(1f, beat);
             g.pose().pushMatrix();
-            g.pose().translate(w / 2f, h / 2f - 34);
-            float sc = 1.2f + 0.1f * Math.min(1f, beat);
+            g.pose().translate(w / 2f, h / 2f - 32 + 4 * (1f - shown));
             g.pose().scale(sc, sc);
-            g.text(font, s, -font.width(s) / 2, 0, argb(shown, 0xFF5A5A), true);
+            Draw.alpha = shown;
+            float tw = Draw.width(s) + 12;
+            Draw.round(g, -tw / 2, -6.5f, tw, 13, 4, 0x8C2A0507);
+            Draw.edge(g, -tw / 2, -6.5f, tw, 13, 4, Anim.color(0.4f + 0.6f * Math.min(1f, beat), 0xB3FF5A5A));
+            Draw.text(g, s, -Draw.width(s) / 2f + 0.5f, -3.5f, 0xFFFF8A8A, false);
+            Draw.alpha = 1f;
             g.pose().popMatrix();
         }
         if (low && "on".equals(AqualisConfig.str("low_hp_sound", "on")) && now - lastBeat > period * 1000 && mc.level != null && p != null) {
             lastBeat = now;
             mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 0.6f, 1.1f, false);
         }
+    }
+
+    /** A colour that fades inward from all four edges. */
+    private static void glow(GuiGraphicsExtractor g, int w, int h, int depth, int argb) {
+        int clear = argb & 0xFFFFFF;
+        g.fillGradient(0, 0, w, depth, argb, clear);
+        g.fillGradient(0, h - depth, w, h, clear, argb);
+        // the game only fades up and down, so the sides are the same thing turned a quarter
+        g.pose().pushMatrix();
+        g.pose().translate(0, h);
+        g.pose().rotate((float) -Math.PI / 2);
+        g.fillGradient(0, 0, h, depth, argb, clear);
+        g.pose().popMatrix();
+        g.pose().pushMatrix();
+        g.pose().translate(w, 0);
+        g.pose().rotate((float) Math.PI / 2);
+        g.fillGradient(0, 0, h, depth, argb, clear);
+        g.pose().popMatrix();
     }
 
     private static float parse(String v) {

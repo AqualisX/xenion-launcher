@@ -14,17 +14,16 @@ class PvpToolsTest {
 
     @Test fun pvpGroupAndMovableBlocks() {
         val pvp = ClientTools.TOOLS.filter { it.group == ClientTools.Group.PVP }.map { it.key }
-        assertEquals(listOf("combo", "auto_gg", "reach", "hitbox", "wtap", "target_hud", "trajectory", "low_hp"), pvp)
+        assertEquals(listOf("combo", "auto_gg", "reach", "hitbox", "wtap", "low_hp"), pvp)
         // blocks the HUD editor can move, wherever their card sits
-        listOf("combo", "reach", "wtap", "target_hud", "pack_display", "music_hud").forEach { assertTrue(it, it in ClientTools.HUD_KEYS) }
-        listOf("auto_gg", "hitbox", "trajectory", "low_hp", "aura").forEach { assertFalse(it, it in ClientTools.HUD_KEYS) }
+        listOf("combo", "reach", "wtap", "pack_display", "music_hud").forEach { assertTrue(it, it in ClientTools.HUD_KEYS) }
+        listOf("auto_gg", "hitbox", "low_hp", "aura").forEach { assertFalse(it, it in ClientTools.HUD_KEYS) }
         assertTrue(ClientTools.save(tmp.root, "hud.combo", ClientTools.place(0.4f, 0.3f, 1.2f)))
     }
 
     @Test fun riskyToolsStartOffAndSayWhy() {
         val v = ClientTools.read(tmp.root)
-        listOf("trajectory", "auto_gg", "music_hud", "fight_replay").forEach { assertFalse(it, ClientTools.isOn(v, it)) }
-        assertTrue(ClientTools.tool("trajectory")!!.note!!.contains("ban"))
+        listOf("auto_gg", "music_hud", "fight_replay").forEach { assertFalse(it, ClientTools.isOn(v, it)) }
         assertTrue(ClientTools.tool("auto_gg")!!.note!!.contains("spam"))
         assertEquals("players", v["gg_who"])
         assertEquals("gg", v["gg_text"])

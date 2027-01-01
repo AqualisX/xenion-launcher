@@ -1241,7 +1241,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     scene = com.xenoorigin.xenion.engine.MenuScene.Look(com.xenoorigin.xenion.ui.world.Island.of(settings.choice(Setting.WorldPlace)),
                         com.xenoorigin.xenion.ui.world.Sky.of(settings.choice(Setting.WorldTime)), dark = !Xc.light, still = settings.bool(Setting.ReduceMotion)), onModsChecked = { r ->
                     if (r.turnedOff.isNotEmpty()) viewModelScope.launch {
-                        notice = "Turned off ${r.turnedOff.size} mod${if (r.turnedOff.size > 1) "s" else ""} made for another game version: ${r.turnedOff.joinToString(", ")}"
+                        notice = "Turned off ${r.turnedOff.size} mod${if (r.turnedOff.size > 1) "s" else ""} that can't run in this game: ${r.turnedOff.joinToString(", ")}"
                         modsRev++
                     }
                 }) { launchStatus = it }

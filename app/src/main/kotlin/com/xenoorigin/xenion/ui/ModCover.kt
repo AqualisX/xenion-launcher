@@ -34,15 +34,16 @@ import kotlinx.coroutines.withContext
 
 /** Pictures of how packs and shaders look in the game: wide ones, a few kept while you go along. */
 internal object ModCovers {
-    private const val WIDE = 640
+    const val WIDE = 640
     /** For a picture that fills a whole panel. */
     const val FULL = 1920
     private val kept = LruCache<String, Bitmap>(12)
 
     /** Mods show their icon; what changes how the game looks shows that, when Modrinth has a picture of it. */
     fun url(h: Hall, p: Piece): String? = p.picture.takeIf { h != Hall.MODS && p.bundle == null }
-    fun cached(url: String): Bitmap? = kept.get(url)
-    fun load(url: String, ctx: Context, side: Int = WIDE): Bitmap? = kept.get(url) ?: ModIcons.load(url, ctx.cacheDir, side)?.also { kept.put(url, it) }
+    private fun key(url: String, side: Int) = if (side == WIDE) url else "$side $url"
+    fun cached(url: String, side: Int = WIDE): Bitmap? = kept.get(key(url, side))
+    fun load(url: String, ctx: Context, side: Int = WIDE): Bitmap? = cached(url, side) ?: ModIcons.load(url, ctx.cacheDir, side)?.also { kept.put(key(url, side), it) }
     /** Has [p]'s picture ready before its card turns up. */
     fun ready(h: Hall, p: Piece, ctx: Context) { val u = url(h, p); if (u != null) load(u, ctx) else p.icon?.let { ModIcons.load(it, ctx.cacheDir) } }
 

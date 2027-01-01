@@ -62,7 +62,7 @@ public final class Hud {
         if (world && !inWorld) sessionStart = System.currentTimeMillis();
         if (!world && inWorld) { live.clear(); Anim.clear(); }
         inWorld = world;
-        if (!world || mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
+        if (!world || Compat.hudHidden(mc) || mc.getDebugOverlay().showDebugScreen()) return;
 
         int sw = g.guiWidth(), sh = g.guiHeight();
         float autoY = 4;
@@ -314,7 +314,7 @@ public final class Hud {
             int left = e.getDuration();
             Integer most = longest.get(id);
             if (most == null || left > most) longest.put(id, most = left);
-            ls.add(new Effect(id, net.minecraft.client.gui.Hud.getMobEffectSprite(e.getEffect()), name, MobEffectUtil.formatDuration(e, 1.0f, tick).getString(),
+            ls.add(new Effect(id, Compat.effectSprite(e.getEffect()), name, MobEffectUtil.formatDuration(e, 1.0f, tick).getString(),
                     e.isInfiniteDuration() ? 1f : left / (float) Math.max(1, most), 0xFF000000 | e.getEffect().value().getColor(), !e.isInfiniteDuration() && left < 200));
         }
         longest.keySet().removeIf(id -> ls.stream().noneMatch(x -> x.id.equals(id)));

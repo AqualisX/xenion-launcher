@@ -106,7 +106,7 @@ public final class Visuals {
     /** Draws the custom crosshair in the middle of the screen (first person only): it kicks when you hit. */
     public static void crosshair(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (!mc.options.getCameraType().isFirstPerson() || mc.gui.hud.isHidden()) return;
+        if (!mc.options.getCameraType().isFirstPerson() || Compat.hudHidden(mc)) return;
         int c = crosshairColor(), o = 0x80000000;
         float x = g.guiWidth() / 2 + 0.5f, y = g.guiHeight() / 2 + 0.5f;
         float kick = Anim.still() ? 0f : 1f - Anim.easeOut((System.currentTimeMillis() - Cps.lastLeft) / 220f);

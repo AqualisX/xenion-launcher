@@ -65,7 +65,7 @@ public final class FriendToast {
         }
         long age = now - shownAt;
         if (age > SHOW_MS) { current = null; return; }
-        if (mc.gui.hud.isHidden()) return;
+        if (Compat.hudHidden(mc)) return;
         String rest = " is online";
         int nw = Glass.width(current, Glass.Weight.SEMIBOLD), w = 32 + nw + Glass.width(rest, Glass.Weight.REGULAR) + 10, h = 26;
         // slides in from the right, slides out at the end

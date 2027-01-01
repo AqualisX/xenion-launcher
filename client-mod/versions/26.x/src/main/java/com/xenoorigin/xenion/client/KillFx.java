@@ -147,7 +147,7 @@ public final class KillFx {
         switch (ks.aqualis$style()) {
             case "soar": { // rises, turning, and fades to a point
                 pose.translate(0f, 1.3f * easeOut(x), 0f);
-                pose.rotate(Axis.YP.rotationDegrees(360f * easeIn(x)));
+                Compat.rotate(pose, Axis.YP.rotationDegrees(360f * easeIn(x)));
                 scaleAt(pose, mid, 1f - easeIn(x), 1f - easeIn(x));
                 break;
             }
@@ -159,7 +159,7 @@ public final class KillFx {
                 break;
             }
             case "spin": { // spins faster and faster into nothing
-                pose.rotate(Axis.YP.rotationDegrees(1080f * x * x));
+                Compat.rotate(pose, Axis.YP.rotationDegrees(1080f * x * x));
                 pose.translate(0f, 0.3f * x, 0f);
                 float s = 1f - easeIn(x);
                 scaleAt(pose, mid, s, s);
@@ -169,14 +169,14 @@ public final class KillFx {
                 float up = 2.6f * x - 2.2f * x * x;
                 pose.translate(0f, up + 0.2f * x, 2.4f * x);
                 pose.translate(0f, mid, 0f);
-                pose.rotate(Axis.XP.rotationDegrees(540f * easeOut(x)));
+                Compat.rotate(pose, Axis.XP.rotationDegrees(540f * easeOut(x)));
                 pose.translate(0f, -mid, 0f);
                 if (x > 0.8f) scaleAt(pose, mid, (1f - x) / 0.2f, (1f - x) / 0.2f);
                 break;
             }
             case "sink": { // wobbles and sinks into the ground
                 pose.translate(0f, -h * 1.05f * easeIn(x), 0f);
-                pose.rotate(Axis.ZP.rotationDegrees(8f * (float) Math.sin(t * 18f) * (1f - x)));
+                Compat.rotate(pose, Axis.ZP.rotationDegrees(8f * (float) Math.sin(t * 18f) * (1f - x)));
                 break;
             }
             case "burn": { // shakes and shrinks down into the floor
@@ -197,7 +197,7 @@ public final class KillFx {
             }
             case "hearts": { // floats gently up and away
                 pose.translate(0f, 1.1f * easeOut(x), 0f);
-                pose.rotate(Axis.ZP.rotationDegrees(6f * (float) Math.sin(t * 6f)));
+                Compat.rotate(pose, Axis.ZP.rotationDegrees(6f * (float) Math.sin(t * 6f)));
                 scaleAt(pose, mid, 1f - easeIn(x), 1f - easeIn(x));
                 break;
             }
@@ -223,7 +223,7 @@ public final class KillFx {
         String mode = hud();
         if (mode.equals("off") || !AqualisConfig.on("kill_effect")) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gui.hud.isHidden() || mc.player == null) return;
+        if (Compat.hudHidden(mc) || mc.player == null) return;
         int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
         float mt = (now - markAt) / 1000f;
         float mLen = markKill ? 0.45f : 0.22f;

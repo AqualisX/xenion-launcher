@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.xenoorigin.xenion.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "v26.MinecraftScreenMixin",
+    "PauseScreenAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

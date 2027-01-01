@@ -148,7 +148,7 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders"
     .configureEach { dependsOn(copyRustCore) }
 
 // ---- Fenix Client in the game (Fabric mod, client-mod/): its own Gradle build and wrapper, shipped inside the APK ----
-val clientModGames = listOf("1.21.11", "26.3", "26.4.1")
+val clientModGames = listOf("1.21.11", "26.1.2", "26.2", "26.3", "26.4.1")
 val buildClientMod = tasks.register<Exec>("buildClientMod") {
     // the 26.x jars need JDK 25: CI installs it next to 21 (see client-mod/gradle.properties)
     workingDir = rootProject.file("client-mod")

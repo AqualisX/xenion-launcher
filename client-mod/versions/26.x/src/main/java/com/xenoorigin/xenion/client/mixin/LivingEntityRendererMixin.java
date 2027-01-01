@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.client.mixin;
 
+import com.xenoorigin.xenion.client.Compat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.xenoorigin.xenion.client.AqualisConfig;
 import com.xenoorigin.xenion.client.KillFx;
@@ -20,7 +21,7 @@ public abstract class LivingEntityRendererMixin {
     private void aqualis$ownName(LivingEntity entity, double distance, CallbackInfoReturnable<Boolean> cir) {
         if (!AqualisConfig.on("own_name") || cir.getReturnValueZ()) return;
         Minecraft mc = Minecraft.getInstance();
-        if (entity == mc.player && !mc.options.getCameraType().isFirstPerson() && !mc.gui.hud.isHidden()) cir.setReturnValue(true);
+        if (entity == mc.player && !mc.options.getCameraType().isFirstPerson() && !Compat.hudHidden(mc)) cir.setReturnValue(true);
     }
 
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)V", at = @At("TAIL"))

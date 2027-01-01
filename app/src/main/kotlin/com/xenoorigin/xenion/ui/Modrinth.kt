@@ -293,6 +293,40 @@ data class ModInstallResult(val added: List<String>, val upToDate: List<String>,
 
 /** Finds a version of everything first, with what each needs, and only then downloads. Something without a version stops it all, or is left out when [install] is told to skip. */
 object ModInstaller {
+    const val IRIS = "YL57xq9U"
+
+    /** How many older versions of a mod to look at before giving up on finding one that fits. */
+    private const val TRIES = 5
+
+    /**
+     * The newest of each mod don't always go together: a new Sodium refuses to start with Iris until Iris catches up, and Sodium Extra
+     * wants one exact Sodium. The game won't start then, so the mods' own files are asked who they get along with, and whoever can't stay
+     * steps back to its newest version that can. With Iris in the game Sodium follows Iris, and everything else follows Sodium.
+     * [keep] is the player's own pick, which is left alone. Returns the files put in, by the name of the file they replace.
+     */
+    private fun settle(dir: File, index: ModIndex, gv: String, keep: String?, fetch: (String) -> String, download: (ModDownload, File) -> File, onStep: (String) -> Unit): Map<String, String> {
+        val swapped = LinkedHashMap<String, String>(); val stuck = HashSet<String>()
+        repeat(12) {
+            val here = ModCompat.active(dir)
+            val (mover, pid) = ModCompat.clashes(here).firstNotNullOfOrNull { (a, b) ->
+                // who steps back: Sodium for Iris, otherwise whoever isn't Sodium, and first the one that complains
+                val order = if (setOf(a.meta.id, b.meta.id) == setOf("sodium", "iris")) listOf(a, b).sortedByDescending { it.meta.id == "sodium" } else listOf(a, b).filter { it.meta.id != "sodium" }
+                order.firstNotNullOfOrNull { m -> index.projectOf(m.file.name)?.takeIf { it != keep && it !in stuck }?.let { m to it } }
+            } ?: return swapped
+            onStep("Finding the ${mover.meta.id} that fits…")
+            val others = here.filter { it !== mover && (mover.meta.id != "sodium" || it.meta.id == "iris") }
+            val all = Modrinth.parseVersions(fetch(Modrinth.versionsUrl(pid, gv)))
+            val older = all.drop(all.indexOfFirst { it.file.filename == mover.file.name } + 1).filter { it.type == "release" && Modrinth.isSafe(it.file) }.take(TRIES)
+            val found = older.firstOrNull { v ->
+                val tmp = download(v.file, dir); val meta = ModCompat.readMeta(tmp); val dest = File(dir, v.file.filename)
+                val fits = meta != null && ModCompat.fits(meta, gv, null) != false && others.none { ModCompat.clash(meta, it.meta) || ModCompat.clash(it.meta, meta) }
+                (fits && tmp.renameTo(dest)).also { if (!it) tmp.delete() }
+            }
+            if (found == null) stuck += pid else { mover.file.delete(); index.put(pid, found.file.filename); swapped[mover.file.name] = found.file.filename }
+        }
+        return swapped
+    }
+
     private class NoVersion(what: String, gv: String) : IllegalStateException("$what has no Fabric version for $gv yet")
 
     fun install(
@@ -348,6 +382,10 @@ object ModInstaller {
             if (existing != null && existing.name != name && existing.name != "$name.disabled") existing.delete()
             index.put(pid, name)
             added += name.removeSuffix(".jar")
+        }
+        // 3) the ones that don't go together
+        runCatching { settle(modsDir, index, gameVersion, pinned?.projectId, fetch, download, onStep) }.getOrNull()?.forEach { (old, new) ->
+            if (added.remove(old.removeSuffix(".jar"))) added += new.removeSuffix(".jar")
         }
         return ModInstallResult(added, upToDate, skipped)
     }

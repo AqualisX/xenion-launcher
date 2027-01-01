@@ -31,7 +31,7 @@ public final class AuraLayer extends RenderLayer<AvatarRenderState, PlayerModel>
         int n = AuraMath.fill(kind, (System.nanoTime() - Wings.START) / 1e9, bits);
         if (n == 0) return;
         Matrix4f at = new Matrix4f(pose.last().pose());
-        var cam = Minecraft.getInstance().gameRenderer.mainCamera();
+        var cam = Compat.camera(Minecraft.getInstance());
         Vector3f left = new Vector3f(cam.leftVector()), up = new Vector3f(cam.upVector()), toCam = new Vector3f(cam.forwardVector()).negate();
         out.submitCustomGeometry(new PoseStack(), RenderTypes.entityTranslucentEmissive(SHEET), (p, v) -> {
             Vector3f c = new Vector3f();

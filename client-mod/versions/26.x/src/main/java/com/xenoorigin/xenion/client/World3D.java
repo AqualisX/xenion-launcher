@@ -21,7 +21,7 @@ public final class World3D {
 
     public static void emit(double camX, double camY, double camZ, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || mc.gui.hud.isHidden()) return;
+        if (mc.level == null || mc.player == null || Compat.hudHidden(mc)) return;
         if (AqualisConfig.on("hitbox")) hitboxes(mc, partialTick);
     }
 

@@ -8,8 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GameSpaceTest {
-    private val a = GameVersion("1.21.11", 21, ".minecraft", "Mounts of Mayhem", "", test = false)
-    private val b = GameVersion("26.3", 25, "aqualis-26.3", "Wilderness Bound", "", test = true)
+    private val a = GameVersion("1.21.11", 21, ".minecraft", "Mounts of Mayhem", "", test = false, vulkan = false)
+    private val b = GameVersion("26.3", 25, "aqualis-26.3", "Wilderness Bound", "", test = true, vulkan = true)
     private fun game(v: GameVersion, planet: PlanetKind, ready: Boolean, id: String = "fenix:${v.id}") = Game(id, v, GameKind.FENIX, v.id, v.name, "", emptyList(), planet, ready)
     private val games = listOf(game(a, PlanetKind.GREEN, true), game(b, PlanetKind.FROST, false))
     private fun space(making: NewGame? = null, draft: PlanetKind? = null, shown: Game = games[0], loadingVersion: GameVersion? = null, loading: Float = 0f) =

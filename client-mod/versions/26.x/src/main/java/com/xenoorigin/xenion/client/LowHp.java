@@ -31,7 +31,7 @@ public final class LowHp {
             if (now < demoUntil) hp = 5f;
         }
         shown += ((low ? 1f : 0f) - shown) * (1f - (float) Math.exp(-dt * 6));
-        if (shown < 0.01f || mc.gui.hud.isHidden()) return;
+        if (shown < 0.01f || Compat.hudHidden(mc)) return;
 
         // a beat: faster when health is lower
         float period = 0.55f + 0.1f * Math.min(8f, hp);

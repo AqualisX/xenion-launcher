@@ -4,9 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.resources.ClientPackSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
-import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackSelectionConfig;
-import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackCompatibility;
 import net.minecraft.server.packs.repository.PackSource;
@@ -38,10 +36,7 @@ public final class OwnPack {
         Path root = root();
         if (root == null) return;
         PackLocationInfo info = new PackLocationInfo(ID, Component.literal("Fenix Client"), PackSource.BUILT_IN, Optional.empty());
-        Pack.ResourcesSupplier open = new Pack.ResourcesSupplier() {
-            @Override public net.minecraft.server.packs.PackMetadataResources openMetadata(PackLocationInfo i) { return new PathPackResources(i, root); }
-            @Override public java.util.stream.Stream<PackResources> openResources(PackLocationInfo i, Pack.Metadata m) { return java.util.stream.Stream.of(new PathPackResources(i, root)); }
-        };
+        Pack.ResourcesSupplier open = Compat.resources(root);
         Pack.Metadata meta = new Pack.Metadata(Component.literal("Pictures and shaders for Fenix Client"), PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), List.of());
         // required: always on; at the bottom, so the player's own packs can still change these pictures
         add.accept(new Pack(info, open, meta, new PackSelectionConfig(true, Pack.Position.BOTTOM, false)));

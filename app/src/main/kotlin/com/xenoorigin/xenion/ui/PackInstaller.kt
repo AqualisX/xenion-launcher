@@ -64,6 +64,6 @@ class PackInstaller(private val store: Store, private val gameDir: File, private
 
     companion object {
         /** Iris Shaders on Modrinth (needs Sodium, which comes along). */
-        const val IRIS = "YL57xq9U"
+        const val IRIS = ModInstaller.IRIS
     }
 }

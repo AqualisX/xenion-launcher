@@ -192,7 +192,7 @@ public final class Waypoints {
                     if (w.length != 3) return;
                     HitResult hit = mc.player.pick(256.0, 1f, false);
                     if (!(hit instanceof BlockHitResult bh) || hit.getType() != HitResult.Type.BLOCK) {
-                        mc.gui.hud.setOverlayMessage(Component.literal("Look at a block first"), false);
+                        Compat.note(mc, Component.literal("Look at a block first"), false);
                         return;
                     }
                     BlockPos b = bh.getBlockPos();
@@ -219,7 +219,7 @@ public final class Waypoints {
     }
 
     private static void added(Minecraft mc, Point p) {
-        mc.gui.hud.setOverlayMessage(Component.literal(p == null ? "Too many waypoints in this world" : "Waypoint set: " + p.name), false);
+        Compat.note(mc, Component.literal(p == null ? "Too many waypoints in this world" : "Waypoint set: " + p.name), false);
         if (p != null && mc.player != null) near.put(p.id, mc.player.position().distanceTo(center(p)) < ARRIVE);
     }
 
@@ -281,8 +281,8 @@ public final class Waypoints {
         long now = System.currentTimeMillis();
         if (now < watchUntil && now - lastReport > 500) { lastReport = now; FpsMeter.send(report(mc, world)); }
 
-        if (!AqualisConfig.on("waypoints") || mc.gui.hud.isHidden() || dead) return;
-        Camera cam = mc.gameRenderer.mainCamera();
+        if (!AqualisConfig.on("waypoints") || Compat.hudHidden(mc) || dead) return;
+        Camera cam = Compat.camera(mc);
         View v = new View(cam, lastFov > 1f ? lastFov : mc.options.fov().get(), g.guiWidth(), g.guiHeight());
         boolean beam = !"off".equals(AqualisConfig.str("wp_beam", "on"));
         boolean box = !"off".equals(AqualisConfig.str("wp_box", "on"));
@@ -301,7 +301,7 @@ public final class Waypoints {
             double dist = me.distanceTo(center(p));
             Boolean was = near.get(p.id);
             boolean isNear = was == null ? dist < ARRIVE : (was ? dist < LEAVE : dist < ARRIVE);
-            if (was != null && !was && isNear && arrive) mc.gui.hud.setOverlayMessage(Component.literal("Arrived: " + p.name), false);
+            if (was != null && !was && isNear && arrive) Compat.note(mc, Component.literal("Arrived: " + p.name), false);
             near.put(p.id, isNear);
 
             int rgb = p.color & 0xFFFFFF;

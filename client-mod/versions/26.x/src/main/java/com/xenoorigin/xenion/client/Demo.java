@@ -62,7 +62,7 @@ public final class Demo {
         if (SCRIPT == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
-        mc.gui.toastManager().clear(); // no advancement or recipe pop-ups in the clips
+        Compat.toasts(mc).clear(); // no advancement or recipe pop-ups in the clips
         if (lines == null) {
             try { lines = new ArrayList<>(Files.readAllLines(Path.of(SCRIPT))); } catch (Exception e) { lines = List.of(); }
             waitTicks = 60;
@@ -99,14 +99,14 @@ public final class Demo {
                 case "key": key(mc, w[1]).setDown(w[2].equals("down")); break;
                 case "attack":
                     if (mc.hitResult instanceof EntityHitResult e) mc.gameMode.attack(mc.player, e.getEntity());
-                    mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false); break;
+                    Compat.swing(mc.player); break;
                 case "slot": mc.player.getInventory().setSelectedSlot(Integer.parseInt(w[1])); break;
                 case "camera": mc.options.setCameraType(w[1].equals("first") ? CameraType.FIRST_PERSON : w[1].equals("front") ? CameraType.THIRD_PERSON_FRONT : CameraType.THIRD_PERSON_BACK); break;
-                case "hidegui": if (mc.gui.hud.isHidden() != w[1].equals("1")) mc.gui.hud.toggle(); break;
-                case "inv": mc.gui.setScreen(new InventoryScreen(mc.player)); break;
-                case "close": mc.gui.setScreen(null); break;
+                case "hidegui": Compat.hud(mc, !w[1].equals("1")); break;
+                case "inv": Compat.setScreen(mc, new InventoryScreen(mc.player)); break;
+                case "close": Compat.setScreen(mc, null); break;
                 case "press": {
-                    var sc = mc.gui.screen();
+                    var sc = Compat.screen(mc);
                     if (sc != null) for (var c : sc.children())
                         if (c instanceof net.minecraft.client.gui.components.Button b && b.isActive() && b.getMessage().getString().equals(rest)) { b.onPress(null); break; }
                     break;
@@ -117,7 +117,7 @@ public final class Demo {
                     MouseHandlerAccessor m = (MouseHandlerAccessor) mc.mouseHandler;
                     m.aqualis$setX(Double.parseDouble(w[1]) * s); m.aqualis$setY(Double.parseDouble(w[2]) * s); break;
                 }
-                case "click": Cps.left(); SwordTrail.swing(); mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false); break;
+                case "click": Cps.left(); SwordTrail.swing(); Compat.swing(mc.player); break;
                 case "rclick": Cps.right(); break;
                 case "usestart": mc.options.keyUse.setDown(true); mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND); break;
                 case "packs": {
@@ -127,13 +127,15 @@ public final class Demo {
                     mc.reloadResourcePacks();
                     break;
                 }
-                case "clearchat": mc.gui.hud.getChat().clearMessages(false); break;
+                case "clearchat": Compat.chat(mc).clearMessages(false); break;
                 case "profile": mc.debugClientMetricsStart(m -> { System.out.println("[AQPROF] " + m.getString()); System.out.flush(); }); break;
                 case "bench": if (w[1].equals("start")) benchStart(w[2]); else benchStop(); break;
+                case "audit": // loads every class our hooks touch, so one that doesn't fit this version shows now and not in someone's game
+                    org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit(); System.out.println("[AQDEMO] audited"); break;
                 case "quit": mc.stop(); break;
                 default: System.out.println("[AQDEMO] unknown: " + line);
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             System.out.println("[AQDEMO] failed: " + line + " " + e);
         }
     }

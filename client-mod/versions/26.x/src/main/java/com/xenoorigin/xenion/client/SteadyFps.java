@@ -23,7 +23,7 @@ public final class SteadyFps {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options == null) return;
         if (!AqualisConfig.on("steady_fps")) { restore(); return; }
-        if (mc.level == null || mc.gui.screen() != null) { avg = -1f; below = above = 0; return; }
+        if (mc.level == null || Compat.screen(mc) != null) { avg = -1f; below = above = 0; return; }
         Options o = mc.options;
         if (!Tweaks.saved("steady")) {
             Tweaks.save("steady", "render", String.valueOf(o.renderDistance().get()), "entity", String.valueOf(o.entityDistanceScaling().get()));

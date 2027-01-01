@@ -12,10 +12,8 @@ import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.WorldOptionsScreen;
 import net.minecraft.client.gui.screens.achievement.StatsScreen;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
-import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.social.SocialInteractionsScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.CommonComponents;
@@ -72,16 +70,16 @@ public abstract class PauseScreenMixin extends Screen {
         boolean host = minecraft.hasSingleplayerServer() && minecraft.getSingleplayerServer() != null;
 
         Button back = new FlatButton(0, 0, 0, 0, Component.translatable("menu.returnToGame"), b -> {
-            minecraft.gui.setScreen(null);
+            Compat.setScreen(minecraft, null);
             minecraft.mouseHandler.grabMouse();
         }, Kind.PRIMARY, Glass.PLAY);
         List<Button> tiles = new ArrayList<>();
         if (linked) tiles.add(aqualis$ask("Fenix Menu", "menu", Glass.SETTINGS));
-        tiles.add(aqualis$open(Component.translatable("menu.options"), Glass.OPTIONS, () -> new OptionsScreen(this, minecraft.options)));
+        tiles.add(aqualis$open(Component.translatable("menu.options"), Glass.OPTIONS, () -> Compat.options(this, minecraft)));
         if (linked) tiles.add(aqualis$ask("Waypoints", "waypoints", Glass.WAYPOINTS));
         if (host) {
-            // 26.3 folds Open to LAN into World Options
-            tiles.add(aqualis$open(Component.translatable("options.worldOptions.button"), Glass.WORLD, () -> new WorldOptionsScreen(this, minecraft.level)));
+            // opening your world to friends: each version has its own screen for it
+            if (Compat.canOpenWorld(minecraft)) tiles.add(aqualis$open(Component.translatable(Compat.WORLD), Glass.WORLD, () -> Compat.world(this, minecraft)));
         } else if (!local) {
             tiles.add(aqualis$open(Component.translatable("menu.playerReporting"), Glass.REPORT, () -> new SocialInteractionsScreen(this)));
         }
@@ -132,6 +130,6 @@ public abstract class PauseScreenMixin extends Screen {
 
     @Unique
     private Button aqualis$open(Component label, int icon, java.util.function.Supplier<Screen> screen) {
-        return new FlatButton(0, 0, 0, 0, label, b -> minecraft.gui.setScreen(screen.get()), Kind.NORMAL, icon);
+        return new FlatButton(0, 0, 0, 0, label, b -> Compat.setScreen(minecraft, screen.get()), Kind.NORMAL, icon);
     }
 }

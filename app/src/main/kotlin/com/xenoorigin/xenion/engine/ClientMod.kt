@@ -16,7 +16,7 @@ object ClientMod {
     fun assetFor(gameVersion: String): String? = when (gameVersion) {
         "1.21.11" -> FILE
         // the new games each have their own build
-        "26.3", "26.4.1" -> "xenion-client-$gameVersion.jar"
+        "26.1.2", "26.2", "26.3", "26.4.1" -> "xenion-client-$gameVersion.jar"
         else -> null
     }
 

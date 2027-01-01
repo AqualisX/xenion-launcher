@@ -21,7 +21,7 @@ public final class BigGui {
     /** Called with the scale Minecraft picked; returns the scale to use. */
     public static int adjust(Window w, int picked) {
         if (!AqualisConfig.on("bigger_gui")) return picked;
-        Screen s = switching ? next : Minecraft.getInstance().gui.screen();
+        Screen s = switching ? next : Compat.screen(Minecraft.getInstance());
         if (s != null && !(s instanceof ChatScreen)) return picked;
         int want = picked + Math.max(1, Math.min(2, AqualisConfig.num("gui_boost", 1)));
         int scale = 1;

@@ -57,7 +57,7 @@ public final class GlovesLayer extends RenderLayer<AvatarRenderState, PlayerMode
         }
         if (!aura) return;
         float t = (System.nanoTime() - START) / 1e9f;
-        var cam = Minecraft.getInstance().gameRenderer.mainCamera();
+        var cam = Compat.camera(Minecraft.getInstance());
         Vector3f left = new Vector3f(cam.leftVector()), up = new Vector3f(cam.upVector()), toCam = new Vector3f(cam.forwardVector()).negate();
         List<GloveAura.Bit> bits = GloveAura.at(t, slim ? 3f : 4f);
         List<GloveAura.Bit> bats = new ArrayList<>(), mist = new ArrayList<>();

@@ -11,8 +11,8 @@ import java.io.File
 
 class GameShelfTest {
     @get:Rule val tmp = TemporaryFolder()
-    private val a = GameVersion("1.21.11", 21, ".minecraft", "Mounts of Mayhem", "", test = false)
-    private val b = GameVersion("26.3", 25, "aqualis-26.3", "Wilderness Bound", "", test = true)
+    private val a = GameVersion("1.21.11", 21, ".minecraft", "Mounts of Mayhem", "", test = false, vulkan = false)
+    private val b = GameVersion("26.3", 25, "aqualis-26.3", "Wilderness Bound", "", test = true, vulkan = true)
     private val file get() = File(tmp.root, "games.json")
     private fun shelf() = GameShelf(file)
 

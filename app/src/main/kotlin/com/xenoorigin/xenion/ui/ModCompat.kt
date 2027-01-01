@@ -12,14 +12,18 @@ import java.util.zip.ZipFile
  * ตอบ null = ไม่แน่ใจ (อ่านไม่ออก) — ไม่แน่ใจเมื่อไรจะไม่ปิดม็อดให้
  */
 object ModCompat {
-    data class Meta(val id: String, val minecraft: Any?, val java: Any?)
+    data class Meta(val id: String, val minecraft: Any?, val java: Any?, val version: String = "", val depends: Map<String, Any> = emptyMap(), val breaks: Map<String, Any> = emptyMap())
+
+    /** A mod that is on, and its file. */
+    class Active(val file: File, val meta: Meta)
 
     fun readMeta(jar: File): Meta? = runCatching {
         ZipFile(jar).use { z ->
             val e = z.getEntry("fabric.mod.json") ?: return null
             val o = JSONObject(z.getInputStream(e).bufferedReader().use { it.readText() })
             val dep = o.optJSONObject("depends")
-            Meta(o.optString("id"), dep?.opt("minecraft"), dep?.opt("java"))
+            fun rules(j: JSONObject?) = j?.keys()?.asSequence()?.associateWith { k -> j.get(k) }.orEmpty()
+            Meta(o.optString("id"), dep?.opt("minecraft"), dep?.opt("java"), o.optString("version"), rules(dep), rules(o.optJSONObject("breaks")))
         }
     }.getOrNull()
 
@@ -49,6 +53,16 @@ object ModCompat {
         if (mc == null || j == null) return null
         return true
     }
+
+    fun active(dir: File): List<Active> = dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".jar") }.sortedBy { it.name }
+        .mapNotNull { f -> readMeta(f)?.let { Active(f, it) } }
+
+    /** Whether [a] says it can't run with [b] as it is: it needs another version of it, or refuses this one. Only when that is certain. */
+    fun clash(a: Meta, b: Meta): Boolean = b.version.isNotEmpty() &&
+        (a.depends[b.id]?.let { allows(it, b.version) == false } == true || a.breaks[b.id]?.let { allows(it, b.version) == true } == true)
+
+    /** Every pair that won't start together: the one that says so, and the other. */
+    fun clashes(all: List<Active>): List<Pair<Active, Active>> = all.flatMap { a -> all.filter { it !== a && clash(a.meta, it.meta) }.map { a to it } }
 
     private fun matchAll(range: String, v: Ver): Boolean? {
         val terms = range.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -135,6 +149,9 @@ object ModCompat {
         if (rest.isEmpty()) listFile.delete() else listFile.writeText(rest.joinToString("") { "$it\n" })
     }
 
+    /** The ones others are built on: of two that clash, the other one is turned off. */
+    private val KEEP = setOf("sodium", "fabric-api", "xenion-client")
+
     data class Reconcile(val turnedOff: List<String>, val turnedOn: List<String>)
 
     fun reconcile(dir: File, gv: String, javaMajor: Int?): Reconcile {
@@ -148,11 +165,19 @@ object ModCompat {
                 if (!target.exists() && jar.renameTo(target)) { off += jar.name.removeSuffix(".jar"); auto += jar.name }
             }
         }
+        // two that won't start together (one was added by hand, or is newer than the other can take): without one of them the game starts
+        for (i in 0 until 12) {
+            val (a, b) = clashes(active(dir)).firstOrNull() ?: break
+            val out = if (a.meta.id in KEEP && b.meta.id !in KEEP) b else a
+            val target = File(dir, out.file.name + ".disabled")
+            if (target.exists() || !out.file.renameTo(target)) break
+            off += out.file.name.removeSuffix(".jar"); auto += out.file.name
+        }
         for (name in auto.toList()) {
             val disabled = File(dir, "$name.disabled")
             if (!disabled.isFile) { if (!File(dir, name).isFile) auto -= name; continue }
             val m = readMeta(disabled) ?: continue
-            if (fits(m, gv, javaMajor) == true && !File(dir, name).exists() && disabled.renameTo(File(dir, name))) {
+            if (fits(m, gv, javaMajor) == true && active(dir).none { clash(m, it.meta) || clash(it.meta, m) } && !File(dir, name).exists() && disabled.renameTo(File(dir, name))) {
                 on += name.removeSuffix(".jar"); auto -= name
             }
         }

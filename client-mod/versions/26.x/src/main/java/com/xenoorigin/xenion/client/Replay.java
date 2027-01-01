@@ -59,7 +59,7 @@ public final class Replay {
         if (!fighting(now)) { if (count > 0 && saveAt == 0) { count = 0; head = 0; } return; }
         if (grabbing || now - lastGrab < 1000 / FPS) return;
         lastGrab = now;
-        var target = mc.gameRenderer.mainRenderTarget();
+        var target = Compat.target(mc);
         int sw = target.width, sh = target.height;
         if (sw <= 0 || sh <= 0) return;
         int fw = Math.min(448, Math.round(H * (float) sw / sh / 2f) * 2);
@@ -118,7 +118,7 @@ public final class Replay {
                 }
                 if (!tmp.renameTo(out)) return;
                 FpsMeter.send("replay " + out.getName());
-                mc.execute(() -> { if (mc.player != null) mc.gui.hud.setOverlayMessage(Component.literal("Fight clip saved • Gallery > Movies > Fenix"), false); });
+                mc.execute(() -> { if (mc.player != null) Compat.note(mc, Component.literal("Fight clip saved • Gallery > Movies > Fenix"), false); });
             } catch (Exception e) {
                 System.out.println("[Fenix Client] replay: " + e);
             } finally {

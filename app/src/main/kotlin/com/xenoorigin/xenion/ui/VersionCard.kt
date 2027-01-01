@@ -66,6 +66,7 @@ object MainVersion {
     fun art(v: GameVersion) = when (v.id) {
         "26.4.1" -> R.drawable.world_pines_night
         "26.3" -> R.drawable.world_autumn_sunset
+        "26.2" -> R.drawable.world_oasis_day
         else -> R.drawable.world_meadow_day
     }
 }
@@ -76,11 +77,11 @@ object MainVersion {
  * of it is seen; below, it goes on as if mirrored in water, for words to stand on.
  */
 @Composable
-internal fun VersionPicture(v: GameVersion, modifier: Modifier, share: Float = 1f) {
+internal fun VersionPicture(v: GameVersion, modifier: Modifier, share: Float = 1f, side: Int = ModCovers.FULL) {
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val art = v.art
-    val pic by androidx.compose.runtime.produceState(art?.let { ModCovers.cached(it.url) }?.asImageBitmap(), art) {
-        if (value == null && art != null) value = withContext(Dispatchers.IO) { ModCovers.load(art.url, ctx, ModCovers.FULL) }?.asImageBitmap()
+    val pic by androidx.compose.runtime.produceState(art?.let { ModCovers.cached(it.url, side) }?.asImageBitmap(), art) {
+        if (value == null && art != null) value = withContext(Dispatchers.IO) { ModCovers.load(art.url, ctx, side) }?.asImageBitmap()
     }
     val there by animateFloatAsState(if (pic != null) 1f else 0f, tween(260), label = "art")
     Box(modifier.clipToBounds()) {

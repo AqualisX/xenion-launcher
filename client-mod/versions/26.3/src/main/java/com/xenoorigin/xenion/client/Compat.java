@@ -21,7 +21,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.DyeColor;
 
-/** What the shared 26.x code needs that 26.3 does its own way (26.4.1 has its own copy of this class). */
+/** What the shared 26.x code needs that 26.3 does its own way (each version has its own copy of this class). */
 public final class Compat {
     private Compat() {}
 
@@ -39,6 +39,26 @@ public final class Compat {
     /** What is on the screen, and what covers it (the game's own loading screen). */
     public static net.minecraft.client.gui.screens.Screen screen(Minecraft mc) { return mc.gui.screen(); }
     public static net.minecraft.client.gui.screens.Overlay overlay(Minecraft mc) { return mc.gui.overlay(); }
+
+    /** The hotbar and all around it are hidden (F1). */
+    public static boolean hudHidden(Minecraft mc) { return mc.gui.hud.isHidden(); }
+
+    /** A short line of text above the hotbar. */
+    public static void note(Minecraft mc, net.minecraft.network.chat.Component text, boolean rainbow) { mc.gui.hud.setOverlayMessage(text, rainbow); }
+
+    public static net.minecraft.client.gui.components.ChatComponent chat(Minecraft mc) { return mc.gui.hud.getChat(); }
+    public static net.minecraft.client.gui.components.toasts.ToastManager toasts(Minecraft mc) { return mc.gui.toastManager(); }
+    public static void setScreen(Minecraft mc, net.minecraft.client.gui.screens.Screen s) { mc.gui.setScreen(s); }
+
+    public static Identifier effectSprite(net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> e) { return net.minecraft.client.gui.Hud.getMobEffectSprite(e); }
+
+    // ---- the pause menu's ways out
+
+    /** The name of the screen that opens your world to friends, and the screen itself. */
+    public static final String WORLD = "options.worldOptions.button";
+    public static boolean canOpenWorld(Minecraft mc) { return true; }
+    public static net.minecraft.client.gui.screens.Screen world(net.minecraft.client.gui.screens.Screen from, Minecraft mc) { return new net.minecraft.client.gui.screens.WorldOptionsScreen(from, mc.level); }
+    public static net.minecraft.client.gui.screens.Screen options(net.minecraft.client.gui.screens.Screen from, Minecraft mc) { return new net.minecraft.client.gui.screens.options.OptionsScreen(from, mc.options); }
 
     public static boolean shown(AbstractWidget w) { return w.visible; }
     public static void show(AbstractWidget w, boolean on) { w.visible = on; }
@@ -84,10 +104,25 @@ public final class Compat {
         tex.upload();
     }
 
+    // ---- drawing in the world
+
+    public static net.minecraft.client.Camera camera(Minecraft mc) { return mc.gameRenderer.mainCamera(); }
+    public static com.mojang.blaze3d.pipeline.RenderTarget target(Minecraft mc) { return mc.gameRenderer.mainRenderTarget(); }
+    public static void rotate(com.mojang.blaze3d.vertex.PoseStack pose, org.joml.Quaternionf by) { pose.rotate(by); }
+    static void swing(net.minecraft.client.player.LocalPlayer p) { p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false); }
+
     // ---- the world
 
     static int dye(DyeColor c) { return c.getTextureDiffuseColor(); }
 
     static SoundEvent glassBreak() { return SoundEvents.GLASS_BREAK; }
     static SoundEvent snowBreak() { return SoundEvents.POWDER_SNOW_BREAK; }
+
+    /** Our own pictures and shaders, from our folder or jar. */
+    static net.minecraft.server.packs.repository.Pack.ResourcesSupplier resources(java.nio.file.Path root) {
+        return new net.minecraft.server.packs.repository.Pack.ResourcesSupplier() {
+            @Override public net.minecraft.server.packs.PackMetadataResources openMetadata(net.minecraft.server.packs.PackLocationInfo i) { return new net.minecraft.server.packs.PathPackResources(i, root); }
+            @Override public java.util.stream.Stream<net.minecraft.server.packs.PackResources> openResources(net.minecraft.server.packs.PackLocationInfo i, net.minecraft.server.packs.repository.Pack.Metadata m) { return java.util.stream.Stream.of(new net.minecraft.server.packs.PathPackResources(i, root)); }
+        };
+    }
 }

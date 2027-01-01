@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.client.mixin;
 
+import com.xenoorigin.xenion.client.Compat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -41,8 +42,8 @@ public abstract class CapeLayerMixin {
 
         pose.pushPose();
         if (!state.chestEquipment.isEmpty()) pose.translate(0f, -0.053125f, 0.06875f);
-        if (state.isCrouching) pose.rotate(Axis.XP.rotation(0.5f));
-        pose.rotate(Axis.ZP.rotationDegrees(-state.capeLean2 / 2f));
+        if (state.isCrouching) Compat.rotate(pose, Axis.XP.rotation(0.5f));
+        Compat.rotate(pose, Axis.ZP.rotationDegrees(-state.capeLean2 / 2f));
         pose.scale(1f / 16f, 1f / 16f, 1f / 16f);
         out.submitCustomGeometry(pose, RenderTypes.entityCutout(tex), (p, v) -> aqualis$strip(p, v, a, light));
         pose.popPose();

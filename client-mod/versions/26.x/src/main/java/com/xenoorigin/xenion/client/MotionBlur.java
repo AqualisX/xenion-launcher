@@ -20,11 +20,11 @@ public final class MotionBlur {
     public static void apply(Camera camera) {
         if (broken || !AqualisConfig.on("motion_blur")) return;
         Minecraft mc = Minecraft.getInstance();
-        RenderTarget target = mc.gameRenderer.mainRenderTarget();
+        RenderTarget target = Compat.target(mc);
         float fovY = Waypoints.lastFov > 1f ? Waypoints.lastFov : mc.options.fov().get(); // includes zoom
         float[] d = Smear.next(camera.yRot(), camera.xRot(), fovY, target.width / (float) Math.max(1, target.height), Smear.shutter());
         if (!warm) { warm = true; d = UNSEEN; }
-        else if (d == null || mc.gui.screen() != null && mc.isPaused() || Smear.tooSlow(mc.getFps())) return;
+        else if (d == null || Compat.screen(mc) != null && mc.isPaused() || Smear.tooSlow(mc.getFps())) return;
         try {
             MotionBlurPass.draw(target, d);
         } catch (Throwable t) {

@@ -71,6 +71,8 @@ object ModIcons {
             c.instanceFollowRedirects = false
             c.setRequestProperty("User-Agent", "FenixClient/1.0 (Android)")
             if (c.responseCode != 200) throw IllegalStateException("HTTP ${c.responseCode}")
+            // one picture out of a pack: the pack may be as big as it likes, only the part up to the picture is read
+            url.substringAfter('#', "").takeIf { it.isNotEmpty() }?.let { name -> return c.inputStream.use { PackPicture.read(it, name, most) } ?: throw IllegalStateException("not in there") }
             if (c.contentLengthLong > most) throw IllegalStateException("too big")
             return c.inputStream.use { i ->
                 val out = java.io.ByteArrayOutputStream()

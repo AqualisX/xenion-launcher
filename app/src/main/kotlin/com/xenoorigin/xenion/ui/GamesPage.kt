@@ -472,9 +472,14 @@ private fun ColumnScope.NewGameSteps(vm: LauncherViewModel, step: NewGame.Step) 
     when (step) {
         NewGame.Step.VERSION -> {
             StepTitle("New game") { vm.leaveNewGame() }
-            // all of them in view at once, each on its own picture
+            // all of them in view at once, each on its own picture: the newest across the top, the others in pairs below
+            val all = GameVersions.offered().reversed()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GameVersions.offered().forEach { gv -> VersionRow(gv, vm.isDownloaded(gv), Modifier.weight(1f)) { vm.addGame(gv) } }
+                (listOf(all.take(1)) + all.drop(1).chunked(2)).forEach { pair ->
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { gv -> VersionTile(gv, vm.isDownloaded(gv), Modifier.weight(1f)) { vm.addGame(gv) } }
+                    }
+                }
             }
         }
         NewGame.Step.LOADING -> {
@@ -509,16 +514,16 @@ private fun ColumnScope.NewGameSteps(vm: LauncherViewModel, step: NewGame.Step) 
 
 /** A version to pick: its picture from edge to edge, with the name on it. */
 @Composable
-private fun VersionRow(v: GameVersion, here: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun VersionTile(v: GameVersion, here: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val about = "Minecraft ${v.id}" + if (v.test) " · Testing" else ""
-    Box(modifier.fillMaxWidth().clip(soft(12.dp)).pressable(onClick = onClick).semantics(mergeDescendants = true) { contentDescription = "${v.name}. $about" + if (here) "" else ", not downloaded" }) {
-        VersionPicture(v, Modifier.fillMaxSize())
+    Box(modifier.fillMaxHeight().clip(soft(12.dp)).pressable(onClick = onClick).semantics(mergeDescendants = true) { contentDescription = "${v.name}. $about" + if (here) "" else ", not downloaded" }) {
+        VersionPicture(v, Modifier.fillMaxSize(), side = ModCovers.WIDE)
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.30f to Color.Transparent, 1f to Color(0xD9050A16))))
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            BasicText(v.name, style = Type.Title.copy(fontSize = 17.sp, lineHeight = 21.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(v.name, style = Type.Title.copy(fontSize = 15.sp, lineHeight = 19.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(about, style = Type.Small.copy(fontSize = 12.sp, color = Color(0xFFE2E8F3)), maxLines = 1)
         }
-        if (!here) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(32.dp).clip(CircleShape).background(Color(0xB3050A16)), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DOWNLOAD, Color.White, Modifier.size(15.dp)) }
+        if (!here) Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(28.dp).clip(CircleShape).background(Color(0xB3050A16)), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DOWNLOAD, Color.White, Modifier.size(14.dp)) }
     }
 }
 

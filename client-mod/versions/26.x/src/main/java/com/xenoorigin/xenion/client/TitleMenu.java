@@ -48,7 +48,7 @@ public final class TitleMenu {
     /** The Fenix main menu is what's on screen. */
     public static boolean active() {
         Minecraft mc = Minecraft.getInstance();
-        return AqualisConfig.on("title_screen") && mc.gui.screen() instanceof TitleScreen && !mc.isDemo();
+        return AqualisConfig.on("title_screen") && Compat.screen(mc) instanceof TitleScreen && !mc.isDemo();
     }
 
     /** Seconds since the menu came up. */

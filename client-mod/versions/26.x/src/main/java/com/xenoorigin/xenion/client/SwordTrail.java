@@ -45,7 +45,7 @@ public final class SwordTrail {
 
     public static void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (swingAt == 0 || mc.gui.hud.isHidden() || !mc.options.getCameraType().isFirstPerson()) return;
+        if (swingAt == 0 || Compat.hudHidden(mc) || !mc.options.getCameraType().isFirstPerson()) return;
         float t = (System.currentTimeMillis() - swingAt) / 1000f / LENGTH;
         if (t < 0f || t >= 1f) return;
         int w = g.guiWidth(), h = g.guiHeight();

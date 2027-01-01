@@ -205,4 +205,56 @@ class ModrinthTest {
     @Test fun shortCounts() {
         assertEquals("950", shortCount(950)); assertEquals("1.5K", shortCount(1500)); assertEquals("12M", shortCount(12_000_000))
     }
+
+    /** Mods with what they say about each other inside, as in 26.2: the newest Sodium doesn't start with Iris, and Sodium Extra wants one exact Sodium. */
+    private class Clashing(val version: (String, String) -> String) {
+        private val rules = mapOf(
+            "sodium-4.jar" to """"id":"sodium","version":"0.9.4+mc26.2","breaks":{"iris":"<=1.11.4"}""",
+            "sodium-2.jar" to """"id":"sodium","version":"0.9.2+mc26.2","breaks":{"iris":"<=1.11.2"}""",
+            "iris-1.jar" to """"id":"iris","version":"1.11.4+mc26.2","depends":{"sodium":["0.9.x"]}""",
+            "extra-6.jar" to """"id":"sodium-extra","version":"0.9.6","depends":{"sodium":"0.9.4+mc26.2"}""",
+            "extra-5.jar" to """"id":"sodium-extra","version":"0.9.5","depends":{"sodium":"0.9.2+mc26.2"}""",
+            "other-1.jar" to """"id":"other","version":"1","depends":{"sodium":"*"}""",
+        )
+        val fetch = { u: String ->
+            val p = u.substringAfter("/project/").substringBefore('/')
+            "[" + rules.keys.filter { it.startsWith("$p-") || p == it.substringBefore('-').uppercase() }.joinToString(",") { version(it.substringBefore('-').uppercase(), it) } + "]"
+        }
+        val download = { d: ModDownload, dir: File ->
+            dir.mkdirs()
+            File(dir, d.filename + ".part").also { f -> java.util.zip.ZipOutputStream(f.outputStream()).use { z -> z.putNextEntry(java.util.zip.ZipEntry("fabric.mod.json")); z.write("{${rules[d.filename]}}".toByteArray()) } }
+        }
+    }
+
+    private fun jars(d: File) = d.list()!!.filter { it.endsWith(".jar") }.sorted()
+
+    @Test fun modsThatDoNotGoTogetherStepBackToOnesThatDo() {
+        val c = Clashing { p, f -> version(p, f) }
+        fun put(d: File, vararg m: String, pin: ModVersion? = null) = ModInstaller.install(m.toList(), "26.2", d, c.fetch, c.download, pinned = pin)
+        // nobody minds: the newest of everything
+        val a = tmp.newFolder("a"); put(a, "sodium", "extra", "other")
+        assertEquals(listOf("extra-6.jar", "other-1.jar", "sodium-4.jar"), jars(a))
+        // Iris comes along: Sodium follows it, and Sodium Extra follows Sodium
+        val r = put(a, "iris")
+        assertEquals(listOf("extra-5.jar", "iris-1.jar", "other-1.jar", "sodium-2.jar"), jars(a))
+        assertEquals(listOf("iris-1"), r.added)
+        // the pack once more, and all at once in another game
+        put(a, "sodium", "extra"); assertEquals(listOf("extra-5.jar", "iris-1.jar", "other-1.jar", "sodium-2.jar"), jars(a))
+        val b = tmp.newFolder("b"); assertEquals(setOf("sodium-2", "extra-5", "iris-1"), put(b, "sodium", "extra", "iris").added.toSet())
+        assertEquals(listOf("extra-5.jar", "iris-1.jar", "sodium-2.jar"), jars(b))
+        assertTrue("nothing half-done is left", b.list()!!.none { it.endsWith(".part") })
+        // the player's own pick is left alone
+        put(b, "SODIUM", pin = Modrinth.parseVersions(c.fetch("/project/sodium/"))[0]); assertTrue("sodium-4.jar" in jars(b))
+    }
+
+    @Test fun beforeAStartOneOfTwoThatClashIsTurnedOffAndComesBack() {
+        val c = Clashing { p, f -> version(p, f) }; val d = tmp.newFolder("m")
+        fun add(n: String) = c.download(ModDownload("", n, "", 0), d).renameTo(File(d, n))
+        add("sodium-4.jar"); add("iris-1.jar"); add("other-1.jar")
+        assertEquals(listOf("iris-1"), ModCompat.reconcile(d, "26.2", 25).turnedOff)
+        assertEquals(listOf("other-1.jar", "sodium-4.jar"), jars(d))
+        assertTrue(ModCompat.reconcile(d, "26.2", 25).turnedOn.isEmpty())
+        File(d, "sodium-4.jar").delete(); add("sodium-2.jar")
+        assertEquals(listOf("iris-1"), ModCompat.reconcile(d, "26.2", 25).turnedOn)
+    }
 }

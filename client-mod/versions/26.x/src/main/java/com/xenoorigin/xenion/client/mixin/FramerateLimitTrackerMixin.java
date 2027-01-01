@@ -1,5 +1,6 @@
 package com.xenoorigin.xenion.client.mixin;
 
+import com.xenoorigin.xenion.client.Compat;
 import com.mojang.blaze3d.platform.FramerateLimitTracker;
 import com.xenoorigin.xenion.client.AqualisConfig;
 import net.minecraft.client.Minecraft;
@@ -18,7 +19,7 @@ public abstract class FramerateLimitTrackerMixin {
         int cap;
         if (!mc.isWindowActive()) cap = 10;
         else if (mc.isPaused()) cap = 15;
-        else if (mc.gui.screen() != null && mc.level != null) cap = 30;
+        else if (Compat.screen(mc) != null && mc.level != null) cap = 30;
         else return;
         cir.setReturnValue(Math.min(cir.getReturnValueI(), cap));
     }

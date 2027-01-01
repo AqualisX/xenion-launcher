@@ -42,8 +42,8 @@ public final class HandSway {
             default: s = 0.32f; break;
         }
         pose.translate(-dy * 0.0035f * s * 3f, dp * 0.0035f * s * 3f, 0f);
-        pose.rotate(Axis.YP.rotationDegrees(dy * s));
-        pose.rotate(Axis.XP.rotationDegrees(dp * s));
-        pose.rotate(Axis.ZP.rotationDegrees(-dy * s * 0.5f));
+        Compat.rotate(pose, Axis.YP.rotationDegrees(dy * s));
+        Compat.rotate(pose, Axis.XP.rotationDegrees(dp * s));
+        Compat.rotate(pose, Axis.ZP.rotationDegrees(-dy * s * 0.5f));
     }
 }

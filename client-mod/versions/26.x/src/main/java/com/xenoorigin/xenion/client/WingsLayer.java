@@ -42,8 +42,8 @@ public final class WingsLayer extends RenderLayer<AvatarRenderState, PlayerModel
             // the launcher's angles with the game's y and z pointing the other way: both turns flip sign
             boolean left = !p.right();
             float sweep = WingMotion.sweep(motion, left), lift = WingMotion.lift(motion, left);
-            pose.rotate(Axis.YP.rotationDegrees(left ? -sweep : sweep));
-            pose.rotate(Axis.ZP.rotationDegrees(left ? -lift : lift));
+            Compat.rotate(pose, Axis.YP.rotationDegrees(left ? -sweep : sweep));
+            Compat.rotate(pose, Axis.ZP.rotationDegrees(left ? -lift : lift));
             pose.translate(-p.px(), -p.py(), -p.pz());
             wingAt.add(new Matrix4f(pose.last().pose()));
             out.submitCustomGeometry(pose, solid, (pp, v) -> Wings.drawQuads(pp, v, p.quads(), light));
@@ -55,7 +55,7 @@ public final class WingsLayer extends RenderLayer<AvatarRenderState, PlayerModel
         // the aura: worked out in the wing's or body's space, drawn in camera-relative world space facing the camera
         List<float[]> edges = new ArrayList<>();
         for (Wings.Piece p : pieces) edges.add(p.edge());
-        var cam = Minecraft.getInstance().gameRenderer.mainCamera();
+        var cam = Compat.camera(Minecraft.getInstance());
         Vector3f left = new Vector3f(cam.leftVector()), up = new Vector3f(cam.upVector()), toCam = new Vector3f(cam.forwardVector()).negate();
         List<GloveAura.Bit> bats = new ArrayList<>(), mist = new ArrayList<>();
         List<Vector3f> batAt = new ArrayList<>(), mistAt = new ArrayList<>();

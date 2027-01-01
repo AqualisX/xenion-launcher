@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 
 class GameVersionsTest {
-    @Test fun versionsOldestFirst() = assertEquals(listOf("1.21.11", "26.3", "26.4.1"), GameVersions.ALL.map { it.id })
+    @Test fun versionsOldestFirst() = assertEquals(listOf("1.21.11", "26.1.2", "26.2", "26.3", "26.4.1"), GameVersions.ALL.map { it.id })
 
     @Test fun oneTwentyOneElevenIsTheDefaultInItsOldFolder() {
         val v = GameVersions.DEFAULT
@@ -17,8 +17,20 @@ class GameVersionsTest {
 
     @Test fun twentySixThreeNeedsJava25AndItsOwnFolder() {
         val v = GameVersions.byId("26.3")!!
-        assertEquals(25, v.java); assertEquals("aqualis-26.3", v.folder); assertTrue(v.test)
+        assertEquals(25, v.java); assertEquals("aqualis-26.3", v.folder); assertFalse("it is as stable as 1.21.11", v.test)
         assertEquals("Wilderness Bound", v.name)
+    }
+
+    @Test fun theTwoBetweenHaveTheirOwnFoldersToo() {
+        val a = GameVersions.byId("fabric-loader-0.20.1-26.1.2")!!; val b = GameVersions.byId("26.2")!!
+        assertEquals(listOf("Tiny Takeover", "aqualis-26.1.2", 25), listOf(a.name, a.folder, a.java))
+        assertEquals(listOf("Chaos Cubed", "aqualis-26.2", 25), listOf(b.name, b.folder, b.java))
+        assertNull("only the last fix of an update", GameVersions.byId("26.1"))
+    }
+
+    @Test fun everyVersionHasFenixClientAndAPictureOfItsOwn() {
+        for (v in GameVersions.ALL) org.junit.Assert.assertNotNull(v.id, com.xenoorigin.xenion.engine.ClientMod.assetFor(v.id))
+        assertEquals(GameVersions.ALL.size, GameVersions.ALL.map { it.art!!.url }.toSet().size)
     }
 
     @Test fun theNewestHasItsOwnFolderSoOlderWorldsStayOpenable() {
@@ -29,7 +41,7 @@ class GameVersionsTest {
 
     @Test fun allAreOfferedAndTheNewOnesAreMarkedTesting() {
         assertEquals(GameVersions.ALL, GameVersions.offered())
-        assertEquals(listOf("26.3", "26.4.1"), GameVersions.offered().filter { it.test }.map { it.id })
+        assertEquals(listOf("26.1.2", "26.2", "26.4.1"), GameVersions.offered().filter { it.test }.map { it.id })
     }
 
     @Test fun vulkanIsForTheNewGamesOnly() {

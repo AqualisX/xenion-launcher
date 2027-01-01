@@ -116,13 +116,16 @@ fun SettingsPage(vm: LauncherViewModel) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val narrow = maxWidth < 560.dp
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            // the sections
-            Column(Modifier.width(if (narrow) 46.dp else 168.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // the sections, shorter on a low screen so that the last one (About, with the logs) is never below the edge
+            val count = SettingsSection.entries.size
+            val gap = if (this@BoxWithConstraints.maxHeight < 44.dp * count + 4.dp * (count - 1)) 2.dp else 4.dp
+            val tall = ((this@BoxWithConstraints.maxHeight - gap * (count - 1)) / count).coerceIn(32.dp, 44.dp)
+            Column(Modifier.width(if (narrow) 46.dp else 168.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gap)) {
                 SettingsSection.entries.forEach { sec ->
                     val on = sec == section && query.isBlank()
                     val fill by androidx.compose.animation.animateColorAsState(if (on) Xc.Accent.copy(alpha = 0.16f) else Color.Transparent, androidx.compose.animation.core.tween(180), label = "sec")
                     Row(
-                        Modifier.fillMaxWidth().height(44.dp).clip(soft(12.dp)).background(fill)
+                        Modifier.fillMaxWidth().height(tall).clip(soft(12.dp)).background(fill)
                             .pressable(role = androidx.compose.ui.semantics.Role.Tab) { section = sec; query = "" }
                             .semantics(mergeDescendants = true) { contentDescription = sec.label + if (on) ", selected" else "" }
                             .padding(horizontal = 13.dp),

@@ -7,6 +7,7 @@ import { DiscordError, verifyRequest } from "../../supabase/functions/_shared/di
 import { answer, faqText, panel } from "../../supabase/functions/_shared/bot.ts";
 import { COMMANDS, FAQ_TOPICS } from "../../supabase/functions/_shared/commands.ts";
 import { announcement, newest, toRelease, whatsNew } from "../../supabase/functions/_shared/release.ts";
+import { NEWS } from "../../supabase/functions/_shared/news.ts";
 import { connect, news, PERMISSIONS } from "../../supabase/functions/_shared/setup.ts";
 import { GUILD, VERSIONS } from "../../supabase/functions/_shared/brand.ts";
 
@@ -147,6 +148,15 @@ test("releases: only ours with an app file, without the checksum part", () => {
   assert.equal(newest(null), null);
   assert.equal(whatsNew(gh(1).body), "New things");
   assert.match(announcement(toRelease(gh(5))).embeds[0].description, /New things/);
+  assert.equal(announcement(toRelease(gh(5))).embeds[0].image, undefined);
+  for (const [tag, n] of Object.entries(NEWS)) {
+    const m = announcement(toRelease(gh(Number(tag.slice(6))))), e = m.embeds[0];
+    assert.equal(e.image.url, n.cover); assert.equal(e.thumbnail, undefined, "nothing beside the text");
+    assert.ok(!/New things/.test(e.description) && e.description.length <= 4096 && !thai.test(e.description));
+    for (const [head, lines] of n.parts) assert.ok(e.description.includes(`**${head}**\n- ${lines[0]}`));
+    const [, commit, file] = /^https:\/\/raw\.githubusercontent\.com\/AqualisX\/xenion-launcher\/([0-9a-f]{40})\/(art\/news\/[\w.-]+)$/.exec(n.cover);
+    assert.ok(commit && readFileSync(file).length < 8e6, "the cover is in the repository");
+  }
 });
 
 test("news: once per release, tried again when Discord says no", async () => {

@@ -1,6 +1,7 @@
 // A release of the app on GitHub: what /download shows and what the announcement posts.
 
-import { BLUE, ICON, NAME } from "./brand.ts";
+import { BLUE, NAME } from "./brand.ts";
+import { NEWS } from "./news.ts";
 
 export type Release = { tag: string; build: number; name: string; url: string; apk: string | null; mb: number; date: string; notes: string };
 
@@ -28,15 +29,17 @@ export function whatsNew(notes: string): string {
   return s.length > 3000 ? s.slice(0, 2990) + "…" : s;
 }
 
+/** Short parts under bold headings and the cover across the whole width: a small picture beside the text would leave half a phone's width to read in. */
 export function announcement(r: Release) {
-  const news = whatsNew(r.notes);
+  const own = NEWS[r.tag];
+  const news = own ? [own.intro, ...own.parts.map(([head, lines]) => `**${head}**\n${lines.map((l) => `- ${l}`).join("\n")}`)].join("\n\n") : whatsNew(r.notes);
   return {
     embeds: [{
       color: BLUE,
       title: r.name.startsWith(NAME) ? r.name : `${NAME}: ${r.name}`,
       url: r.url,
-      description: `**A new update is out**\n\n${news ? news + "\n\n" : ""}Download it below and install it over the app you have. No need to uninstall.`,
-      thumbnail: { url: ICON },
+      description: `${news ? news + "\n\n" : ""}Install it over the app you have.`,
+      image: own ? { url: own.cover } : undefined,
       timestamp: r.date || undefined,
     }],
     components: [{

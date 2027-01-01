@@ -35,7 +35,7 @@ export function announcement(r: Release) {
       color: BLUE,
       title: r.name.startsWith(NAME) ? r.name : `${NAME}: ${r.name}`,
       url: r.url,
-      description: `**A new update is out**\n\n${news ? news + "\n\n" : ""}The app offers the update by itself, or download it below.`,
+      description: `**A new update is out**\n\n${news ? news + "\n\n" : ""}Download it below and install it over the app you have. No need to uninstall.`,
       thumbnail: { url: ICON },
       timestamp: r.date || undefined,
     }],

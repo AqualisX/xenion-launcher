@@ -64,7 +64,9 @@ class WorldShots {
             override fun draw(t: Double) = SkinRenderer.Stage(
                 com.xenoorigin.xenion.ui.skin.Mat4.perspective(34f, w.toFloat() / h, 10f, 400f),
                 com.xenoorigin.xenion.ui.skin.Mat4.let { it.translate(0f, 0f, -86f) * it.rotX(pitch) * it.rotY(yaw) * it.translate(0f, -17f, 0f) },
-                SkinRenderer.Lit(n(-0.55f, 0.62f, 0.56f), n(0f, 1f, 0.12f), floatArrayOf(2.6f, 1.75f, 1.55f), floatArrayOf(0.95f, 0.62f, 0.66f), floatArrayOf(0.62f, 0.16f, 0.18f)),
+                // HERO_LIGHT=day: a white sun and a blue sky, so that things keep the colours they have in the game
+                if (System.getenv("HERO_LIGHT") == "day") SkinRenderer.Lit(n(-0.5f, 0.66f, 0.56f), n(0f, 1f, 0.12f), floatArrayOf(1.0f, 0.97f, 0.92f), floatArrayOf(0.50f, 0.54f, 0.60f), floatArrayOf(0.26f, 0.29f, 0.35f))
+                else SkinRenderer.Lit(n(-0.55f, 0.62f, 0.56f), n(0f, 1f, 0.12f), floatArrayOf(2.6f, 1.75f, 1.55f), floatArrayOf(0.95f, 0.62f, 0.66f), floatArrayOf(0.62f, 0.16f, 0.18f)),
             )
         }
         r.onSurfaceCreated(null, null); r.onSurfaceChanged(null, w, h); r.onDrawFrame(null)

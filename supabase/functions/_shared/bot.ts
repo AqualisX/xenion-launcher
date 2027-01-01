@@ -3,8 +3,8 @@
 
 import { APPLICATION_COMMAND, CHANNEL_MESSAGE, DEFERRED, DiscordError, EPHEMERAL, MESSAGE_COMPONENT, PING, PONG, UPDATE_MESSAGE } from "./discord.ts";
 import { type Part, partOf, PARTS, type Question, QUESTIONS, TITLE } from "./faq.ts";
-import { BLUE, GUILD, ICON, NAME, SHORT, SITE, VERSIONS } from "./brand.ts";
-import { QUESTIONS_COVER } from "./news.ts";
+import { BLUE, GUILD, NAME, SHORT, SITE, VERSIONS } from "./brand.ts";
+import { ROOM_COVERS } from "./news.ts";
 import { announcement, type Release } from "./release.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -61,7 +61,7 @@ export function panel(room: Room) {
   if (room === "faq") {
     return {
       embeds: [{
-        color: BLUE, title: TITLE, image: { url: QUESTIONS_COVER },
+        color: BLUE, title: TITLE, image: { url: ROOM_COVERS.questions },
         description: `${QUESTIONS.length} answers. Pick your question below, only you see the answer.\n\nNot in the list? Write it in this channel.`,
       }],
       components: [...PARTS.map((p) => menu(p)), row(open("Download", DOWNLOAD), open("Website", SITE))],
@@ -69,11 +69,11 @@ export function panel(room: Room) {
     };
   }
   const rooms: Record<Exclude<Room, "faq">, [string, string, unknown[]]> = {
-    download: [`Download ${NAME}`, "Get it from our website. For Android 12 or newer.", [open("Download", DOWNLOAD)]],
+    download: [`Download ${NAME}`, "Free, from our website. Already have it? Install the new one over it.", [open("Download", DOWNLOAD)]],
     versions: ["Minecraft versions", `See which versions ${SHORT} can play.`, [button("Versions", "versions")]],
   };
   const [title, description, buttons] = rooms[room];
-  return { embeds: [{ color: BLUE, title, description, thumbnail: { url: ICON } }], components: [row(...buttons)], allowed_mentions: NO_PINGS };
+  return { embeds: [{ color: BLUE, title, description, image: { url: ROOM_COVERS[room] } }], components: [row(...buttons)], allowed_mentions: NO_PINGS };
 }
 
 /** What a message shows, without what Discord adds to it. */
@@ -82,16 +82,34 @@ const looks = (m: Any) => JSON.stringify([
   (m?.components ?? []).flatMap((r: Any) => r.components ?? []).map((c: Any) => [c.custom_id ?? c.url, c.label ?? c.placeholder, (c.options ?? []).map((o: Any) => [o.value, o.label, o.description])]),
 ]);
 
-/** An older message with the questions becomes today's when somebody uses it, so nobody has to put it up again. */
-function renew(i: Any, d: Deps) {
+/** An older message of a room becomes today's when somebody uses it, so nobody has to put it up again. */
+function renew(room: Room, i: Any, d: Deps) {
   const m = i.message;
-  if (!m?.id || !i.channel_id || looks(m) === looks(panel("faq"))) return;
-  d.later(d.rest("PATCH", `/channels/${i.channel_id}/messages/${m.id}`, panel("faq")));
+  if (!m?.id || !i.channel_id || (m.flags ?? 0) & EPHEMERAL || looks(m) === looks(panel(room))) return;
+  d.later(d.rest("PATCH", `/channels/${i.channel_id}/messages/${m.id}`, panel(room)));
+}
+
+/** Which room's message this is, by what can be pressed on it. */
+const roomOf = (m: Any): Room | undefined => {
+  const ids = (m?.components ?? []).flatMap((r: Any) => r.components ?? []).map((c: Any) => String(c.custom_id ?? c.url ?? ""));
+  if (ids.some((x: string) => /^(ask|faq):/.test(x))) return "faq";
+  return ids.includes("versions") ? "versions" : ids.length === 1 && ids[0] === DOWNLOAD ? "download" : undefined;
+};
+
+/** Puts a room's message up, or brings the one that is there up to date when the bot may read the channel. */
+async function place(room: Room, channel: string, me: string, d: Deps) {
+  const path = `/channels/${channel}/messages`;
+  let old: Any;
+  try { old = (await d.rest("GET", `${path}?limit=50`) ?? []).find((m: Any) => m.author?.id === me && roomOf(m) === room); } catch (e) {
+    if (!(e instanceof DiscordError)) throw e; // not allowed to read: a new one, then
+  }
+  if (old) await d.rest("PATCH", `${path}/${old.id}`, panel(room)); else await d.rest("POST", path, panel(room));
 }
 
 function pressed(i: Any, d: Deps): Any {
   const id = String(i.data?.custom_id ?? "");
   if (id === "versions") {
+    renew("versions", i, d);
     return card(`What ${SHORT} can play`,
       VERSIONS.map((v) => `**${v.id}** ${v.name}${v.test ? " (testing)" : " (stable)"}`).join("\n") + "\n\nEach one keeps its own worlds, mods and options.",
       {}, { hidden: true });
@@ -101,7 +119,7 @@ function pressed(i: Any, d: Deps): Any {
     const r = card(`${q.emoji} ${q.ask}`, q.answer, {}, { hidden: true, components: [...(q.link ? [row(open(...q.link))] : []), menu(partOf(q), q)] });
     // asked from an answer: that answer turns into this one
     if ((i.message?.flags ?? 0) & EPHEMERAL) return { ...r, type: UPDATE_MESSAGE };
-    renew(i, d);
+    renew("faq", i, d);
     return r;
   }
   return hidden("This button no longer works.");
@@ -125,7 +143,7 @@ async function setup(i: Any, d: Deps): Promise<Any> {
   };
   for (const room of ROOMS) {
     const id = picked(room);
-    if (id) await step(room, id, () => d.rest("POST", `/channels/${id}/messages`, panel(room)));
+    if (id) await step(room, id, () => place(room, id, String(i.application_id ?? ""), d));
   }
   const news = picked("news");
   if (news) {

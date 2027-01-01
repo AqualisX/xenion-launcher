@@ -5,8 +5,8 @@ export type News = { intro: string; parts: [string, string[]][]; cover: string }
 /** A picture in this repository, from the commit it came with, so that an old announcement never changes. */
 const art = (commit: string, file: string) => `https://raw.githubusercontent.com/AqualisX/xenion-launcher/${commit}/art/news/${file}`;
 
-/** Over the questions in Discord (faq.ts). */
-export const QUESTIONS_COVER = art("c72d4cd6c016d09f114f271c3b62abb2621953b3", "questions.jpg");
+/** Over the message the bot keeps in each room (art/room_covers.py). */
+export const ROOM_COVERS = Object.fromEntries(["download", "versions", "questions"].map((n) => [n, art("3b26a9472590dafc0f4bce34e824cac1edde1126", `${n}.jpg`)]));
 
 export const NEWS: Record<string, News> = {
   "build-130": {

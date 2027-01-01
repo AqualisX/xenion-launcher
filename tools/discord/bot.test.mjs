@@ -8,7 +8,7 @@ import { answer, panel } from "../../supabase/functions/_shared/bot.ts";
 import { COMMANDS } from "../../supabase/functions/_shared/commands.ts";
 import { PARTS, QUESTIONS } from "../../supabase/functions/_shared/faq.ts";
 import { announcement, newest, toRelease, whatsNew } from "../../supabase/functions/_shared/release.ts";
-import { QUESTIONS_COVER, NEWS } from "../../supabase/functions/_shared/news.ts";
+import { NEWS, ROOM_COVERS } from "../../supabase/functions/_shared/news.ts";
 import { connect, news, PERMISSIONS } from "../../supabase/functions/_shared/setup.ts";
 import { GUILD, VERSIONS } from "../../supabase/functions/_shared/brand.ts";
 
@@ -32,6 +32,7 @@ function world(over = {}) {
       w.calls.push([method, path, body]);
       for (const [k, v] of Object.entries(w.fail)) if (`${method} ${path}`.startsWith(k)) throw new DiscordError(v, k);
       if (path === "/applications/@me") return { id: "444444444444444444", verify_key: "ab".repeat(32), icon: null, bot: { avatar: null } };
+      if (method === "GET" && path.startsWith("/channels/")) return w.there ?? []; // as Discord: a list, empty when the bot may not read
       return {};
     },
   };
@@ -91,8 +92,11 @@ test("questions: within what Discord takes, and the app's own names", () => {
   walk("app/src/main/kotlin/com/xenoorigin/xenion");
   const src = app.join("\n"), elsewhere = ["Microsoft", "Fenix ID", "Minecraft: Java Edition", ...VERSIONS.map((v) => v.id)];
   for (const q of QUESTIONS) for (const [, name] of q.answer.matchAll(/\*\*(.+?)\*\*/g)) assert.ok(elsewhere.includes(name) || src.includes(`"${name}"`), `${q.id}: ${name}`);
-  assert.match(QUESTIONS_COVER, /\/[0-9a-f]{40}\/art\/news\/questions\.jpg$/);
-  assert.ok(readFileSync("art/news/questions.jpg").length < 8e6);
+  for (const [room, file] of [["faq", "questions"], ["download", "download"], ["versions", "versions"]]) {
+    assert.equal(panel(room).embeds[0].image.url, ROOM_COVERS[file]);
+    assert.match(ROOM_COVERS[file], new RegExp(`/[0-9a-f]{40}/art/news/${file}\\.jpg$`));
+    assert.ok(readFileSync(`art/news/${file}.jpg`).length < 8e6);
+  }
 });
 
 test("an old message with the questions turns into the new one; an answer turns into the next", async () => {
@@ -167,6 +171,19 @@ test("setup puts each room's buttons in that room", async () => {
   assert.equal(w.did("POST /channels/100000/messages").length, 1);
   assert.equal(w.did("POST /channels/200000/messages")[0][2].components[0].components[0].custom_id, "versions");
   assert.equal(w.config.news, undefined, "news only when asked");
+});
+
+test("setup again brings the message that is there up to date", async () => {
+  const mine = { author: { id: "4" } }, link = (url) => [{ type: 1, components: [{ type: 2, style: 5, url }] }];
+  const there = [{ id: "1", author: { id: "9" }, ...panel("download") }, { id: "2", ...mine, components: link("https://x/a.apk") }, { id: "3", ...mine, ...panel("faq") }, { id: "5", ...mine, components: link(panel("download").components[0].components[0].url) }];
+  const w = world({ there });
+  assert.match((await ask(w, cmd("setup", { download: "100000", versions: "200000" }, admin))).data.content, /✅.*\n✅/);
+  assert.deepEqual(w.did("PATCH").map((c) => c[1]), ["/channels/100000/messages/5"]); assert.deepEqual(w.did("PATCH")[0][2], panel("download"));
+  assert.deepEqual(w.did("POST").map((c) => c[1]), ["/channels/200000/messages"], "none there yet");
+  const blind = world({ fail: { "GET /channels": 403 } });
+  assert.match((await ask(blind, cmd("setup", { download: "100000" }, admin))).data.content, /✅/); assert.equal(blind.did("POST").length, 1);
+  const press1 = world(); await ask(press1, press("versions", { channel_id: "700000", message: { id: "6", flags: 0, embeds: [{ title: "Minecraft versions" }], components: [] } })); await press1.idle();
+  assert.deepEqual(press1.did("PATCH /channels/700000/messages/6")[0][2], panel("versions"));
 });
 
 test("everything the bot writes is English, whatever the user's Discord speaks", async () => {

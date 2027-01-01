@@ -1,14 +1,16 @@
 """The picture of Fenix 3.0 for Discord: you and a friend in the clouds round the app, under a real blue sky.
 
   HERO_LIGHT=day WORLD_SIZE=3000x3000 WORLD_SHOTS="hero:16:-12:CHEER@30:w,hero:-26:-12:DANCE@180:g" ... --tests '*WorldShots*'
-  python3 art/update_cover_sky.py <folder with hero_*.png> <sky.jpg> <folder with cut-out clouds a..e.png> 3.0 out.png
+  python3 art/update_cover_sky.py <folder with hero_*.png> <sky.jpg> <folder with cut-out clouds a..e.png> number.png out.png
+
+number.png is the version as a real 3D thing, 2880 x 1620 and clear behind it (art/number/scene.html, drawn with three.js).
 
 The sky and the clouds are a photo: Poly Haven "kloofendal_48d_partly_cloudy_puresky" (CC0).
 """
 import glob, os, random, sys
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 Image.MAX_IMAGE_PIXELS = None
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../app/src/main/res')
@@ -69,32 +71,6 @@ def sky(photo):
     return pic(c * 255).filter(ImageFilter.GaussianBlur(1.6 * K)).convert('RGBA')
 
 
-def glass(mask, sky_im, body, depth=26):
-    """[mask] as a thick piece of polished blue glass: round edges that catch the light and the sky on its face."""
-    m = np.asarray(mask).astype(float) / 255
-    d = distance_transform_edt(m > 0.5); r = depth * K
-    z = np.sqrt(np.clip(1 - (1 - np.clip(d / r, 0, 1)) ** 2, 0, 1)) * r; z = gaussian_filter(z, 2.2 * K)
-    gy, gx = np.gradient(z); n = np.dstack([-gx, -gy, np.ones_like(z)]); n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    ys = np.where(m.any(1))[0]; y0, y1 = ys[0], ys[-1]
-    t = np.clip((np.mgrid[0:h, 0:w][0] - y0) / (y1 - y0), 0, 1)
-    c = ramp(body, t) / 255
-    lamp = np.array([-.46, -.70, .55]); lamp /= np.linalg.norm(lamp)
-    lit = np.clip(n @ lamp, 0, 1); c = c * (0.58 + 0.62 * lit[..., None])
-    # the sky, bent by the edges
-    s = np.asarray(sky_im.convert('RGB').filter(ImageFilter.GaussianBlur(5 * K))).astype(float) / 255
-    Y, X = np.mgrid[0:h, 0:w].astype(float); q = [np.clip(h * 0.95 - Y * 0.9 + n[..., 1] * 260 * K, 0, h - 1), np.clip(X + n[..., 0] * 260 * K, 0, w - 1)]
-    bent = np.dstack([map_coordinates(s[..., i], q, order=1) for i in range(3)])
-    edge = (1 - n[..., 2]) ** 1.3; k = np.clip(0.16 + 0.75 * edge, 0, 0.8)[..., None]
-    c = 1 - (1 - c) * (1 - bent * k * (0.45 + 0.55 * lit[..., None]))
-    half = lamp + np.array([0, 0, 1]); half /= np.linalg.norm(half)
-    c += (np.clip(n @ half, 0, 1) ** 70 * 0.95 * (edge > 0.02))[..., None]
-    # a broad gleam over the upper left
-    gleam = np.clip(1 - np.abs((X / w - 0.5) * 1.5 + (Y - y0) / (y1 - y0) * 0.42 - 0.02) / 0.055, 0, 1) * (1 - edge).clip(0, 1)
-    c += 0.16 * gaussian_filter(gleam, 2)[..., None]
-    c += (np.clip(n @ np.array([.5, .8, .1]), 0, 1) ** 3 * 0.5)[..., None] * np.array([.35, .75, 1])   # light from the clouds below
-    return Image.fromarray(np.dstack([np.clip(c, 0, 1) * 255, m * 255]).astype('uint8'), 'RGBA')
-
-
 def moved(im, dx, dy):
     o = Image.new(im.mode, im.size); o.paste(im, (round(dx), round(dy))); return o
 
@@ -110,10 +86,11 @@ def add(base, light, strength=1.0):
     return pic((1 - (1 - a) * (1 - np.clip(b, 0, 1))) * 255).convert('RGBA')
 
 
-def number(text, sky_im):
-    m = Image.new('L', (w, h)); f = font('chakra_petch_bold', 500)
-    ImageDraw.Draw(m).text((w / 2, px(292)), text, 255, f, 'mm')
-    return glass(m, sky_im, [(0, '4A9BFF'), (0.35, '1F6BF5'), (1, '0A2FA8')])
+def star(at, size):
+    """A glint in the shape of our star."""
+    y, x = np.mgrid[0:h, 0:w].astype(float); x = np.abs(x - at[0] * K) / (size * K); y = np.abs(y - at[1] * K) / (size * K)
+    g = np.exp(-(np.sqrt(x) + np.sqrt(y)) ** 2 * 5.5) * 1.5 + 0.5 * np.exp(-(x * x + y * y) * 22)
+    return pic(np.clip(g, 0, 1)[..., None] * np.array([255, 255, 255]))
 
 
 def card():
@@ -206,21 +183,20 @@ def sparks(n, seed, size, blur):
     return l.filter(ImageFilter.GaussianBlur(blur * K))
 
 
-def picture(heroes, photo, clouds, text):
+def picture(heroes, photo, clouds, number):
     hero = lambda n: Image.open(sorted(glob.glob(f'{heroes}/{n}'))[0]).convert('RGBA')
-    im = sky(photo); back = im.copy()
-    n = number(text, back); im = add(im, sparks(40, 4, 3.2, .5), .8)
-    im.alpha_composite(shadow(n, 34, 26, 0.50)); side = Image.new('RGBA', (w, h), (7, 30, 112, 0)); side.putalpha(n.getchannel('A'))
-    for k in range(px(20), 0, -1): im.alpha_composite(moved(side, 0, k))
-    im.alpha_composite(n)
-    im.alpha_composite(cloud(clouds, 'b', (700, 470), 620, 2, .96)); im.alpha_composite(cloud(clouds, 'e', (1290, 480), 620, 2, .92, True))
+    im = sky(photo)
+    k = 0.91; n = Image.new('RGBA', (w, h)); n.paste(Image.open(number).convert('RGBA').resize((round(w * k), round(h * k)), Image.LANCZOS), (round(w * (1 - k) / 2), 0)); im = add(im, sparks(40, 4, 3.2, .5), .8)
+    halo = Image.new('RGBA', (w, h), (255, 255, 255, 0)); halo.putalpha(n.getchannel('A').filter(ImageFilter.GaussianBlur(46 * K)).point(lambda v: round(v * .5))); im.alpha_composite(halo)
+    im.alpha_composite(shadow(n, 20, 24, 0.42)); im.alpha_composite(n); im = add(im, star((655, 62), 120)); im = add(im, star((1254, 71), 66), .8)
+    im.alpha_composite(cloud(clouds, 'b', (690, 482), 600, 2, .96)); im.alpha_composite(cloud(clouds, 'e', (1290, 490), 600, 2, .92, True))
     q = [(x * K, y * K) for x, y in ((548, 462), (1372, 462), (1476, 1000), (444, 1000))]; c = tilt(card(), q)
     im.alpha_composite(shadow(c, 50, 40, 0.60)); side = Image.new('RGBA', (w, h), (20, 74, 190, 0)); side.putalpha(c.getchannel('A'))
     for k in range(px(24), 0, -1): im.alpha_composite(moved(side, 0, k))
     im.alpha_composite(c)
     left, right = player(hero('hero_*CHEER*'), (312, 618), 765, 5, 1), player(hero('hero_*DANCE*'), (1636, 622), 795, -4, 1)
     for p in (left, right): im.alpha_composite(shadow(p, 26, 18, 0.42)); im.alpha_composite(p)
-    im.alpha_composite(bat((520, 118), 96, -14, True)); im.alpha_composite(bat((92, 150), 72, 12, False, .6))
+    im.alpha_composite(bat((400, 128), 96, -14, True)); im.alpha_composite(bat((120, 168), 72, 12, False, .6))
     for a in (('b', (210, 985), 900, 3, 1), ('a', (1730, 985), 820, 3, 1, True), ('e', (760, 1068), 900, 2.5, 1), ('b', (1250, 1076), 780, 3, 1, True), ('c', (60, 1040), 560, 4, 1)): im.alpha_composite(cloud(clouds, *a))
     # a last touch of contrast, and a little darker into the corners
     a = np.asarray(im.convert('RGB').resize((W, H), Image.LANCZOS)).astype(float) / 255; a = a + 0.10 * (a - 0.5) * (1 - np.abs(2 * a - 1))

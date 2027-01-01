@@ -1,0 +1,34 @@
+<!doctype html><style>body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three'; import {SVGLoader} from 'three/addons/loaders/SVGLoader.js';
+const q=new URLSearchParams(location.search), v=q.get('v'), W=+q.get('w')||1440, H=W*9/16;
+const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); r.setSize(W,H); document.body.append(r.domElement);
+r.toneMapping=T.NeutralToneMapping; r.toneMappingExposure=1.1; 
+const L=new T.TextureLoader(), sky=await L.loadAsync('sky.jpg'), back=await L.loadAsync('back.png'); for(const t of[sky,back])t.colorSpace=T.SRGBColorSpace;
+sky.mapping=T.EquirectangularReflectionMapping;
+const s=new T.Scene(); const pm=new T.PMREMGenerator(r); s.environment=pm.fromEquirectangular(sky).texture; s.environmentRotation=new T.Euler(0,+(q.get('ry')||2.2),0); s.environmentIntensity=+(q.get('ei')||.8);
+const cam=new T.PerspectiveCamera(26,W/H,.1,50); cam.position.set(0,0,6.2); cam.lookAt(0,0,0);
+const grad=(st)=>{const c=document.createElement('canvas');c.width=8;c.height=512;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,512);st.forEach(([p,k])=>g.addColorStop(p,k));x.fillStyle=g;x.fillRect(0,0,8,512);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.repeat.set(1,1/740);t.offset.set(0,.03);t.wrapS=T.RepeatWrapping;return t};
+const P=(o)=>new T.MeshPhysicalMaterial(o);
+// the face: blue from light to deep, with the sky and its clouds lying on it and a slanting gleam, one picture over all three signs
+const face=()=>{const c=document.createElement('canvas');c.width=2048;c.height=1100;const x=c.getContext('2d');let g=x.createLinearGradient(0,0,0,1100);
+ for(const[p,k]of v==='G'?[[0,'#62c2ff'],[.34,'#2589ff'],[.66,'#0b5cff'],[1,'#0433d8']]:[[0,'#ffffff'],[.5,'#eef7ff'],[.8,'#b9dcff'],[1,'#7fbcff']])g.addColorStop(p,k);x.fillStyle=g;x.fillRect(0,0,2048,1100);
+ x.globalCompositeOperation=v==='G'?'screen':'multiply';x.globalAlpha=v==='G'?.34:.0;x.filter='grayscale(1) contrast(2.6) brightness(.62) blur(3px)';x.save();x.drawImage(back.image,500,760,1900,860,0,0,2048,1100);x.restore();x.filter='none';
+ x.globalCompositeOperation='source-over';x.globalAlpha=1;x.fillStyle=v==='G'?'rgba(255,255,255,.17)':'rgba(255,255,255,.55)';for(const[u,w]of[[250,190],[480,46],[1330,210],[1580,50]]){x.beginPath();x.moveTo(u+330,0);x.lineTo(u+330+w,0);x.lineTo(u-110+w,1100);x.lineTo(u-110,1100);x.fill()}
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
+const tex=face(); const M={body:P({color:0x0636c4,roughness:.2,clearcoat:.25,clearcoatRoughness:.05,specularIntensity:.12,envMapIntensity:.5}),
+ rim:P({color:0xffffff,emissive:0xdcecff,emissiveIntensity:.22,roughness:.16,clearcoat:1,clearcoatRoughness:.03}),
+ face:P({map:tex,roughness:.1,clearcoat:1,clearcoatRoughness:.015,envMapIntensity:.9})};
+const gl=await (await fetch('glyphs.json')).json(), g=new T.Group(); let x=0; const gap=74; const K=1/700*1.17;
+for(const k of gl){const sh=new SVGLoader().parse('<svg><path d="'+k.d+'"/></svg>').paths.flatMap(p=>SVGLoader.createShapes(p));
+ const ex=(depth,bt,bs,off,z,m,uv)=>{const e=new T.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelThickness:bt,bevelSize:bs,bevelOffset:off,bevelSegments:12,curveSegments:8});
+  if(uv){const p=e.attributes.position,u=e.attributes.uv;for(let j=0;j<p.count;j++)u.setXY(j,(p.getX(j)-k.b[0]+x+40)/1400,(1-(1-(p.getY(j)+40)/780)))}
+  const o=new T.Mesh(e,m);o.castShadow=o.receiveShadow=true;o.position.set(x-k.b[0],0,z);g.add(o)};
+ ex(+(q.get('d')||250),14,14,22,-250,M.body); ex(8,16,16,8,14,M.rim); ex(6,20,20,-22,34,M.face,true);
+ x+=k.b[2]-k.b[0]+gap}
+const all=new T.Group(); g.position.set(-(x-gap)/2,-350,0); all.add(g); all.scale.setScalar(K); all.position.set(0,.70,0); all.rotation.set(+(q.get('rx')||-.10),0,0); s.add(all);
+const sun=new T.DirectionalLight(0xfff4e2,3.2); sun.position.set(-3,4,4.5); sun.castShadow=true; r.shadowMap.enabled=true; r.shadowMap.type=T.PCFSoftShadowMap; sun.shadow.mapSize.set(4096,4096); sun.shadow.radius=4; sun.shadow.bias=-.0004; Object.assign(sun.shadow.camera,{left:-3,right:3,top:2,bottom:-2}); s.add(sun);
+const under=new T.DirectionalLight(0x6fb0ff,2.2); under.position.set(1,-4,3); s.add(under);
+r.render(s,cam); document.title='done';
+</script>

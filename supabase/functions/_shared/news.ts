@@ -5,6 +5,9 @@ export type News = { intro: string; parts: [string, string[]][]; cover: string }
 /** A picture in this repository, from the commit it came with, so that an old announcement never changes. */
 const art = (commit: string, file: string) => `https://raw.githubusercontent.com/AqualisX/xenion-launcher/${commit}/art/news/${file}`;
 
+/** Over the questions in Discord (faq.ts). */
+export const HELP_COVER = art("a93640505c326c9c0c6934d473b96aedbf2cb06d", "help.jpg");
+
 export const NEWS: Record<string, News> = {
   "build-130": {
     intro: "**New waypoints**, and blocks no longer break by themselves.",

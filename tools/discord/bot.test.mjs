@@ -1,13 +1,14 @@
 // The bot, without Discord: node --experimental-strip-types --no-warnings --test tools/discord/bot.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { DiscordError, verifyRequest } from "../../supabase/functions/_shared/discord.ts";
-import { answer, faqText, panel } from "../../supabase/functions/_shared/bot.ts";
-import { COMMANDS, FAQ_TOPICS } from "../../supabase/functions/_shared/commands.ts";
+import { answer, panel } from "../../supabase/functions/_shared/bot.ts";
+import { COMMANDS } from "../../supabase/functions/_shared/commands.ts";
+import { PARTS, QUESTIONS } from "../../supabase/functions/_shared/faq.ts";
 import { announcement, newest, toRelease, whatsNew } from "../../supabase/functions/_shared/release.ts";
-import { NEWS } from "../../supabase/functions/_shared/news.ts";
+import { HELP_COVER, NEWS } from "../../supabase/functions/_shared/news.ts";
 import { connect, news, PERMISSIONS } from "../../supabase/functions/_shared/setup.ts";
 import { GUILD, VERSIONS } from "../../supabase/functions/_shared/brand.ts";
 
@@ -65,11 +66,10 @@ test("admins have the only commands; each room gets its buttons", () => {
   COMMANDS.forEach(ok);
   for (const c of COMMANDS) assert.equal(c.default_member_permissions, "32");
   assert.deepEqual(COMMANDS[0].options.map((o) => o.name), ["download", "versions", "faq", "news"]);
-  for (const t of FAQ_TOPICS) assert.ok(faqText(t).body.length > 20);
   const buttons = (room) => panel(room).components.flatMap((r) => r.components);
   assert.deepEqual(buttons("download").map((b) => b.url), ["https://aqualisx.github.io/xe-launcher/#download"]);
   assert.deepEqual(buttons("versions").map((b) => b.custom_id), ["versions"]);
-  assert.deepEqual(buttons("faq").map((b) => b.custom_id), FAQ_TOPICS.map((t) => `faq:${t}`));
+  assert.deepEqual(buttons("faq").map((b) => b.custom_id ?? b.label), [...PARTS.map((p) => `ask:${p.id}`), "Download", "Website"]);
   for (const room of ["download", "versions", "faq"]) assert.deepEqual(panel(room).allowed_mentions, { parse: [] });
 });
 
@@ -79,14 +79,49 @@ test("versions are the app's", () => {
   assert.deepEqual(VERSIONS, app);
 });
 
+test("questions: within what Discord takes, and the app's own names", () => {
+  assert.equal(new Set(QUESTIONS.map((q) => q.id)).size, QUESTIONS.length);
+  assert.ok(PARTS.length <= 4, "a message has five rows, one is links");
+  for (const p of PARTS) assert.ok(p.questions.length <= 25);
+  for (const q of QUESTIONS) {
+    assert.ok(q.ask.length <= 40 && q.hint.length <= 50 && q.answer.length > 20 && q.answer.length < 2000, q.id);
+  }
+  // what an answer tells you to press is there to press
+  const app = [], walk = (dir) => readdirSync(dir, { withFileTypes: true }).forEach((f) => f.isDirectory() ? walk(`${dir}/${f.name}`) : f.name !== "News.kt" && app.push(readFileSync(`${dir}/${f.name}`, "utf8")));
+  walk("app/src/main/kotlin/com/xenoorigin/xenion");
+  const src = app.join("\n"), elsewhere = ["Microsoft", "Fenix ID", "Minecraft: Java Edition", ...VERSIONS.map((v) => v.id)];
+  for (const q of QUESTIONS) for (const [, name] of q.answer.matchAll(/\*\*(.+?)\*\*/g)) assert.ok(elsewhere.includes(name) || src.includes(`"${name}"`), `${q.id}: ${name}`);
+  assert.match(HELP_COVER, /\/[0-9a-f]{40}\/art\/news\/help\.jpg$/);
+  assert.ok(readFileSync("art/news/help.jpg").length < 8e6);
+});
+
+test("an old message with the questions turns into the new one; an answer turns into the next", async () => {
+  const w = world(), at = { channel_id: "700000" };
+  const old = { id: "800000", flags: 0, embeds: [{ title: "Common questions", description: "Press one." }], components: [{ type: 1, components: [{ type: 2, style: 1, label: "Install", custom_id: "faq:install" }] }] };
+  assert.equal((await ask(w, press("faq:install", { ...at, message: old }))).type, 4);
+  await w.idle();
+  const [, , body] = w.did("PATCH /channels/700000/messages/800000")[0];
+  assert.deepEqual(body, panel("faq"));
+  // as Discord gives it back: more fields, no empty ones
+  const now = JSON.parse(JSON.stringify({ id: "800000", flags: 0, ...panel("faq") })); now.components.forEach((r, n) => { r.id = n; }); now.embeds[0].image.proxy_url = "x";
+  const pick = { data: { custom_id: "ask:fix", values: ["crash"] } };
+  assert.equal((await ask(w, press("", { ...at, message: now, ...pick }))).type, 4);
+  await w.idle();
+  assert.equal(w.did("PATCH").length, 1, "already today's");
+  const next = await ask(w, press("", { ...at, message: { id: "9", flags: 64 }, ...pick }));
+  assert.equal(next.type, 7); assert.match(next.data.embeds[0].title, /crashes/);
+  assert.deepEqual(next.data.components.at(-1).components[0].options.filter((o) => o.default).map((o) => o.value), ["crash"]);
+  await w.idle(); assert.equal(w.did("PATCH").length, 1);
+});
+
 const thai = /[\u0e00-\u0e7f]/;
 const press = (custom_id, over = {}) => cmd("x", {}, { type: 3, data: { custom_id }, ...over });
 
 test("a button answers only the one who pressed, in English", async () => {
   const w = world();
-  for (const id of ["versions", ...FAQ_TOPICS.map((t) => `faq:${t}`)]) {
+  for (const [id, values] of [["versions"], ["faq:install"], ["faq:update"], ["faq:performance"], ...PARTS.flatMap((p) => p.questions.map((q) => [`ask:${p.id}`, [q.id]]))]) {
     for (const locale of ["en-US", "th"]) {
-      const r = await ask(w, press(id, { locale }));
+      const r = await ask(w, press(id, { locale, data: { custom_id: id, values } }));
       assert.equal(r.type, 4); assert.equal(r.data.flags, 64, id);
       assert.ok(!thai.test(text(r)), id + " " + locale);
     }
@@ -99,7 +134,7 @@ test("nothing works in somebody else's server; removed commands and buttons say 
   assert.match((await ask(w, cmd("announce", {}, { ...admin, guild_id: "1" }))).data.content, /only in the/);
   assert.match((await ask(w, cmd("download"))).data.content, /no longer here/);
   assert.match((await ask(w, press("bug"))).data.content, /no longer works/);
-  assert.match((await ask(w, press("faq:coins"))).data.content, /no longer works/);
+  assert.match((await ask(w, press("faq:nothing"))).data.content, /no longer works/);
   assert.equal(w.calls.length, 0);
 });
 

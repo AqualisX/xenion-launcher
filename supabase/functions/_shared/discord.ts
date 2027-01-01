@@ -15,6 +15,7 @@ export const MODAL_SUBMIT = 5;
 export const PONG = 1;
 export const CHANNEL_MESSAGE = 4;
 export const DEFERRED = 5;
+export const UPDATE_MESSAGE = 7;
 export const MODAL = 9;
 
 // Message flags

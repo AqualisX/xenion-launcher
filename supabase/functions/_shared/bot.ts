@@ -1,9 +1,10 @@
 // What the bot answers. Everything that talks to the network comes in `deps`, so the tests run it
 // without Discord or the database.
 
-import { APPLICATION_COMMAND, CHANNEL_MESSAGE, DEFERRED, DiscordError, EPHEMERAL, MESSAGE_COMPONENT, PING, PONG } from "./discord.ts";
-import { FAQ_TOPICS, type FaqTopic } from "./commands.ts";
+import { APPLICATION_COMMAND, CHANNEL_MESSAGE, DEFERRED, DiscordError, EPHEMERAL, MESSAGE_COMPONENT, PING, PONG, UPDATE_MESSAGE } from "./discord.ts";
+import { type Part, partOf, PARTS, type Question, QUESTIONS, TITLE } from "./faq.ts";
 import { BLUE, GUILD, ICON, NAME, SHORT, SITE, VERSIONS } from "./brand.ts";
+import { HELP_COVER } from "./news.ts";
 import { announcement, type Release } from "./release.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -41,27 +42,6 @@ const isAdmin = (i: Any): boolean => {
   try { return (BigInt(i?.member?.permissions ?? "0") & (ADMIN | MANAGE_GUILD)) !== 0n; } catch { return false; }
 };
 
-// ---------------------------------------------------------------- texts
-
-export function faqText(topic: FaqTopic): { title: string; body: string } {
-  const F: Record<FaqTopic, [string, string]> = {
-    install: [
-      "How to install",
-      `1. Open ${DOWNLOAD} and press Download.\n2. Open the file. If your phone asks, allow installing unknown apps.\n3. Open the app and sign in with the Microsoft account that owns Minecraft: Java Edition.\n\nNeeds Android 12 or newer.`,
-    ],
-    update: [
-      "Updates",
-      "When a new version is out, the app tells you when you open it and shows an update button. The file is checked against the official release before it installs.",
-    ],
-    performance: [
-      "Smoother game / more FPS",
-      `• ${SHORT} picks memory, picture size and view distance for your phone. Press **Tune again** in Settings to pick again.\n• Lower **Resolution** in Settings > Graphics: a little less sharp, but faster and cooler.\n• Black or broken picture? Try another **Renderer**.\n• In game, turn on the mods under **Performance**.`,
-    ],
-  };
-  const [title, body] = F[topic];
-  return { title, body };
-}
-
 // ---------------------------------------------------------------- the buttons in each room
 
 export const ROOMS = ["download", "versions", "faq"] as const;
@@ -69,28 +49,60 @@ export type Room = typeof ROOMS[number];
 
 const button = (label: string, custom_id: string) => ({ type: 2, style: 1, label, custom_id });
 
+/** One part of the questions as a menu; [now] is the one being read. */
+const menu = (p: Part, now?: Question) =>
+  row({
+    type: 3, custom_id: `ask:${p.id}`, placeholder: `${p.emoji} ${p.name}`,
+    options: p.questions.map((q) => ({ label: q.ask, value: q.id, description: q.hint, emoji: { name: q.emoji }, default: q === now || undefined })),
+  });
+
 /** The message that stays in a room. */
 export function panel(room: Room) {
-  const [title, description, buttons] = {
+  if (room === "faq") {
+    return {
+      embeds: [{
+        color: BLUE, title: TITLE, image: { url: HELP_COVER },
+        description: `${QUESTIONS.length} answers. Pick your question below, only you see the answer.\n\nNot in the list? Write it in this channel.`,
+      }],
+      components: [...PARTS.map((p) => menu(p)), row(open("Download", DOWNLOAD), open("Website", SITE))],
+      allowed_mentions: NO_PINGS,
+    };
+  }
+  const rooms: Record<Exclude<Room, "faq">, [string, string, unknown[]]> = {
     download: [`Download ${NAME}`, "Get it from our website. For Android 12 or newer.", [open("Download", DOWNLOAD)]],
     versions: ["Minecraft versions", `See which versions ${SHORT} can play.`, [button("Versions", "versions")]],
-    faq: ["Common questions", "Press one. Only you see the answer.",
-      [button("Install", "faq:install"), button("Updates", "faq:update"), button("More FPS", "faq:performance")]],
-  }[room] as [string, string, unknown[]];
+  };
+  const [title, description, buttons] = rooms[room];
   return { embeds: [{ color: BLUE, title, description, thumbnail: { url: ICON } }], components: [row(...buttons)], allowed_mentions: NO_PINGS };
 }
 
-function pressed(i: Any): Any {
+/** What a message shows, without what Discord adds to it. */
+const looks = (m: Any) => JSON.stringify([
+  m?.embeds?.[0]?.title, m?.embeds?.[0]?.description, m?.embeds?.[0]?.image?.url,
+  (m?.components ?? []).flatMap((r: Any) => r.components ?? []).map((c: Any) => [c.custom_id ?? c.url, c.label ?? c.placeholder, (c.options ?? []).map((o: Any) => [o.value, o.label, o.description])]),
+]);
+
+/** An older message with the questions becomes today's when somebody uses it, so nobody has to put it up again. */
+function renew(i: Any, d: Deps) {
+  const m = i.message;
+  if (!m?.id || !i.channel_id || looks(m) === looks(panel("faq"))) return;
+  d.later(d.rest("PATCH", `/channels/${i.channel_id}/messages/${m.id}`, panel("faq")));
+}
+
+function pressed(i: Any, d: Deps): Any {
   const id = String(i.data?.custom_id ?? "");
   if (id === "versions") {
-    return card(`What ${SHORT} 3.0 can play`,
+    return card(`What ${SHORT} can play`,
       VERSIONS.map((v) => `**${v.id}** ${v.name}${v.test ? " (testing)" : " (stable)"}`).join("\n") + "\n\nEach one keeps its own worlds, mods and options.",
       {}, { hidden: true });
   }
-  const topic = FAQ_TOPICS.find((x) => id === `faq:${x}`);
-  if (topic) {
-    const f = faqText(topic);
-    return card(f.title, f.body, {}, { hidden: true });
+  const q = QUESTIONS.find((x) => id.startsWith("ask:") ? x.id === i.data.values?.[0] : id === `faq:${x.id}`); // faq: the buttons of before
+  if (q) {
+    const r = card(`${q.emoji} ${q.ask}`, q.answer, {}, { hidden: true, components: [...(q.link ? [row(open(...q.link))] : []), menu(partOf(q), q)] });
+    // asked from an answer: that answer turns into this one
+    if ((i.message?.flags ?? 0) & EPHEMERAL) return { ...r, type: UPDATE_MESSAGE };
+    renew(i, d);
+    return r;
   }
   return hidden("This button no longer works.");
 }
@@ -148,7 +160,7 @@ async function handle(i: Any, d: Deps): Promise<Any> {
   try {
     if (i?.guild_id !== GUILD || !i.member?.user?.id) return hidden(`This works only in the ${NAME} server.`);
     if (i.type === APPLICATION_COMMAND) return await command(i, d);
-    if (i.type === MESSAGE_COMPONENT) return pressed(i);
+    if (i.type === MESSAGE_COMPONENT) return pressed(i, d);
   } catch (e) {
     console.error("interaction failed", e instanceof Error ? e.message : e);
     if (e instanceof DiscordError && e.status === 403) return hidden(NO_ACCESS);

@@ -27,7 +27,7 @@ for(const k of gl){const sh=new SVGLoader().parse('<svg><path d="'+k.d+'"/></svg
   const o=new T.Mesh(e,m);o.castShadow=o.receiveShadow=true;o.position.set(x-k.b[0],0,z);g.add(o)};
  ex(+(q.get('d')||250),14,14,22,-250,M.body); ex(8,16,16,8,14,M.rim); ex(6,20,20,-22,34,M.face,true);
  x+=k.b[2]-k.b[0]+gap}
-const all=new T.Group(); g.position.set(-(x-gap)/2,-350,0); all.add(g); all.scale.setScalar(K); all.position.set(0,+(q.get('y')||.70),0); all.rotation.set(+(q.get('rx')||-.10),0,0); s.add(all);
+const all=new T.Group(); g.position.set(-(x-gap)/2,-350,0); all.add(g); all.scale.setScalar(K); all.position.set(0,+(q.get('y')||.70),0); all.rotation.set(+(q.get('rx')||-.10),+(q.get('turn')||0),0); s.add(all);
 const sun=new T.DirectionalLight(0xfff4e2,3.2); sun.position.set(-3,4,4.5); sun.castShadow=true; r.shadowMap.enabled=true; r.shadowMap.type=T.PCFSoftShadowMap; sun.shadow.mapSize.set(4096,4096); sun.shadow.radius=4; sun.shadow.bias=-.0004; Object.assign(sun.shadow.camera,{left:-3,right:3,top:2,bottom:-2}); s.add(sun);
 const under=new T.DirectionalLight(0x6fb0ff,2.2); under.position.set(1,-4,3); s.add(under);
 r.render(s,cam); document.title='done';

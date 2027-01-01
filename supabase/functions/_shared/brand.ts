@@ -7,9 +7,8 @@ export const ICON = SITE + "assets/fenix/icon-192.png";
 export const REPO = "AqualisX/xenion-launcher";
 export const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
 export const BLUE = 0x4aa8ff;
-export const RED = 0xff6b6b;
 
-/** Our own Discord server. The commands exist only there, and only there can the bot give roles or coins. */
+/** Our own Discord server. The commands exist only there, and only there does the bot work. */
 export const GUILD = "1579530397812007065";
 
 /** The last release under the old name; anything newer is Fenix 3.0 or later. */

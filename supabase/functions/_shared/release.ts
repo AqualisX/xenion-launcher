@@ -28,10 +28,9 @@ export function whatsNew(notes: string): string {
   return s.length > 3000 ? s.slice(0, 2990) + "…" : s;
 }
 
-export function announcement(r: Release, pingRole: string | null) {
+export function announcement(r: Release) {
   const news = whatsNew(r.notes);
   return {
-    content: pingRole ? `<@&${pingRole}>` : "",
     embeds: [{
       color: BLUE,
       title: r.name.startsWith(NAME) ? r.name : `${NAME}: ${r.name}`,
@@ -47,6 +46,6 @@ export function announcement(r: Release, pingRole: string | null) {
         { type: 2, style: 5, label: "รายละเอียด • Details", url: r.url },
       ],
     }],
-    allowed_mentions: pingRole ? { roles: [pingRole] } : { parse: [] },
+    allowed_mentions: { parse: [] },
   };
 }

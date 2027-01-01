@@ -7,9 +7,8 @@ import { GUILD, ICON, NAME } from "./brand.ts";
 import { announcement } from "./release.ts";
 import type { Deps } from "./bot.ts";
 
-// See channels, send messages, embeds, files, history; call a role that can't be mentioned by everyone
-// (the bot names who it calls in every message, never @everyone); give roles; private rooms.
-export const PERMISSIONS = [10, 11, 14, 15, 16, 17, 28, 34, 36, 38].reduce((a, n) => a | (1n << BigInt(n)), 0n).toString();
+// See channels, send messages, embeds: all that posting an announcement needs.
+export const PERMISSIONS = [10, 11, 14].reduce((a, n) => a | (1n << BigInt(n)), 0n).toString();
 export const inviteUrl = (app: string) =>
   `https://discord.com/oauth2/authorize?client_id=${app}&scope=bot+applications.commands&permissions=${PERMISSIONS}&guild_id=${GUILD}&disable_guild_select=true`;
 
@@ -67,28 +66,11 @@ export async function news(d: Deps): Promise<string> {
   if (r.build <= last) return `done: ${c.announced} is the newest`;
   if (!await d.db("discord_config_set", { p_k: "announced", p_v: r.tag })) return `done: ${r.tag}`;
   try {
-    await d.rest("POST", `/channels/${c.news}/messages`, announcement(r, c.role_updates ?? null));
+    await d.rest("POST", `/channels/${c.news}/messages`, announcement(r));
   } catch (e) {
     await d.db("discord_config_set", { p_k: "announced", p_v: c.announced || "build-0" });
     console.error("news", e instanceof Error ? e.message : e);
     return "wait: couldn't post";
   }
   return `done: posted ${r.tag}`;
-}
-
-
-/** One message in the news channel to see that posting works, only when `test` was set in the database. */
-export async function testPost(d: Deps): Promise<string> {
-  const c = await d.db("discord_config_get");
-  if (!c.test || !c.news || !await d.db("discord_config_set", { p_k: "test", p_v: "" })) return "off";
-  try {
-    await d.rest("POST", `/channels/${c.news}/messages`, {
-      content: `🔧 ทดสอบระบบประกาศของ ${NAME} ไม่ใช่อัปเดตใหม่ ลบได้เลย\nTesting ${NAME} announcements. This is not a new update.`,
-      allowed_mentions: { parse: [] },
-    });
-  } catch (e) {
-    console.error("test", e instanceof Error ? e.message : e);
-    return `failed: ${e instanceof DiscordError ? e.status : "no answer"}`;
-  }
-  return "done: posted the test message";
 }

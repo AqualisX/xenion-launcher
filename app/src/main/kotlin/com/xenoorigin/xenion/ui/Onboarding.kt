@@ -96,8 +96,7 @@ object Legal {
             "your coins and items, your friends list, and your profile: its name, friend code, picture, frame, colour, banner, the line about you and your achievements. " +
             "It also keeps a copy of your settings (Fenix, the game buttons and the Fenix tools), so they come back when you sign in again. " +
             "Your Minecraft accounts, sign-in tokens, worlds, waypoints and mods are never part of that copy. " +
-            "Friends see your profile, and your Minecraft name and skin when you play with a Microsoft account. Other players never see your email. " +
-            "If you link your Discord account, the server also keeps its number beside your Fenix ID, to give you coins there. It keeps no Discord name or message. You can unlink it any time.",
+            "Friends see your profile, and your Minecraft name and skin when you play with a Microsoft account. Other players never see your email.",
         "The lobby and what friends see" to
             "You can invite friends into your lobby. While you are in one together, you see each other's skin and the Fenix things you wear. An invite lasts ten minutes. " +
             "While Fenix is open, friends see that you're online; while you play, also the version and the server: \"Singleplayer\", the server's name, " +

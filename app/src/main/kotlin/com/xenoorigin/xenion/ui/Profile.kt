@@ -45,9 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.repeatOnLifecycle
 import com.xenoorigin.xenion.R
-import com.xenoorigin.xenion.cloud.DiscordLink
 import com.xenoorigin.xenion.cloud.Look
 import com.xenoorigin.xenion.cloud.Profiles
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +83,6 @@ fun ProfilePage(vm: LauncherViewModel, head: @Composable () -> Unit = {}) {
             ) { GlyphIcon(Glyph.PENCIL, Color.White, Modifier.size(15.dp)); BasicText("Edit", style = Type.Label.copy(fontSize = 13.sp, color = Color.White)) }
         })
         IdRow(vm)
-        vm.account?.let { androidx.compose.runtime.key(it.userId) { DiscordRow(vm) } }
         Achievements(vm)
         val owned = vm.wallet?.owned.orEmpty()
         if (owned.isNotEmpty()) {
@@ -132,69 +129,6 @@ private fun IdRow(vm: LauncherViewModel) {
     }
 }
 
-/** Linking your Discord account: a code to give the bot, and what it's good for. Nothing until we know if it is linked. */
-@Composable
-private fun DiscordRow(vm: LauncherViewModel) {
-    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
-    val files = ctx.filesDir
-    var linked by remember { mutableStateOf<Boolean?>(null) }
-    var code by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var sure by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    // while a code is shown and the app is in front, look whether the bot has had it
-    LaunchedEffect(code) {
-        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-            do {
-                withContext(Dispatchers.IO) { DiscordLink.linked(files) }?.let { now ->
-                    if (now && code != null) { code = null; msg = null; vm.notice = "Your Discord is linked"; vm.refreshWallet() }
-                    linked = now
-                }
-                delay(5_000)
-            } while (code != null)
-        }
-    }
-    val on = linked ?: return
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                BasicText("Discord", style = Type.Label.copy(fontSize = 15.sp))
-                BasicText(
-                    when {
-                        on && sure -> "Your coins and items stay. You won't get the daily coins."
-                        on -> "Linked. Type /daily in our Discord for coins every day."
-                        else -> "Link it for 100 coins now and more every day."
-                    }, style = Type.Small,
-                )
-            }
-            if (on) AqButton(if (busy) "Unlinking…" else if (sure) "Tap again to unlink" else "Unlink", filled = false, enabled = !busy, said = "Unlink Discord", modifier = Modifier.width(if (sure) 160.dp else 100.dp)) {
-                if (!sure) { sure = true; return@AqButton }
-                sure = false; busy = true; msg = null
-                scope.launch {
-                    if (withContext(Dispatchers.IO) { DiscordLink.unlink(files) }) linked = false else msg = "Couldn't reach Fenix. Check your connection."
-                    busy = false
-                }
-            } else if (code == null) AqButton(if (busy) "Getting a code…" else "Link Discord", filled = true, enabled = !busy, said = "Link Discord", modifier = Modifier.width(150.dp)) {
-                busy = true; msg = null
-                scope.launch {
-                    code = withContext(Dispatchers.IO) { DiscordLink.code(files) }
-                    if (code == null) msg = "Couldn't get a code. Check your connection and try again."
-                    busy = false
-                }
-            }
-        }
-        code?.let { c ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CopyChip(c, "Discord code")
-                BasicText("In our Discord, type /link and give it this code. It works for 10 minutes.", style = Type.Small, modifier = Modifier.weight(1f))
-                AqButton("Open Discord", filled = true, modifier = Modifier.width(130.dp)) { Links.open(ctx, Links.DISCORD) }
-            }
-        }
-        msg?.let { AqNote(it, color = Xc.Accent) }
-    }
-}
-
 /** Every achievement: the earned ones first and in colour, the rest with how far along they are. Tap one to see how. */
 @Composable
 private fun Achievements(vm: LauncherViewModel) {
@@ -233,17 +167,13 @@ private fun AchievementTile(q: Quest, got: Boolean, n: Int, open: Boolean, modif
 }
 
 @Composable
-internal fun FriendCodeChip(code: String, label: String? = "Friend code", big: Boolean = false) = CopyChip(code, "Friend code", label, big)
-
-/** A code you can tap to copy; [said] names it for a screen reader, [label] is written before it. */
-@Composable
-internal fun CopyChip(code: String, said: String, label: String? = null, big: Boolean = false) {
+internal fun FriendCodeChip(code: String, label: String? = "Friend code", big: Boolean = false) {
     val clip = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     Row(
         Modifier.clip(soft(8.dp)).background(Xc.faint(0.06f))
             .pressable { clip.setText(AnnotatedString(code)); copied = true }
-            .semantics { contentDescription = "$said $code. Tap to copy." }.padding(horizontal = if (big) 14.dp else 10.dp, vertical = if (big) 9.dp else 5.dp),
+            .semantics { contentDescription = "Friend code $code. Tap to copy." }.padding(horizontal = if (big) 14.dp else 10.dp, vertical = if (big) 9.dp else 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (label != null) BasicText(label, style = Type.Small.copy(color = Xc.Text.copy(alpha = 0.78f)), maxLines = 1)

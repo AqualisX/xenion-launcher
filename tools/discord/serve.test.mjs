@@ -15,9 +15,12 @@ globalThis.fetch = async (url, o = {}) => {
     assert.equal(o.headers.apikey, "service");
     const fn = path.split("/").pop();
     if (fn === "discord_config_get") { looks++; await pause(slow); return Response.json(config); }
-    if (fn === "fenix_online") await pause(slow * 2);
     if (fn === "discord_config_set") { config[a.p_k] = a.p_v; return Response.json(true); }
-    return Response.json(fn === "discord_turn" ? true : fn === "fenix_online" ? 2 : [{ day: 1, week: 2 }]);
+    return Response.json(fn === "discord_turn");
+  }
+  if (path.startsWith("https://api.github.com/")) {
+    await pause(slow * 2);
+    return Response.json([{ tag_name: "build-120", name: "Fenix Client 3.0.0", assets: [{ name: "a.apk", browser_download_url: "https://x/a.apk" }] }]);
   }
   if (path.startsWith("https://")) return new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "image/png" } });
   auth.push(o.headers.Authorization);
@@ -40,16 +43,16 @@ assert.match(said, /เสร็จแล้ว/); assert.ok(!said.includes("sec
 assert.ok(auth.every((x) => x === "Bot secret-token"), "trimmed");
 // just woken, far from the database: Discord gives 3 seconds from when it asked, the key lookup included
 slow = 1200;
-const online = { type: 2, application_id: "4", token: "t", guild_id: "1579530397812007065", member: { user: { id: "1" } }, locale: "en-US", data: { name: "online" } };
+const download = { type: 2, application_id: "4", token: "t", guild_id: "1579530397812007065", member: { user: { id: "1" } }, locale: "en-US", data: { name: "download" } };
 const began = Date.now();
-const first = await (await post(online)).json();
+const first = await (await post(download)).json();
 assert.ok(Date.now() - began < 2000, `answered after ${Date.now() - began} ms`);
 assert.equal(first.type, 5, "told to wait");
 await Promise.all(later); slow = 0;
 assert.equal((await post({ type: 1 })).status, 200); assert.deepEqual(await (await post({ type: 1 })).json(), { type: 1 });
 for (let n = 0; n < 5; n++) assert.equal((await post({ type: 1 }, false)).status, 401);
 assert.ok(looks <= 2, "strangers don't make it ask the database: " + looks);
-const r = await (await post({ type: 2, guild_id: "1579530397812007065", member: { user: { id: "1" } }, locale: "en-US", data: { name: "online" } })).json();
-assert.match(r.data.embeds[0].title, /2 people/);
+const r = await (await post({ ...download, data: { name: "versions" } })).json();
+assert.match(r.data.embeds[0].description, /26\.3/);
 assert.match(await (await get("?news")).text(), /^off/);
 console.log("serve: ok");

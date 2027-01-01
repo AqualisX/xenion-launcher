@@ -79,7 +79,7 @@ class MenuShots {
         rule.mainClock.advanceTimeBy(500)
         rule.runOnUiThread { state.open = true }
         MenuPage.entries.forEach { p -> rule.runOnUiThread { state.page = p }; rule.mainClock.advanceTimeBy(1500); save("menu_${p.name.lowercase()}") }
-        rule.runOnUiThread { state.page = MenuPage.MODS; state.tool = "shulker_preview" }
+        rule.runOnUiThread { state.page = MenuPage.MODS; state.tool = "crosshair" }
         rule.mainClock.advanceTimeBy(1500); save("menu_mod")
     }
 

@@ -119,7 +119,7 @@ private fun ModRow(state: PanelState, t: ClientTools.Tool) {
     }
 }
 
-/** One mod: its clip, what it does and its choices. */
+/** One mod: what it does and its choices. */
 @Composable
 private fun ModSettings(state: PanelState, t: ClientTools.Tool) {
     val fav = t.key in state.favorites
@@ -142,20 +142,8 @@ private fun ModSettings(state: PanelState, t: ClientTools.Tool) {
             ) { ToolIcon("heart", if (fav) Xc.Accent else Xc.Muted, Modifier.size(20.dp)) }
             XSwitch(state.isOn(t.key)) { state.setValue(t.key, if (it) "1" else "0") }
         }
-        // the clip beside the words where there is room, so the choices below stay in sight
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val words: @Composable () -> Unit = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BasicText(t.help, style = Type.Body.copy(color = Xc.Muted, fontSize = 13.sp, lineHeight = 18.sp))
-                    t.note?.let { BasicText(it, style = Type.Small.copy(color = PanelWarn)) }
-                }
-            }
-            if (maxWidth < 440.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { ClipPlayer(t.key); words() }
-            else Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (ModClips.hasClip(androidx.compose.ui.platform.LocalContext.current, t.key)) ClipPlayer(t.key, Modifier.weight(0.46f))
-                Box(Modifier.weight(0.54f)) { words() }
-            }
-        }
+        BasicText(t.help, style = Type.Body.copy(color = Xc.Muted, fontSize = 13.sp, lineHeight = 18.sp))
+        t.note?.let { BasicText(it, style = Type.Small.copy(color = PanelWarn)) }
         if (t.settings.isNotEmpty()) Section("sliders", "Settings") { t.settings.forEach { s -> ChoiceRow(state, s) } }
         if (t.key == "waypoints") BigRow("waypoints", "My waypoints", "See, add and share your points", state.clientOn) { state.open = false; state.waypointsOpen = true }
         if (t.onHud) {

@@ -111,3 +111,15 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "$APK" "$SRC" SHA256SUMS.txt --title "Fenix Client ${{ steps.ver.outputs.name }}" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi
+      # The bot posts the newest release in our Discord if it hasn't yet. The address needs no key: it takes nothing in.
+      - name: Tell our Discord
+        if: steps.key.outputs.ok == 'true'
+        continue-on-error: true
+        run: |
+          for i in 1 2 3 4 5; do
+            said=$(curl -sS -m 30 "https://hweucdzrpkgndroslwrb.supabase.co/functions/v1/discord-bot?news" || echo "wait: no answer")
+            echo "$said"
+            case "$said" in done*|off*) exit 0;; esac
+            sleep 65
+          done
+          echo "::warning::The bot didn't announce this release. Use /announce in Discord."

@@ -1,6 +1,8 @@
 // Small helpers for Discord HTTP interactions (no gateway).
 // Docs: https://discord.com/developers/docs/interactions/overview
 
+import { SITE } from "./brand.ts";
+
 export const API = "https://discord.com/api/v10";
 
 // Interaction types
@@ -12,12 +14,13 @@ export const MODAL_SUBMIT = 5;
 // Response types
 export const PONG = 1;
 export const CHANNEL_MESSAGE = 4;
+export const DEFERRED = 5;
 export const MODAL = 9;
 
 // Message flags
 export const EPHEMERAL = 1 << 6;
 
-function hexToBytes(hex: string): Uint8Array | null {
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> | null {
   if (!/^(?:[0-9a-fA-F]{2})+$/.test(hex)) return null;
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
@@ -49,34 +52,32 @@ export async function verifyRequest(
   }
 }
 
-/** Calls the Discord REST API as the bot. Throws with the status on failure. */
-export async function rest(
-  token: string,
-  method: string,
-  path: string,
-  body?: unknown,
-  reason?: string,
-): Promise<unknown> {
-  const headers: Record<string, string> = {
-    Authorization: `Bot ${token}`,
-    "User-Agent": "DiscordBot (https://github.com/XenoORIGIN/xenion-launcher, 1.0)",
-  };
+export class DiscordError extends Error {
+  status: number;
+  constructor(status: number, what: string) {
+    super(`Discord ${status}: ${what}`);
+    this.status = status;
+  }
+}
+
+/** Calls the Discord REST API as the bot; waits out one short rate limit. Throws a DiscordError on failure. */
+export async function rest(token: string, method: string, path: string, body?: unknown, reason?: string): Promise<unknown> {
+  const headers: Record<string, string> = { "User-Agent": `DiscordBot (${SITE}, 2.0)` };
+  if (token) headers.Authorization = `Bot ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (reason) headers["X-Audit-Log-Reason"] = encodeURIComponent(reason);
-  const res = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  if (!res.ok) throw new Error(`Discord ${method} ${path.split("?")[0]} -> ${res.status}`);
-  return res.status === 204 ? null : await res.json();
+  for (let again = true; ; again = false) {
+    const res = await fetch(API + path, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(8000),
+    });
+    if (res.ok) return res.status === 204 ? null : await res.json();
+    const wait = Number(res.headers.get("Retry-After") ?? "99");
+    const said = (await res.text()).slice(0, 300);
+    if (res.status === 429 && again && wait <= 5) { await new Promise((r) => setTimeout(r, wait * 1000 + 100)); continue; }
+    // a webhook path holds a token: never in a message or a log
+    throw new DiscordError(res.status, `${method} ${path.startsWith("/webhooks/") ? "/webhooks/…" : path.split("?")[0]} ${said}`);
+  }
 }
 
-/** Constant-time string compare for shared secrets. */
-export function sameSecret(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0 && x.length > 0;
-}
-
-export function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
-}
+export const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });

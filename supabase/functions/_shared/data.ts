@@ -1,61 +1,35 @@
-// Network data the bot reads: the latest Aqualis release on GitHub and the Aqualis player list.
+// What the bot reads and keeps: releases on GitHub, and the Fenix database.
 
-import { type Release, toRelease } from "./release.ts";
+import { newest, type Release } from "./release.ts";
+import { REPO } from "./brand.ts";
 
-const RELEASES = "https://api.github.com/repos/XenoORIGIN/xe-launcher/releases?per_page=20";
-let cached: { at: number; value: Release | null } | null = null;
+let cached: { at: number; value: Release } | null = null;
 
-async function getJson(url: string, init: RequestInit = {}, ms = 2000): Promise<unknown> {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), ms);
+/** The newest release, kept for 10 minutes unless [fresh]. Null: GitHub didn't answer. */
+export async function latestRelease(fresh = false): Promise<Release | null> {
+  if (!fresh && cached && Date.now() - cached.at < 10 * 60_000) return cached.value;
   try {
-    const res = await fetch(url, { ...init, signal: ctl.signal });
-    if (!res.ok) throw new Error(`${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** Newest published Aqualis release (tags aqualis-*), cached for 10 minutes. */
-export async function latestRelease(): Promise<Release | null> {
-  if (cached && Date.now() - cached.at < 10 * 60_000) return cached.value;
-  try {
-    const list = await getJson(RELEASES, { headers: { Accept: "application/vnd.github+json", "User-Agent": "aqualis-discord-bot" } });
-    const value = (Array.isArray(list) ? list : []).map(toRelease).find((r) => r !== null) ?? null;
-    cached = { at: Date.now(), value };
+    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`, {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "FenixClient/1.0" }, signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const value = newest(await res.json());
+    if (value) cached = { at: Date.now(), value };
     return value;
-  } catch {
-    return cached?.value ?? null;
+  } catch (e) {
+    console.error("releases", e instanceof Error ? e.message : e);
+    return fresh ? null : cached?.value ?? null;
   }
 }
 
-function rpc(name: string, args: unknown, key: string): Promise<unknown> {
-  const url = Deno.env.get("SUPABASE_URL");
+/** Calls a database function with the bot's own key. Throws when it fails. */
+export async function db(fn: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) throw new Error("supabase env missing");
-  return getJson(`${url}/rest/v1/rpc/${name}`, {
-    method: "POST",
-    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify(args),
+  const res = await fetch(`${url}/rest/v1/rpc/${fn}`, {
+    method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(args), signal: AbortSignal.timeout(6000),
   });
-}
-
-/** Same public lookup the app uses: only players who opted in and were seen in 30 days. */
-export async function lookup(name: string): Promise<{ name: string; cape: string | null } | null> {
-  const rows = await rpc("lookup", { p_names: [name] }, Deno.env.get("SUPABASE_ANON_KEY") ?? "");
-  const row = Array.isArray(rows) ? rows[0] : null;
-  return row ? { name: String(row.name), cape: row.cape ?? null } : null;
-}
-
-/** Counts only, no names. aqualis_stats() can be called by the service role alone. */
-export async function stats(): Promise<{ day: number; week: number } | null> {
-  try {
-    const rows = await rpc("aqualis_stats", {}, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
-    const row = Array.isArray(rows) ? rows[0] : rows;
-    // deno-lint-ignore no-explicit-any
-    const r = row as any;
-    return r ? { day: Number(r.day ?? 0), week: Number(r.week ?? 0) } : null;
-  } catch {
-    return null;
-  }
+  if (!res.ok) { await res.body?.cancel(); throw new Error(`${fn} -> ${res.status}`); }
+  return res.status === 204 ? null : await res.json();
 }

@@ -25,7 +25,11 @@ const deps: Deps = {
 let key = "", keyAt = 0; // Discord's public key for this bot, kept by connect()
 const say = (text: string, status = 200) => new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
+// Discord gives up after 3 seconds. Past this, counted from when its call came in, it is told to wait.
+const PATIENCE = 1500;
+
 Deno.serve(async (req) => {
+  const came = Date.now();
   if (req.method === "GET") {
     const q = new URL(req.url).searchParams;
     if (!q.has("connect") && !q.has("news")) return say(`${NAME} bot`);
@@ -50,5 +54,5 @@ Deno.serve(async (req) => {
     ok = await verifyRequest(key, sig, at, body);
   }
   if (!ok) return say("invalid request signature", 401);
-  return json(await answer(JSON.parse(body), deps));
+  return json(await answer(JSON.parse(body), deps, Math.max(0, PATIENCE - (Date.now() - came))));
 });

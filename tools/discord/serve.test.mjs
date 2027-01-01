@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const k = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
 const pub = hex(await crypto.subtle.exportKey("raw", k.publicKey));
-let handler, looks = 0; const config = {}, later = [], auth = [];
+let handler, looks = 0, slow = 0; const config = {}, later = [], auth = [];
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 Deno.serve = (h) => { handler = h; };
 globalThis.EdgeRuntime = { waitUntil: (p) => later.push(p) };
 const answers = { "/applications/@me": { id: "4", verify_key: pub, bot: {} } };
@@ -13,7 +14,8 @@ globalThis.fetch = async (url, o = {}) => {
   if (path.startsWith("http://db/")) {
     assert.equal(o.headers.apikey, "service");
     const fn = path.split("/").pop();
-    if (fn === "discord_config_get") { looks++; return Response.json(config); }
+    if (fn === "discord_config_get") { looks++; await pause(slow); return Response.json(config); }
+    if (fn === "fenix_online") await pause(slow * 2);
     if (fn === "discord_config_set") { config[a.p_k] = a.p_v; return Response.json(true); }
     return Response.json(fn === "discord_turn" ? true : fn === "fenix_online" ? 2 : [{ day: 1, week: 2 }]);
   }
@@ -36,6 +38,14 @@ Deno.env.set("DISCORD_BOT_TOKEN", " secret-token\n");
 const said = await (await get("?connect")).text();
 assert.match(said, /เสร็จแล้ว/); assert.ok(!said.includes("secret-token"));
 assert.ok(auth.every((x) => x === "Bot secret-token"), "trimmed");
+// just woken, far from the database: Discord gives 3 seconds from when it asked, the key lookup included
+slow = 1200;
+const online = { type: 2, application_id: "4", token: "t", guild_id: "1579530397812007065", member: { user: { id: "1" } }, locale: "en-US", data: { name: "online" } };
+const began = Date.now();
+const first = await (await post(online)).json();
+assert.ok(Date.now() - began < 2000, `answered after ${Date.now() - began} ms`);
+assert.equal(first.type, 5, "told to wait");
+await Promise.all(later); slow = 0;
 assert.equal((await post({ type: 1 })).status, 200); assert.deepEqual(await (await post({ type: 1 })).json(), { type: 1 });
 for (let n = 0; n < 5; n++) assert.equal((await post({ type: 1 }, false)).status, 401);
 assert.ok(looks <= 2, "strangers don't make it ask the database: " + looks);

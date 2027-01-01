@@ -508,6 +508,13 @@ export async function answer(i: Any, d: Deps, patience = 1700): Promise<Any> {
   const first = await Promise.race([work, new Promise<symbol>((r) => { timer = setTimeout(() => r(late), patience); })]);
   clearTimeout(timer);
   if (first !== late) return first;
-  d.later(work.then(({ data: { flags: _, ...data } }) => d.rest("PATCH", `/webhooks/${i.application_id}/${i.token}/messages/@original`, data)));
+  d.later(work.then(async ({ data: { flags: _, ...data } }) => {
+    const fill = () => d.rest("PATCH", `/webhooks/${i.application_id}/${i.token}/messages/@original`, data);
+    try { await fill(); } catch (e) {
+      if (!(e instanceof DiscordError && e.status === 404)) throw e;
+      await d.wait(1000); // the answer was quicker than our "wait" reached Discord
+      await fill();
+    }
+  }));
   return { type: DEFERRED, data: { flags: i.type === APPLICATION_COMMAND && PUBLIC.includes(i.data?.name) ? undefined : EPHEMERAL } };
 }

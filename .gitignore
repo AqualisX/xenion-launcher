@@ -9,3 +9,4 @@ target/
 .agents/
 .claude/skills/
 skills-lock.json
+.kotlin/

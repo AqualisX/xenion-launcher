@@ -68,10 +68,11 @@ class MenuShots {
                         FenixMenu(state, cine, onClose = { state.open = false }) { p ->
                             when (p) {
                                 MenuPage.QUICK -> QuickTiles("60 FPS · RAM 3.1 / 7.6 GB · 34.2 °C · 78%", listOf("Screenshot" to "camera", "Chat" to "chat", "Keyboard" to "keystrokes", "Emotes" to "emotes", "Waypoints" to "waypoints",
-                                    "Move buttons" to "move", "Move HUD" to "hitbox", "Hide HUD" to "hide_scoreboard", "Mouse pointer" to "pointer", "Debug screen" to "debug", "Press a key" to "key", "Game log" to "log").map { Quick(it.first, it.second) {} }) {}
+                                    "Add a button" to "plus", "Move buttons" to "move", "Move HUD" to "hitbox", "Hide HUD" to "hide_scoreboard", "Mouse pointer" to "pointer", "Debug screen" to "debug", "Game log" to "log").map { Quick(it.first, it.second) {} }) {}
                                 MenuPage.MODS -> ModsPage(state)
                                 MenuPage.BUTTONS -> com.xenoorigin.xenion.engine.Page {
-                                    com.xenoorigin.xenion.engine.BigRow("move", "Move buttons", "Drag every button to where your thumbs are. They line up by themselves.", lit = true) {}
+                                    com.xenoorigin.xenion.engine.BigRow("plus", "Add a button", "Jump, a hotbar slot, a mod's key or any other: pick it, then put it where you like.", lit = true) {}
+                                    com.xenoorigin.xenion.engine.BigRow("move", "Move, change or remove buttons", "Drag them to where your thumbs are. Tap one to change what it does.") {}
                                     com.xenoorigin.xenion.engine.Section("view", "Looking around") { com.xenoorigin.xenion.engine.SliderRow("Look speed", "How fast the view turns when you drag", 100, 25, 300, 5, "%") {}; com.xenoorigin.xenion.engine.SwitchRow("Turn with the phone", "Tilt the phone to aim (gyro)", true) {} }
                                 }
                                 else -> com.xenoorigin.xenion.engine.Page { com.xenoorigin.xenion.engine.Presets(com.xenoorigin.xenion.engine.Preset.BALANCED) {}; com.xenoorigin.xenion.engine.Section("screen", "Picture") { com.xenoorigin.xenion.engine.SliderRow("Sharpness", "Lower runs faster and cooler. You see it right away.", 75, 25, 100, 5, "%") {} } }
@@ -135,6 +136,8 @@ class MenuShots {
         rule.mainClock.advanceTimeBy(800); save("button_editor")
         rule.onNode(androidx.compose.ui.test.hasContentDescription("Jump button. Drag to move.")).performClick()
         rule.mainClock.advanceTimeBy(500); save("button_editor_picked")
+        rule.onNode(androidx.compose.ui.test.hasText("Change")).performClick(); rule.mainClock.advanceTimeBy(1500); save("button_picker")
+        rule.onNode(androidx.compose.ui.test.hasText("Any key")).performClick(); rule.mainClock.advanceTimeBy(1500); save("button_picker_keys")
     }
 
     @Test fun bootCurtain() {

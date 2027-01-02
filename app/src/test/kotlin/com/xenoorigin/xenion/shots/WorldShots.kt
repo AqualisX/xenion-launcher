@@ -83,6 +83,8 @@ class WorldShots {
         assumeTrue(PcGl.start(w, h))
         val world = WorldRenderer(); val player = SkinRenderer().also { it.backdrop = world; it.yaw = SkinSpin.REST_YAW }
         System.getenv("WORLD_SKIN")?.takeIf { File(it).isFile }?.let { player.setSkin(android.graphics.BitmapFactory.decodeFile(it, android.graphics.BitmapFactory.Options().apply { inScaled = false })) }
+        // WORLD_STAND=0-3: hold one way of standing, no moves
+        System.getenv("WORLD_STAND")?.toIntOrNull()?.let { player.standPin = it; player.reducedMotion = true }
         player.onSurfaceCreated(null, null); player.onSurfaceChanged(null, w, h)
         fun draw(name: String) {
             // long enough for the island to have come together
@@ -94,6 +96,8 @@ class WorldShots {
             "PROFILE" to LobbyCamera.PROFILE, "FRIENDS" to LobbyCamera.FRIENDS, "NEWS" to LobbyCamera.NEWS, "SETTINGS" to LobbyCamera.SETTINGS, "MODS" to LobbyCamera.MODS,
             // the small pictures of the islands in Appearance (res/drawable-nodpi/world_*.webp)
             "THUMB" to LobbyCamera.HOME.copy(ty = Islands.FEET_Y + 30f, yaw = -28f, pitch = 20f, dist = 540f))
+        // a camera of your own: "<turned>~<from above>~<distance>~<shift>~<height over the feet>"
+        fun camera(n: String) = shots[n] ?: n.split('~').map { it.toFloat() }.let { LobbyCamera.HOME.copy(yaw = it[0], pitch = it[1], dist = it[2], shift = it[3], ty = Islands.FEET_Y + it[4]) }
         for (job in System.getenv("WORLD_SHOTS").orEmpty().split(',').filter { it.isNotBlank() }) {
             val p = job.split(':')
             // a thing from the Shop on its own (res/drawable-nodpi/item_*.webp): "item:<wings|gloves>:<turned>:<from above>",
@@ -129,7 +133,7 @@ class WorldShots {
                     val t0 = System.nanoTime()
                     val s = WorldShop.scene(Island.of(p[1]), Sky.of(p[2]), false, null, null)
                     println("$job: ${s.meshes.solid.count / 3} triangles, light ${s.light.w}x${s.light.h}, ${(System.nanoTime() - t0) / 1_000_000} ms")
-                    world.scene = s; world.startAt(shots.getValue(p[3])); world.reducedMotion = false; world.playerShown = true
+                    world.scene = s; world.startAt(camera(p[3])); world.reducedMotion = false; world.playerShown = true
                 }
                 // you, wearing things from the Shop: "you:aura_petals+cape_ember:<turned>:<camera>"
                 "you" -> {
@@ -137,7 +141,8 @@ class WorldShots {
                     val on = p[1].split('+')
                     player.setShopAura(on.firstOrNull { it.startsWith("aura_") }?.removePrefix("aura_"), res("auras")); player.setCape(on.firstOrNull { it.startsWith("cape_") }?.let { res("cape_tex_" + it.removePrefix("cape_")) })
                     player.dragging = true; player.yaw = SkinSpin.REST_YAW + p[2].toFloat(); player.standPin = 0
-                    world.scene = WorldShop.scene(Island.CHERRY, Sky.SUNSET, false, null, null); world.playerShown = true; world.startAt(shots.getValue(p[3]))
+                    if ("wings" in on) player.setWings(res("wings_vampire"), com.xenoorigin.xenion.ui.skin.WingModel.parse(File("src/main/res/raw/vampire_wings.txt").readText()), res("gloves_vampire"))
+                    world.scene = WorldShop.scene(Island.CHERRY, Sky.of(System.getenv("PARTY_SKY") ?: "Sunset"), false, null, null); world.playerShown = true; world.startAt(camera(p[3]))
                 }
                 // friends in your lobby: "party:<how many>:<camera>[:<island>[:<s since the last came, x100>]]"
                 "party" -> {
@@ -146,10 +151,11 @@ class WorldShots {
                     player.friends = List(p[1].toInt()) { i -> SkinRenderer().apply {
                         val b = skins.getOrNull(i)?.let { android.graphics.BitmapFactory.decodeFile(it.path, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } ?: res("skin_fenix")
                         phase = 7.3 * (i + 1); setSkin(b, slim(b))
+                        System.getenv("WORLD_STAND")?.let { standPin = (i + 1) % 3; reducedMotion = true }
                         if (i == 0) { setCape(res("cape_tex_ember")); setShopAura("petals", res("auras")) }
                         if (i == 1) setWings(res("wings_vampire"), com.xenoorigin.xenion.ui.skin.WingModel.parse(File("src/main/res/raw/vampire_wings.txt").readText()), res("gloves_vampire"))
                     } }
-                    world.scene = WorldShop.scene(Island.of(p.getOrElse(3) { "Cherry grove" }), Sky.of("Day"), false, null, null); world.playerShown = true; world.startAt(shots.getValue(p[2])); world.reducedMotion = false
+                    world.scene = WorldShop.scene(Island.of(p.getOrElse(3) { "Cherry grove" }), Sky.of(System.getenv("PARTY_SKY") ?: "Day"), false, null, null); world.playerShown = true; world.startAt(camera(p[2])); world.reducedMotion = false
                     p.getOrNull(4)?.let { ms ->
                         player.friends = player.friends.also { player.friends = emptyList(); repeat(4) { player.onDrawFrame(null); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + 5_000) } }
                         player.onDrawFrame(null); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + ms.toLong() * 10); player.onDrawFrame(null)

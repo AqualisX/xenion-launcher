@@ -30,6 +30,8 @@ ICONS = dict(
     mirror='flip-horizontal', check='check', heat='thermometer-simple', sliders='sliders-horizontal', search='magnifying-glass', hide_hud='frame-corners',
     jump='arrow-fat-up', sneak='arrow-fat-down', attack='sword', use='hand-tap', bag='backpack', drop='tray-arrow-down', view='video-camera',
     swap='arrows-left-right', players='users-three', more='dots-three-circle', up='caret-up', down='caret-down', show='eye', battery='battery-high', voice='microphone',
+    # the button editor: what a new button can do
+    pick='eyedropper', command='terminal', hotbar='grid-nine', edit='pencil-simple', remove='trash', hold='lock-simple', in_menus='app-window', fight='sword',
     # the pause screen
     options='sliders-horizontal', world='globe-hemisphere-west', host='broadcast', report='flag', trophy='trophy', stats='chart-bar', discord='discord-logo',
 )

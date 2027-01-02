@@ -52,7 +52,8 @@ internal fun ButtonsPage(state: PanelState, host: GameHost) {
     var gyro by remember { mutableStateOf(host.gyro) }
     var gyroSpeed by remember { mutableIntStateOf(host.gyroSpeed) }
     Page {
-        BigRow("move", "Move buttons", "Drag every button to where your thumbs are. They line up by themselves.", lit = true) { close(state, host); state.buttonsEdit = true }
+        BigRow("plus", "Add a button", "Jump, a hotbar slot, a mod's key or any other: pick it, then put it where you like.", lit = true) { close(state, host); state.addButton() }
+        BigRow("move", "Move, change or remove buttons", "Drag them to where your thumbs are. Tap one to change what it does.") { close(state, host); state.buttonsEdit = true }
         ButtonLook(host, state)
         Section("plus", "Size") {
             SliderRow("All buttons", "Shown when you close this menu", size, 50, 200, 5, "%") { size = it; host.setButtonSize(it); state.buttonsDirty = true }
@@ -66,7 +67,8 @@ internal fun ButtonsPage(state: PanelState, host: GameHost) {
             SwitchRow("Tap to place, hold to break", "Anywhere on the screen", gestures) { gestures = it; host.setGestures(it) }
             if (gestures) SliderRow("Hold time", "How long before a tap becomes a hold", press, 100, 1000, 50, "ms") { press = it; host.setLongPressMs(it) }
         }
-        BigRow("key", "Change what a button does", "Add, remove and give keys to buttons, in the full editor") { close(state, host); host.editControls() }
+        BigRow("key", "Press a key once", "For a key you need now and then, without a button for it") { close(state, host); host.sendCustomKey() }
+        BigRow("sliders", "The engine's own editor", "For whole layouts, drawers and buttons with their own colours") { close(state, host); host.editControls() }
     }
 }
 

@@ -302,7 +302,7 @@ object GamePanel {
         // The engine's menu button and the MENU button in the control layout now open our panel,
         // except inside the full controls editor, which keeps the engine's own editor menu.
         val open = { if (inEditor(activity)) activity.onClickedMenu() else state.open = true }
-        activity.findViewById<View>(EngineR.id.drawer_button)?.setOnClickListener { open() }
+        activity.findViewById<View>(EngineR.id.drawer_button)?.let { it.setOnClickListener { open() }; if (!inEditor(activity)) it.visibility = View.GONE }
         activity.findViewById<ControlLayout>(EngineR.id.main_control_layout)?.let { pad ->
             pad.setMenuListener { open() }
             // icons instead of names, but not while the full editor shows what each button is called

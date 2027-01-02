@@ -150,13 +150,13 @@ internal fun QuickPage(state: PanelState, host: GameHost) {
             add(Quick("Keyboard", "keystrokes", act(host::toggleKeyboard)))
             if (state.clientOn && state.isOn("emotes")) add(Quick("Emotes", "emotes") { close(state, host); state.emotesOpen = true })
             if (state.clientOn) add(Quick("Waypoints", "waypoints") { close(state, host); state.waypointsOpen = true })
+            add(Quick("Add a button", "plus") { close(state, host); state.addButton() })
             add(Quick("Move buttons", "move") { close(state, host); state.buttonsEdit = true })
             if (state.clientOn) add(Quick("Move HUD", "hitbox") { close(state, host); state.hudEdit = true })
             add(Quick("Hide HUD", "hide_scoreboard", act(host::toggleHud)))
             if (state.music != null) add(Quick("Music", "music") { close(state, host); state.musicOpen = true })
             add(Quick("Mouse pointer", "pointer", act(host::toggleMouse)))
             add(Quick("Debug screen", "debug", act(host::toggleDebug)))
-            add(Quick("Press a key", "key", act(host::sendCustomKey)))
             add(Quick("Game log", "log", act(host::openLog)))
         },
         onQuit = act(host::quit),

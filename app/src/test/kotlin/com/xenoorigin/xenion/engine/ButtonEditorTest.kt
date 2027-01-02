@@ -73,4 +73,60 @@ class ButtonEditorTest {
         rule.onNodeWithText("Cancel").performClick(); rule.waitForIdle()
         assertNull(saved); assertFalse(state.buttonsEdit)
     }
+
+    private fun named(l: PadLayout, name: String) = l.items(w, h, 2f, 100f).filter { it.name == name }
+
+    @Test fun addsAButtonThatDoesWhatYouPicked() {
+        show()
+        rule.onNodeWithText("Add a button").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Hotbar").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Slot 3").performClick(); rule.waitForIdle()
+        drag("Slot 3", Offset(60f, 0f))
+        rule.onNodeWithText("Done").performClick(); rule.waitForIdle()
+        val l = PadLayout.parse(saved!!.json.toString())!!
+        val it = named(l, "Slot 3").single()
+        assertEquals(listOf(51), l.action(it.id)!!.keys)
+        assertFalse("lies on nothing", l.items(w, h, 2f, 100f).any { o -> o.id != it.id && o.box.hits(it.box) })
+        assertEquals("all the others are still there", layout().items(w, h, 2f, 100f).map { o -> o.name to o.box }, l.items(w, h, 2f, 100f).filter { o -> o.id != it.id }.map { o -> o.name to o.box })
+        assertFalse(state.buttonsEdit); assertFalse(state.buttonsAdd)
+    }
+
+    @Test fun changesAndRemoves() {
+        show()
+        rule.onNodeWithContentDescription("Drop button. Drag to move.").performClick()
+        rule.onNodeWithText("Remove").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Chat button. Drag to move.").performClick()
+        rule.onNodeWithText("Change").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Any key").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Ctrl key").performClick(); rule.onNodeWithContentDescription("B key").performClick()
+        rule.onNodeWithText("Use").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Stays pressed").performClick()
+        rule.onNodeWithText("Done").performClick(); rule.waitForIdle()
+        val l = PadLayout.parse(saved!!.json.toString())!!
+        assertTrue(named(l, "Drop").isEmpty()); assertTrue(named(l, "Chat").isEmpty())
+        val now = named(l, "Ctrl+B").single()
+        assertEquals(listOf(341, 66), l.action(now.id)!!.keys); assertTrue(l.action(now.id)!!.hold)
+        assertEquals(box(layout(), "Chat"), now.box)
+    }
+
+    @Test fun undoBringsARemovedButtonBack() {
+        show()
+        rule.onNodeWithContentDescription("Jump button. Drag to move.").performClick()
+        rule.onNodeWithText("Remove").performClick(); rule.onNodeWithText("Undo").performClick()
+        rule.onNodeWithText("Done").performClick(); rule.waitForIdle()
+        assertEquals(box(layout(), "Jump"), box(PadLayout.parse(saved!!.json.toString())!!, "Jump"))
+    }
+
+    @Test fun theStickAndTheFenixButtonsCantBeRemoved() {
+        show()
+        rule.onNodeWithContentDescription("Move button. Drag to move.").performClick(); rule.onNodeWithText("Remove").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Fenix menu button. Drag to move.").performClick(); rule.onNodeWithText("Remove").assertDoesNotExist()
+    }
+
+    @Test fun startsWithTheListWhenAskedTo() {
+        state.buttonsAdd = true; show()
+        rule.onNodeWithText("What should it do?").assertExists()
+        rule.onNodeWithContentDescription("Close").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("What should it do?").assertDoesNotExist(); assertTrue(state.buttonsEdit)
+    }
 }

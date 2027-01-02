@@ -93,6 +93,8 @@ class GameHost(val activity: MainActivity) : PadHost {
         activity.exitEditor()
         // new buttons all show at first: put away those that only belong in a menu, or in the game
         activity.findViewById<ControlLayout>(EngineR.id.main_control_layout)?.let { it.setControlVisible(it.areControlVisible()) }
+        // taken away the button for the menu? the round Fenix one opens it too, so the engine's own tab needn't show
+        activity.findViewById<android.view.View>(EngineR.id.drawer_button)?.visibility = android.view.View.GONE
     }.onFailure { Log.w(TAG, "reload buttons", it) }
 
     /** Button look, picked by the player (Fenix engine). Applies to the buttons on screen right away. */

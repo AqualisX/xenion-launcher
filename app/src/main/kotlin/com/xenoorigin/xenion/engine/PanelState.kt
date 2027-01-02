@@ -122,6 +122,9 @@ class PanelState(statsOn: Boolean, val reduceMotion: Boolean) {
     var look by mutableStateOf(DockLook("glass", 0xFF2E8BFF.toInt(), 60, 100))
     /** The button editor is open. */
     var buttonsEdit by mutableStateOf(false)
+    /** …and starts with the list of what a new button can do. */
+    var buttonsAdd by mutableStateOf(false)
+    fun addButton() { buttonsAdd = true; buttonsEdit = true }
     /** How far the game's start-up is (see [BootStages]); the loading scene shows until [BootStages.DONE]. */
     var bootStage by mutableStateOf(0)
     /** How much of that stage is done (0..1), where the game says so. */

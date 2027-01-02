@@ -5,7 +5,8 @@ import org.json.JSONObject
 
 /**
  * The game's own on-screen buttons (Jump, Attack, the stick…), read from and written to the engine's
- * layout file (version 8). Only places and sizes are changed here; keys and looks stay as they are.
+ * layout file (version 8). [put] changes places and sizes, [edit] takes buttons away, gives them other
+ * keys and puts new ones in; looks stay as they are.
  */
 class PadLayout(val json: JSONObject) {
     private enum class Kind { BUTTON, DRAWER, STICK }
@@ -65,9 +66,43 @@ class PadLayout(val json: JSONObject) {
         }
     }
 
+    /** What button [id] does; null for the stick, a drawer and anything else that isn't one plain button. */
+    fun action(id: String): PadAction? = parts.firstOrNull { it.id == id && it.kind == Kind.BUTTON }?.props?.let { o ->
+        val k = keys(o).filter { it != 0 }
+        PadAction(o.optString("name"), PadIcons.of(k, false), k, o.optBoolean("isToggle"), o.optBoolean("displayInMenu", true))
+    }
+
+    /**
+     * Takes the buttons in [gone] away, makes those in [changed] do something else and puts the [added] ones in.
+     * After [put]: the ids only hold until now.
+     */
+    fun edit(gone: Set<String>, changed: Map<String, PadAction>, added: List<Pair<PadAction, ButtonPlan.Box>>, w: Float, h: Float, density: Float, scale: Float) {
+        fun JSONObject.does(a: PadAction) {
+            put("name", a.name); put("keycodes", JSONArray((a.keys + List(PadActions.MOST) { 0 }).take(PadActions.MOST)))
+            put("isToggle", a.hold); put("displayInGame", true); put("displayInMenu", a.menus)
+        }
+        parts.forEach { p -> if (p.kind == Kind.BUTTON) changed[p.id]?.let { p.props.does(it) } }
+        val grow = density * scale / json.optDouble("scaledAt", 100.0).toFloat()
+        val left = parts.filter { it.kind == Kind.BUTTON && it.id !in gone }.map { it.props } + added.map { (a, b) ->
+            JSONObject().apply {
+                does(a)
+                put("dynamicX", ButtonPlan.place(b.x, b.w, w, "screen_width", "width")); put("dynamicY", ButtonPlan.place(b.y, b.h, h, "screen_height", "height"))
+                put("width", (b.w / grow).toDouble()); put("height", (b.h / grow).toDouble())
+                put("opacity", 1); put("bgColor", -1509025232); put("strokeColor", -1719675649); put("strokeWidth", 1); put("cornerRadius", NEW_CORNER.toDouble())
+                put("isSwipeable", false); put("passThruEnabled", false)
+            }
+        }
+        json.put("mControlDataList", JSONArray(left))
+    }
+
     private fun same(a: ButtonPlan.Box, b: ButtonPlan.Box) = kotlin.math.abs(a.x - b.x) < 1.5f && kotlin.math.abs(a.y - b.y) < 1.5f && kotlin.math.abs(a.w - b.w) < 1.5f && kotlin.math.abs(a.h - b.h) < 1.5f
 
-    companion object { fun parse(text: String): PadLayout? = runCatching { JSONObject(text) }.getOrNull()?.takeIf { it.optInt("version") == 8 }?.let(::PadLayout) }
+    companion object {
+        /** New buttons are round and this big (dp at 100 %). */
+        const val NEW_CORNER = 100f
+        const val NEW_SIZE = 56f
+        fun parse(text: String): PadLayout? = runCatching { JSONObject(text) }.getOrNull()?.takeIf { it.optInt("version") == 8 }?.let(::PadLayout)
+    }
 }
 
 /** What the button editor needs from the running game. */

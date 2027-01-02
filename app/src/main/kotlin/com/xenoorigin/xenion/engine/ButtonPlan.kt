@@ -53,6 +53,23 @@ object ButtonPlan {
         return keepIn(Box(b.cx - nw / 2, b.cy - nh / 2, nw, nh), w, h)
     }
 
+    /** The place nearest to [nearX], [nearY] (its middle, px) where a button of [size] px lies on nothing; that very place when the screen is full. */
+    fun free(size: Float, others: Collection<Box>, w: Float, h: Float, gap: Float, nearX: Float, nearY: Float): Box {
+        fun at(cx: Float, cy: Float) = keepIn(Box(cx - size / 2, cy - size / 2, size, size), w, h)
+        val step = size / 4; var best: Box? = null; var least = Float.MAX_VALUE
+        var y = gap + size / 2
+        while (y <= h - gap - size / 2) {
+            var x = gap + size / 2
+            while (x <= w - gap - size / 2) {
+                val b = at(x, y); val d = (x - nearX) * (x - nearX) + (y - nearY) * (y - nearY)
+                if (d < least && others.none { o -> Box(b.x - gap, b.y - gap, size + 2 * gap, size + 2 * gap).hits(o) }) { least = d; best = b }
+                x += step
+            }
+            y += step
+        }
+        return best ?: at(nearX, nearY)
+    }
+
     /** Everything on the other side, for left-handed players. */
     fun mirror(b: Box, w: Float) = b.copy(x = w - b.right)
 

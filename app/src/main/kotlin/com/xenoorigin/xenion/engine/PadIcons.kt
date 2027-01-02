@@ -24,11 +24,13 @@ object PadIcons {
     private val BY_KEY = mapOf(
         32 to "jump", 340 to "sneak", 344 to "sneak", 341 to "toggle_sprint", -3 to "attack", -4 to "use", 69 to "bag", 81 to "drop",
         -9 to "controls", 84 to "chat", 256 to "pause_menu", -2 to "hide_scoreboard", 294 to "view", 70 to "swap", 258 to "players",
-        -1 to "keystrokes", -5 to "pointer", 292 to "debug", 290 to "hide_hud", 291 to "camera", -7 to "up", -8 to "down",
+        -1 to "keystrokes", -5 to "pointer", 292 to "debug", 290 to "hide_hud", 291 to "camera", -7 to "next", -8 to "back", -6 to "pick", 47 to "command", 76 to "trophy",
         87 to "up", 83 to "down", 65 to "back", 68 to "next",
     )
 
-    fun of(keys: List<Int>, more: Boolean): String? = if (more) "more" else keys.filter { it != 0 }.singleOrNull()?.let { BY_KEY[it] }
+    private val DROP_ALL = listOf(341, 81)
+
+    fun of(keys: List<Int>, more: Boolean): String? = if (more) "more" else keys.filter { it != 0 }.let { k -> if (k == DROP_ALL) "drop" else k.singleOrNull()?.let { BY_KEY[it] } }
 
     /** Keeps every button of [layout] in step: those there now and those made later. */
     fun watch(layout: ControlLayout, on: () -> Boolean) {

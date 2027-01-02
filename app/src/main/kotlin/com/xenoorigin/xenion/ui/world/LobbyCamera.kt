@@ -31,7 +31,7 @@ object LobbyCamera {
     val CLOSE = Shot(Islands.FEET[0], Islands.FEET_Y + 17f, Islands.FEET[2], yaw = -30f, pitch = 7f, dist = 100f, shift = -0.42f)
 
     /** The other pages: the same island from other sides, each a little further or higher than the next. */
-    val SHOP = Shot(Islands.FEET[0], Islands.FEET_Y + 16f, Islands.FEET[2], yaw = 24f, pitch = 5f, dist = 92f)
+    val SHOP = Shot(Islands.FEET[0], Islands.FEET_Y + 14f, Islands.FEET[2], yaw = 38f, pitch = 5f, dist = 92f)
     val PROFILE = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -62f, pitch = 11f, dist = 150f)
     val FRIENDS = Shot(Islands.FEET[0], Islands.FEET_Y + 18f, Islands.FEET[2], yaw = -10f, pitch = 9f, dist = 165f)
     val NEWS = Shot(Islands.FEET[0], Islands.FEET_Y + 24f, Islands.FEET[2], yaw = 58f, pitch = 20f, dist = 235f)

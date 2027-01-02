@@ -47,7 +47,7 @@ fun NewsPage(vm: LauncherViewModel) {
     val newest = items.firstOrNull() ?: return
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item("newest") {
-            Column(Modifier.fillMaxWidth().glassChip(18.dp).padding(6.dp)) {
+            Column(Modifier.staggerIn(0).fillMaxWidth().glassChip(18.dp).padding(6.dp)) {
                 UpdateCover(coverVersion(newest.version), Modifier.fillMaxWidth().aspectRatio(2.4f))
                 Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BasicText(newest.title, style = Type.Title.copy(fontSize = 21.sp, lineHeight = 25.sp))
@@ -64,7 +64,7 @@ fun NewsPage(vm: LauncherViewModel) {
         itemsIndexed(items.drop(1), key = { _, n -> n.build }) { i, n ->
             val on = open == n.build
             Row(
-                Modifier.staggerIn(i).fillMaxWidth().clip(soft(12.dp)).pressable { open = if (on) -1 else n.build }
+                Modifier.staggerIn(i + 2).fillMaxWidth().clip(soft(12.dp)).pressable { open = if (on) -1 else n.build }
                     .semantics { stateDescription = if (on) "Open" else "Closed" }.padding(horizontal = 6.dp),
             ) {
                 // the thread the versions hang on

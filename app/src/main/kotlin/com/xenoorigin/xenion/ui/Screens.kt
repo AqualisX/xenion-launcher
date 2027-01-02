@@ -11,9 +11,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import com.xenoorigin.xenion.ui.pixel.PixelFx
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
@@ -132,7 +132,7 @@ fun XenionApp(vm: LauncherViewModel, stage: com.xenoorigin.xenion.ui.world.Lobby
         // a layer of its own: a new picture of the world draws nothing else again
         Box(Modifier.fillMaxSize().graphicsLayer { }.glassBackdrop(haze)) {
             LobbyBackdrop(vm, lobby, reduced, showPlayer = showPlayer, modifier = Modifier.fillMaxSize(), onFrame = haze::moved)
-            val shot = if (vm.launching) com.xenoorigin.xenion.ui.world.Meteor.SHOT else if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.LobbyCamera.CHOOSE else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH, row = vm.newGame == null && !vm.editing) else if (vm.tab == Tab.HOME || vm.tab == Tab.FRIENDS) homeShot(vm) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
+            val shot = if (vm.launching) com.xenoorigin.xenion.ui.world.Meteor.SHOT else if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.LobbyCamera.CHOOSE else if (vm.tab == Tab.COSMETICS) com.xenoorigin.xenion.ui.world.LobbyCamera.SHOP.copy(shift = shopShift(cfg.screenWidthDp / scale, Xc.nav == NavPlace.SIDE, Xc.panelLeft)) else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH, row = vm.newGame == null && !vm.editing) else if (vm.tab == Tab.HOME || vm.tab == Tab.FRIENDS) homeShot(vm) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
             androidx.compose.runtime.SideEffect { if (landing) lobby.world.target = shot }
         }
         val insets = navInsets(Xc.nav)
@@ -168,7 +168,11 @@ fun XenionApp(vm: LauncherViewModel, stage: com.xenoorigin.xenion.ui.world.Lobby
             vm.tab == Tab.MODS && pages, Modifier.fillMaxSize().padding(insets),
             enter = fadeIn(tween(120)), exit = fadeOut(tween(90)),
         ) { Later { ModsPage(vm, haze) } }
-        fun paged(t: Tab) = t != Tab.HOME && t != Tab.FRIENDS && t != Tab.GAMES && t != Tab.MODS
+        AnimatedVisibility(
+            vm.tab == Tab.COSMETICS && pages, Modifier.fillMaxSize().padding(insets),
+            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(260, delayMillis = 120)), exit = fadeOut(tween(110)),
+        ) { Later { ShopPage(vm, haze, reduced) } }
+        fun paged(t: Tab) = t != Tab.HOME && t != Tab.FRIENDS && t != Tab.GAMES && t != Tab.MODS && t != Tab.COSMETICS
         var page by remember { mutableStateOf(vm.tab.takeIf(::paged) ?: Tab.SETTINGS) }
         if (paged(vm.tab)) page = vm.tab
         AnimatedVisibility(
@@ -236,7 +240,7 @@ internal fun applyLook(s: Settings, space: Boolean = false) {
     Xc.panelWidth = s.int(Setting.PanelWidth) / 100f
 }
 
-private val RailW = 58.dp
+internal val RailW = 58.dp
 
 /** The room the tabs take, on whichever edge they sit. */
 internal fun navInsets(place: NavPlace): androidx.compose.foundation.layout.PaddingValues = when (place) {
@@ -412,11 +416,10 @@ private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, red
             ) { tab ->
                 Later { Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (tab) {
-                        Tab.COSMETICS -> ShopPage(vm)
                         Tab.SKINS -> { YouTabs(vm); AccountsPage(vm) }
                         Tab.PROFILE -> ProfilePage(vm) { YouTabs(vm) }
                         Tab.NEWS -> { PageTitle("News"); NewsPage(vm) }
-                        Tab.SETTINGS, Tab.HOME, Tab.FRIENDS, Tab.GAMES, Tab.MODS -> SettingsPage(vm)
+                        Tab.SETTINGS, Tab.HOME, Tab.FRIENDS, Tab.GAMES, Tab.MODS, Tab.COSMETICS -> SettingsPage(vm)
                     }
                 } }
             }
@@ -450,10 +453,9 @@ private fun YouTabs(vm: LauncherViewModel) {
 internal fun lobbyShot(tab: Tab, left: Boolean, width: Float): com.xenoorigin.xenion.ui.world.LobbyCamera.Shot {
     val cam = com.xenoorigin.xenion.ui.world.LobbyCamera
     val s = when (tab) {
-        Tab.HOME, Tab.GAMES -> return cam.HOME
+        Tab.HOME, Tab.GAMES, Tab.COSMETICS -> return cam.HOME
         Tab.MODS -> return cam.MODS
         Tab.SKINS, Tab.PROFILE -> cam.CLOSE
-        Tab.COSMETICS -> cam.SHOP
         Tab.FRIENDS -> cam.FRIENDS
         Tab.NEWS -> cam.NEWS
         Tab.SETTINGS -> cam.SETTINGS
@@ -464,7 +466,7 @@ internal fun lobbyShot(tab: Tab, left: Boolean, width: Float): com.xenoorigin.xe
 
 /** The empty side beside a page about you: drag there to turn yourself round. */
 @Composable
-private fun LobbyTurnSpot(lobby: com.xenoorigin.xenion.ui.world.LobbyStage, modifier: Modifier) {
+internal fun LobbyTurnSpot(lobby: com.xenoorigin.xenion.ui.world.LobbyStage, modifier: Modifier) {
     Box(
         modifier.semantics { contentDescription = "Your player. Drag to turn." }
             .pointerInput(lobby) {
@@ -491,8 +493,8 @@ private fun NoticeBar(vm: LauncherViewModel, haze: GlassBackdrop) {
     Box(Modifier.fillMaxSize().padding(bottom = 18.dp), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(
             visible = msg != null,
-            enter = fadeIn(tween(200)) + scaleIn(tween(240), initialScale = 0.94f),
-            exit = fadeOut(tween(180)),
+            enter = fadeIn(tween(160)) + if (PixelFx.reducedMotion) androidx.compose.animation.EnterTransition.None else slideInVertically(androidx.compose.animation.core.spring(0.72f, 380f)) { it },
+            exit = fadeOut(tween(180)) + if (PixelFx.reducedMotion) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.slideOutVertically(tween(200)) { it / 2 },
         ) {
             Box(Modifier.glass(haze, 10.dp).pressable { vm.notice = null }.padding(horizontal = 18.dp, vertical = 12.dp)) {
                 BasicText(last, style = Type.Body)

@@ -383,7 +383,7 @@ class ScreenShots {
             act { vm.choosing = true }; shot("${mode}_6_worlds")
             act { vm.choosing = false }
         }
-        for ((mode, look) in listOf("Light" to "Outline", "Dark" to "Filled")) for (t in listOf(Tab.MODS, Tab.COSMETICS, Tab.FRIENDS, Tab.NEWS, Tab.SETTINGS, Tab.PROFILE, Tab.SKINS)) {
+        for ((mode, look) in listOf("Light" to "Outline", "Dark" to "Filled")) for (t in listOf(Tab.COSMETICS, Tab.MODS, Tab.FRIENDS, Tab.NEWS, Tab.SETTINGS, Tab.PROFILE, Tab.SKINS)) {
             act { vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, mode); vm.settings.set(com.xenoorigin.xenion.ui.Setting.ButtonLook, look); vm.tab = t }; shot("${mode}_7_${t.name.lowercase()}")
         }
     }
@@ -572,7 +572,7 @@ class ScreenShots {
     }
 
     /** The Shop (wings on sale, free gloves) and My stuff (the cape). */
-    @Test fun shop() {
+    @Test @Config(qualifiers = "w891dp-h411dp-land-xhdpi") fun shop() {
         assumeTrue(out != null)
         val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
         vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
@@ -587,8 +587,7 @@ class ScreenShots {
         rule.runOnUiThread { vm.tab = Tab.COSMETICS }
         repeat(60) { Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100) } // what you try on is read from files
         save("shop")
-        rule.onNodeWithContentDescription("Get Vampire gloves for free").assertExists()
-        rule.onNodeWithContentDescription("Price: 600 Fenix Coins").assertExists()
+        rule.onNodeWithContentDescription("Buy Vampire wings for 600 Fenix Coins").assertExists()
         rule.onNodeWithContentDescription("Vampire gloves. Try it on").performClick()
         rule.mainClock.advanceTimeBy(5_000)
         save("shop_gloves")
@@ -601,6 +600,11 @@ class ScreenShots {
             repeat(40) { Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100) }
             save("shop_" + n.substringBefore(' ').lowercase() + n.substringAfter(' '))
         }
+        rule.onNodeWithContentDescription("Auras").performClick(); rule.mainClock.advanceTimeBy(5_000); save("shop_auras")
+        rule.runOnUiThread { vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, "Dark"); vm.settings.set(com.xenoorigin.xenion.ui.Setting.WorldTime, "Night") }
+        rule.onNodeWithContentDescription("All").performClick()
+        repeat(60) { Thread.sleep(20); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100) }
+        save("shop_dark")
         rule.runOnUiThread { vm.previewShop(com.xenoorigin.xenion.engine.AquaCoins.Wallet(640, 35, all.map { it.item } + "vampire_gloves")) }
         rule.onNodeWithContentDescription("Show my stuff").performClick()
         rule.mainClock.advanceTimeBy(5_000)

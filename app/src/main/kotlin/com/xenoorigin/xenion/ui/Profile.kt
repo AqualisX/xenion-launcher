@@ -75,14 +75,14 @@ fun ProfilePage(vm: LauncherViewModel, head: @Composable () -> Unit = {}) {
     head()
     LaunchedEffect(vm.account?.userId) { vm.me.badges() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ProfileHead(profileName(vm), vm.me.look, myPictures(vm), corner = {
+        Box(Modifier.staggerIn(0)) { ProfileHead(profileName(vm), vm.me.look, myPictures(vm), corner = {
             Row(
                 Modifier.height(34.dp).clip(soft(10.dp)).background(Color.Black.copy(alpha = 0.5f)).pressable { editing = true }
                     .semantics { contentDescription = "Edit profile" }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) { GlyphIcon(Glyph.PENCIL, Color.White, Modifier.size(15.dp)); BasicText("Edit", style = Type.Label.copy(fontSize = 13.sp, color = Color.White)) }
-        })
-        IdRow(vm)
+        }) }
+        Box(Modifier.staggerIn(2)) { IdRow(vm) }
         Achievements(vm)
         val owned = vm.wallet?.owned.orEmpty()
         if (owned.isNotEmpty()) {

@@ -143,8 +143,12 @@ fun SettingsPage(vm: LauncherViewModel) {
                 androidx.compose.animation.AnimatedContent(
                     if (q.isEmpty()) section.name else "?", Modifier.fillMaxWidth().weight(1f),
                     transitionSpec = {
-                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 40)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(240)) { it / 16 })
-                            .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+                        // the new section comes from where it stands in the list
+                        val at = { k: String -> SettingsSection.entries.indexOfFirst { it.name == k } }
+                        val dir = if (at(targetState) >= at(initialState)) 1 else -1
+                        if (com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)).togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)))
+                        else (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 60)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(0.86f, 340f)) { dir * it / 9 })
+                            .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(160)) { -dir * it / 20 })
                     },
                     label = "section",
                 ) { key ->

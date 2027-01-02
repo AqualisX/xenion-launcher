@@ -38,8 +38,8 @@ class ShopPageTest {
         val vm = apps.start()
         vm.previewShop(AquaCoins.Wallet(balance, 0, emptyList()), listOf(wings), state)
         rule.mainClock.autoAdvance = false
-        rule.setContent { ShopPage(vm) }
-        settle { rule.onAllNodesWithContentDescription("Show the shop, selected").fetchSemanticsNodes().isNotEmpty() }
+        rule.setContent { ShopPage(vm, GlassBackdrop()) }
+        settle { rule.onAllNodesWithContentDescription("Show my stuff").fetchSemanticsNodes().isNotEmpty() }
         return vm
     }
 
@@ -60,6 +60,10 @@ class ShopPageTest {
         rule.mainClock.advanceTimeBy(100); assertEquals("the first one from the start", "vampire_wings", vm.trying)
         rule.onNodeWithContentDescription("Vampire wings, on you").assertExists()
         rule.onNodeWithContentDescription("Vampire gloves. Try it on").performClick(); rule.mainClock.advanceTimeBy(100)
+        assertEquals("vampire_gloves", vm.trying)
+        rule.onNodeWithContentDescription("See yourself without Vampire gloves").performClick(); rule.mainClock.advanceTimeBy(100)
+        assertEquals("a moment without them", null, vm.trying)
+        rule.onNodeWithContentDescription("Try Vampire gloves on").performClick(); rule.mainClock.advanceTimeBy(100)
         assertEquals("vampire_gloves", vm.trying)
         rule.onNodeWithContentDescription("Show my stuff").performClick(); rule.mainClock.advanceTimeBy(100)
         assertEquals("in the wardrobe you see what you really wear", null, vm.trying)
@@ -131,11 +135,39 @@ class ShopPageTest {
         assertTrue(onBack("cape_ember")); assertTrue(onBack("vampire_wings")); assertTrue(!onBack("aura_petals"))
     }
 
+    @Test fun whatYouOwnCanBePutOnFromTheShopToo() {
+        val vm = apps.start()
+        vm.previewShop(AquaCoins.Wallet(640, 0, listOf("vampire_wings")), listOf(wings))
+        rule.mainClock.autoAdvance = false
+        rule.setContent { ShopPage(vm, GlassBackdrop()) }
+        settle { rule.onAllNodesWithContentDescription("Put on Vampire wings").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Put on Vampire wings").performClick()
+        settle { rule.onAllNodesWithContentDescription("Take off Vampire wings").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Take off Vampire wings").assertExists()
+    }
+
+    @Test fun youStandInTheMiddleOfTheWindow() {
+        assertEquals("on the left half", -0.509f, shopShift(891f, rail = false, left = false), 0.01f)
+        assertEquals("mirrored when the pages are on the left", 0.509f, shopShift(891f, rail = false, left = true), 0.01f)
+        assertEquals("further in beside the tabs at the edge", -0.40f, shopShift(891f, rail = true, left = false), 0.01f)
+    }
+
+    @Test fun kindsPickOutTheirOwn() {
+        val vm = apps.start()
+        vm.previewShop(AquaCoins.Wallet(640, 0, emptyList()), AquaCoins.SANDBOX_OFFERS)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { ShopPage(vm, GlassBackdrop()) }
+        settle { rule.onAllNodesWithContentDescription("Capes").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Capes").performClick(); rule.mainClock.advanceTimeBy(900)
+        rule.onNodeWithContentDescription("Night cape. Try it on").assertExists()
+        rule.onNodeWithContentDescription("Fireflies. Try it on").assertDoesNotExist()
+    }
+
     @Test fun whatYouOwnGoesOnAndOff() {
         val vm = apps.start()
         vm.previewShop(AquaCoins.Wallet(640, 0, listOf("cape_ember", "cape_night", "aura_petals")), listOf(wings))
         rule.mainClock.autoAdvance = false
-        rule.setContent { ShopPage(vm) }
+        rule.setContent { ShopPage(vm, GlassBackdrop()) }
         fun on(k: String) = com.xenoorigin.xenion.engine.ClientTools.read(vm.dataDir)[k]
         rule.onNodeWithContentDescription("Show my stuff").performClick()
         settle { rule.onAllNodesWithText("Ember cape").fetchSemanticsNodes().isNotEmpty() }
@@ -151,6 +183,7 @@ class ShopPageTest {
     @Test fun freeGlovesAreAShopCard() {
         show(640)
         settle { rule.onAllNodesWithText("Free").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Vampire gloves. Try it on").performClick(); rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithContentDescription("Get Vampire gloves for free").assertExists()
     }
 }

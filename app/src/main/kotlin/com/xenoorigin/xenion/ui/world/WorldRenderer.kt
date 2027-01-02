@@ -52,6 +52,9 @@ class WorldRenderer : SkinRenderer.Backdrop {
 
     /** The island to show; a new one comes together piece by piece. */
     @Volatile var scene: Scene? = null
+    /** Goes up each time sparks should fly round you; by more, more of them. */
+    @Volatile var cheer = 0
+    private var cheered = 0
     /** The next [scene] is there at once instead (something covers the change). */
     @Volatile var appear = false
     /** The island that is really drawn by now. */
@@ -177,6 +180,11 @@ class WorldRenderer : SkinRenderer.Backdrop {
             spark(t, you.x + x * 5f, you.y - 17f, you.z + z * 5f, x * 26f, 7f + 5f * (i % 3), z * 26f, 0.6f)
         }
         wasUp = a.lift
+        val more = cheer - cheered; cheered = cheer
+        if (you.here && more > 0) for (i in 0 until (14 + 10 * more).coerceAtMost(SPARKS)) {
+            val r = i * 2.399963f; val x = cos(r); val z = sin(r); val h = luck.nextFloat()
+            spark(t, you.x + x * 8f, you.y - 16f + 30f * h, you.z + z * 8f, x * (9f + 7f * more), 7f + 13f * luck.nextFloat(), z * (9f + 7f * more), 0.75f + 0.2f * more)
+        }
         val back = LobbyCamera.unturn(shot)
         for (i in 0 until SPARKS) {
             val o = i * 8; val age = (t - sparkAt[i]).toFloat(); val life = sparks[o + 7]

@@ -35,6 +35,8 @@ class LobbyStage {
     fun grab() = player.grab()
     fun turn(dx: Float) { player.yaw += dx * 0.5f }
     fun letGo(degPerSec: Float) = player.letGo(degPerSec)
+    /** A few sparks round you: you put something on, or got it ([much]). */
+    fun cheer(much: Boolean = false) { world.cheer += if (much) 3 else 1 }
     /** Turns the player round to show what is on their back, or to face you again. */
     fun turnBack(on: Boolean) { player.rest = com.xenoorigin.xenion.ui.skin.SkinSpin.REST_YAW + if (on) 158f else 0f }
 }

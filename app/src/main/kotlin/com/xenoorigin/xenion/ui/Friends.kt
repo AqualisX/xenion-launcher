@@ -122,25 +122,29 @@ private fun FriendList(vm: LauncherViewModel, all: List<Friend>?, here: List<com
             else -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (requests.isNotEmpty()) {
                     Section("Requests · ${requests.size}")
-                    requests.forEach { RequestRow(vm, it) }
+                    requests.forEach { Come(0, it.id) { RequestRow(vm, it) } }
                 }
                 if (here.isNotEmpty()) {
                     Section("In your lobby · ${here.size + 1} of 4")
-                    here.forEach { FriendRow(vm, inLobby(vm, it), here = true) }
+                    here.forEachIndexed { i, c -> Come(requests.size + i, c.id) { FriendRow(vm, inLobby(vm, c), here = true) } }
                 }
                 if (online.isNotEmpty()) {
                     Section("Online · ${online.size}")
-                    online.forEach { FriendRow(vm, it) }
+                    online.forEachIndexed { i, f -> Come(requests.size + here.size + i, f.id) { FriendRow(vm, f) } }
                 }
                 if (offline.isNotEmpty()) {
                     Section("Offline · ${offline.size}")
-                    offline.forEach { FriendRow(vm, it) }
+                    offline.forEachIndexed { i, f -> Come(requests.size + here.size + online.size + i, f.id) { FriendRow(vm, f) } }
                 }
                 AqNote(WHAT_THEY_SEE, Modifier.padding(top = 4.dp, start = 2.dp), color = Quiet)
             }
         }
     }
 }
+
+/** The [i]th row, which comes in after the ones above it. */
+@Composable
+private fun Come(i: Int, id: String, row: @Composable () -> Unit) = androidx.compose.runtime.key(id) { Box(Modifier.staggerIn(i)) { row() } }
 
 private const val WHAT_THEY_SEE = "Friends see your profile and, if you allow it, what you play. Never your email. Your IP address is only seen by people you join voice with."
 

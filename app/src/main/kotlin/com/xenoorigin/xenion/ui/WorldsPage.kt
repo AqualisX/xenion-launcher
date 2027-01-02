@@ -5,14 +5,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -278,27 +275,24 @@ private val Ink = Color(0xFF04070F)
 private fun Details(vm: LauncherViewModel, here: Place?, servers: Boolean, nothing: Pair<String, String>?, still: Boolean) {
     AnimatedContent(
         here?.target ?: nothing, Modifier.fillMaxWidth(0.56f), contentAlignment = Alignment.BottomStart, label = "place",
-        transitionSpec = { (if (still) fadeIn(tween(120)) else androidx.compose.animation.EnterTransition.None).togetherWith(fadeOut(tween(if (still) 90 else 110))).using(null) },
+        transitionSpec = otherWords(still),
     ) { shown ->
         // while it goes, a place still says what it was
         var mine by remember { mutableStateOf(here) }
         if (here != null && here.target == shown) mine = here
-        @Composable fun line(i: Int): Modifier = if (still) Modifier else Modifier.animateEnterExit(
-            fadeIn(tween(260, delayMillis = 90 + 55 * i)) + slideInHorizontally(tween(420, delayMillis = 90 + 55 * i, easing = LinearOutSlowInEasing)) { -it.coerceAtMost(260) / 5 }, exit = androidx.compose.animation.ExitTransition.None,
-        )
         val p = mine.takeIf { shown is QuickTarget }
         Column(Modifier.clearAndSetSemantics { if (p == null && nothing != null) { text = AnnotatedString(nothing.first); contentDescription = nothing.second } }) {
-            if (p != null) Row(line(0), horizontalArrangement = Arrangement.spacedBy(6.dp)) { Chips(vm, p) }
+            if (p != null) Row(line(0, still), horizontalArrangement = Arrangement.spacedBy(6.dp)) { Chips(vm, p) }
             val name = p?.name ?: (shown as? Pair<*, *>)?.first?.toString().orEmpty()
             val big = when { name.length <= 12 -> 42; name.length <= 20 -> 32; name.length <= 34 -> 25; else -> 20 }
             BasicText(
-                name, line(1).padding(top = 7.dp), style = Type.Title.copy(fontSize = big.sp, lineHeight = (big * 1.14f).sp, fontWeight = FontWeight.Bold, color = OnWorld, shadow = WorldShadow),
+                name, line(1, still).padding(top = 7.dp), style = Type.Title.copy(fontSize = big.sp, lineHeight = (big * 1.14f).sp, fontWeight = FontWeight.Bold, color = OnWorld, shadow = WorldShadow),
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             val small = Type.Body.copy(fontSize = 13.5.sp, lineHeight = 18.sp, color = OnWorld.copy(alpha = 0.86f), shadow = WorldShadow)
-            BasicText(if (p != null) factsLine(vm, p) else (shown as? Pair<*, *>)?.second?.toString().orEmpty(), line(2).padding(top = 5.dp), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(if (p != null) factsLine(vm, p) else (shown as? Pair<*, *>)?.second?.toString().orEmpty(), line(2, still).padding(top = 5.dp), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val status = (p?.server?.let { vm.serverInfo[it.address.trim()] } as? PingState.Done)?.status
-            if (servers && status != null) Motd.lines(status.motd).firstOrNull { it.isNotEmpty() }?.let { Box(line(3).padding(top = 3.dp)) { MotdLine(it, still || com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion) } }
+            if (servers && status != null) Motd.lines(status.motd).firstOrNull { it.isNotEmpty() }?.let { Box(line(3, still).padding(top = 3.dp)) { MotdLine(it, still || com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion) } }
         }
     }
 }
@@ -362,8 +356,7 @@ private fun said(ping: PingState?): String? =
 @Composable
 private fun Strip(vm: LauncherViewModel, places: List<Place>, at: Int, servers: Boolean, still: Boolean, add: (() -> Unit)?, tap: (Place) -> Unit) {
     val row = rememberLazyListState()
-    val come = remember { Animatable(if (still) 1f else 0f) }
-    LaunchedEffect(Unit) { come.animateTo(1f, tween(760, easing = androidx.compose.animation.core.LinearEasing)) }
+    val come = rememberArrival(still, servers)
     LaunchedEffect(at, servers, places.size) {
         if (at < 0) return@LaunchedEffect
         // the one before it stays in view, so you can see there is more that way
@@ -372,10 +365,7 @@ private fun Strip(vm: LauncherViewModel, places: List<Place>, at: Int, servers: 
     }
     LazyRow(Modifier.fillMaxWidth().height(80.dp), row, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 26.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         itemsIndexed(places, key = { _, p -> p.target.encode() ?: p.name }) { i, p ->
-            PlaceCard(vm, p, i == at, Modifier.animateItem().graphicsLayer {
-                val k = (come.value * 1.8f - 0.1f * minOf(i, 8)).coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) * (1f - it) }
-                alpha = k; translationY = (1f - k) * 34.dp.toPx()
-            }) { tap(p) }
+            PlaceCard(vm, p, i == at, Modifier.animateItem().then(come.card((i - at.coerceAtLeast(0) + 1).coerceAtLeast(0)))) { tap(p) }
         }
         if (add != null) item(key = "add") {
             val line = OnWorld.copy(alpha = 0.34f); val round = 15.dp * Xc.corners.times; val name = if (servers) "Add server" else "Add world"
@@ -550,7 +540,7 @@ private fun SpaceDialog(haze: GlassBackdrop, cancel: () -> Unit, content: @Compo
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth(0.8f).glass(haze, 14.dp).pointerInput(Unit) { detectTapGestures { } }.padding(18.dp),
+            Modifier.widthIn(max = 420.dp).fillMaxWidth(0.8f).popIn().glass(haze, 14.dp).pointerInput(Unit) { detectTapGestures { } }.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), content = content,
         )
     }

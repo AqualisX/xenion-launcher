@@ -95,7 +95,7 @@ internal fun LobbyPanel(vm: LauncherViewModel, haze: GlassBackdrop, chat: Boolea
         exit = if (still) fadeOut(tween(80)) else slideOutVertically(tween(160)) { it / 8 } + fadeOut(tween(140)),
     ) {
         val c = last
-        Box(Modifier.width(if (c != null) 270.dp else 300.dp).heightIn(max = 250.dp).glass(haze, 14.dp)) {
+        Box(Modifier.width(if (c != null) 270.dp else 300.dp).heightIn(max = if (c != null) 274.dp else 250.dp).glass(haze, 14.dp)) {
             if (c != null) FriendCard(vm, inLobby(vm, c), Modifier.fillMaxWidth(), onClose = onClose) else if (talk) com.xenoorigin.xenion.voice.VoicePanel(vm.voice, askMic) else Chat(vm.party)
         }
     }
@@ -116,7 +116,7 @@ internal fun Chat(party: Party, modifier: Modifier = Modifier, tall: Boolean = f
                 BasicText(buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = if (l.mine) Xc.Accent else Xc.Text)) { append(l.name) }
                     append("  "); withStyle(SpanStyle(color = Xc.Text.copy(alpha = 0.9f))) { append(l.text) }
-                }, style = Type.Body.copy(fontSize = 13.sp), modifier = Modifier.padding(horizontal = 4.dp))
+                }, style = Type.Body.copy(fontSize = 13.sp), modifier = Modifier.animateItem().padding(horizontal = 4.dp))
             }
         }
         why?.let { AqNote(it, color = Xc.Text) }

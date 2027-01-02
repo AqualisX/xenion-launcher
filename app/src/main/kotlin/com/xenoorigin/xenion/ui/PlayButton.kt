@@ -70,6 +70,7 @@ fun PlayButton(
     height: androidx.compose.ui.unit.Dp = 56.dp,
     /** always full of colour, whatever the player's button style: for the one thing to press on a busy picture */
     solid: Boolean = false,
+    glyph: Glyph = Glyph.PLAY,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -125,7 +126,7 @@ fun PlayButton(
             Modifier.padding(horizontal = 20.dp).clearAndSetSemantics { },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (showIcon) GlyphIcon(Glyph.PLAY, ink, Modifier.size(if (long) 18.dp else 21.dp))
+            if (showIcon) GlyphIcon(glyph, ink, Modifier.size(if (long) 18.dp else 21.dp))
             BasicText(
                 label,
                 style = TextStyle(

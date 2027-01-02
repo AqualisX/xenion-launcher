@@ -92,12 +92,12 @@ fun SignInSheet(
     }
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pressable(onClick = onClose)
+        Modifier.fillMaxSize().dimIn().pressable(onClick = onClose)
             .semantics { contentDescription = "Close sign in" },
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(16.dp).clip(soft(22.dp)).background(Xc.Panel)
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(16.dp).popIn().clip(soft(22.dp)).background(Xc.Panel)
                 .pressable {}.verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

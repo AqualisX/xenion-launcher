@@ -194,7 +194,7 @@ internal class GlassNode(var state: GlassBackdrop, var radius: Dp, var weight: F
         val r = minOf(radius.toPx(), size.minDimension / 2)
         val light = Xc.light
         val look = GlassLook.of(Xc.glass, Xc.blurDp, (Xc.tint * tintTimes).coerceIn(0.05f, 0.98f))
-        val base = if (light) Color.White else Xc.sPanel.value
+        val base = androidx.compose.ui.graphics.lerp(Xc.sPanel.value, Color.White, Xc.sLight.value)
         val outline = path(size, r)
         val own = layer
         if (Xc.glass == GlassKind.SOLID || !state.ready || own == null || size.minDimension < 2f ||

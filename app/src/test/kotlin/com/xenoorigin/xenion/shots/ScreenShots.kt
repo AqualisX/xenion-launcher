@@ -355,6 +355,51 @@ class ScreenShots {
         act { vm.launching = true }; shot("3_error")
     }
 
+    /** Home, the games and one being changed, with every version here: dark, and light with outlined buttons. */
+    @Test @Config(qualifiers = "w873dp-h393dp-land-xhdpi") fun homeAndGames() {
+        assumeTrue(out != null)
+        val app = RuntimeEnvironment.getApplication() as Application
+        val first = LauncherViewModel(app)
+        System.getenv("AQUALIS_STORE")?.let { File(it, "mod-icons").copyRecursively(File(app.cacheDir, "mod-icons"), overwrite = true) }
+        for (v in com.xenoorigin.xenion.ui.GameVersions.ALL) com.xenoorigin.xenion.ui.FakeGame.install(first.gameDir, v)
+        val vm = LauncherViewModel(app)
+        vm.addOffline("Xeno_F1")
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        fun shot(name: String) { rule.mainClock.advanceTimeBy(3_000); repeat(60) { Thread.sleep(25); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("hg_$name") }
+        for ((mode, look) in listOf("Light" to "Outline", "Dark" to "Filled")) {
+            act { vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, mode); vm.settings.set(com.xenoorigin.xenion.ui.Setting.ButtonLook, look); vm.tab = Tab.HOME }; shot("${mode}_1_home")
+            act { vm.showGame(vm.games.first { it.version.id == "26.2" }); vm.tab = Tab.GAMES }; shot("${mode}_2_games")
+            act { vm.editing = true }; shot("${mode}_3_edit")
+            act { vm.editing = false; vm.addGame() }; shot("${mode}_4_new")
+            act { vm.leaveNewGame(); vm.showGame(vm.games.first()) }; shot("${mode}_5_first")
+            act { vm.choosing = true }; shot("${mode}_6_worlds")
+            act { vm.choosing = false }
+        }
+        for ((mode, look) in listOf("Light" to "Outline", "Dark" to "Filled")) for (t in listOf(Tab.MODS, Tab.COSMETICS, Tab.FRIENDS, Tab.NEWS, Tab.SETTINGS, Tab.PROFILE, Tab.SKINS)) {
+            act { vm.settings.set(com.xenoorigin.xenion.ui.Setting.UiMode, mode); vm.settings.set(com.xenoorigin.xenion.ui.Setting.ButtonLook, look); vm.tab = t }; shot("${mode}_7_${t.name.lowercase()}")
+        }
+    }
+
+    /** A new version to get, and how News shows it. */
+    @Test @Config(qualifiers = "w873dp-h393dp-land-xhdpi") fun update() {
+        assumeTrue(out != null)
+        val vm = LauncherViewModel(RuntimeEnvironment.getApplication() as Application)
+        vm.settings.set(com.xenoorigin.xenion.ui.Setting.AcceptedTerms, 99)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.xenoorigin.xenion.ui.XenionApp(vm) }
+        rule.mainClock.advanceTimeBy(12_000)
+        fun shot(name: String) { rule.mainClock.advanceTimeBy(3_000); repeat(40) { Thread.sleep(25); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("up_$name") }
+        act { vm.tab = Tab.NEWS }; shot("news")
+        act {
+            vm.tab = Tab.HOME
+            vm.update = com.xenoorigin.xenion.update.UpdateInfo(131, "3.1.5: Your games, easier to see", com.xenoorigin.xenion.ui.News.BUILT_IN.first().summary, "https://github.com/x.apk", 126_000_000); vm.updatePrompt = true
+        }; shot("card")
+        act { vm.updateProgress = 0.4f }; shot("loading")
+    }
+
     /** Space: a game's planet, the whole shelf, the steps to a new game, and the edit form. */
     @Test @Config(qualifiers = "w873dp-h393dp-land-xhdpi") fun games() {
         assumeTrue(out != null)

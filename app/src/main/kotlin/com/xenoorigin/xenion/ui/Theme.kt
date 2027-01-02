@@ -51,8 +51,8 @@ enum class XTheme(
 internal val Ground0 get() = if (Xc.light) Xc.sPaper.value else Xc.sGround.value
 internal val Panel0 get() = if (Xc.light) Color(0xD9FFFFFF) else Xc.sPanel.value.copy(alpha = 0.84f)
 internal val Line0 get() = if (Xc.light) Color(0x1A000000) else Color(0x1AFFFFFF)
-internal val Text0 get() = if (Xc.light) Color(0xFF17131A) else Color(0xFFF7F3F4)
-internal val Muted0 get() = if (Xc.light) Color(0xFF625C62) else Xc.sMuted.value
+internal val Text0 get() = if (Xc.light) Color(0xFF12161F) else Color(0xFFF7F3F4)
+internal val Muted0 get() = if (Xc.light) Color(0xFF4F5B6E) else Xc.sMuted.value
 
 /**
  * The colour the player picks for buttons, the selected tab and highlights (Settings > Appearance).
@@ -124,7 +124,9 @@ fun soft(r: androidx.compose.ui.unit.Dp): androidx.compose.foundation.shape.Roun
 
 object Xc {
     var theme by mutableStateOf(XTheme.FENIX)
-    /** Light glass instead of dark (Settings > Appearance > Mode). */
+    /** The player's own choice of light or dark (Settings > Appearance > Mode). */
+    var day by mutableStateOf(false)
+    /** Light glass instead of dark: [day], except out in space, where it is always dark. */
     var light by mutableStateOf(false)
     /** null = use the theme's own colours */
     var accent by mutableStateOf<Accent?>(null)
@@ -153,6 +155,8 @@ object Xc {
     internal var sPaper: androidx.compose.runtime.State<Color> = mutableStateOf(XTheme.FENIX.paper)
     internal var sPanel: androidx.compose.runtime.State<Color> = mutableStateOf(XTheme.FENIX.panel)
     internal var sMuted: androidx.compose.runtime.State<Color> = mutableStateOf(XTheme.FENIX.muted)
+    /** 1 = light glass, 0 = dark, and between while it changes */
+    internal var sLight: androidx.compose.runtime.State<Float> = mutableStateOf(0f)
     val aBase get() = sBase.value
     val aTop get() = sTop.value
     val aLip get() = sLip.value
@@ -184,6 +188,7 @@ fun AnimatedPalette(p: Accent, reduced: Boolean, theme: XTheme = Xc.theme) {
     Xc.sLip = androidx.compose.animation.animateColorAsState(p.lip, spec, label = "lip")
     Xc.sRim = androidx.compose.animation.animateColorAsState(p.rim, spec, label = "rim")
     Xc.sLink = androidx.compose.animation.animateColorAsState(p.link, spec, label = "link")
+    Xc.sLight = androidx.compose.animation.core.animateFloatAsState(if (Xc.light) 1f else 0f, androidx.compose.animation.core.tween(if (reduced) 0 else 420), label = "light")
     Xc.sGround = androidx.compose.animation.animateColorAsState(theme.ground, spec, label = "ground")
     Xc.sPaper = androidx.compose.animation.animateColorAsState(theme.paper, spec, label = "paper")
     Xc.sPanel = androidx.compose.animation.animateColorAsState(theme.panel, spec, label = "panel")

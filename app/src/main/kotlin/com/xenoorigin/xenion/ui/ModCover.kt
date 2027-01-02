@@ -49,8 +49,8 @@ internal object ModCovers {
 
     /** The project's own colour, dark and quiet enough to stand behind its icon and white words. */
     fun ground(p: Piece): Color {
-        if (p.own?.builtIn == true) return Color(0xFF7E1019)
-        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(p.colour ?: return Color(0xFF3D2529), hsv)
+        if (p.own?.builtIn == true) return Color(0xFF123F9E)
+        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(p.colour ?: return Color(0xFF26324A), hsv)
         return Color.hsv(hsv[0], (hsv[1] * 0.75f).coerceAtMost(0.62f), 0.42f)
     }
 }
@@ -63,7 +63,7 @@ internal fun ModCover(h: Hall, p: Piece, modifier: Modifier = Modifier) {
     val picture by produceState(url?.let { ModCovers.cached(it) }?.asImageBitmap(), url) {
         if (value == null && url != null) value = withContext(Dispatchers.IO) { ModCovers.load(url, ctx)?.asImageBitmap() }
     }
-    val ground = when (p.bundle) { null -> ModCovers.ground(p); Bundle.FPS -> Color(0xFFB4141E); else -> Color(0xFF4A3337) }
+    val ground = when (p.bundle) { null -> ModCovers.ground(p); Bundle.FPS -> Color(0xFF1D5FE6); else -> Color(0xFF3A4A6B) }
     BoxWithConstraints(
         modifier.background(Brush.verticalGradient(listOf(ground, Color(ground.red * 0.42f, ground.green * 0.42f, ground.blue * 0.42f))))
             // light from behind the icon
@@ -98,5 +98,5 @@ private fun BundleMark(b: Bundle, modifier: Modifier) = Canvas(modifier) {
             close()
         }
     }
-    scale(size.minDimension / 24f, Offset.Zero) { drawPath(shape, Color(0xFFFFF3EE)) }
+    scale(size.minDimension / 24f, Offset.Zero) { drawPath(shape, Color.White) }
 }

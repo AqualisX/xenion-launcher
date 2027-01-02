@@ -2,9 +2,10 @@
 
 `scene.html` builds the number out of three layers (blue body, white rim, glossy face) under the sky photo; `update_cover_sky.py` puts it in the cover.
 
-Beside it go `node_modules` (three 0.170), `sky.jpg` (the sky photo, 4096 x 2048) and `back.png` (what `sky()` in `update_cover_sky.py` returns). `glyphs.json` is the outline of each sign of it ("3.1" now), from Chakra Petch Bold.
+Beside it go `node_modules` (three 0.170), `sky.jpg` (the sky photo, 4096 x 2048) and `back.png` (what `sky()` in `update_cover_sky.py` returns). `glyphs.json` is the outline of each sign of it ("3.1.5" now), from Chakra Petch Bold.
 
-    node shot.js 2880 v=G      # writes out_v_G.png
+    node shot.js 2880 v=G                             # writes out_v_G.png; right for "3.1"
+    node shot.js 2880 "v=G&k=.72&y=.79&gap=62"        # "3.1.5" is longer, so smaller and a little higher
 
 The signs over the bot's rooms in Discord are `ask.json` (a question mark) and `load.json` (a download arrow, drawn by hand), made the same way; `room_covers.py` puts them in their pictures.
 

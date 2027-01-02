@@ -55,7 +55,7 @@ internal fun LookPoster(vm: LauncherViewModel, lobby: LobbyStage) {
         Column(
             Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
                 .padding(start = 9.dp, end = 9.dp, top = if (Xc.nav == NavPlace.TOP) 30.dp else 0.dp, bottom = if (Xc.nav == NavPlace.BOTTOM) 30.dp else 0.dp)
-                .width(136.dp).glass(haze, 5.dp).padding(11.dp),
+                .width(152.dp).glass(haze, 5.dp).padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

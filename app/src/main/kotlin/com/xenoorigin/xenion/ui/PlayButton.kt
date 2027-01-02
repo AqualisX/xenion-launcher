@@ -68,13 +68,15 @@ internal fun blade(size: Size, cut: Float, r: Float, inset: Float = 0f): Path = 
 fun PlayButton(
     label: String, modifier: Modifier = Modifier, enabled: Boolean = true, showIcon: Boolean = true,
     height: androidx.compose.ui.unit.Dp = 56.dp,
+    /** always full of colour, whatever the player's button style: for the one thing to press on a busy picture */
+    solid: Boolean = false,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val push by animateFloatAsState(if (pressed && enabled) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 700f), label = "push")
     val base = Xc.aBase; val top = Xc.aTop; val lip = Xc.aLip
-    val kind = Xc.buttons
+    val kind = if (solid) ButtonKind.FILLED else Xc.buttons
     val ink = if (kind == ButtonKind.FILLED) Xc.OnAccent else Xc.Text
     val long = label.length > 12
     val still = com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion || !enabled
@@ -123,12 +125,7 @@ fun PlayButton(
             Modifier.padding(horizontal = 20.dp).clearAndSetSemantics { },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (showIcon) Canvas(Modifier.size(if (long) 14.dp else 16.dp)) {
-                val p = Path().apply {
-                    moveTo(size.width * 0.12f, 0f); lineTo(size.width, size.height / 2f); lineTo(size.width * 0.12f, size.height); close()
-                }
-                drawPath(p, ink)
-            }
+            if (showIcon) GlyphIcon(Glyph.PLAY, ink, Modifier.size(if (long) 18.dp else 21.dp))
             BasicText(
                 label,
                 style = TextStyle(

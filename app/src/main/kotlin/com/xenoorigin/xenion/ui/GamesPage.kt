@@ -5,7 +5,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -21,6 +23,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -133,11 +136,13 @@ internal fun SpaceContents(space: GameSpace, stage: LobbyStage) {
 fun GamesScreen(vm: LauncherViewModel, haze: GlassBackdrop, space: GameSpace, still: Boolean) {
     val lobby = com.xenoorigin.xenion.ui.world.LocalLobby.current
     val left = Xc.panelLeft
-    Box(Modifier.fillMaxSize().padding(start = if (Xc.nav == NavPlace.SIDE && left) 0.dp else 14.dp, end = 14.dp, bottom = 12.dp)) {
+    // all your games stand along the bottom; while one is made or changed, its page takes that room too
+    val shelf = vm.newGame == null && !vm.editing
+    val room by animateDpAsState(if (shelf) SHELF + 10.dp else 0.dp, if (still) snap() else spring(0.9f, 380f), label = "room")
+    Box(Modifier.fillMaxSize().padding(start = if (Xc.nav == NavPlace.SIDE) 0.dp else 14.dp, end = 14.dp, bottom = 12.dp)) {
         if (lobby != null) PlanetSpots(vm, lobby, space, still)
-        val open = Modifier.align(if (left) Alignment.BottomEnd else Alignment.BottomStart).fillMaxWidth(1f - GAMES_WIDTH - 0.02f)
-        Box(open) { Shelf(vm, haze, still) }
-        Box(Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(GAMES_WIDTH).glass(haze, 12.dp)) {
+        AnimatedVisibility(shelf, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(200, delayMillis = if (still) 0 else 120)), exit = fadeOut(tween(90))) { Shelf(vm, haze, still) }
+        Box(Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd).padding(bottom = room.coerceAtLeast(0.dp)).fillMaxHeight().fillMaxWidth(GAMES_WIDTH).glass(haze, 12.dp)) {
             val making = vm.newGame
             val shown = vm.shownGame
             AnimatedContent(
@@ -201,11 +206,12 @@ private fun BoxScope.PlanetSpots(vm: LauncherViewModel, lobby: LobbyStage, space
         if (root.height > 0f) AnimatedVisibility(space.far, enter = fadeIn(tween(300, delayMillis = if (still) 0 else 1100)), exit = fadeOut(tween(90))) {
             val shot = LobbyCamera.fleet(space.planets.size, if (Xc.panelLeft) GAMES_WIDTH * 0.94f else -GAMES_WIDTH * 0.94f)
             Box(Modifier.fillMaxSize()) {
+                // every other name stands above its planet, so the far ones don't run into each other
                 vm.games.take(6).forEachIndexed { i, g ->
                     planetOnScreen(shot, root.width / root.height, i)?.let { (c, r) ->
                         val half = with(LocalDensity.current) { 60.dp.toPx() }
                         BasicText(
-                            g.name, Modifier.offset { IntOffset((c.x * root.width - origin.x - half).toInt(), ((c.y + r * 1.25f) * root.height - origin.y).toInt()) }.width(120.dp),
+                            g.name, Modifier.offset { IntOffset((c.x * root.width - origin.x - half).toInt(), (if (i % 2 == 0) (c.y + r * 1.25f) * root.height - origin.y else (c.y - r * 1.25f) * root.height - origin.y - 20.dp.toPx()).toInt()) }.width(120.dp),
                             style = Type.Small.copy(color = OnSpace, textAlign = androidx.compose.ui.text.style.TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -228,35 +234,43 @@ private fun planetOnScreen(shot: LobbyCamera.Shot, aspect: Float, i: Int): Pair<
     return Offset(x, y) to kotlin.math.abs(y - top)
 }
 
-/** All your games as cards with their name, version and whether they are ready; the picked one is lit. Tap one to fly there. */
+/** How high the row of games is. */
+private val SHELF = 72.dp
+
+/**
+ * All your games in one row along the bottom: planet, whole name, version. They share the width when they fit and
+ * can be swiped when there are more; the picked one is lit. Tap one to fly there.
+ */
 @Composable
 private fun Shelf(vm: LauncherViewModel, haze: GlassBackdrop, still: Boolean) {
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val games = vm.games; val adding = vm.newGame != null
-    val at = if (adding) games.size else games.indexOfFirst { it.id == vm.shownGame.id }.coerceAtLeast(0)
-    LaunchedEffect(at, games.size) { val to = (at - 1).coerceAtLeast(0); if (still) list.scrollToItem(to) else list.animateScrollToItem(to) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // the planets carry their names while you pick a new one; the line would lie under them
-        if (!adding) BasicText("Your games · ${games.size}", Modifier.padding(start = 4.dp), style = Type.Label.copy(fontSize = 13.sp, color = OnSpace))
-        androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val games = vm.games
+    val at = games.indexOfFirst { it.id == vm.shownGame.id }.coerceAtLeast(0)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(SHELF).glass(haze, 12.dp)) {
+        val inside = maxWidth - 12.dp; val add = 66.dp
+        val each = ((inside - add) / games.size - 4.dp).coerceIn(146.dp, 212.dp)
+        val spot = with(LocalDensity.current) { (each + 4.dp).toPx() }
+        // the picked one comes to the middle when the row is longer than the screen
+        LaunchedEffect(at, games.size, spot) {
+            val to = (spot * at - list.layoutInfo.viewportSize.width / 2f + spot / 2f).coerceAtLeast(0f)
+            val i = (to / spot).toInt(); val off = (to - i * spot).toInt()
+            if (still) list.scrollToItem(i, off) else list.animateScrollToItem(i, off)
+        }
+        androidx.compose.foundation.lazy.LazyRow(
+            Modifier.fillMaxSize(), state = list, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+        ) {
             items(games.size, key = { games[it].id }) { i ->
                 val g = games[i]
-                GameCard(
-                    haze, g.name, !adding && i == at, "Minecraft ${g.version.id}",
-                    status = when { vm.installingId == LauncherViewModel.mainKey(g.version) && !g.ready -> "Downloading"; g.ready -> "Ready"; else -> "Not downloaded" }, ready = g.ready,
-                    picture = { PlanetPicture(if (i == at && !adding) vm.planetDraft ?: g.planet else g.planet, on = false, faded = !g.ready, Modifier.size(54.dp)) },
-                ) { vm.leaveNewGame(); vm.showGame(g) }
+                GameTile(g, i == at, busy = vm.installingId == LauncherViewModel.mainKey(g.version) && !g.ready, vm.planetDraft?.takeIf { i == at } ?: g.planet, Modifier.width(each)) { vm.showGame(g) }
             }
             item(key = "+") {
-                Box(
-                    Modifier.size(84.dp, 72.dp).glass(haze, 12.dp).then(if (adding) Modifier.border(2.dp, Xc.Accent, soft(12.dp)) else Modifier)
-                        .pressable { if (!adding) vm.addGame() }.semantics(mergeDescendants = true) { contentDescription = "New game" },
-                    contentAlignment = Alignment.Center,
+                Column(
+                    Modifier.size(add, 60.dp).clip(soft(14.dp)).pressable { vm.addGame() }.semantics(mergeDescendants = true) { contentDescription = "New game" },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GlyphIcon(Glyph.PLUS, Xc.Accent, Modifier.size(20.dp))
-                        BasicText("New game", style = Type.Small.copy(fontSize = 12.sp, color = Xc.Text), maxLines = 1)
-                    }
+                    GlyphIcon(Glyph.PLUS, Xc.Text, Modifier.size(20.dp))
+                    BasicText("New game", style = Type.Small.copy(fontSize = 11.sp, color = Xc.Text), maxLines = 1)
                 }
             }
         }
@@ -266,28 +280,24 @@ private fun Shelf(vm: LauncherViewModel, haze: GlassBackdrop, still: Boolean) {
 private val READY = Color(0xFF3BD97F)
 
 @Composable
-private fun GameCard(haze: GlassBackdrop, name: String, on: Boolean, version: String, status: String, ready: Boolean, picture: @Composable () -> Unit, onClick: () -> Unit) {
-    val ring by animateColorAsState(if (on) Xc.Accent else Color.Transparent, tween(180), label = "card")
-    val fill by animateColorAsState(if (on) Xc.aBase.copy(alpha = 0.30f) else Color.Transparent, tween(180), label = "card-fill")
+private fun GameTile(g: Game, on: Boolean, busy: Boolean, planet: PlanetKind, modifier: Modifier, onClick: () -> Unit) {
+    val lit by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "tile")
+    val fill = Xc.aBase; val line = Xc.Accent; val shape = soft(14.dp)
+    val status = if (g.ready) "Ready" else if (busy) "Downloading" else "Not downloaded"
     Row(
-        Modifier.size(196.dp, 72.dp).glass(haze, 12.dp).background(fill, soft(12.dp)).border(2.dp, ring, soft(12.dp)).pressable(role = Role.Tab, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "$name, $version, $status" + if (on) ", selected" else "" }.padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.height(60.dp).clip(shape).background(fill.copy(alpha = 0.42f * lit)).border(1.5.dp, line.copy(alpha = 0.9f * lit), shape).pressable(role = Role.Tab, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "${g.name}, Minecraft ${g.version.id}, $status" + if (on) ", selected" else "" }.padding(start = 5.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        picture()
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            BasicText(name, style = Type.Label.copy(fontSize = 13.sp, color = Xc.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(version, style = Type.Small.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            StatusLine(status, ready)
+        PlanetPicture(planet, on = false, faded = !g.ready, Modifier.size(42.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BasicText(g.name, style = Type.Label.copy(fontSize = 12.sp, lineHeight = 15.sp, color = Xc.Text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (g.ready) Box(Modifier.size(6.dp).clip(CircleShape).background(READY)) else GlyphIcon(Glyph.DOWNLOAD, Xc.Muted, Modifier.size(11.dp))
+                BasicText(if (busy) status else g.version.id, style = Type.Small.copy(fontSize = 11.5.sp, color = if (on) Xc.Text else Xc.Muted), maxLines = 1)
+            }
         }
     }
-}
-
-/** A dot and a word: green for a game you can start now. */
-@Composable
-private fun StatusLine(status: String, ready: Boolean) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-    if (ready) Box(Modifier.size(7.dp).clip(CircleShape).background(READY)) else GlyphIcon(Glyph.DOWNLOAD, Xc.Muted, Modifier.size(11.dp))
-    BasicText(status, style = Type.Small.copy(fontSize = 11.sp, color = if (ready) READY else Xc.Muted), maxLines = 1)
 }
 
 @Composable
@@ -298,12 +308,11 @@ internal fun PlanetPicture(k: PlanetKind, on: Boolean, faded: Boolean, modifier:
 
 // ------------------------------------------------------------------------------------------------ one game
 
-/** The update's picture is the whole card; what the game is called and what you can do with it stand at the bottom of it. */
+/** The update's picture is the whole card. At the bottom of it stand the game's name and, brightest of all, Launch. */
 @Composable
 private fun GameDetails(vm: LauncherViewModel, g: Game) = Box(Modifier.fillMaxSize()) {
-    VersionPicture(g.version, Modifier.fillMaxSize(), share = 0.64f)
-    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 9.dp, top = 9.dp).height(44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        OnPicture { StatusLine(if (g.ready) "Ready" else "Not downloaded", g.ready) }
+    VersionPicture(g.version, Modifier.fillMaxSize())
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 8.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
         if (g.version.test) TestPill()
         Spacer(Modifier.weight(1f))
         if (g.ready) Box(
@@ -312,54 +321,56 @@ private fun GameDetails(vm: LauncherViewModel, g: Game) = Box(Modifier.fillMaxSi
     }
     // dark only behind the words, and coming on softly above them
     Column(
-        Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 0.28f to Color(0x8C050A16), 0.6f to Color(0xCC050A16), 1f to Color(0xF2050A16)))
-            .padding(start = 14.dp, end = 14.dp, top = 34.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 0.30f to Color(0x99050A16), 0.62f to Color(0xD9050A16), 1f to Color(0xF2050A16)))
+            .padding(start = 14.dp, end = 14.dp, top = 40.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column {
-            BasicText(g.name, style = Type.Title.copy(fontSize = 25.sp, lineHeight = 30.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText((listOf("Minecraft ${g.version.id}", g.kind.label) + g.tags).joinToString(" · "), style = Type.Small.copy(fontSize = 12.5.sp, color = Color(0xFFE2E8F3)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        val about = g.about.ifEmpty { if (g.ready) "" else "Download it once, then play it any time." }
-        if (about.isNotEmpty()) BasicText(about, style = Type.Body.copy(fontSize = 13.sp, lineHeight = 18.sp, color = Color(0xFFE2E8F3)), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (g.ready) {
-            val f by produceState<LauncherViewModel.GameFacts?>(null, g.id, vm.modsRev, vm.launching) { value = vm.gameFacts(g) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (g.kind != GameKind.VANILLA) Fact(Glyph.MODS, f?.mods.of("mod"), Modifier.pressable { vm.showGame(g); vm.tab = Tab.MODS }.semantics(mergeDescendants = true) { contentDescription = "${f?.mods.of("mod")}. Open the Mods page" })
-                Fact(Glyph.PLANET, f?.worlds.of("world"))
-                Fact(Glyph.CLOCK, f?.lastPlayed?.takeIf { it > 0 }?.let { playedAgo(it).replaceFirstChar { c -> c.uppercase() } } ?: if (f == null) "–" else "Never played")
-            }
+        val f by produceState<LauncherViewModel.GameFacts?>(null, g.id, g.ready, vm.modsRev, vm.launching) { value = if (g.ready) vm.gameFacts(g) else null }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BasicText(g.name, style = Type.Title.copy(fontSize = 26.sp, lineHeight = 31.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(factsLine(g, f), style = Type.Small.copy(fontSize = 12.5.sp, color = Color(0xFFD5DEEC)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val about = g.about.ifEmpty { if (g.ready) "" else "Download it once, then play it any time." }
+            if (about.isNotEmpty()) BasicText(about, style = Type.Body.copy(fontSize = 12.5.sp, lineHeight = 17.sp, color = Color(0xFFD5DEEC)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         val loading = vm.installingId == LauncherViewModel.mainKey(g.version)
         if (loading) Downloading(vm)
-        PlayButton(
-            busyWith(vm) ?: when {
-                loading -> "Downloading…"
-                !g.ready -> "Download"
-                else -> ServerModes.launchLabel(vm.serverMode)
-            },
-            Modifier.fillMaxWidth(), enabled = !loading && !vm.launching && busyWith(vm) == null, showIcon = g.ready, height = 50.dp,
-        ) {
-            if (!g.ready) vm.addGame(g.version)
-            // a mode with a server of its own always goes there; otherwise on to your worlds
-            else { vm.showGame(g); if (ServerModes.joinAddress(vm.serverMode) != null) vm.play() else vm.choosing = true }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlayButton(
+                busyWith(vm) ?: when {
+                    loading -> "Downloading…"
+                    !g.ready -> "Download"
+                    else -> ServerModes.launchLabel(vm.serverMode)
+                },
+                Modifier.weight(1f), enabled = !loading && !vm.launching && busyWith(vm) == null, showIcon = g.ready, height = 52.dp, solid = true,
+            ) {
+                if (!g.ready) vm.addGame(g.version)
+                // a mode with a server of its own always goes there; otherwise on to your worlds
+                else { vm.showGame(g); if (ServerModes.joinAddress(vm.serverMode) != null) vm.play() else vm.choosing = true }
+            }
+            if (g.ready && g.kind != GameKind.VANILLA) Row(
+                Modifier.height(52.dp).widthIn(min = 52.dp).clip(soft(12.dp)).background(Color(0x33FFFFFF)).border(1.dp, Color(0x40FFFFFF), soft(12.dp))
+                    .pressable { vm.showGame(g); vm.tab = Tab.MODS }.semantics(mergeDescendants = true) { contentDescription = "${f?.mods.of("mod")}. Open the Mods page" }.padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+            ) {
+                GlyphIcon(Glyph.MODS, Color.White, Modifier.size(20.dp))
+                BasicText(f?.mods?.toString() ?: "–", style = Type.Label.copy(fontSize = 15.sp, color = Color.White), maxLines = 1)
+            }
         }
     }
 }
 
-private fun Int?.of(thing: String) = if (this == null) "–" else "$this $thing" + if (this == 1) "" else "s"
-
-@Composable
-private fun Fact(glyph: Glyph, text: String, modifier: Modifier = Modifier) {
-    Row(Modifier.clip(soft(9.dp)).then(modifier).background(Color(0x99050A16)).height(32.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        GlyphIcon(glyph, Color(0xFFBBD2FF), Modifier.size(13.dp))
-        BasicText(text, style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+/** "Minecraft 26.2 · SMP · 2 worlds · 3 days ago": what it is, then how it has been used. */
+internal fun factsLine(g: Game, f: LauncherViewModel.GameFacts?): String = buildList {
+    add("Minecraft ${g.version.id}")
+    if (g.kind != GameKind.FENIX) add(g.kind.label)
+    addAll(g.tags)
+    if (f != null) {
+        if (f.worlds > 0) add(f.worlds.of("world"))
+        add(if (f.lastPlayed > 0) "Played " + playedAgo(f.lastPlayed) else "Not played yet")
     }
-}
+}.joinToString(" · ")
 
-/** A dark pill that stays readable on any picture. */
-@Composable
-private fun OnPicture(content: @Composable () -> Unit) = Box(Modifier.height(24.dp).clip(soft(8.dp)).background(Color(0xCC050A16)).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) { content() }
+private fun Int?.of(thing: String) = if (this == null) "–" else "$this $thing" + if (this == 1) "" else "s"
 
 @Composable
 private fun Downloading(vm: LauncherViewModel) {

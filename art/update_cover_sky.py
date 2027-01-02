@@ -2,6 +2,7 @@
 
   HERO_LIGHT=day WORLD_SIZE=3000x3000 WORLD_SHOTS="hero:16:-12:CHEER@30:w,hero:-26:-12:DANCE@180:g" ... --tests '*WorldShots*'
   python3 art/update_cover_sky.py <folder with hero_*.png> <sky.jpg> <folder with cut-out clouds a..e.png> number.png out.png
+  python3 art/update_cover_sky.py <the same three folders> layers      the two layers in the app (UpdateCover.kt writes the version between them)
 
 number.png is the version as a real 3D thing, 2880 x 1620 and clear behind it (art/number/scene.html, drawn with three.js).
 
@@ -109,7 +110,8 @@ def card():
     im.paste(head.resize((face, face), Image.NEAREST), (fx, ly - face // 2), rounded((face, face), px(18)))
     pill = (px(190), px(56)); pm = rounded(pill, px(28)); at = (fx - px(20) - pill[0], ly - pill[1] // 2)
     im.alpha_composite(masked(Image.new('RGBA', pill, (120, 180, 255, 46)), pm), at); im.alpha_composite(line(pm, 1.5, (170, 210, 255), .6, .2), at)
-    for r, c in ((17, (92, 168, 255, 255)), (11, (12, 32, 74, 255)), (6, (92, 168, 255, 255))): d.ellipse((at[0] + px(32 - r), ly - px(r), at[0] + px(32 + r), ly + px(r)), fill=c)
+    d.ellipse((at[0] + px(14), ly - px(18), at[0] + px(50), ly + px(18)), fill=(92, 168, 255)); s = px(26)   # the coin: our star cut out of it
+    l = logo.resize((s, s), Image.LANCZOS); im.paste(Image.new('RGBA', (s, s), (14, 40, 92, 255)), (at[0] + px(32) - s // 2, ly - s // 2), l.getchannel('A'))
     d.text((at[0] + px(64), ly), '3,000', (255, 255, 255), font('chakra_petch_semibold', 33), 'lm')
     y = p + px(104); g = px(24); tw = (cw - 2 * p - 2 * g) // 3; th = px(292)
     for i, (name, label) in enumerate((('planet_green', '1.21.11'), ('planet_frost', '26.4.1'), ('planet_blossom', '26.3'))):
@@ -183,13 +185,10 @@ def sparks(n, seed, size, blur):
     return l.filter(ImageFilter.GaussianBlur(blur * K))
 
 
-def picture(heroes, photo, clouds, number):
+def scene(im, heroes, clouds, behind=True):
+    """What stands before the number: clouds, the app, you and a friend."""
     hero = lambda n: Image.open(sorted(glob.glob(f'{heroes}/{n}'))[0]).convert('RGBA')
-    im = sky(photo)
-    k = 0.91; n = Image.new('RGBA', (w, h)); n.paste(Image.open(number).convert('RGBA').resize((round(w * k), round(h * k)), Image.LANCZOS), (round(w * (1 - k) / 2), 0)); im = add(im, sparks(40, 4, 3.2, .5), .8)
-    halo = Image.new('RGBA', (w, h), (255, 255, 255, 0)); halo.putalpha(n.getchannel('A').filter(ImageFilter.GaussianBlur(46 * K)).point(lambda v: round(v * .5))); im.alpha_composite(halo)
-    im.alpha_composite(shadow(n, 20, 24, 0.42)); im.alpha_composite(n); im = add(im, star((655, 62), 120)); im = add(im, star((1254, 71), 66), .8)
-    im.alpha_composite(cloud(clouds, 'b', (690, 482), 600, 2, .96)); im.alpha_composite(cloud(clouds, 'e', (1290, 490), 600, 2, .92, True))
+    if behind: im.alpha_composite(cloud(clouds, 'b', (690, 482), 600, 2, .96)); im.alpha_composite(cloud(clouds, 'e', (1290, 490), 600, 2, .92, True))
     q = [(x * K, y * K) for x, y in ((548, 462), (1372, 462), (1476, 1000), (444, 1000))]; c = tilt(card(), q)
     im.alpha_composite(shadow(c, 50, 40, 0.60)); side = Image.new('RGBA', (w, h), (20, 74, 190, 0)); side.putalpha(c.getchannel('A'))
     for k in range(px(24), 0, -1): im.alpha_composite(moved(side, 0, k))
@@ -198,10 +197,27 @@ def picture(heroes, photo, clouds, number):
     for p in (left, right): im.alpha_composite(shadow(p, 26, 18, 0.42)); im.alpha_composite(p)
     im.alpha_composite(bat((400, 128), 96, -14, True)); im.alpha_composite(bat((120, 168), 72, 12, False, .6))
     for a in (('b', (210, 985), 900, 3, 1), ('a', (1730, 985), 820, 3, 1, True), ('e', (760, 1068), 900, 2.5, 1), ('b', (1250, 1076), 780, 3, 1, True), ('c', (60, 1040), 560, 4, 1)): im.alpha_composite(cloud(clouds, *a))
+    return im
+
+
+def picture(heroes, photo, clouds, number):
+    im = sky(photo)
+    k = 0.91; n = Image.new('RGBA', (w, h)); n.paste(Image.open(number).convert('RGBA').resize((round(w * k), round(h * k)), Image.LANCZOS), (round(w * (1 - k) / 2), 0)); im = add(im, sparks(40, 4, 3.2, .5), .8)
+    halo = Image.new('RGBA', (w, h), (255, 255, 255, 0)); halo.putalpha(n.getchannel('A').filter(ImageFilter.GaussianBlur(46 * K)).point(lambda v: round(v * .5))); im.alpha_composite(halo)
+    im.alpha_composite(shadow(n, 20, 24, 0.42)); im.alpha_composite(n); im = add(im, star((655, 62), 120)); im = add(im, star((1254, 71), 66), .8)
+    im = scene(im, heroes, clouds)
     # a last touch of contrast, and a little darker into the corners
     a = np.asarray(im.convert('RGB').resize((W, H), Image.LANCZOS)).astype(float) / 255; a = a + 0.10 * (a - 0.5) * (1 - np.abs(2 * a - 1))
     y, x = np.mgrid[0:H, 0:W]; a *= (1 - 0.16 * np.clip(np.hypot((x / W - .5) * 1.25, (y / H - .5) * 1.1) - .45, 0, 1) * 2)[..., None]
     return pic(a * 255).filter(ImageFilter.UnsharpMask(1.2, 45, 2))
 
 
-if __name__ == '__main__': picture(*sys.argv[1:5]).save(sys.argv[5])
+def layers(heroes, photo, clouds):
+    """Sky and everything before it apart, for the app, where the version comes up between them."""
+    res = f'{ROOT}/drawable-nodpi/'
+    add(sky(photo), sparks(40, 4, 3.2, .5), .8).convert('RGB').resize((1280, 720), Image.LANCZOS).save(res + 'update_back.webp', quality=86, method=6)
+    a = np.asarray(scene(Image.new('RGBA', (w, h)), heroes, clouds, behind=False).resize((1280, 720), Image.LANCZOS)).astype(float) / 255; c = a[..., :3]
+    a[..., :3] = c + 0.10 * (c - 0.5) * (1 - np.abs(2 * c - 1)); pic(a * 255).save(res + 'update_front.webp', quality=88, method=6)
+
+
+if __name__ == '__main__': layers(*sys.argv[1:4]) if sys.argv[4] == 'layers' else picture(*sys.argv[1:5]).save(sys.argv[5])

@@ -61,9 +61,9 @@ import com.xenoorigin.xenion.ui.pixel.XenionButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val Good = Color(0xFF6FCF8E)
-private val Bad = Color(0xFFFF9C9C)
-private val Warn = Color(0xFFFFD27A)
+private val Good get() = if (Xc.light) Color(0xFF1B7F45) else Color(0xFF6FCF8E)
+private val Bad get() = if (Xc.light) Color(0xFFB92B2B) else Color(0xFFFF9C9C)
+private val Warn get() = if (Xc.light) Color(0xFF8A5A00) else Color(0xFFFFD27A)
 
 /**
  * Mods, texture packs, shaders and modpacks: a list on the left, and beside it everything about the one you

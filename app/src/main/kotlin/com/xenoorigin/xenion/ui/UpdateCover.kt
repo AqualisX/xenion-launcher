@@ -15,6 +15,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -31,7 +34,7 @@ internal fun coverVersion(text: String): String? =
     Regex("""\b(\d+)\.(\d+)(?:\.(\d+))?\b""").find(text)?.destructured?.let { (a, b, c) -> if (c.isEmpty() || c == "0") "$a.$b" else "$a.$b.$c" }
 
 /**
- * The picture of an update (art/update_cover.py): the sky, the version, and in front of it the app and the players.
+ * The picture of an update (art/update_cover_sky.py): the sky, the version, and in front of it the app and the players.
  * It opens like a stage: the version comes up from behind the app.
  */
 @Composable
@@ -44,12 +47,13 @@ internal fun UpdateCover(version: String?, modifier: Modifier = Modifier) {
         if (version != null) Spacer(Modifier.matchParentSize().graphicsLayer { translationY = (1f - up.value) * size.height * 0.34f; alpha = (up.value * 2.5f).coerceIn(0f, 1f) }.drawWithCache {
             val s = maxOf(size.width / WIDE, size.height / TALL) // the pictures are cropped the same way
             fun ink(px: Float) = measurer.measure(version, TextStyle(fontFamily = HeadFont, fontWeight = FontWeight.Bold, fontSize = px.toSp(), color = Color.White), softWrap = false, maxLines = 1)
-            val first = ink(300f * s)
-            val t = if (first.size.width > ROOM * s) ink(300f * s * ROOM * s / first.size.width) else first
-            val at = Offset((size.width - t.size.width) / 2f, size.height / 2f + (222f - TALL / 2) * s - t.size.height / 2f)
-            val brush = Brush.verticalGradient(0.2f to Color(0xFFF0303E), 0.8f to Color(0xFFA60B20), startY = 0f, endY = t.size.height.toFloat())
-            val shade = Shadow(Color(0x803C040C), Offset(0f, 12f * s), 34f * s)
-            onDrawBehind { drawText(t, brush, at, shadow = shade) }
+            val first = ink(252f * s)
+            val t = if (first.size.width > ROOM * s) ink(252f * s * ROOM * s / first.size.width) else first
+            val at = Offset((size.width - t.size.width) / 2f, size.height / 2f + (200f - TALL / 2) * s - t.size.height / 2f)
+            val brush = Brush.verticalGradient(0.2f to Color(0xFF4AA8FF), 0.8f to Color(0xFF1D4FE0), startY = 0f, endY = t.size.height.toFloat())
+            val shade = Shadow(Color(0xB30B2A73), Offset(0f, 10f * s), 30f * s)
+            val rim = Stroke(13f * s, join = StrokeJoin.Round)
+            onDrawBehind { drawText(t, Color.White, at, shadow = shade, drawStyle = rim); drawText(t, brush, at, shadow = Shadow.None, drawStyle = Fill) }
         })
         ArtImage(R.drawable.update_front, Modifier.matchParentSize().graphicsLayer { val s = 0.94f + 0.06f * up.value; scaleX = s; scaleY = s })
     }

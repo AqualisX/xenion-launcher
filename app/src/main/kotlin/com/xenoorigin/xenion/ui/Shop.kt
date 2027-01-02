@@ -217,9 +217,9 @@ private fun ForSale(vm: LauncherViewModel, item: ShopItem, on: Boolean, modifier
                 val online = vm.shopState == LauncherViewModel.ShopState.READY
                 val short = if (vm.wallet?.endless == true) 0 else (price - (vm.wallet?.balance ?: 0)).coerceAtLeast(0)
                 val busy = vm.buying || vm.redeeming
-                if (price == 0) PlayButton("Get", Modifier.weight(1f).semantics { contentDescription = "Get ${item.title} for free" }, enabled = !busy && vm.shopState != LauncherViewModel.ShopState.OFFLINE, showIcon = false, height = 40.dp) { onPick(); vm.redeemGloves() }
+                if (price == 0) PlayButton("Get", Modifier.weight(1f).semantics { contentDescription = "Get ${item.title} for free" }, enabled = !busy && vm.shopState != LauncherViewModel.ShopState.OFFLINE, showIcon = false, height = 40.dp, solid = true) { onPick(); vm.redeemGloves() }
                 else if (short > 0 && online) XenionButton("$short more", Modifier.weight(1f).semantics { contentDescription = "You need $short more Fenix Coins for ${item.title}" }, variant = ButtonVariant.SLATE, size = ButtonSize.SM, enableParticles = false, enabled = false) {}
-                else PlayButton(if (sure) "Sure?" else "Buy", Modifier.weight(1f).semantics { contentDescription = "Buy ${item.title} for $price Fenix Coins" + if (sure) ". Touch again to buy it" else "" }, enabled = online && !busy, showIcon = false, height = 40.dp) {
+                else PlayButton(if (sure) "Sure?" else "Buy", Modifier.weight(1f).semantics { contentDescription = "Buy ${item.title} for $price Fenix Coins" + if (sure) ". Touch again to buy it" else "" }, enabled = online && !busy, showIcon = false, height = 40.dp, solid = true) {
                     onPick(); if (sure) { sure = false; vm.buyItem(item.id) } else sure = true
                 }
             }

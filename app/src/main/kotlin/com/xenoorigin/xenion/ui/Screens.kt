@@ -88,7 +88,11 @@ fun XenionApp(vm: LauncherViewModel) {
     }
     vm.settingsRev.let { }
     val reduced = systemReduced || vm.settings.bool(Setting.ReduceMotion)
-    applyLook(vm.settings)
+    // out in space it is dark whatever the player picked, so the glass and the words on it are too. It turns on the way there, and on the way back
+    val space0 = vm.tab == Tab.GAMES || vm.launching
+    var inSpace by remember { mutableStateOf(space0) }
+    LaunchedEffect(space0) { if (space0 != inSpace) { if (!reduced) delay(if (space0) 420 else 150); inSpace = space0 } }
+    applyLook(vm.settings, inSpace)
     Xc.accent = ServerModes.accent(vm.serverMode, Accent.of(vm.settings.choice(Setting.AccentColor)).takeIf { it != Accent.AQUALIS })
     com.xenoorigin.xenion.ui.pixel.PixelFx.reducedMotion = reduced
     // the target is passed in, so a new theme or accent always starts the colour change
@@ -210,10 +214,11 @@ private val TABS = listOf(
     TabItem(Tab.SETTINGS, "Settings", Glyph.SETTINGS),
 )
 
-/** Copies what the player chose in Appearance into what the app draws with. */
-internal fun applyLook(s: Settings) {
+/** Copies what the player chose in Appearance into what the app draws with; [space]: the dark of space is behind it now. */
+internal fun applyLook(s: Settings, space: Boolean = false) {
     Xc.theme = XTheme.of(s.choice(Setting.AppTheme))
-    Xc.light = s.choice(Setting.UiMode) == "Light"
+    Xc.day = s.choice(Setting.UiMode) == "Light"
+    Xc.light = Xc.day && !space
     Xc.glass = GlassKind.of(s.choice(Setting.GlassStyle))
     Xc.blurDp = s.int(Setting.BlurStrength)
     Xc.tint = s.int(Setting.GlassTint) / 100f

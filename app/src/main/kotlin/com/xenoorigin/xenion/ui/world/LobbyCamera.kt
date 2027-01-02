@@ -43,8 +43,8 @@ object LobbyCamera {
     /** Behind the game's own title screen: you stand left of the middle, the buttons go on the right. */
     fun menu(island: Island) = Shot(Islands.FEET[0], Islands.FEET_Y + 21f, Islands.FEET[2], yaw = if (island == Island.OASIS) -58f else -36f, pitch = 9f, dist = 140f, shift = -0.36f)
 
-    /** In space, looking at planet [i], with room for its details beside it. */
-    fun planet(i: Int, shift: Float = -0.42f): Shot { val p = Planets.place(i); return Shot(p[0], p[1], p[2], yaw = 0f, pitch = 7f, dist = 500f, shift = shift) }
+    /** In space, looking at planet [i], with room for its details beside it and for the row of games under it. */
+    fun planet(i: Int, shift: Float = -0.42f): Shot { val p = Planets.place(i); return Shot(p[0], p[1] - 8f, p[2], yaw = 0f, pitch = 7f, dist = 530f, shift = shift) }
 
     /** The planets at once (the first six), from further off, while you choose what to add. */
     fun fleet(n: Int, shift: Float = -0.42f): Shot {

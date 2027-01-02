@@ -14,9 +14,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,11 +59,12 @@ fun UpdateCard(vm: LauncherViewModel, haze: GlassBackdrop) {
             exit = fadeOut(tween(160)) + scaleOut(tween(180), targetScale = 0.96f),
         ) {
             if (u != null) Row(
-                Modifier.padding(horizontal = 24.dp).width(660.dp).glass(haze, 22.dp).background(Xc.Ground.copy(alpha = 0.72f)).pointerInput(Unit) { detectTapGestures { } }.padding(12.dp).height(IntrinsicSize.Min),
+                Modifier.padding(horizontal = 24.dp).width(660.dp).glass(haze, 22.dp).background(Xc.Ground.copy(alpha = 0.72f)).pointerInput(Unit) { detectTapGestures { } }.padding(12.dp).height(264.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Column(Modifier.weight(1.12f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    UpdateCover(coverVersion(u.title), Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                // the picture is as high as the words beside it; long notes scroll
+                Column(Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UpdateCover(coverVersion(u.title), Modifier.fillMaxWidth().weight(1f))
                     if (vm.updateProgress != null || vm.updateStatus.isNotEmpty()) UpdateBar(vm)
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp, end = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

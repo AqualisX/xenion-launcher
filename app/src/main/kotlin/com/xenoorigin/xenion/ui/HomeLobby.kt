@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -25,7 +26,7 @@ import com.xenoorigin.xenion.ui.world.Sky
  */
 @Composable
 fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, showPlayer: Boolean, modifier: Modifier = Modifier, onFrame: (() -> Unit)? = null) {
-    val light = Xc.light
+    val day = Xc.day
     Box(modifier.background(Xc.Ground)) {
         val gl = rememberGloves(vm).with(vm.trying)
         val acc = vm.accounts.activeAccount
@@ -37,7 +38,7 @@ fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, show
         val pace = remember { FramePace.kept(ctx.applicationContext) }
         val easy = vm.settings.bool(Setting.SimpleWorld) || vm.settings.bool(Setting.LowMemory)
         androidx.compose.runtime.SideEffect { pace.easy = easy; stage.world.tint = floatArrayOf(dust.red * 0.62f, dust.green * 0.62f, dust.blue * 0.62f) }
-        LobbyWorld(stage, Modifier.fillMaxSize(), still, island = Island.of(vm.settings.choice(Setting.WorldPlace)), sky = Sky.of(vm.settings.choice(Setting.WorldTime)).resolve(dark = !light),
+        LobbyWorld(stage, Modifier.fillMaxSize(), still, island = Island.of(vm.settings.choice(Setting.WorldPlace)), sky = Sky.of(vm.settings.choice(Setting.WorldTime)).resolve(dark = !day),
             gameBlocks = vm.settings.choice(Setting.WorldBlocks) == "Game", rich = !vm.settings.bool(Setting.SimpleWorld), showPlayer = showPlayer, gameDir = vm.gameDir, refresh = vm.installedRev) { renderer, m ->
             SkinView(
                 m, skinHash = com.xenoorigin.xenion.account.Account.skinHash(acc?.skinUrl), still = still,
@@ -48,10 +49,11 @@ fun LobbyBackdrop(vm: LauncherViewModel, stage: LobbyStage, still: Boolean, show
         }
         FriendsInLobby(stage, vm.party.seats)
         Box(
-            Modifier.fillMaxSize().background(
-                if (light) Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f), 0.25f to Color.Transparent, 0.8f to Color.Transparent, 1f to Color.White.copy(alpha = 0.25f))
-                else Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.25f to Color.Transparent, 0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f)),
-            ),
+            Modifier.fillMaxSize().drawBehind {
+                val k = Xc.sLight.value
+                if (k > 0f) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * k), 0.25f to Color.Transparent, 0.8f to Color.Transparent, 1f to Color.White.copy(alpha = 0.25f * k)))
+                if (k < 1f) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f * (1f - k)), 0.25f to Color.Transparent, 0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f * (1f - k))))
+            },
         )
     }
 }

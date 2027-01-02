@@ -26,7 +26,7 @@ public abstract class GuiMixin {
         p.popPush("badges"); com.xenoorigin.xenion.client.Badges.tick();
         p.popPush("friends"); com.xenoorigin.xenion.client.FriendToast.tick();
         p.popPush("emotes"); com.xenoorigin.xenion.client.Emotes.tick();
-        p.popPush("steady_fps"); com.xenoorigin.xenion.client.SteadyFps.tick();
+        p.popPush("boost"); com.xenoorigin.xenion.client.FpsBoost.tick();
         p.popPush("kill_fx"); com.xenoorigin.xenion.client.KillFx.tick();
         p.popPush("combat"); com.xenoorigin.xenion.client.Combat.tick();
         p.popPush("music"); com.xenoorigin.xenion.client.Music.frame();

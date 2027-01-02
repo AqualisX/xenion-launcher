@@ -87,38 +87,72 @@ public final class Tweaks {
         if (o.toggleSprint().get() != want) { o.toggleSprint().set(want); o.save(); }
     }
 
+    /** FPS boost never draws further than this many chunks. */
+    static final int BOOST_VIEW = 8;
+    private static final int BOOST_SIMULATION = 6;
+    /** Raise when boost() changes more settings, so it is applied again over what an older version saved. */
+    private static final String BOOST_VERSION = "2";
+
+    /**
+     * FPS boost's graphics: everything only ever goes down. (The game's own Fast preset is not used: it sets the view to 8
+     * chunks and things to 75%, which is more than what a light phone has.) From here {@link FpsBoost} takes over.
+     */
     static void boost() {
         Options o = options();
         boolean on = AqualisConfig.on("boost");
-        if (on && !saved("boost")) {
-            save("boost", "graphics", o.graphicsPreset().get().name(), "clouds", o.cloudStatus().get().name(),
-                    "particles", o.particles().get().name(), "shadows", String.valueOf(o.entityShadows().get()),
-                    "blend", String.valueOf(o.biomeBlendRadius().get()), "render", String.valueOf(o.renderDistance().get()),
-                    "simulation", String.valueOf(o.simulationDistance().get()));
-            o.graphicsPreset().set(GraphicsPreset.FAST);
+        if (on) {
+            steady();
+            if (!saved("boost")) {
+                save("boost", "graphics", "CUSTOM", "clouds", o.cloudStatus().get().name(),
+                        "particles", o.particles().get().name(), "shadows", String.valueOf(o.entityShadows().get()),
+                        "blend", String.valueOf(o.biomeBlendRadius().get()), "render", String.valueOf(o.renderDistance().get()),
+                        "simulation", String.valueOf(o.simulationDistance().get()), "entity", String.valueOf(o.entityDistanceScaling().get()),
+                        "leaves", String.valueOf(o.cutoutLeaves().get()), "transparency", String.valueOf(o.improvedTransparency().get()), "v", BOOST_VERSION);
+            } else if (!BOOST_VERSION.equals(saved("boost", "v", "1"))) save("boost", "v", BOOST_VERSION);
+            else return;
             o.cloudStatus().set(CloudStatus.OFF);
-            o.particles().set(ParticleStatus.DECREASED);
+            if (o.particles().get() == ParticleStatus.ALL) o.particles().set(ParticleStatus.DECREASED);
             o.entityShadows().set(false);
             o.biomeBlendRadius().set(0);
-            o.renderDistance().set(Math.min(o.renderDistance().get(), 8));
-            o.simulationDistance().set(Math.min(o.simulationDistance().get(), 6));
+            o.cutoutLeaves().set(false);
+            o.improvedTransparency().set(false);
+            o.renderDistance().set(Math.min(whole(saved("boost", "render", ""), o.renderDistance().get()), BOOST_VIEW));
+            o.simulationDistance().set(Math.min(whole(saved("boost", "simulation", ""), o.simulationDistance().get()), BOOST_SIMULATION));
             o.save();
-        } else if (!on && saved("boost")) {
+        } else if (saved("boost")) {
             try {
-                o.graphicsPreset().set(GraphicsPreset.valueOf(saved("boost", "graphics", "FANCY")));
+                GraphicsPreset before = GraphicsPreset.valueOf(saved("boost", "graphics", "CUSTOM"));
+                if (before != GraphicsPreset.CUSTOM) o.graphicsPreset().set(before);
                 o.cloudStatus().set(CloudStatus.valueOf(saved("boost", "clouds", "FANCY")));
                 o.particles().set(ParticleStatus.valueOf(saved("boost", "particles", "ALL")));
                 o.entityShadows().set(Boolean.parseBoolean(saved("boost", "shadows", "true")));
                 o.biomeBlendRadius().set(Integer.parseInt(saved("boost", "blend", "2")));
                 o.renderDistance().set(Integer.parseInt(saved("boost", "render", "12")));
                 o.simulationDistance().set(Integer.parseInt(saved("boost", "simulation", "12")));
+                o.entityDistanceScaling().set(Double.parseDouble(saved("boost", "entity", "1.0")));
+                o.cutoutLeaves().set(Boolean.parseBoolean(saved("boost", "leaves", "true")));
+                o.improvedTransparency().set(Boolean.parseBoolean(saved("boost", "transparency", "false")));
             } catch (RuntimeException e) {
                 System.out.println("[Fenix Client] couldn't restore some settings: " + e);
             }
             o.save();
             drop("boost");
-        }
+        } else steady();
     }
+
+    /** Steady FPS was a tool of its own before it became part of FPS boost: if it still holds your view distance, it comes back first. */
+    private static void steady() {
+        if (!saved("steady")) return;
+        Options o = options();
+        try {
+            o.renderDistance().set(Integer.parseInt(saved("steady", "render", "12")));
+            o.entityDistanceScaling().set(Double.parseDouble(saved("steady", "entity", "1.0")));
+            o.save();
+        } catch (RuntimeException ignored) { }
+        drop("steady");
+    }
+
+    private static int whole(String s, int other) { try { return Integer.parseInt(s); } catch (NumberFormatException e) { return other; } }
 
     private static double gamma = -1, gammaTo;
     private static boolean gammaDone;

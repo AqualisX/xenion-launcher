@@ -41,10 +41,24 @@ class GameHost(val activity: MainActivity) : PadHost {
     fun editControls() = callPrivate("openCustomControls")
 
     // ---------------------------------------------------------------- settings (live)
-    val resolution: Int get() = (LauncherPreferences.PREF_SCALE_FACTOR * 100).toInt()
+    /** What the player picked; FPS Boost may draw softer than this for a while (see [soften]). */
+    var resolution: Int = Math.round(LauncherPreferences.PREF_SCALE_FACTOR * 100); private set
+    private var softer = 0
     fun setResolution(percent: Int) {
-        LauncherPreferences.PREF_SCALE_FACTOR = percent / 100f
+        resolution = percent
         save { putInt("resolutionRatio", percent) }
+        drawAt(Softer.percent(percent, softer))
+    }
+
+    /** FPS Boost: [steps] softer than the player's own, not saved. */
+    fun soften(steps: Int) {
+        if (steps == softer) return
+        softer = steps
+        drawAt(Softer.percent(resolution, steps))
+    }
+
+    private fun drawAt(percent: Int) {
+        LauncherPreferences.PREF_SCALE_FACTOR = percent / 100f
         runCatching {
             field<Any>("minecraftGLView")?.javaClass?.getMethod("refreshSize")?.invoke(field<Any>("minecraftGLView"))
             field<Any>("mHotbarView")?.javaClass?.getMethod("onResolutionChanged")?.invoke(field<Any>("mHotbarView"))

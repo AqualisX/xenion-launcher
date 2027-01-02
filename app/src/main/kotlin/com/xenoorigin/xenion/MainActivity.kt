@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
         if (!gameRunning) {
             val dir = com.xenoorigin.xenion.account.AccountFiles.dir(filesDir.parentFile ?: return)
             Thread { com.xenoorigin.xenion.account.AccountFiles.scrub(dir) }.apply { isDaemon = true }.start()
+            // and if the game didn't end by itself, say why
+            Thread { runCatching { com.xenoorigin.xenion.engine.LastExit.look(this) }.getOrNull()?.let { runOnUiThread { vm.notice = it } } }.apply { isDaemon = true }.start()
         }
     }
 }

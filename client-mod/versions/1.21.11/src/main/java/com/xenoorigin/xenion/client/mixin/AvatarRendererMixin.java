@@ -45,6 +45,8 @@ public abstract class AvatarRendererMixin {
 
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
     private void aqualis$badge(Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
+        // one of many, further off: no name, and nothing of ours to work out
+        if (com.xenoorigin.xenion.client.Crowd.plain(state.id)) { state.nameTag = null; return; }
         if (!(entity instanceof Player p)) return;
         boolean mine = p == Minecraft.getInstance().player;
         String name = p.getGameProfile().name();
@@ -56,5 +58,11 @@ public abstract class AvatarRendererMixin {
         com.xenoorigin.xenion.client.ShopWear.update(p, state.id);
         com.xenoorigin.xenion.client.Emotes.bind(p, state.id, mine);
         if (state.nameTag != null && Badges.on() && (mine || Badges.isPeer(name))) state.nameTag = Badges.mark(state.nameTag);
+    }
+
+    /** FPS boost in a crowd: players further off are drawn without armour, items and capes. */
+    @Inject(method = "shouldRenderLayers(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)Z", at = @At("HEAD"), cancellable = true)
+    private void aqualis$plain(AvatarRenderState state, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if (com.xenoorigin.xenion.client.Crowd.plain(state.id)) cir.setReturnValue(false);
     }
 }

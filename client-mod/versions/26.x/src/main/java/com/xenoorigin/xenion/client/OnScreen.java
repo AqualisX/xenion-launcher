@@ -15,7 +15,7 @@ public final class OnScreen {
         p.popPush("badges"); Badges.tick();
         p.popPush("friends"); FriendToast.tick();
         p.popPush("emotes"); Emotes.tick();
-        p.popPush("steady_fps"); SteadyFps.tick();
+        p.popPush("boost"); FpsBoost.tick();
         p.popPush("kill_fx"); KillFx.tick();
         p.popPush("combat"); Combat.tick();
         p.popPush("music"); Music.frame();

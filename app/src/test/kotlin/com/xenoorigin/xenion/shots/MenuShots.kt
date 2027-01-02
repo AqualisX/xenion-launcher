@@ -86,6 +86,8 @@ class MenuShots {
         MenuPage.entries.forEach { p -> rule.runOnUiThread { state.page = p }; rule.mainClock.advanceTimeBy(1500); save("menu_${p.name.lowercase()}") }
         rule.runOnUiThread { state.page = MenuPage.MODS; state.tool = "crosshair" }
         rule.mainClock.advanceTimeBy(1500); save("menu_mod")
+        rule.runOnUiThread { state.values["boost"] = "1"; state.tool = "boost" }
+        rule.mainClock.advanceTimeBy(1500); save("menu_boost")
     }
 
     @Test fun waypoints() {

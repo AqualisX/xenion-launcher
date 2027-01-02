@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
  * "<token> wp ..." (see Waypoints.command), "<token> peers name …" (other Fenix players, see Badges),
  * "<token> emote <id>" (yours) and "<token> pemote <name> <id>" (another Fenix player's, see Emotes),
  * "<token> killfx <id>" (try a kill effect), "<token> lyric <text>" / "<token> song <text>" (see Lyrics).
+ * "<token> tight 1" (the phone is running out of memory, see FpsBoost).
  * Messages without the right token are ignored, so other apps on the phone can't change anything.
  * Work runs on the game thread.
  */
@@ -68,6 +69,7 @@ public final class CommandLink {
                 break;
             }
             case "beat": { String[] lv = w.clone(); job = () -> Music.levels(lv, 2); break; }
+            case "tight": job = FpsBoost::phoneTight; break;
             case "wp": { String[] rest = java.util.Arrays.copyOfRange(w, 2, w.length); job = () -> Waypoints.command(rest); break; }
             default: return;
         }

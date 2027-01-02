@@ -22,7 +22,7 @@
     "ChatComponentMixin",
     "LivingEntityRendererMixin",
     "CameraMixin",
-    "EntityMixin",
+    "EntityMixin", "FrustumMixin",
     "FramerateLimitTrackerMixin",
     "PauseScreenMixin",
     "CapeLayerMixin",

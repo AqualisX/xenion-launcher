@@ -56,12 +56,8 @@ object Modrinth : Store {
     /** The FPS pack (see [Bundle.FPS]), fetched from Modrinth when it is installed: nothing is shipped inside the app. */
     val FPS_PACK = Bundle.FPS.mods.map { it.slug }
 
-    /** Raise when [FPS_PACK] gains mods, so lighter phones get the new ones added once. */
+    /** Raise when [FPS_PACK] gains mods, so lighter phones get the new ones added once (see [FpsPack]). */
     const val FPS_PACK_VERSION = 2
-
-    /** Add the FPS pack by itself before a start? Only on Light/Balanced phones, only for Fabric, once per pack version. */
-    fun autoAddFpsPack(tier: Tier, addedVersion: Int, fabric: Boolean): Boolean =
-        fabric && tier != Tier.HIGH && addedVersion < FPS_PACK_VERSION
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 

@@ -9,11 +9,19 @@ object JavaFlags {
      */
     private const val PARTIAL_LIBRARIES = "-Dorg.lwjgl.util.NoFunctionChecks=true"
 
+    /** Java 25's smaller objects (JEP 519): the same game in less memory. A Java without it starts all the same. */
+    private const val SMALL_OBJECTS = "UseCompactObjectHeaders"
+
     /** The profile's Java arguments for [gameVersion] ("26.4.1"), keeping the player's [own]; null to leave it to the engine. */
     fun forGame(gameVersion: String, own: String?): String? {
         val parts = gameVersion.split('.').map { it.toIntOrNull() ?: 0 }
         val major = parts.getOrElse(0) { 0 }
-        if (major < 26 || (major == 26 && parts.getOrElse(1) { 0 } < 4)) return null
-        return listOf(own.orEmpty().trim(), PARTIAL_LIBRARIES).filter { it.isNotEmpty() }.joinToString(" ")
+        if (major < 26) return null
+        val mine = own.orEmpty().trim()
+        return listOfNotNull(
+            mine.ifEmpty { null },
+            "-XX:+IgnoreUnrecognizedVMOptions -XX:+$SMALL_OBJECTS".takeIf { SMALL_OBJECTS !in mine },
+            PARTIAL_LIBRARIES.takeIf { major > 26 || parts.getOrElse(1) { 0 } >= 4 },
+        ).joinToString(" ")
     }
 }

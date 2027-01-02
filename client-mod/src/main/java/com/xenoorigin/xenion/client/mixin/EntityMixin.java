@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Freelook: looking around turns the camera, not the player. */
+/** Freelook: looking around turns the camera, not the player. And who is left out of a crowd. */
 @Mixin(Entity.class)
 public abstract class EntityMixin {
     @Inject(method = "turn", at = @At("HEAD"), cancellable = true)
@@ -17,5 +17,11 @@ public abstract class EntityMixin {
             Freelook.turn(dx, dy);
             ci.cancel();
         }
+    }
+
+    /** FPS boost in a crowd: the players furthest off aren't drawn. */
+    @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
+    private void aqualis$crowd(double x, double y, double z, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if (com.xenoorigin.xenion.client.Crowd.left(((Entity) (Object) this).getId())) cir.setReturnValue(false);
     }
 }

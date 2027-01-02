@@ -185,11 +185,13 @@ object ClientTools {
             Setting("replay_length", "Length", c("5", "5 seconds", "8", "8 seconds", "12", "12 seconds"), "8"),
         ), note = "Only records while you fight, at a small size, so it uses little power. The video stays on your phone."),
         // Performance
-        Tool("boost", "FPS boost", "Fast graphics, no clouds, fewer particles, shorter view distance. Your settings come back when you turn it off.", Group.PERFORMANCE),
+        Tool("boost", "FPS Boost", "Lighter graphics. Draws a little less when the game gets slow or the memory is nearly full, and brings it back when there is room.", Group.PERFORMANCE, listOf(
+            Setting("boost_target", "Keep at least", c("30", "30 FPS", "45", "45 FPS", "60", "60 FPS"), "45"),
+            Setting("boost_crowd", "Many players", c("plain", "Far ones plain", "nearest", "Nearest 24", "off", "All in full"), "plain"),
+            Setting("boost_focus", "Draw the world in", c("100", "The whole screen", "80", "The middle 80%", "65", "The middle 65%", "50", "The middle 50%"), "100"),
+            Setting("boost_picture", "Softer picture if needed", ON_OFF, "off"),
+        ), note = "Your own settings come back when you turn it off. In a crowd, players further off lose their armour, items and names."),
         Tool("dynamic_fps", "Dynamic FPS", "Fewer frames in menus and while paused, to save battery and heat.", Group.PERFORMANCE),
-        Tool("steady_fps", "Steady FPS", "When frames drop, shortens the view distance a step at a time, and brings it back when there is room. Your own settings come back when you turn it off.", Group.PERFORMANCE, listOf(
-            Setting("steady_target", "Keep at least", c("30", "30 FPS", "45", "45 FPS", "60", "60 FPS"), "45"),
-        )),
         Tool("fps_cap", "FPS limit", "Caps frames per second so the phone stays cooler.", Group.PERFORMANCE, listOf(
             Setting("fps_cap_value", "Limit", c("30", "30", "45", "45", "60", "60", "90", "90", "120", "120"), "60"),
         )),
@@ -229,6 +231,9 @@ object ClientTools {
             val v = p.getProperty(s.key, "").trim()
             out[s.key] = if (s.choices.any { it.value == v }) v else s.default
         }
+        // Steady FPS was a tool of its own before it became part of FPS Boost
+        if (p.getProperty("steady_fps", "").trim() == "1") { out["boost"] = "1"; p.getProperty("steady_target", "").trim().takeIf { valid("boost_target", it) }?.let { out["boost_target"] = it } }
+        if (p.getProperty(BOOST_ONCE, "").trim() == "1") out[BOOST_ONCE] = "1"
         LOOK_KEYS.forEach { k -> p.getProperty(k, "").trim().takeIf { valid(k, it) }?.let { out[k] = it } }
         HUD_KEYS.forEach { k ->
             val v = p.getProperty("hud.$k", "").trim()
@@ -270,7 +275,7 @@ object ClientTools {
         key in SETTINGS -> SETTINGS.getValue(key).choices.any { it.value == value }
         key == "ui_mode" -> value == "dark" || value == "light"
         key == "ui_accent" -> HEX6.matches(value)
-        key == "ui_still" -> value == "0" || value == "1"
+        key == BOOST_ONCE || key == "ui_still" -> value == "0" || value == "1"
         key.startsWith("hud.") -> key.removePrefix("hud.") in HUD_KEYS && PLACE.matches(value) &&
             value.split(',')[2].toFloat() in 0.5f..3f
         else -> false
@@ -287,6 +292,17 @@ object ClientTools {
     fun saveAll(gameDir: File, values: Map<String, String>) = write(gameDir, read(gameDir) + values.filter { valid(it.key, it.value) }, token(gameDir))
 
     fun save(gameDir: File, key: String, on: Boolean) = save(gameDir, key, if (on) "1" else "0")
+
+    /** Fenix turned FPS Boost on by itself here before. */
+    private const val BOOST_ONCE = "boost_once"
+
+    /** Turns FPS Boost on, the first time only; what the player picks after that stays. Returns whether it did. */
+    fun boostOnce(gameDir: File): Boolean {
+        val now = read(gameDir)
+        if (now[BOOST_ONCE] == "1") return false
+        write(gameDir, now + mapOf("boost" to "1", BOOST_ONCE to "1"), token(gameDir))
+        return true
+    }
 
     /** Forgets every HUD place, so the tools stack in the top-left corner again. */
     fun resetPlaces(gameDir: File) {
@@ -330,6 +346,13 @@ object ClientTools {
         if (w.size != 3 || w[0] != "ui" || token.length < 16) return null
         if (!java.security.MessageDigest.isEqual(w[1].toByteArray(), token.toByteArray())) return null
         return w[2].takeIf { it in UI_ACTIONS }
+    }
+
+    /** Reads the mod's "pic <token> <steps>": how many steps softer FPS Boost wants the picture; null when it isn't that or the token is wrong. */
+    fun parsePicture(packet: String, token: String): Int? {
+        val w = packet.trim().split(' ')
+        if (w.size != 3 || w[0] != "pic" || token.length < 16 || !java.security.MessageDigest.isEqual(w[1].toByteArray(), token.toByteArray())) return null
+        return w[2].toIntOrNull()?.takeIf { it in 0..com.xenoorigin.xenion.shared.BoostSteps.MAX_COARSE }
     }
 
     /** Fire and forget; call off the main thread. */

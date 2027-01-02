@@ -179,6 +179,11 @@ object GamePanel {
         }
         (content as? android.widget.FrameLayout)?.let { StatsBar(host, it) { state.statsOn && !state.open && !state.buttonsEdit && !state.hudEdit && !state.waypointsOpen }.start() }
 
+        // FPS Boost's other half: threads in order, the phone's memory, and a softer picture when it asks
+        val smooth = SmoothEngine(activity) { if (state.clientOn) state.token else "" }.also { it.start() }
+        FpsListener.onPicture = { packet -> ClientTools.parsePicture(packet, state.token)?.let { steps -> activity.runOnUiThread { host.soften(steps) } } }
+        activity.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver { override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) = smooth.stop() })
+
         // The Fenix pause menu's launcher buttons (see ClientTools.parseUi)
         var lastLink = 0L
         FpsListener.onUi = { packet ->

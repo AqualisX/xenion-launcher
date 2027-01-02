@@ -1226,10 +1226,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // lighter phones get the FPS pack (from Modrinth) before their first Fabric start
                 val gv = modGameVersion()
-                if (gv != null && Modrinth.autoAddFpsPack(tier, settings.int(Setting.FpsPackAdded), VersionLabel.isFabric(p.versionId))) {
-                    withContext(Dispatchers.Main) { launchStatus = "Adding the FPS pack…" }
-                    val ok = runCatching { ModInstaller.install(Modrinth.FPS_PACK, gv, Mods.dir(dataDir, gv), onStep = { }, skipMissing = true) }.isSuccess
-                    if (ok) { settings.set(Setting.FpsPackAdded, Modrinth.FPS_PACK_VERSION); withContext(Dispatchers.Main) { modsRev++ } }
+                if (gv != null && VersionLabel.isFabric(p.versionId)) {
+                    val key = ModSets.activeKey(dataDir, gv); val dir = Mods.dir(dataDir, gv)
+                    runCatching { FpsPack.check(dataDir, dir, key) }.getOrNull()?.let { off ->
+                        withContext(Dispatchers.Main) { modsRev++; if (off > 0) notice = "Minecraft $gv didn't start with the speed mods, so they are off. You can turn them on again in Mods." }
+                    }
+                    if (runCatching { FpsPack.wants(dataDir, dir, key, tier, settings.int(Setting.FpsPackAdded)) }.getOrDefault(false)) {
+                        withContext(Dispatchers.Main) { launchStatus = "Adding the speed mods…" }
+                        runCatching { ModInstaller.install(Modrinth.FPS_PACK, gv, dir, onStep = { }, skipMissing = true) }.getOrNull()?.let {
+                            FpsPack.added(dataDir, key, it.added); withContext(Dispatchers.Main) { modsRev++ }
+                        }
+                    }
+                    // FPS Boost is part of Fenix: on light phones it starts by itself, once
+                    if (tier == Tier.LOW) runCatching { com.xenoorigin.xenion.engine.ClientTools.boostOnce(dataDir) }
                 }
                 // where to go: the pick, checked against the folder as it is right now (a deleted world = main menu)
                 val picked = if (quickTarget == QuickTarget.MainMenu) QuickTarget.MainMenu else runCatching {

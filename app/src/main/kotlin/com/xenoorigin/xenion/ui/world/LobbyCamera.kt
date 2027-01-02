@@ -4,8 +4,8 @@ import com.xenoorigin.xenion.ui.skin.Mat4
 import com.xenoorigin.xenion.ui.skin.Vec3
 
 /**
- * Where the lobby's camera looks from. It never pans on its own: on Home it holds one high view
- * of the island, with you standing in the middle.
+ * Where the lobby's camera looks from. It never pans on its own: on Home it stands low and near
+ * in front of you, with the island rising behind.
  */
 object LobbyCamera {
     const val FOV = 38f
@@ -21,11 +21,11 @@ object LobbyCamera {
     /** Opening the app: the whole island from far up, before the camera comes down to you. */
     val OPENING = Shot(Islands.FEET[0], Islands.FEET_Y - 6f, Islands.FEET[2], yaw = -112f, pitch = 40f, dist = 760f)
 
-    /** Home: high up in front of you and a little to the side, the island and its trees all round. */
-    val HOME = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -22f, pitch = 28f, dist = 330f)
+    /** Home: near you and hardly higher than your eyes, the path, the trees and the hill behind you. */
+    val HOME = Shot(Islands.FEET[0], Islands.FEET_Y + 19f, Islands.FEET[2], yaw = -30f, pitch = 5f, dist = 98f)
 
-    /** Home with friends beside you: nearer, so everyone's face and name has room. */
-    val PARTY = HOME.copy(ty = Islands.FEET_Y + 21f, pitch = 21f, dist = 236f)
+    /** Home with friends beside you: a few steps back, so everyone's face and name has room. */
+    val PARTY = HOME.copy(ty = Islands.FEET_Y + 20f, yaw = -22f, pitch = 6f, dist = 150f)
 
     /** Up close, for the pages about you: at eye level, you on the left third, the page on the right. */
     val CLOSE = Shot(Islands.FEET[0], Islands.FEET_Y + 17f, Islands.FEET[2], yaw = -30f, pitch = 7f, dist = 100f, shift = -0.42f)
@@ -37,6 +37,12 @@ object LobbyCamera {
     val NEWS = Shot(Islands.FEET[0], Islands.FEET_Y + 24f, Islands.FEET[2], yaw = 58f, pitch = 20f, dist = 235f)
     val SETTINGS = Shot(Islands.FEET[0], Islands.FEET_Y + 20f, Islands.FEET[2], yaw = -98f, pitch = 13f, dist = 170f)
 
+    /**
+     * Choosing a world: you stand in it on the right, its name and Play go on the left. The camera looks past you instead of
+     * being shifted, so that a still picture from here fits every screen once it is cut to its width.
+     */
+    val CHOOSE = Mat4.rotY(34f).transform(Vec3(-49f, 0f, 0f)).let { Shot(Islands.FEET[0] + it[0], Islands.FEET_Y + 25f, Islands.FEET[2] + it[2], yaw = -34f, pitch = 8f, dist = 150f) }
+
     /** The Mods page: right before you, in the middle, with room for a card on each side. */
     val MODS = Shot(Islands.FEET[0], Islands.FEET_Y + 18.5f, Islands.FEET[2], yaw = -14f, pitch = 5f, dist = 74f)
 
@@ -45,6 +51,9 @@ object LobbyCamera {
 
     /** In space, looking at planet [i], with room for its details beside it and for the row of games under it. */
     fun planet(i: Int, shift: Float = -0.42f): Shot { val p = Planets.place(i); return Shot(p[0], p[1] - 8f, p[2], yaw = 0f, pitch = 7f, dist = 530f, shift = shift) }
+
+    /** In space behind the row of games: planet [i] looks over the cards. */
+    fun overRow(i: Int): Shot { val p = Planets.place(i); return Shot(p[0], p[1] - 62f, p[2], yaw = -16f, pitch = 11f, dist = 430f, shift = 0.16f) }
 
     /** The planets at once (the first six), from further off, while you choose what to add. */
     fun fleet(n: Int, shift: Float = -0.42f): Shot {
@@ -57,20 +66,19 @@ object LobbyCamera {
     private val FLEET = listOf(Triple(-38f, 22f, 1180f), Triple(-18f, 10f, 1430f), Triple(-14f, 6f, 1700f), Triple(-14f, 14f, 2200f), Triple(-14f, 14f, 2800f))
 
     /** Cameras near the player: nothing tall may grow between them and you. */
-    val CLOSE_ONES get() = listOf(CLOSE, SHOP, PROFILE, FRIENDS, SETTINGS, MODS)
+    val CLOSE_ONES get() = listOf(HOME, PARTY, CLOSE, SHOP, PROFILE, FRIENDS, SETTINGS, MODS, CHOOSE)
 
     /** How long the camera takes to fly between pages, and down to you when the app opens. */
     const val FLY_SECONDS = 1.05
     const val OPENING_SECONDS = 2.9
-    /** Up to the planets and back, and out to your worlds and back. */
+    /** Up to the planets and back. */
     const val SPACE_SECONDS = 2.2
-    const val AWAY_SECONDS = 1.7
     /** From one planet to the next: slow enough to see yourself cross over. */
     const val HOP_SECONDS = 1.45
 
     /** How long a flight from [a] to [b] takes: the opening is long, turning far round takes a little more. */
     fun seconds(a: Shot, b: Shot): Double =
-        if (Meteor.near(a) != Meteor.near(b)) Meteor.FLY_SECONDS else if (a.dist > 600f) OPENING_SECONDS else if (kotlin.math.abs(a.ty - b.ty) > 1000f) SPACE_SECONDS else if (Orrery.near(a) != Orrery.near(b)) AWAY_SECONDS else if (a.ty > 1000f && b.ty > 1000f) HOP_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
+        if (Meteor.near(a) != Meteor.near(b)) Meteor.FLY_SECONDS else if (a.dist > 600f) OPENING_SECONDS else if (kotlin.math.abs(a.ty - b.ty) > 1000f) SPACE_SECONDS else if (a.ty > 1000f && b.ty > 1000f) HOP_SECONDS else FLY_SECONDS + (kotlin.math.abs(a.yaw - b.yaw) / 360.0).coerceAtMost(0.5)
 
     fun lens(aspect: Float, shift: Float = 0f): Mat4 = Mat4.translate(shift, 0f, 0f) * Mat4.perspective(FOV, aspect, NEAR, FAR)
 
@@ -103,10 +111,10 @@ object LobbyCamera {
 
     /** A friend's place on the ground beside you, and which way they are turned. */
     class Spot(val x: Float, val z: Float, val turn: Float)
-    /** Three of them, each in their own corner of the flat place round you as Home sees it: left, right and behind, turned a little towards you. */
+    /** Three of them, each in their own corner of the flat place round you as [PARTY] sees it: left, right and behind, turned a little towards you. */
     val SPOTS: List<Spot> = listOf(Triple(-50f, 8f, 16f), Triple(50f, 8f, -32f), Triple(-34f, -42f, 4f)).map { (side, near, turn) ->
-        val r = Mat4.rotY(-HOME.yaw).transform(Vec3(side, 0f, near))
-        Spot(Islands.FEET[0] + r[0], Islands.FEET[2] + r[2], facing(HOME) + turn)
+        val r = Mat4.rotY(-PARTY.yaw).transform(Vec3(side, 0f, near))
+        Spot(Islands.FEET[0] + r[0], Islands.FEET[2] + r[2], facing(PARTY) + turn)
     }
 
     /** How the player turns to face this camera (they face +z before turning). */

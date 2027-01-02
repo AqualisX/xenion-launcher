@@ -34,11 +34,11 @@ class Light(
     }
 }
 
-/** Times of day to pick in Appearance. "Auto" goes with the app: evening when it is dark, day when it is light. */
+/** Times of day to pick in Appearance. "Auto" goes with the app: night when it is dark, day when it is light. */
 enum class Sky(val label: String) {
     AUTO("Auto"), MORNING("Morning"), DAY("Day"), SUNSET("Sunset"), NIGHT("Night");
 
-    fun resolve(dark: Boolean): Sky = if (this == AUTO) (if (dark) SUNSET else DAY) else this
+    fun resolve(dark: Boolean): Sky = if (this == AUTO) (if (dark) NIGHT else DAY) else this
 
     val light: Light get() = when (this) {
         MORNING -> MORNING_LIGHT
@@ -52,19 +52,19 @@ enum class Sky(val label: String) {
 
         private fun c(r: Double, g: Double, b: Double) = floatArrayOf(r.toFloat(), g.toFloat(), b.toFloat())
         private val MORNING_LIGHT = Light(
-            c(-0.72, 0.46, 0.42), c(2.25, 1.66, 1.02), c(0.40, 0.51, 0.70), c(0.28, 0.25, 0.20),
+            c(-0.72, 0.46, 0.42), c(2.20, 1.55, 0.92), c(0.30, 0.38, 0.54), c(0.16, 0.14, 0.12),
             c(0.17, 0.38, 0.72), c(0.93, 0.74, 0.56), c(1.25, 1.05, 0.86), c(0.52, 0.58, 0.74), 0.5f, 0f,
         )
         private val DAY_LIGHT = Light(
-            c(-0.45, 0.85, 0.42), c(1.95, 1.77, 1.42), c(0.38, 0.52, 0.76), c(0.26, 0.27, 0.22),
+            c(-0.62, 0.66, 0.42), c(1.62, 1.43, 1.12), c(0.27, 0.38, 0.58), c(0.13, 0.14, 0.13),
             c(0.10, 0.32, 0.78), c(0.52, 0.74, 0.96), c(1.25, 1.24, 1.2), c(0.58, 0.68, 0.86), 0.35f, 0f,
         )
         private val SUNSET_LIGHT = Light(
-            c(0.80, 0.34, 0.06), c(2.55, 1.12, 0.52), c(0.30, 0.27, 0.44), c(0.24, 0.14, 0.13),
+            c(0.80, 0.34, 0.06), c(2.15, 1.02, 0.55), c(0.25, 0.23, 0.42), c(0.15, 0.09, 0.10),
             c(0.055, 0.055, 0.17), c(0.86, 0.28, 0.13), c(1.15, 0.46, 0.26), c(0.13, 0.085, 0.19), 1.5f, 0.35f,
         )
         private val NIGHT_LIGHT = Light(
-            c(-0.55, 0.62, 0.30), c(0.46, 0.60, 0.98), c(0.085, 0.115, 0.23), c(0.045, 0.05, 0.085),
+            c(-0.55, 0.62, 0.30), c(0.44, 0.60, 1.04), c(0.070, 0.100, 0.22), c(0.035, 0.042, 0.08),
             c(0.006, 0.010, 0.032), c(0.035, 0.060, 0.135), c(0.15, 0.19, 0.32), c(0.025, 0.035, 0.075), 2.3f, 1f,
         )
         /** Out in space, where the planets are: hard sun from the side, black all round. */

@@ -13,7 +13,8 @@ import kotlin.math.sqrt
  * phone almost nothing. Every surface gets [SIDE] × [SIDE] points; each keeps:
  *   red   = how much of the sun reaches it (soft edges, spots of light through leaves),
  *   green = how much of the sky it sees (soft corners and shade under trees),
- *   blue  = light from lanterns near it.
+ *   blue  = light from lanterns near it,
+ *   alpha = sunlight that comes back to it off the ground and walls round it.
  */
 class LightMap(val w: Int, val h: Int, val rgba: ByteArray)
 
@@ -88,6 +89,21 @@ object Bake {
                 }
             }
         }
+        /** How far a ray goes before it meets a block or leaves (blocks); 0 = nothing within [reach], or it starts inside one. */
+        fun hit(px: Float, py: Float, pz: Float, dx: Float, dy: Float, dz: Float, reach: Float): Float {
+            var x = floor(px).toInt(); var y = floor(py).toInt(); var z = floor(pz).toInt()
+            val stepX = if (dx > 0) 1 else -1; val stepY = if (dy > 0) 1 else -1; val stepZ = if (dz > 0) 1 else -1
+            val tdx = if (dx == 0f) FAR else abs(1f / dx); val tdy = if (dy == 0f) FAR else abs(1f / dy); val tdz = if (dz == 0f) FAR else abs(1f / dz)
+            var tx = if (dx == 0f) FAR else (if (dx > 0) x + 1 - px else px - x) * tdx
+            var ty = if (dy == 0f) FAR else (if (dy > 0) y + 1 - py else py - y) * tdy
+            var tz = if (dz == 0f) FAR else (if (dz > 0) z + 1 - pz else pz - z) * tdz
+            while (true) {
+                val t: Float
+                if (tx <= ty && tx <= tz) { t = tx; tx += tdx; x += stepX } else if (ty <= tz) { t = ty; ty += tdy; y += stepY } else { t = tz; tz += tdz; z += stepZ }
+                if (t > reach) return 0f
+                if (at(x, y, z) != 0) return t
+            }
+        }
         private companion object { const val FAR = 1e9f }
     }
 
@@ -132,6 +148,25 @@ object Bake {
         val ox = (slot % COLS) * SIDE; val oy = (slot / COLS) * SIDE
         val f = FACES[l.face]
         val facing = sun == null || l.plant || (f[0] * sun[0] + f[1] * sun[1] + f[2] * sun[2]) > 0f
+        // light off other blocks is soft, so a few points of a side are enough
+        val back = FloatArray(4)
+        if (sun != null) for (c in 0..3) {
+            val u = if (c % 2 == 0) 0.12f else 0.88f; val v = if (c < 2) 0.12f else 0.88f
+            val k = if (l.plant) 0f else 0.02f
+            val x = l.x + l.ux * u + l.vx * v + f[0] * k; val y = l.y + l.uy * u + l.vy * v + f[1] * k; val z = l.z + l.uz * u + l.vz * v + f[2] * k
+            var sum = 0f; var all = 0f
+            for (r in round) {
+                val t = if (l.plant) 1f else f[0] * r[0] + f[1] * r[1] + f[2] * r[2]
+                if (t <= 0.02f) continue
+                all += t
+                val far = space.hit(x, y, z, r[0], r[1], r[2], 12f)
+                if (far <= 0f) continue
+                val q = far - 0.03f; val hx = x + r[0] * q; val hy = y + r[1] * q; val hz = z + r[2] * q
+                sum += t * space.clear(hx, hy, hz, sun[0], sun[1], sun[2], 40f, spots = true)
+            }
+            back[c] = if (all > 0f) sum / all else 0f
+            if (l.plant) { back.fill(back[0]); break }
+        }
         for (j in 0 until SIDE) for (i in 0 until SIDE) {
             val at = ((oy + j) * WIDTH + ox + i) * 4
             if (l.plant && (i > 0 || j > 0)) { val first = (oy * WIDTH + ox) * 4; for (c in 0..3) out[at + c] = out[first + c]; continue }
@@ -163,7 +198,9 @@ object Bake {
                 lamp += c * fall * space.clear(x, y, z, dx / d, dy / d, dz / d, d - 0.4f, spots = false)
             }
             fun b(k: Float) = (k.coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte()
-            out[at] = b(bright); out[at + 1] = b(if (all > 0f) seen / all else 1f); out[at + 2] = b(lamp); out[at + 3] = -1
+            out[at] = b(bright); out[at + 1] = b(if (all > 0f) seen / all else 1f); out[at + 2] = b(lamp)
+            val a = back[0] + (back[1] - back[0]) * u; val c = back[2] + (back[3] - back[2]) * u
+            out[at + 3] = b(a + (c - a) * v)
         }
     }
 }

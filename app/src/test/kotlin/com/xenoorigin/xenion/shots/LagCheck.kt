@@ -113,10 +113,9 @@ class LagCheck {
             player.setWings(res("wings_vampire"), pieces, res("gloves_vampire")); player.setGloves(res("gloves_vampire")); player.outline = 0xFFE0303A.toInt()
             world.scene = WorldShop.scene(Island.of("Cherry grove"), Sky.of("Sunset"), false, null, null)
             world.planets = PlanetKind.entries.map { WorldShop.planet(it) }
-            world.worlds = PlanetKind.entries.take(6).map { WorldShop.planet(it) }
             player.onSurfaceCreated(null, null); player.onSurfaceChanged(null, w, h)
             fun step(ms: Long) { player.onDrawFrame(null); org.lwjgl.opengles.GLES20.glFinish(); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + ms) }
-            val places = linkedMapOf("home" to LobbyCamera.HOME, "mods" to LobbyCamera.MODS, "settings" to LobbyCamera.SETTINGS, "planets" to LobbyCamera.fleet(3), "worlds" to com.xenoorigin.xenion.ui.world.Orrery.shot(false))
+            val places = linkedMapOf("home" to LobbyCamera.HOME, "mods" to LobbyCamera.MODS, "settings" to LobbyCamera.SETTINGS, "planets" to LobbyCamera.fleet(3), "choose" to LobbyCamera.CHOOSE)
             for ((name, shot) in places) {
                 world.startAt(shot); repeat(24) { step(500) }
                 val b0 = threads.getThreadAllocatedBytes(me); val t0 = System.nanoTime(); val n = 12

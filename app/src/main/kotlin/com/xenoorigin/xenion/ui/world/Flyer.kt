@@ -13,13 +13,13 @@ import kotlin.math.tan
 
 /**
  * Takes you along when the camera leaves the island: you jump off and rise with it, float beside the planet of the
- * game being looked at, cross over to the other side when another one is picked, and shoot into the one you choose.
+ * game being looked at, cross over to the other side when another one is picked, and shoot into the one you play.
  *
  * Everything is kept as the camera sees it ([Moment]), so you never leave the picture however far the camera goes.
  */
 class Flyer {
-    /** What the camera looks at: the island, the games' planets, your worlds round their sun, or something you are not at. */
-    enum class Where { GROUND, GAMES, WORLDS, AWAY }
+    /** What the camera looks at: the island, the games' planets, or something you are not at. */
+    enum class Where { GROUND, GAMES, AWAY }
 
     /** The middle of your body from the camera (right, up, towards it), how you are turned, and how you hold yourself. */
     class Moment(val x: Float, val y: Float, val z: Float, val pitch: Float, val yaw: Float, val air: Air, val here: Boolean = true)
@@ -44,7 +44,7 @@ class Flyer {
         val grounded = (now?.air?.air ?: if (b == Where.GROUND) 0f else 1f) < 0.05f
         a = b; b = where(new); from = now; start = t; fromSide = side
         if (a == Where.GAMES && b == Where.GAMES && abs(old.tx - new.tx) > 1f) side = -side
-        val out = a == Where.GAMES && (b == Where.WORLDS || b == Where.AWAY) || a == Where.WORLDS && b == Where.AWAY
+        val out = a == Where.GAMES && b == Where.AWAY
         dash = out && into && !still && from?.here != false
         wait = when { still -> 0.0; dash -> DASH; a == Where.GROUND && b != Where.GROUND && grounded -> TAKEOFF; else -> 0.0 }
         return wait
@@ -52,27 +52,20 @@ class Flyer {
 
     /**
      * Where you are at [t]. [p]: how far the camera's own flight is (0..1, below 0 while it waits); [shot] where it is, [after]
-     * where it goes. [into]: the middle of what you shoot into (world). [left]: you stand left of your worlds.
+     * where it goes. [into]: the middle of what you shoot into (world).
      */
-    fun at(t: Double, p: Float, shot: LobbyCamera.Shot, after: LobbyCamera.Shot, aspect: Float, left: Boolean, into: FloatArray?, still: Boolean): Moment {
-        val m = moment((t - start).toFloat(), p, shot, after, aspect, left, into, still)
+    fun at(t: Double, p: Float, shot: LobbyCamera.Shot, after: LobbyCamera.Shot, aspect: Float, into: FloatArray?, still: Boolean): Moment {
+        val m = moment((t - start).toFloat(), p, shot, after, aspect, into, still)
         now = m
         return m
     }
 
-    private fun moment(s: Float, p: Float, shot: LobbyCamera.Shot, after: LobbyCamera.Shot, aspect: Float, left: Boolean, into: FloatArray?, still: Boolean): Moment {
+    private fun moment(s: Float, p: Float, shot: LobbyCamera.Shot, after: LobbyCamera.Shot, aspect: Float, into: FloatArray?, still: Boolean): Moment {
         if (b == Where.GROUND && (a == Where.GROUND || still || from == null)) return ground(shot, 1f)
-        val to = when (b) { Where.GROUND -> ground(after, 1f); Where.GAMES -> games(side, aspect); Where.WORLDS -> worlds(left, aspect); Where.AWAY -> above(aspect) }
+        val to = when (b) { Where.GROUND -> ground(after, 1f); Where.GAMES -> games(side, aspect); Where.AWAY -> above(aspect) }
         val was = from
         if (still || was == null) return to
-        if (dash) {
-            if (s < wait && into != null) return shootInto(was, LobbyCamera.view(shot).transform(Vec3(into[0], into[1], into[2])), s / wait.toFloat(), was.yaw)
-            if (b != Where.WORLDS) return to
-            // out of the other planet's sky and in from the side
-            val k = 1f - (1f - ((p - 0.45f) / 0.55f).coerceIn(0f, 1f)).let { it * it * it }
-            val far = Moment(to.x * 2.1f, to.y + 15f, to.z - 34f, 0f, to.yaw, FLOAT)
-            return mix(far, to, k, Air(1f, rush = 0.7f * (1f - k), lean = 46f * (1f - k), roll = (if (left) -1f else 1f) * 24f * (1f - k)), here = p > 0.45f)
-        }
+        if (dash) return if (s < wait && into != null) shootInto(was, LobbyCamera.view(shot).transform(Vec3(into[0], into[1], into[2])), s / wait.toFloat(), was.yaw) else to
         val e = LobbyCamera.ease(p)
         if (a == Where.GROUND && was.air.air < 0.5f) {
             // down into the knees, off the ground, and up with the camera
@@ -122,12 +115,11 @@ class Flyer {
         private const val LAND = 0.34f
         /** How far from the camera you float, beside the planets. */
         const val NEAR = 122f
-        private const val WORLDS_NEAR = 52f
         /** The player is always drawn turned this far from the way they are asked to face. */
         private const val REST = 18f
         private val FLOAT = Air(1f)
 
-        fun where(s: LobbyCamera.Shot) = if (Meteor.near(s)) Where.AWAY else if (Orrery.near(s)) Where.WORLDS else if (s.ty > 1000f) Where.GAMES else Where.GROUND
+        fun where(s: LobbyCamera.Shot) = if (Meteor.near(s)) Where.AWAY else if (s.ty > 1000f) Where.GAMES else Where.GROUND
 
         private fun half(near: Float) = near * tan(Math.toRadians(LobbyCamera.FOV / 2.0)).toFloat()
 
@@ -141,12 +133,6 @@ class Flyer {
         fun games(side: Float, aspect: Float): Moment {
             val h = half(NEAR) * (aspect / 2.1f).coerceAtMost(1f)
             return Moment(side * 0.80f * h, -0.10f * half(NEAR), -NEAR, 5f, -side * 34f - REST, FLOAT)
-        }
-
-        /** Close to the camera beside your worlds, looking at them. */
-        fun worlds(left: Boolean, aspect: Float): Moment {
-            val side = if (left) -1f else 1f
-            return Moment(side * (0.70f + abs(Orrery.shot(left).shift)) * half(WORLDS_NEAR) * aspect, Hover.MIDDLE - 25f, -WORLDS_NEAR, 0f, side * -148f, FLOAT)
         }
 
         /** Over the top edge, out of sight. */

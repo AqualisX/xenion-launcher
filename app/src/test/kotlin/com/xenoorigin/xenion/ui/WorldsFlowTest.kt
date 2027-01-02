@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.xenoorigin.xenion.quick.Nbt
@@ -57,12 +58,14 @@ class WorldsFlowTest {
         File(dir, "saves/$name/level.dat").writeBytes(ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(Nbt.write(data)) } }.toByteArray())
     }
 
+    private val lobby by lazy { com.xenoorigin.xenion.ui.world.LobbyStage() }
+
     private fun open(): LauncherViewModel {
         val vm = apps.start()
         vm.pinger = { null }   // no real network in tests
         vm.settings.set(Setting.AcceptedTerms, 99)
         rule.mainClock.autoAdvance = false
-        rule.setContent { XenionApp(vm) }
+        rule.setContent { XenionApp(vm, lobby) }
         rule.mainClock.advanceTimeBy(12_000)
         return vm
     }
@@ -77,11 +80,11 @@ class WorldsFlowTest {
     private fun desc(s: String) = hasContentDescription(s, substring = true)
     private val button = hasClickAction()
 
-    /** Home, then space, then Launch. */
+    /** Home, then space, then its worlds. */
     private fun choose(vm: LauncherViewModel, waitFor: String?) {
         tap(hasText("Play") and button)
         assertEquals("Play goes to the game first", Tab.GAMES, vm.tab); assertFalse(vm.choosing)
-        tap(hasText("Launch") and button)
+        tap(hasContentDescription("Worlds and servers"))
         org.junit.Assert.assertTrue(vm.choosing)
         if (waitFor != null) settle(waitFor) { shows(desc(waitFor)) }
         rule.mainClock.advanceTimeBy(3_000)
@@ -131,17 +134,56 @@ class WorldsFlowTest {
         assertEquals(QuickTarget.MainMenu, vm.quickTarget)
     }
 
-    @Test fun manyWorldsHavePagesAndCanBeFound() {
-        for (i in 1..8) world("World $i", i)
+    @Test fun manyWorldsAreOneRowAndCanBeFound() {
+        for (i in 1..14) world("World $i", i)
         val vm = open()
-        choose(vm, "World 6")
-        rule.onAllNodes(desc("World 7")).assertCountEquals(0)
-        tap(desc("Next page"))
-        settle("page two") { shows(desc("World 7")) }
-        rule.onAllNodes(desc("World 6")).assertCountEquals(0)
-        rule.onNode(hasContentDescription("Find a world")).performTextInput("d 3")
-        settle("found") { shows(desc("World 3")) }
-        rule.onAllNodes(desc("World 7")).assertCountEquals(0)
+        choose(vm, "World 2")
+        rule.onAllNodes(desc("World 14, ")).assertCountEquals(0)
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(13)
+        rule.mainClock.advanceTimeBy(600)
+        tap(desc("World 14, "))
+        rule.onNode(desc("World 14, ") and desc("picked")).assertExists()
+        tap(hasContentDescription("Find a world"))
+        rule.onNode(hasContentDescription("Find a world") and androidx.compose.ui.test.hasSetTextAction()).performTextInput("d 3")
+        settle("found") { shows(desc("World 3, ")) && !shows(desc("World 14, ")) }
+        tap(hasContentDescription("Close the search"))
+        settle("all again") { shows(desc("World 14, ")) }
+    }
+
+    @Test fun aWorldCanBeCopied() {
+        world("My World", 1)
+        val vm = open()
+        choose(vm, "My World")
+        tap(hasContentDescription("Copy My World"))
+        rule.onNodeWithText("Copy My World?").assertExists()
+        tap(hasText("Copy") and button)
+        settle("the copy is there, picked") { shows(desc("My World copy, ") and desc("picked")) }
+        assertEquals(setOf("My World", "My World copy"), File(vm.dataDir, "saves").list()!!.toSet())
+        assertFalse(vm.launching || vm.checkingMods)
+    }
+
+    @Test fun anotherWorldIsMadeInTheGameOrBroughtIn() {
+        world("My World", 1)
+        val vm = open()
+        choose(vm, "My World")
+        tap(hasContentDescription("Add world"))
+        rule.onNodeWithText("Bring one in").assertExists()
+        tap(hasText("Make one in the game", substring = true) and button)
+        assertEquals(QuickTarget.MainMenu, vm.quickTarget)
+    }
+
+    /** The world you choose is the one you stand in, and your own comes back after. */
+    @Test fun theChosenWorldIsAroundYou() {
+        world("Old one", 90); world("My World", 1)
+        val vm = open()
+        choose(vm, "My World")
+        val looks = WorldChoice.worlds(vm.quickWorlds, "", false).associate { it.name to it.look }
+        val stage = { lobby.visit }
+        assertEquals(looks["My World"], stage())
+        tap(desc("Old one"))
+        assertEquals(looks["Old one"], stage())
+        tap(hasContentDescription("Back"))
+        assertEquals(null, stage())
     }
 
     @Test fun backGoesToTheGameAndLeavingForgets() {
@@ -150,7 +192,7 @@ class WorldsFlowTest {
         choose(vm, "My World")
         tap(hasContentDescription("Back"))
         assertFalse(vm.choosing); assertEquals(Tab.GAMES, vm.tab)
-        rule.onNode(hasText("Launch") and button).assertExists()
+        rule.onNode(hasContentDescription("Worlds and servers")).assertExists()
         rule.runOnUiThread { vm.choosing = true; vm.tab = Tab.HOME }
         rule.mainClock.advanceTimeBy(1_000)
         assertFalse(vm.choosing)
@@ -163,7 +205,7 @@ class WorldsFlowTest {
     @Test fun addServerWritesTheGamesListAndPicksIt() {
         val vm = open()
         servers(vm)
-        tap(hasText("Add server") and button)
+        tap(hasContentDescription("Add server"))
         rule.onNode(hasContentDescription("Server name")).performTextInput("Home")
         rule.onNode(hasContentDescription("Server address")).performTextInput("a b")
         tap(hasText("Add") and button)
@@ -190,7 +232,7 @@ class WorldsFlowTest {
         assertEquals("it can still be tried", QuickTarget.Server("old.example.net"), vm.quickTarget)
     }
 
-    @Test fun theSameServerTwiceIsOnePlanet() {
+    @Test fun theSameServerTwiceIsOnePlace() {
         val dir = apps.start().dataDir
         repeat(2) { ServerList.add(dir, "Home", "10.0.0.5") }
         val vm = open()

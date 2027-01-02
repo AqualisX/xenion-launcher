@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 
-/** The square planets in space: one for each game to play, and one for each of your worlds. [halo]: its glow. */
+/** The square planets in space: one for each game to play. [halo]: its glow. */
 enum class PlanetKind(val halo: FloatArray) {
     GREEN(floatArrayOf(0.35f, 0.62f, 1f)), BLOSSOM(floatArrayOf(1f, 0.55f, 0.75f)), DESERT(floatArrayOf(1f, 0.72f, 0.40f)), FROST(floatArrayOf(0.62f, 0.82f, 1f)),
     EMBER(floatArrayOf(1f, 0.30f, 0.12f)), CRYSTAL(floatArrayOf(0.72f, 0.48f, 1f)), COPPER(floatArrayOf(0.35f, 0.95f, 0.78f)), END(floatArrayOf(0.80f, 0.62f, 1f));
@@ -93,7 +93,7 @@ object Planets {
         return out
     }
 
-    /** The sun your worlds go round: all light. */
+    /** A sun for them, all light (the website shows it). */
     fun sun(): Pixels = Pixels(SIDE * 4, SIDE * 4).also { out ->
         for (f in 0 until 6) for (y in 0 until SIDE) for (x in 0 until SIDE) {
             // bigger squares than a planet's

@@ -31,8 +31,8 @@ class SkinModel(val parts: List<Part>) {
             return Part(PartName.BODY, Vec3(0f, 24f, CAPE_BACK), swapped, emptyList())
         }
 
-        /** Where the cape's inner side sits (just behind the body's 0.25 px jacket layer at z = -2.25). */
-        const val CAPE_BACK = -2.35f
+        /** Where the cape's inner side sits (just behind the jacket's blocks, see [SkinLayer]). */
+        const val CAPE_BACK = -2.7f
 
         /** [slim] = the 3-pixel arms of Alex-style skins. */
         fun classic(slim: Boolean = false): SkinModel = SkinModel(
@@ -50,7 +50,7 @@ class SkinModel(val parts: List<Part>) {
          * The glow outline: each body part as one box grown by [grow] px (the head a little more, to
          * clear the hat layer). Drawn in one flat colour behind the player, only its rim shows.
          */
-        fun hull(slim: Boolean = false, grow: Float = 0.6f): SkinModel = SkinModel(
+        fun hull(slim: Boolean = false, grow: Float = 1.0f): SkinModel = SkinModel(
             classic(slim).parts.map { p ->
                 val xs = p.base.flatMap { f -> f.corners.map { it.x } }; val ys = p.base.flatMap { f -> f.corners.map { it.y } }; val zs = p.base.flatMap { f -> f.corners.map { it.z } }
                 val g = if (p.name == PartName.HEAD) grow + 0.35f else grow

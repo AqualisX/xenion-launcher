@@ -30,6 +30,7 @@ import com.xenoorigin.xenion.quick.Resolved
 import com.xenoorigin.xenion.quick.ServerList
 import com.xenoorigin.xenion.quick.ServerRead
 import com.xenoorigin.xenion.quick.WorldEntry
+import com.xenoorigin.xenion.quick.WorldFiles
 import com.xenoorigin.xenion.quick.Worlds
 
 /** GAMES is out in space: every game is a planet (see [GamesPage]). */
@@ -129,6 +130,54 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         quickWorlds = Worlds.list(dir)
         quickServers = ServerList.read(dir)
     }
+
+    /** What is being done to a world right now ("Copying 40%"); null = nothing. Nothing is played meanwhile. */
+    var worldStatus by mutableStateOf<String?>(null)
+        private set
+
+    /** Does [work] on the chosen game's worlds off the main thread, shows how far it is, then says [done] and hands on what came of it. */
+    private fun <T> onWorlds(doing: String, done: String, work: (File, (Float) -> Unit) -> T, then: (T) -> Unit = {}) {
+        if (worldStatus != null) return
+        if (launching || launchStatus != null) { notice = "Close the game first: it uses the same files."; return }
+        worldStatus = doing
+        val dir = dataDir
+        viewModelScope.launch {
+            var pct = -1
+            val r = withContext(Dispatchers.IO) {
+                runCatching { work(dir) { f -> val now = (f * 100).toInt(); if (now != pct) { pct = now; viewModelScope.launch { if (worldStatus != null) worldStatus = "$doing $now%" } } } }
+                    .also { if (it.isSuccess) runCatching { refreshPlaces() } }
+            }
+            worldStatus = null
+            r.onSuccess { then(it); notice = done; modsRev++ }
+                .onFailure { e -> notice = (e as? WorldFiles.Problem)?.message ?: "That didn't work: ${e.message ?: "unknown error"}" }
+        }
+    }
+
+    /** Makes a second one of world [w]; [then] gets its folder. */
+    fun copyWorld(w: WorldEntry, then: (String) -> Unit = {}) = onWorlds("Copying", "Made a copy of ${w.name}.", { dir, on -> WorldFiles.copy(dir, w.folder, on) }, then)
+
+    /** Writes world [w] as a .zip to the place picked ([uri]). */
+    fun saveWorld(uri: android.net.Uri, w: WorldEntry) = onWorlds("Saving", "Saved ${w.name} as a .zip.", { dir, on ->
+        val cr = getApplication<Application>().contentResolver
+        try { WorldFiles.zip(dir, w.folder, cr.openOutputStream(uri, "wt") ?: throw WorldFiles.Problem("Can't write there."), on) }
+        catch (e: Exception) { runCatching { android.provider.DocumentsContract.deleteDocument(cr, uri) }; throw e }
+    })
+
+    /** Puts the world in the .zip at [uri] into the chosen game; [then] gets its folder. */
+    fun bringWorld(uri: android.net.Uri, then: (String) -> Unit = {}) = onWorlds("Bringing it in", "The world is in.", { dir, on ->
+        val app = getApplication<Application>(); val cr = app.contentResolver
+        val name = runCatching {
+            cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull() ?: "World.zip"
+        val zip = File(app.cacheDir, "world-in.zip")
+        try {
+            (cr.openInputStream(uri) ?: throw WorldFiles.Problem("Couldn't open $name.")).use { i -> zip.outputStream().use { o -> i.copyTo(o) } }
+            WorldFiles.bring(zip, dir, name.substringBeforeLast('.'), on)
+        } finally { zip.delete() }
+    }, then)
+
+    /** How much room world [w] takes, in bytes. */
+    suspend fun worldSize(w: WorldEntry): Long = withContext(Dispatchers.IO) { WorldFiles.size(File(dataDir, "saves/${w.folder}")) }
 
     /** Adds a server to the game's own list; refused while the game runs (it writes the same file). */
     fun addServer(name: String, address: String): AddResult? {
@@ -419,12 +468,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun canRemove(g: Game) = g.kind == GameKind.VANILLA || g.set != g.version.id
 
     /** What a game's page shows about it. */
-    data class GameFacts(val mods: Int, val worlds: Int, val lastPlayed: Long)
+    data class GameFacts(val mods: Int, val worlds: Int, val lastPlayed: Long, val boost: Boolean = false, val size: Long = 0)
     suspend fun gameFacts(g: Game): GameFacts = withContext(Dispatchers.IO) {
         val dir = GameVersions.dataDir(gameHome, g.version)
         val mods = if (g.kind == GameKind.VANILLA) 0 else ModSets.dirFor(dir, g.set).list()?.count { it.endsWith(".jar") } ?: 0
         val worlds = runCatching { Worlds.list(dir) }.getOrDefault(emptyList())
-        GameFacts(mods, worlds.size, worlds.maxOfOrNull { it.lastPlayed } ?: 0L)
+        val boost = runCatching { com.xenoorigin.xenion.engine.ClientTools.let { c -> c.isOn(c.read(dir), "boost") } }.getOrDefault(false)
+        val size = runCatching { dir.walkTopDown().onEnter { !java.nio.file.Files.isSymbolicLink(it.toPath()) }.filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0L)
+        GameFacts(mods, worlds.size, worlds.maxOfOrNull { it.lastPlayed } ?: 0L, boost, size)
     }
 
     /** After something else changed the mods a version runs (an install, an import), the picked game follows. */
@@ -838,9 +889,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (ServerModes.joinAddress(serverMode) != null) ServerModes.ALL.firstOrNull { ServerModes.joinAddress(it) == null }?.let(::selectMode)
         selectQuickTarget(QuickTarget.Server(address)); play()
     }
+    /** Something is open in Home's corner (the chat, someone's profile), so everyone moves aside for it. */
+    var lobbyOpen by mutableStateOf(false)
     /** The friend whose card is open on the Friends page. */
-    /** How far Home's picture moves aside for what is open over it (part of half the width; 0 = nothing open). */
-    var lobbyBeside by mutableStateOf(0f)
     var friendShown by mutableStateOf<String?>(null)
 
     /** Reads the account (brought back from this phone's saved session) and its profile. */

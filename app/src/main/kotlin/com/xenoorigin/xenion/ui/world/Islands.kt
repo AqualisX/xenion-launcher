@@ -16,11 +16,18 @@ enum class Drift { PETALS, LEAVES, SNOW, POLLEN }
  * colours by biome.
  */
 enum class Island(val label: String, val grass: Int, val foliage: Int, val water: Int, val drift: Drift) {
-    CHERRY("Cherry grove", 0xB6DB61, 0xB6DB61, 0x5DB7EF, Drift.PETALS),
-    MEADOW("Flower meadow", 0x83BB6D, 0x63A948, 0x3F8FE0, Drift.POLLEN),
-    AUTUMN("Autumn woods", 0xC2B04E, 0xC9A23B, 0x4A8FBF, Drift.LEAVES),
+    CHERRY("Cherry grove", 0x9CCB57, 0x9CCB57, 0x5DB7EF, Drift.PETALS),
+    MEADOW("Flower meadow", 0x79B556, 0x5FA544, 0x3F8FE0, Drift.POLLEN),
+    AUTUMN("Autumn woods", 0xAFA24A, 0xC9A23B, 0x4A8FBF, Drift.LEAVES),
     PINES("Snowy pines", 0x80B497, 0x60A17B, 0x3D57D6, Drift.SNOW),
     OASIS("Oasis", 0xBFB755, 0x79A83A, 0x2FB6C6, Drift.POLLEN);
+
+    /** What its ground sends back of the sunlight. */
+    val ground: FloatArray get() = when (this) {
+        PINES -> floatArrayOf(0.62f, 0.66f, 0.72f)
+        OASIS -> floatArrayOf(0.70f, 0.58f, 0.38f)
+        else -> FloatArray(3) { val c = ((grass shr (16 - 8 * it)) and 255) / 255f; c * c * 0.75f + 0.06f }
+    }
 
     companion object {
         fun of(label: String?): Island = entries.firstOrNull { it.label == label } ?: CHERRY
@@ -103,6 +110,20 @@ object Islands {
         return low.toInt().coerceAtLeast(0)
     }
 
+    /** A trodden path that winds from where you stand up to the back of the island. */
+    fun onPath(i: Island, x: Int, z: Int): Boolean {
+        if (z > 3 || z < -RADIUS + 2 || inWaterNear(i, x, z)) return false
+        val turn = if (i == Island.MEADOW || i == Island.PINES) -1f else 1f
+        val mid = turn * (1.5f * sin((z - 2) * 0.42f) - z * 0.12f)
+        return abs(x - mid) < 1.05f + 0.35f * noise(x * 0.9f, z * 0.9f, 61)
+    }
+
+    private fun path(i: Island, n: Int): Block = when (i) {
+        Island.PINES -> if (n == 0) Block.COBBLE else Block.GRAVEL
+        Island.OASIS -> if (n < 6) Block.SANDSTONE else Block.SAND
+        else -> if (n == 0) Block.GRAVEL else Block.PATH
+    }
+
     private fun ground(i: Island, x: Int, z: Int, h: Int, r: Random): Block = when (i) {
         Island.CHERRY, Island.MEADOW -> if (inWaterNear(i, x, z) && r.nextFloat() < 0.35f) Block.GRAVEL else Block.GRASS
         Island.AUTUMN -> if (noise(x * 0.5f, z * 0.5f, 77) > 0.5f) Block.MOSS else Block.GRASS
@@ -141,7 +162,7 @@ object Islands {
             if (wet) water[key2(x, z)] = 0 else heights[key2(x, z)] = h
             for (y in (minOf(top, 0) - depth)..top) blocks[key(x, y, z)] = when {
                 y == top && wet -> if (r.nextInt(3) == 0) Block.GRAVEL else if (i == Island.OASIS) Block.SAND else Block.DIRT
-                y == top -> ground(i, x, z, h, r)
+                y == top -> ground(i, x, z, h, r).let { if (h == 0 && onPath(i, x, z)) path(i, Math.floorMod(x * 7 + z * 13 + x * z, 9)) else it }
                 y >= top - 2 -> if (i == Island.PINES && h >= 4) Block.STONE else under
                 else -> if (r.nextInt(7) == 0) Block.COBBLE else deep
             }
@@ -261,7 +282,10 @@ object Islands {
         for (k in blocks.keys.sorted()) {
             val b = blocks.getValue(k)
             val x = keyX(k); val y = keyY(k); val z = keyZ(k)
-            for ((i, d) in FACES.withIndex()) if (visible(b, blocks[key(x + d[0], y + d[1], z + d[2])])) out.face(x, y, z, i, b)
+            val open = FACES.indices.filter { i -> val d = FACES[i]; visible(b, blocks[key(x + d[0], y + d[1], z + d[2])]) }
+            for (i in open) out.face(x, y, z, i, b)
+            // not every one, so the crown keeps some of its blocks' edges
+            if (b.leaf && open.isNotEmpty()) { val n = Math.floorMod(x * 31 + y * 17 + z * 47, 7); if (n < 6) out.bunch(x, y, z, b.side, open[n % open.size], n / 6f) }
         }
     }
 
@@ -301,10 +325,10 @@ object Islands {
                 Island.AUTUMN -> if (lie < if (nearTree < 22) 0.55f else 0.2f) out.flat(x, (h + 1) * 16f, z, Tile.LEAF_LITTER, pick)
                 else -> {}
             }
-            val stand = abs(x) <= 1 && abs(z) <= 1
+            val stand = (abs(x) <= 1 && abs(z) <= 1) || onPath(i, x, z)
             if (stand || abs(x) + abs(z) > RADIUS + 3 || inView(x, z)) continue
             val tile: Tile? = when (i) {
-                Island.CHERRY -> if (roll < 0.15f) Tile.SHORT_GRASS else if (roll < 0.21f) listOf(Tile.DAISY, Tile.ALLIUM, Tile.DANDELION, Tile.BLUET)[pick] else null
+                Island.CHERRY -> if (roll < 0.22f) Tile.SHORT_GRASS else if (roll < 0.30f) listOf(Tile.DAISY, Tile.ALLIUM, Tile.DANDELION, Tile.BLUET)[pick] else null
                 Island.MEADOW -> if (roll < 0.24f) Tile.SHORT_GRASS else if (roll < 0.42f) {
                     // flowers grow in patches of one kind
                     val p = noise(x * 0.22f, z * 0.22f, 91)
@@ -314,7 +338,7 @@ object Islands {
                 Island.PINES -> if (h < 4 && roll < 0.05f) Tile.FERN else null
                 Island.OASIS -> if (soil == Block.GRASS) (if (roll < 0.4f) Tile.SHORT_GRASS else if (roll < 0.5f) Tile.FERN else null) else if (roll < 0.03f) Tile.DEAD_BUSH else null
             }
-            if (tile != null) out.cross(x, h + 1, z, tile, jitter)
+            if (tile != null) out.cross(x, h + 1, z, tile, jitter, if (tile == Tile.SHORT_GRASS || tile == Tile.FERN) 0.7f + 0.75f * lie else 0.85f + 0.3f * lie)
         }
         if (i == Island.MEADOW || i == Island.OASIS) for (k2 in w.water.keys.sorted()) if (r.nextInt(6) == 0) out.flat((k2 ushr 20).toInt() - 512, FEET_Y - 1.8f, (k2 and 0xFFFFF).toInt() - 512, Tile.LILY, r.nextInt(4))
     }

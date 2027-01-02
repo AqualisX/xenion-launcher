@@ -4,11 +4,17 @@ import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.xenoorigin.xenion.ui.skin.SkinRenderer
 import com.xenoorigin.xenion.ui.skin.SkinSpin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.zip.ZipFile
@@ -20,6 +26,11 @@ import java.util.zip.ZipFile
 class LobbyStage {
     val world = WorldRenderer()
     val player = SkinRenderer().also { it.backdrop = world }
+
+    /** The island you are about to play on, while you choose where to go; null = the one from Appearance. */
+    var visit by mutableStateOf<WorldLook?>(null)
+    /** A picture of it from the very place the camera stands, shown while the real one is made. */
+    internal val cover = Cover()
 
     fun grab() = player.grab()
     fun turn(dx: Float) { player.yaw += dx * 0.5f }
@@ -52,7 +63,7 @@ internal object WorldShop {
         return Scene(island, sky, m, solid, water, pics).also { last = id to it }
     }
 
-    /** The square planet of a game or one of your worlds. */
+    /** The square planet of a game. */
     fun planet(kind: PlanetKind): PlanetScene = planets.getOrPut(kind) { PlanetScene(kind, Planets.map(kind)) }
     /** [kind] if it has been made already. */
     fun readyPlanet(kind: PlanetKind): PlanetScene? = planets[kind]
@@ -120,7 +131,7 @@ internal object WorldShop {
     }
 
     /** Goes up when the islands or their light change, so old light maps aren't used with new blocks. */
-    const val VERSION = 2
+    const val VERSION = 3
 }
 
 /**
@@ -148,8 +159,22 @@ fun LobbyWorld(
         stage.player.hidePlayer = !showPlayer
         if (stage.player.yaw.isNaN()) stage.player.yaw = SkinSpin.REST_YAW
     }
+    val assets = androidx.compose.ui.platform.LocalContext.current.assets
     LaunchedEffect(island, sky, gameBlocks, gameDir?.path, refresh) {
-        stage.world.scene = withContext(Dispatchers.Default) { WorldShop.scene(island, sky, gameBlocks, gameDir, cache) }
+        val world = stage.world; val look = WorldLook(island, sky)
+        val covered = stage.visit == look && world.standsAt(LobbyCamera.CHOOSE) && stage.cover.show(assets, look, still)
+        coroutineScope {
+            val made = async(Dispatchers.Default) { WorldShop.scene(island, sky, gameBlocks, gameDir, cache) }
+            // on the way down to it nothing of the island shows yet; still not made when the camera is there, the picture comes after all
+            var late = covered
+            if (stage.visit == look) while (!made.isCompleted && !late) { delay(40); if (world.standsAt(LobbyCamera.CHOOSE)) late = stage.cover.show(assets, look, still) }
+            val scene = made.await()
+            world.appear = late
+            world.scene = scene
+            // the picture goes once the real one has been drawn under it
+            if (late) { var n = 0; while (world.shown !== scene && n++ < 60) delay(25); delay(60) }
+        }
+        stage.cover.hide(still)
     }
     skin(stage.player, modifier)
 }

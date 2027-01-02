@@ -112,7 +112,7 @@ class FriendsPageTest {
         val vm = open()
         settle { rule.onAllNodesWithText("Kim").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Kim's profile").performClick()
-        settle { rule.onAllNodesWithText("Kim_MC").fetchSemanticsNodes().isNotEmpty() }
+        settle { rule.onAllNodesWithText("Kim_MC").fetchSemanticsNodes().isNotEmpty() }; rule.mainClock.advanceTimeBy(800)
         rule.onNodeWithContentDescription("Close Kim's profile").performClick(); rule.mainClock.advanceTimeBy(1_000)
         org.junit.Assert.assertNull(vm.friendShown)
         rule.onNodeWithContentDescription("Friend's code or name").assertIsDisplayed()
@@ -139,7 +139,7 @@ class FriendsPageTest {
         settle { rule.onAllNodesWithText("Kim").fetchSemanticsNodes().isNotEmpty() }
         vm.party.soon(); settle { vm.party.canInvite && !vm.party.busy }
         rule.onNodeWithContentDescription("Kim's profile").performClick()
-        settle { rule.onAllNodesWithText("Kim_MC").fetchSemanticsNodes().isNotEmpty() }
+        settle { rule.onAllNodesWithText("Kim_MC").fetchSemanticsNodes().isNotEmpty() }; rule.mainClock.advanceTimeBy(800)
         rule.onNodeWithText("Castle builder").assertExists(); rule.onNodeWithContentDescription("Play on play.example.net with Kim").assertExists()
         rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Invite Kim to your lobby"))[0].performClick()
         settle { calls.any { it.startsWith("lobby_invite") } }

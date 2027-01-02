@@ -242,7 +242,7 @@ private fun WorldRow(name: String, size: String?, on: Boolean, toggle: () -> Uni
     }
 }
 
-private fun sizeText(b: Long): String = when {
+internal fun sizeText(b: Long): String = when {
     b >= 1L shl 30 -> String.format(java.util.Locale.US, "%.1f GB", b / 1073741824.0)
     b >= 1L shl 20 -> String.format(java.util.Locale.US, "%.0f MB", b / 1048576.0)
     else -> "${(b / 1024).coerceAtLeast(1)} KB"

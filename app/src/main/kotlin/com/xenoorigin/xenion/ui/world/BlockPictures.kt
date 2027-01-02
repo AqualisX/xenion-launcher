@@ -123,6 +123,16 @@ object BlockPictures {
         return p
     }
 
+    /** Grass from above: soft patches, and short blades a little lighter or darker all over it. */
+    private fun tufts(base: Int): Pixels {
+        val p = calm(base, 1, 8, 0.05f); val r = Random(18)
+        repeat(20) { n ->
+            val x = r.nextInt(16); val y = r.nextInt(16); val c = shade(base, if (n % 3 == 0) 0.88f else if (n % 3 == 1) 1.09f else 0.95f)
+            p[x, y] = c; if (n % 2 == 0) p[x, (y + 1) % 16] = c
+        }
+        return p
+    }
+
     private fun bark(base: Int, seed: Int): Pixels {
         val r = Random(seed)
         val p = Pixels(16, 16, IntArray(256) { shade(base, 1f) })
@@ -167,13 +177,14 @@ object BlockPictures {
         for (x in 1 until 15) {
             if (r.nextInt(3) == 0 && !wide) continue
             val top = 5 + r.nextInt(7); val bend = if (x < 8) -1 else 1
-            for (y in top until 16) p[(x + if (y < top + 3) bend else 0).coerceIn(0, 15), y] = shade(base, 1.12f - (y - top) * 0.02f)
+            for (y in top until 16) p[(x + if (y < top + 3) bend else 0).coerceIn(0, 15), y] = shade(base, 1.06f - (y - top) * 0.035f)
         }
     }
 
     fun own(t: Tile, i: Island): Pixels = when (t) {
-        Tile.GRASS_TOP -> calm(i.grass, 1, 6, 0.045f)
+        Tile.GRASS_TOP -> tufts(i.grass)
         Tile.DIRT -> calm(0x96694A, 2, 6)
+        Tile.PATH -> calm(0x9C7C50, 17, 9, 0.07f)
         Tile.STONE -> calm(0x8E8F94, 3, 5, 0.06f)
         Tile.COBBLE -> calm(0x85868B, 4, 9, 0.12f)
         Tile.GRAVEL -> calm(0x9A9490, 5, 10, 0.08f)

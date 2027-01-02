@@ -3,10 +3,14 @@ package com.xenoorigin.xenion.ui
 import com.xenoorigin.xenion.quick.QuickTarget
 import com.xenoorigin.xenion.quick.ServerEntry
 import com.xenoorigin.xenion.quick.WorldEntry
+import com.xenoorigin.xenion.ui.world.Island
+import com.xenoorigin.xenion.ui.world.Sky
+import com.xenoorigin.xenion.ui.world.WorldLook
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Which worlds and servers are shown, in what order, on which page. */
+/** Which worlds and servers are shown, in what order, and what they look like. */
 class WorldChoiceTest {
     private val worlds = listOf(
         WorldEntry("b", "Birch valley", 5_000, "1.21.11"), WorldEntry("a", "apple farm", 9_000, "1.21.11"), WorldEntry("c", "Castle", 1_000, "1.21.4"),
@@ -34,12 +38,22 @@ class WorldChoiceTest {
         assertEquals(listOf("C", "A", "B"), WorldChoice.servers(servers, went, "").map { it.name })
     }
 
-    @Test fun sixToAPage() {
-        assertEquals(1, WorldChoice.pages(0)); assertEquals(1, WorldChoice.pages(6)); assertEquals(2, WorldChoice.pages(7))
-        val many = WorldChoice.worlds((1..14).map { WorldEntry("w$it", "World $it", it.toLong(), null) }, "", byName = false)
-        assertEquals(listOf("w8", "w7", "w6", "w5", "w4", "w3"), WorldChoice.page(many, 1).map { it.world!!.folder })
-        assertEquals(1, WorldChoice.pageOf(many, QuickTarget.World("w5"))); assertEquals(2, WorldChoice.pageOf(many, QuickTarget.World("w1")))
-        assertEquals("one that is gone", 0, WorldChoice.pageOf(many, QuickTarget.World("x")))
-        assertEquals("a page that is gone", 2, WorldChoice.page(many, 9).size)
+    @Test fun theIslandsTakeTurnsAndStayTheSame() {
+        val ids = (1..10).map { "w$it" }
+        val a = WorldChoice.looks(ids)
+        assertEquals("the order doesn't matter", a, WorldChoice.looks(ids.reversed()))
+        assertEquals("each island twice before any comes a third time", setOf(2), a.values.groupingBy { it.island }.eachCount().values.toSet())
+        assertEquals(1, WorldChoice.looks(listOf("one", "one")).size)
+    }
+
+    @Test fun theSkyIsTheOneInTheWorld() {
+        assertEquals(listOf(Sky.MORNING, Sky.DAY, Sky.SUNSET, Sky.NIGHT, Sky.MORNING), listOf(0L, 6_000, 12_500, 18_000, 23_500).map(WorldChoice::skyAt))
+        assertEquals("whatever day it is", Sky.NIGHT, WorldChoice.skyAt(24_000L * 318 + 18_000))
+        val night = WorldChoice.worlds(listOf(WorldEntry("a", "A", 1, null, clock = 42_000)), "", byName = false).single()
+        assertEquals(Sky.NIGHT, night.look.sky); assertEquals(1L, night.world!!.day)
+    }
+
+    @Test fun everyLookHasItsPicture() {
+        for (i in Island.entries) for (s in Sky.entries.filter { it != Sky.AUTO }) assertTrue("$i $s", java.io.File("src/main/assets/" + WorldLook(i, s).picture).length() > 10_000)
     }
 }

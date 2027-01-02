@@ -10,8 +10,9 @@ data class NewGame(val step: Step, val version: GameVersion? = null, val kind: G
 
 /** What space shows right now: the [planets] in their places, how much of each is there, and which one ([at]) the camera is at. */
 data class GameSpace(val planets: List<PlanetKind>, val built: List<Float>, val at: Int, val far: Boolean) {
-    /** The camera's place; the panel covers [width] of the screen on the [left] or the right. */
-    fun shot(left: Boolean, width: Float): LobbyCamera.Shot {
+    /** The camera's place; the panel covers [width] of the screen on the [left] or the right, or with the [row] of games in front there is none. */
+    fun shot(left: Boolean, width: Float, row: Boolean = false): LobbyCamera.Shot {
+        if (row && !far) return LobbyCamera.overRow(at)
         val shift = if (left) width * 0.94f else -width * 0.94f
         return if (far) LobbyCamera.fleet(planets.size, shift) else LobbyCamera.planet(at, shift)
     }

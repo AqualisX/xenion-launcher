@@ -19,6 +19,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.onRoot
 import com.xenoorigin.xenion.ui.HomeScreen
 import com.xenoorigin.xenion.ui.LauncherViewModel
@@ -333,9 +334,13 @@ class ScreenShots {
         fun shot(name: String) { rule.mainClock.advanceTimeBy(3_000); repeat(60) { Thread.sleep(25); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(50) }; save("worlds_$name") }
         shot("0_home")
         act { vm.showGame(vm.game); vm.tab = Tab.GAMES; vm.choosing = true }; shot("1_worlds")
-        rule.onNodeWithContentDescription("Next page").performClick(); shot("2_page")
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Sky base", substring = true)).performClick(); shot("2_next")
+        rule.onNodeWithContentDescription("Find a world").performClick(); shot("2_find")
+        rule.onNodeWithContentDescription("Close the search").performClick(); rule.onNodeWithContentDescription("Copy Sky base").performClick(); shot("2_copy")
+        rule.onNodeWithText("Cancel").performClick(); rule.mainClock.advanceTimeBy(600); rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(8); rule.mainClock.advanceTimeBy(600)
+        rule.onNodeWithContentDescription("Add world").performClick(); shot("2_add"); rule.onNodeWithText("Cancel").performClick(); rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithContentDescription("Servers").performClick(); shot("3_servers")
-        rule.onNodeWithText("Add server").performClick(); shot("4_add")
+        rule.onNodeWithContentDescription("Add server").performClick(); shot("4_add")
         act { vm.choosing = false; vm.settings.set(com.xenoorigin.xenion.ui.Setting.PanelSide, "Left") }; shot("5_game_left")
         act { vm.choosing = true }; shot("6_worlds_left")
     }
@@ -495,7 +500,7 @@ class ScreenShots {
     }
 
     /** Friends: the page, a friend's profile, an invite to you, and friends beside you on Home. */
-    @Test fun party() {
+    @Test @Config(qualifiers = "w873dp-h393dp-land-xhdpi") fun party() {
         assumeTrue(out != null)
         val me = "55555555-5555-5555-5555-555555555555"
         fun id(n: Int) = "$n$n$n$n$n$n$n$n-1111-1111-1111-111111111111"

@@ -58,20 +58,6 @@ import kotlinx.coroutines.delay
 internal const val CHAT = "chat"
 internal const val VOICE = "voice"
 
-/** Opens the chat; a number while there is something new. */
-@Composable
-internal fun ChatButton(unread: Int, open: Boolean, haze: GlassBackdrop, onClick: () -> Unit) = Row(
-    Modifier.height(48.dp).glass(haze, 8.dp).pressable(role = Role.Button) { onClick() }
-        .semantics(mergeDescendants = true) { contentDescription = if (open) "Close the chat" else if (unread > 0) "Chat, $unread new" else "Chat" }.padding(horizontal = 14.dp),
-    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-) {
-    BasicText("Chat", style = Type.Body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
-    if (unread > 0) BasicText(
-        if (unread > 9) "9+" else "$unread", style = Type.Small.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Xc.OnAccent),
-        modifier = Modifier.clip(CircleShape).background(Xc.aBase).padding(horizontal = 6.dp, vertical = 1.dp),
-    )
-}
-
 /** What someone just said, over their head for a few seconds. ([x], [y]): just over their name; [lean]: how much of it goes to the left (or right, below 0), away from the others. */
 @Composable
 internal fun SaidOver(line: Party.Line?, still: Boolean, x: Float, y: Float, lean: Float) {
@@ -110,22 +96,22 @@ internal fun LobbyPanel(vm: LauncherViewModel, haze: GlassBackdrop, chat: Boolea
     ) {
         val c = last
         Box(Modifier.width(if (c != null) 270.dp else 300.dp).heightIn(max = 250.dp).glass(haze, 14.dp)) {
-            if (c != null) FriendCard(vm, inLobby(vm, c), Modifier.fillMaxWidth(), onClose) else if (talk) com.xenoorigin.xenion.voice.VoicePanel(vm.voice, askMic) else Chat(vm.party)
+            if (c != null) FriendCard(vm, inLobby(vm, c), Modifier.fillMaxWidth(), onClose = onClose) else if (talk) com.xenoorigin.xenion.voice.VoicePanel(vm.voice, askMic) else Chat(vm.party)
         }
     }
 }
 
 @Composable
-private fun Chat(party: Party) {
+internal fun Chat(party: Party, modifier: Modifier = Modifier, tall: Boolean = false) {
     var text by remember { mutableStateOf("") }
     var why by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val n = party.lines.size
     LaunchedEffect(party.lines.lastOrNull()?.id) { if (n > 0) list.scrollToItem(n - 1) }
-    Column(Modifier.background(Xc.Ground.copy(alpha = 0.5f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (n == 0) BasicText("Say hello. Only the people here can read this, and it's gone once you leave.", style = Type.Small.copy(color = Xc.Text.copy(alpha = 0.78f)), modifier = Modifier.padding(4.dp))
-        else LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), list, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(modifier.background(Xc.Ground.copy(alpha = 0.5f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (n == 0) BasicText("Say hello. Only the people here can read this, and it's gone once you leave.", style = Type.Small.copy(color = Xc.Text.copy(alpha = 0.78f)), modifier = Modifier.padding(4.dp).then(if (tall) Modifier.weight(1f) else Modifier))
+        else LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = tall), list, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             items(party.lines, key = { it.id }) { l ->
                 BasicText(buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = if (l.mine) Xc.Accent else Xc.Text)) { append(l.name) }

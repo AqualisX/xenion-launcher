@@ -79,7 +79,7 @@ import kotlinx.coroutines.delay
 private val Ease = tween<Float>(320, easing = FastOutSlowInEasing)
 
 @Composable
-fun XenionApp(vm: LauncherViewModel) {
+fun XenionApp(vm: LauncherViewModel, stage: com.xenoorigin.xenion.ui.world.LobbyStage? = null) {
     val context = LocalContext.current
     val systemReduced = remember {
         MotionPolicy.reduced(
@@ -105,7 +105,7 @@ fun XenionApp(vm: LauncherViewModel) {
     // the lobby world and the player in it, the same for every page that shows them
     var introDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val lobby = remember {
-        com.xenoorigin.xenion.ui.world.LobbyStage().also { if (!introDone && !reduced) it.world.startAt(com.xenoorigin.xenion.ui.world.LobbyCamera.OPENING) }
+        (stage ?: com.xenoorigin.xenion.ui.world.LobbyStage()).also { if (!introDone && !reduced) it.world.startAt(com.xenoorigin.xenion.ui.world.LobbyCamera.OPENING) }
     }
     // the camera waits at the far view until the world is there, then comes down
     var landing by remember { mutableStateOf(introDone || reduced) }
@@ -132,37 +132,43 @@ fun XenionApp(vm: LauncherViewModel) {
         // a layer of its own: a new picture of the world draws nothing else again
         Box(Modifier.fillMaxSize().graphicsLayer { }.glassBackdrop(haze)) {
             LobbyBackdrop(vm, lobby, reduced, showPlayer = showPlayer, modifier = Modifier.fillMaxSize(), onFrame = haze::moved)
-            val shot = if (vm.launching) com.xenoorigin.xenion.ui.world.Meteor.SHOT else if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.Orrery.shot(Xc.panelLeft) else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH) else if (vm.tab == Tab.HOME) homeShot(vm.party.together, vm.lobbyBeside) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
+            val shot = if (vm.launching) com.xenoorigin.xenion.ui.world.Meteor.SHOT else if (vm.tab == Tab.GAMES && vm.choosing) com.xenoorigin.xenion.ui.world.LobbyCamera.CHOOSE else if (vm.tab == Tab.GAMES) space.shot(Xc.panelLeft, GAMES_WIDTH, row = vm.newGame == null && !vm.editing) else if (vm.tab == Tab.HOME || vm.tab == Tab.FRIENDS) homeShot(vm) else lobbyShot(vm.tab, Xc.panelLeft, Xc.panelWidth)
             androidx.compose.runtime.SideEffect { if (landing) lobby.world.target = shot }
         }
         val insets = navInsets(Xc.nav)
         val enter = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.9f, stiffness = 300f)
+        // Friends is the same place as Home with the list open, and stays what it was while it fades out
+        var friendsOpen by remember { mutableStateOf(vm.tab == Tab.FRIENDS) }
+        if (vm.tab == Tab.FRIENDS) friendsOpen = true else if (vm.tab == Tab.HOME) friendsOpen = false
         // Home steps out sideways while the page's panel comes in from its own side
         val side = if (Xc.panelLeft) -1 else 1
         AnimatedVisibility(
-            vm.tab == Tab.HOME && pages, Modifier.fillMaxSize().padding(insets),
+            (vm.tab == Tab.HOME || vm.tab == Tab.FRIENDS) && pages, Modifier.fillMaxSize().padding(insets),
             enter = fadeIn(tween(if (reduced) 120 else 260, delayMillis = if (reduced) 0 else 160)),
             exit = fadeOut(tween(140)),
-        ) { Later { HomeScreen(vm, haze, still = reduced, showSkin = homePlayer) } }
+        ) { Later { HomeScreen(vm, haze, still = reduced, showSkin = homePlayer, friends = friendsOpen) } }
         // out in space the panel waits until the camera is nearly there
         AnimatedVisibility(
             vm.tab == Tab.GAMES && !vm.choosing && pages, Modifier.fillMaxSize().padding(insets),
-            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 1_250)),
+            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(260, delayMillis = 620)),
             exit = fadeOut(tween(140)),
         ) { Later(2) { GamesScreen(vm, haze, space, reduced) } }
         // choosing a world has the whole screen: the tabs step out too
         LaunchedEffect(vm.tab) { if (vm.tab != Tab.GAMES) vm.choosing = false }
+        val choosing = vm.tab == Tab.GAMES && vm.choosing
+        // the world you looked at stays under you until you are well up in space again
+        LaunchedEffect(choosing, vm.launching) { if (!choosing || vm.launching) lobby.cover.hide(reduced); if (!choosing) { delay(if (reduced) 0 else 1_500); lobby.visit = null } }
         AnimatedVisibility(
             vm.tab == Tab.GAMES && vm.choosing && pages, Modifier.fillMaxSize(),
-            // you shoot into the planet first, then the camera sets out
-            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 800 + com.xenoorigin.xenion.ui.world.Flyer.DASH_MS.toInt())),
+            // the camera comes down to the world first
+            enter = if (reduced) fadeIn(tween(120)) else fadeIn(tween(320, delayMillis = 1150)),
             exit = fadeOut(tween(140)),
         ) { Later(2) { WorldsScreen(vm, haze, reduced) } }
         AnimatedVisibility(
             vm.tab == Tab.MODS && pages, Modifier.fillMaxSize().padding(insets),
             enter = fadeIn(tween(120)), exit = fadeOut(tween(90)),
         ) { Later { ModsPage(vm, haze) } }
-        fun paged(t: Tab) = t != Tab.HOME && t != Tab.GAMES && t != Tab.MODS
+        fun paged(t: Tab) = t != Tab.HOME && t != Tab.FRIENDS && t != Tab.GAMES && t != Tab.MODS
         var page by remember { mutableStateOf(vm.tab.takeIf(::paged) ?: Tab.SETTINGS) }
         if (paged(vm.tab)) page = vm.tab
         AnimatedVisibility(
@@ -254,18 +260,36 @@ private fun NavBar(vm: LauncherViewModel, haze: GlassBackdrop) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceEvenly) { TabStrip(vm, vertical = true) }
             AccountButton(vm)
         } else Row(
-            Modifier.align(if (Xc.nav == NavPlace.TOP) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth().height(BarH)
-                .glass(haze, radius = 10.dp).padding(horizontal = 6.dp),
+            Modifier.align(if (Xc.nav == NavPlace.TOP) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth().height(BarH),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.weight(1f).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                XenionMark(24.dp)
-                BasicText("Fenix Client", style = Type.Title.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Clip)
+            // the mark and the name stand on the picture itself; only what you can press is on glass
+            Box(Modifier.weight(1f).padding(start = 4.dp), contentAlignment = Alignment.CenterStart) { Marked(vm) }
+            Box(Modifier.fillMaxHeight().glass(haze, radius = 9.dp).padding(5.dp)) { TabStrip(vm, vertical = false) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                Row(Modifier.fillMaxHeight().glass(haze, radius = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (vm.settings.bool(Setting.ShowCoins)) CoinChip(vm)
+                    AccountButton(vm)
+                }
             }
-            TabStrip(vm, vertical = false)
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                if (vm.settings.bool(Setting.ShowCoins)) CoinChip(vm)
-                AccountButton(vm)
+        }
+    }
+}
+
+/** The mark and the app's name, and how many have Fenix open right now. */
+@Composable
+private fun Marked(vm: LauncherViewModel) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+    val shade = if (Xc.light) null else androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(0f, 2f), 9f)
+    XenionMark(27.dp)
+    Column {
+        BasicText("Fenix Client", style = Type.Title.copy(fontSize = 16.sp, shadow = shade), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+        vm.openNow?.takeIf { it > 0 }?.let { n ->
+            Row(
+                Modifier.semantics(mergeDescendants = true) { contentDescription = "$n playing with Fenix Client now" },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ONLINE))
+                BasicText("%,d online".format(java.util.Locale.US, n), style = Type.Small.copy(fontSize = 11.sp, lineHeight = 13.sp, color = Xc.Text.copy(alpha = 0.85f), shadow = shade), maxLines = 1)
             }
         }
     }
@@ -285,7 +309,7 @@ private fun TabStrip(vm: LauncherViewModel, vertical: Boolean) {
         }
     }
     val shape = soft(12.dp)
-    val fill = Xc.aBase.copy(alpha = if (Xc.light) 0.16f else 0.34f); val line = Xc.Accent.copy(alpha = 0.34f)
+    val fill = Xc.aBase.copy(alpha = if (Xc.light) 0.18f else 0.34f); val line = Xc.Accent.copy(alpha = 0.55f)
     Box(if (vertical) Modifier.width(42.dp) else Modifier.height(36.dp)) {
         Box(
             Modifier.layout { m, _ ->
@@ -309,7 +333,7 @@ private fun TabButton(vm: LauncherViewModel, t: TabItem, vertical: Boolean, modi
             .clip(soft(12.dp))
             .pressable(role = androidx.compose.ui.semantics.Role.Tab) { vm.tab = t.tab }
             .semantics(mergeDescendants = true) { contentDescription = t.label + (if (t.tab == Tab.SETTINGS && vm.update != null) ", update ready" else "") + if (on) ", selected" else "" }
-            .padding(horizontal = if (vertical) 0.dp else 13.dp),
+            .padding(horizontal = if (vertical) 0.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         Box {
@@ -331,9 +355,8 @@ private fun TabButton(vm: LauncherViewModel, t: TabItem, vertical: Boolean, modi
 @Composable
 private fun CoinChip(vm: LauncherViewModel) {
     Row(
-        Modifier.height(34.dp).clip(soft(12.dp)).background(Xc.faint(0.06f))
-            .pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Fenix Coins: ${if (vm.wallet?.endless == true) "endless" else "${vm.wallet?.balance ?: 0}"}. Opens the Shop." }
-            .padding(start = 8.dp, end = 12.dp),
+        Modifier.fillMaxHeight().pressable { vm.tab = Tab.COSMETICS }.semantics { contentDescription = "Fenix Coins: ${if (vm.wallet?.endless == true) "endless" else "${vm.wallet?.balance ?: 0}"}. Opens the Shop." }
+            .padding(start = 13.dp, end = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         GlyphIcon(Glyph.COIN, Xc.Accent, Modifier.size(18.dp))
@@ -393,8 +416,7 @@ private fun PagePanel(vm: LauncherViewModel, haze: GlassBackdrop, page: Tab, red
                         Tab.SKINS -> { YouTabs(vm); AccountsPage(vm) }
                         Tab.PROFILE -> ProfilePage(vm) { YouTabs(vm) }
                         Tab.NEWS -> { PageTitle("News"); NewsPage(vm) }
-                        Tab.FRIENDS -> FriendsPage(vm)
-                        Tab.SETTINGS, Tab.HOME, Tab.GAMES, Tab.MODS -> SettingsPage(vm)
+                        Tab.SETTINGS, Tab.HOME, Tab.FRIENDS, Tab.GAMES, Tab.MODS -> SettingsPage(vm)
                     }
                 } }
             }

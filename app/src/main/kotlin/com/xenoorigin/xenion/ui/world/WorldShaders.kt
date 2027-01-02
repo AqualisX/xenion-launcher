@@ -38,9 +38,12 @@ internal object WorldShaders {
                 p.y -= (1.0 - g) * 420.0;
             }
             float f = aFace; vSoft = 0.0;
+            bool bunch = f > 15.5;
+            if (bunch) f -= 16.0;
             if (f > 7.5) { f -= 8.0; vSoft = 1.0; }
             vec3 n = f < 0.5 ? vec3(0.0, 1.0, 0.0) : f < 1.5 ? vec3(0.0, -1.0, 0.0) : f < 2.5 ? vec3(0.0, 0.0, 1.0) : f < 3.5 ? vec3(0.0, 0.0, -1.0) : f < 4.5 ? vec3(1.0, 0.0, 0.0) : f < 5.5 ? vec3(-1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
             if (f > 5.5) vSoft = 2.0;
+            if (bunch) vSoft = 3.0;
             vec4 w4 = uModel * vec4(p, 1.0);
             vNormal = normalize((uModel * vec4(n, 0.0)).xyz);
             // planets are lit as the round things they are, with only a hint of each block's own sides
@@ -59,7 +62,7 @@ internal object WorldShaders {
     private const val BLOCKS = GRADE + """
         uniform sampler2D uTex; uniform sampler2D uLightMap;
         uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAbove; uniform vec3 uBelow; uniform vec3 uFog; uniform vec4 uPlayer; uniform vec4 uFriends[3];
-        uniform float uLamps; uniform float uFogStart; uniform float uFogEnd; uniform float uBaked; uniform float uGlow; uniform float uTiles; uniform vec2 uLightSize; uniform vec3 uEmit;
+        uniform vec3 uBounce; uniform float uLamps; uniform float uFogStart; uniform float uFogEnd; uniform float uBaked; uniform float uGlow; uniform float uTiles; uniform vec2 uLightSize; uniform vec3 uEmit;
         varying vec4 vHome; varying vec2 vUv; varying vec2 vLight; varying vec3 vPos; varying vec3 vNormal; varying float vSoft; varying float vFar;
         float shadeOf(vec4 who, vec3 p) {
             if (who.w < 0.5) return 1.0;
@@ -72,6 +75,12 @@ internal object WorldShaders {
             float soft = 1.0 + t * 0.045;
             return smoothstep(4.4 - soft, 4.4 + soft, away);
         }
+        // the dark right under someone's feet
+        float underOf(vec4 who, vec3 p) {
+            vec3 d = p - who.xyz;
+            return 1.0 - 0.55 * who.w * exp(-dot(d.xz, d.xz) / 34.0) * smoothstep(7.0, 0.0, abs(d.y));
+        }
+        float under(vec3 p) { return underOf(uPlayer, p) * underOf(uFriends[0], p) * underOf(uFriends[1], p) * underOf(uFriends[2], p); }
         float playerShade(vec3 p) { return shadeOf(uPlayer, p) * shadeOf(uFriends[0], p) * shadeOf(uFriends[1], p) * shadeOf(uFriends[2], p); }
         void main() {
             float hair = 0.03 / uTiles;
@@ -79,14 +88,19 @@ internal object WorldShaders {
             HOLES
             vec3 base = c.rgb * c.rgb * (0.35 + 0.65 * c.rgb);
             base = mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 0.86);
-            vec3 lm = texture2D(uLightMap, clamp(vLight, vHome.zw + 0.5 / uLightSize, vHome.zw + 7.5 / uLightSize)).rgb;
+            // wide patches a little lighter or darker, so a meadow is not one flat colour
+            base *= 1.0 + 0.10 * uBaked * sin(vPos.x * 0.027 + 1.7 * sin(vPos.z * 0.021)) * sin(vPos.z * 0.031 + 1.3 * sin(vPos.x * 0.017));
+            vec4 lm = texture2D(uLightMap, clamp(vLight, vHome.zw + 0.5 / uLightSize, vHome.zw + 7.5 / uLightSize));
             vec3 n = normalize(vNormal);
             float facing = dot(n, uSun);
-            float sun = vSoft > 1.5 ? 0.72 : vSoft > 0.5 ? 0.30 + 0.70 * max(facing, 0.0) : max(facing, 0.0);
+            float sun = vSoft > 2.5 ? 0.42 + 0.58 * max(facing, 0.0) : vSoft > 1.5 ? 0.72 : vSoft > 0.5 ? 0.30 + 0.70 * max(facing, 0.0) : max(facing, 0.0);
             sun *= uBaked > 0.5 ? lm.r * playerShade(vPos) : 1.0;
             float open = lm.g * lm.g * 0.5 + lm.g * 0.5;
             vec3 light = uSunC * sun + mix(uBelow, uAbove, 0.5 + 0.5 * n.y) * open;
-            light += vec3(1.0, 0.55, 0.22) * lm.b * uLamps;
+            light += uBounce * lm.a;
+            light *= uBaked > 0.5 ? under(vPos) : 1.0;
+            // warm close to a lantern, easing off before it turns everything yellow
+            light += vec3(1.0, 0.60, 0.30) * uLamps * lm.b / (1.0 + 0.75 * lm.b * uLamps);
             vec3 col = base * light;
             col += base * lm.b * lm.b * 1.8 * uGlow;
             col += uEmit * (0.3 + 0.9 * base);
@@ -97,7 +111,12 @@ internal object WorldShaders {
     """
 
     /** For pictures with holes. */
-    val WORLD_FRAGMENT = BLOCKS.replace("HOLES", "if (c.a < 0.5) discard;")
+    val WORLD_FRAGMENT = BLOCKS.replace("HOLES", """if (c.a < 0.5) discard;
+            if (vSoft > 2.5) {
+                // a bunch of leaves: square pieces missing towards its edge
+                vec2 q = floor((vUv - vHome.xy) * uTiles * 16.0); vec2 o = (q - 7.5) / 8.0;
+                if (length(o) + 0.42 * fract(sin(dot(q + vHome.xy * 61.0, vec2(12.9898, 78.233))) * 43758.5453) > 1.02) discard;
+            }""")
     /** For whole pictures: without holes the graphics chip can skip what is hidden behind something else. */
     val WHOLE_FRAGMENT = BLOCKS.replace("HOLES", "")
 
@@ -121,7 +140,7 @@ internal object WorldShaders {
     /** Its map: squares with clean edges at any size ([uSharp]: how many dots of the screen one covers), water that mirrors the sun, and fire. */
     const val BOX_FRAGMENT = GRADE + """
         uniform sampler2D uTex; uniform float uSharp; uniform float uSquares; uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAbove; uniform vec3 uBelow;
-        uniform vec3 uCam; uniform vec3 uAir; uniform float uGlow; uniform float uDim;
+        uniform vec3 uCam; uniform vec3 uAir; uniform float uGlow;
         varying vec2 vOn; varying vec2 vSide; varying vec3 vNormal; varying vec3 vPos;
         void main() {
             // between two squares the colours meet within one dot of the screen instead of jumping
@@ -132,8 +151,8 @@ internal object WorldShaders {
             vec3 n = normalize(vNormal); vec3 v = normalize(uCam - vPos);
             float wet = clamp(1.0 - abs(c.a - 0.75) * 5.0, 0.0, 1.0); float fire = clamp(1.0 - c.a * 2.2, 0.0, 1.0);
             vec3 light = uSunC * max(dot(n, uSun), 0.0) + mix(uBelow, uAbove, 0.5 + 0.5 * n.y);
-            vec3 col = base * light * uDim;
-            col += uSunC * pow(max(dot(n, normalize(uSun + v)), 0.0), 46.0) * wet * 0.35 * uDim;
+            vec3 col = base * light;
+            col += uSunC * pow(max(dot(n, normalize(uSun + v)), 0.0), 46.0) * wet * 0.35;
             col += base * fire * uGlow;
             // thin air along its edges
             vec2 e = abs(vOn / uSquares * 2.0 - 1.0);
@@ -171,13 +190,23 @@ internal object WorldShaders {
                 vec3 sea = mix(uZenith * 0.85 + uHorizon * 0.12, mix(uCloudS, uCloud, lit), thick);
                 c = mix(c, sea, smoothstep(0.0, 0.16, under) * exp(-t / 5200.0));
             }
-            c += uSunC * smoothstep(0.99935, 0.99965, s) * 5.0 * step(0.0, d.y + 0.02);
+            float veil = 0.0;
+            if (d.y > 0.0 && uSpace < 1.0) {
+                // clouds overhead: soft heaps, lit from the sun's side
+                vec2 p = (uCam.xz + d.xz * (1100.0 / (d.y + 0.10))) / 5200.0 + vec2(uTime * 0.0011, uTime * 0.0005);
+                float a = texture2D(uNoise, p).r * 0.62 + texture2D(uNoise, p * 2.7 + 0.31).r * 0.38;
+                float b = texture2D(uNoise, p + uSun.xz * 0.03).r * 0.62 + texture2D(uNoise, (p + uSun.xz * 0.012) * 2.7 + 0.31).r * 0.38;
+                veil = smoothstep(0.50, 0.70, a) * smoothstep(0.02, 0.16, d.y) * (1.0 - uSpace);
+                vec3 lit = mix(mix(uCloudS, uHorizon, 0.25), uCloud, clamp(0.45 + (a - b) * 3.6, 0.0, 1.0)) + uSunC * pow(s, 24.0) * 0.5;
+                c = mix(c, lit, veil * 0.88);
+            }
+            c += uSunC * smoothstep(0.99935, 0.99965, s) * 5.0 * step(0.0, d.y + 0.02) * (1.0 - veil);
             if (uStars > 0.01) {
                 // a round point here and there, some bigger, a few warm or cold
                 vec3 q = d * 95.0; vec3 g = floor(q); float r = cell(g); float r2 = fract(r * 317.0);
                 float size = 0.10 + 0.26 * r2 * r2;
                 float star = step(0.985, r) * smoothstep(size, size * 0.25, length(q - g - 0.5)) * (0.7 + 0.3 * sin(uTime * 1.6 + r * 9000.0)) * (0.35 + r2);
-                c += mix(vec3(1.0, 0.86, 0.72), vec3(0.78, 0.88, 1.0), r2) * star * uStars * 1.5 * max(smoothstep(-0.02, 0.25, d.y), uSpace);
+                c += mix(vec3(1.0, 0.86, 0.72), vec3(0.78, 0.88, 1.0), r2) * star * uStars * 1.5 * max(smoothstep(-0.02, 0.25, d.y), uSpace) * (1.0 - veil);
             }
             if (uSpace > 0.0) {
                 float band = dot(d, normalize(vec3(0.35, 0.82, 0.30)));

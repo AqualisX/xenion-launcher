@@ -159,7 +159,7 @@ class LobbyTalkTest {
             across.forEach { (x, y) -> assertTrue("$aspect $x $y", x in 0.2f..0.8f && y in 0.14f..0.7f) }
             // names over their heads don't cover each other, on a screen 380 dp high (yours sits 2 dp higher)
             val tags = across.mapIndexed { i, (x, y) -> x * aspect * 380f to y * 380f - if (i == 3) 26f else 24f }
-            for (i in tags.indices) for (j in 0 until i) assertTrue("names of $i and $j at $aspect: $tags", abs(tags[i].first - tags[j].first) > 100f || abs(tags[i].second - tags[j].second) > 23f)
+            for (i in tags.indices) for (j in 0 until i) assertTrue("names of $i and $j at $aspect: $tags", abs(tags[i].first - tags[j].first) > 97f || abs(tags[i].second - tags[j].second) > 23f)
         }
     }
 

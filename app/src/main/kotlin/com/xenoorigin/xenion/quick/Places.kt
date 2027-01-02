@@ -8,9 +8,16 @@ import java.nio.file.StandardCopyOption
 
 /**
  * A singleplayer world in `saves/`: [folder] is what the game is started with, [name] is what players see,
- * [icon] the world's picture (`icon.png`) if it has one, [mode] how it is played ("Survival", "Hardcore"...).
+ * [icon] the world's picture (`icon.png`) if it has one, [mode] how it is played ("Survival", "Hardcore"...),
+ * [difficulty] "Peaceful" to "Hard", [clock] the world's own time in ticks since its first morning (24000 a day).
  */
-data class WorldEntry(val folder: String, val name: String, val lastPlayed: Long, val version: String?, val icon: File? = null, val mode: String? = null)
+data class WorldEntry(
+    val folder: String, val name: String, val lastPlayed: Long, val version: String?, val icon: File? = null, val mode: String? = null,
+    val difficulty: String? = null, val clock: Long? = null,
+) {
+    /** The day it is in there, as the game counts them. */
+    val day: Long? get() = clock?.takeIf { it >= 0 }?.let { it / 24_000 }
+}
 
 object Worlds {
     /** A real level.dat is a few KB (gzip); anything this big is not one we want to read into memory. */
@@ -29,8 +36,22 @@ object Worlds {
         val name = (data.map["LevelName"] as? Tag.Str)?.v?.takeIf { it.isNotBlank() } ?: folder.name
         val played = (data.map["LastPlayed"] as? Tag.TLong)?.v ?: folder.lastModified()
         val version = ((data.map["Version"] as? Tag.Compound)?.map?.get("Name") as? Tag.Str)?.v
-        return WorldEntry(folder.name, name, played, version, File(folder, "icon.png").takeIf { it.isFile }, mode(data))
+        return WorldEntry(folder.name, name, played, version, File(folder, "icon.png").takeIf { it.isFile }, mode(data), difficulty(data), clock(folder, data))
     }
+
+    /** level.dat up to 1.21.11; 26.1 moved the day into a file of its own. */
+    private fun clock(folder: File, data: Tag.Compound): Long? {
+        (data.map["DayTime"] as? Tag.TLong)?.let { return it.v }
+        val f = File(folder, "data/minecraft/world_clocks.dat").takeIf { it.isFile && it.length() <= MAX_LEVEL_DAT } ?: return null
+        val clocks = try { Nbt.read(f.readBytes()).map["data"] as? Tag.Compound } catch (_: IOException) { null }
+        return ((clocks?.map?.get("minecraft:overworld") as? Tag.Compound)?.map?.get("total_ticks") as? Tag.TLong)?.v
+    }
+
+    private val HOW_HARD = listOf("Peaceful", "Easy", "Normal", "Hard")
+
+    private fun difficulty(data: Tag.Compound): String? =
+        (data.map["Difficulty"] as? Tag.TByte)?.v?.toInt()?.let { HOW_HARD.getOrNull(it) }
+            ?: ((data.map["difficulty_settings"] as? Tag.Compound)?.map?.get("difficulty") as? Tag.Str)?.v?.let { d -> HOW_HARD.firstOrNull { it.equals(d, ignoreCase = true) } }
 
     private val MODES = listOf("Survival", "Creative", "Adventure", "Spectator")
 

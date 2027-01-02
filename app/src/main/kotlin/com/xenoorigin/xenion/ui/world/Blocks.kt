@@ -1,5 +1,9 @@
 package com.xenoorigin.xenion.ui.world
 
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
 /** How a grey picture from the game gets its colour: from the map ([Island.grass]…) or always the same. */
 enum class Tint { NONE, GRASS, FOLIAGE, WATER, BIRCH, SPRUCE, RED, ORANGE, GOLD }
 
@@ -23,6 +27,7 @@ enum class Tile(val file: String, val tint: Tint = Tint.NONE) {
     LILY("lily_pad", Tint.FOLIAGE), PLANKS("spruce_planks"), LANTERN("lantern"), MOSS("moss_block"),
     COBBLE("cobblestone"), GRAVEL("gravel"), DEEPSLATE("deepslate"), MAGMA("magma"),
     BLACKSTONE("blackstone"), END_STONE("end_stone"), AMETHYST("amethyst_block"), COPPER("oxidized_copper"),
+    PATH("dirt_path_top"),
     ;
 
     val col get() = ordinal % Atlas.COLS
@@ -66,7 +71,7 @@ enum class Block(val top: Tile, val side: Tile, val bottom: Tile, val leaf: Bool
     CACTUS(Tile.CACTUS_TOP, Tile.CACTUS, Tile.CACTUS_TOP), DEEPSLATE(Tile.DEEPSLATE, Tile.DEEPSLATE, Tile.DEEPSLATE),
     BLACKSTONE(Tile.BLACKSTONE, Tile.BLACKSTONE, Tile.BLACKSTONE), MAGMA(Tile.MAGMA, Tile.MAGMA, Tile.MAGMA, glow = true),
     END_STONE(Tile.END_STONE, Tile.END_STONE, Tile.END_STONE), AMETHYST(Tile.AMETHYST, Tile.AMETHYST, Tile.AMETHYST),
-    COPPER(Tile.COPPER, Tile.COPPER, Tile.COPPER),
+    COPPER(Tile.COPPER, Tile.COPPER, Tile.COPPER), PATH(Tile.PATH, Tile.DIRT, Tile.DIRT),
     /** Grass on every side, for planets: there is no up on them. */
     TURF(Tile.GRASS_TOP, Tile.GRASS_TOP, Tile.GRASS_TOP), WATER(Tile.WATER, Tile.WATER, Tile.WATER),
     ;
@@ -77,7 +82,7 @@ enum class Block(val top: Tile, val side: Tile, val bottom: Tile, val leaf: Bool
 /**
  * A finished mesh: [FLOATS] floats a vertex, drawn as triangles: x y z, u v in the block pictures,
  * u v in the light map, which way it faces (0–5 up, down, south, north, east, west; 6 = a plant;
- * +8 = leaves, which light shines through), and how much the wind moves it. The first [whole]
+ * +8 = leaves, which light shines through; +16 = a loose bunch of leaves), and how much the wind moves it. The first [whole]
  * vertices are sides without holes, seen from the front only; what has holes comes after them.
  */
 class Mesh(val data: FloatArray, val count: Int, val whole: Int) {
@@ -147,16 +152,33 @@ class MeshBuilder {
         quad(p, corners(Atlas.uv(tile)), dir, if (leaf) 8 else 0, FloatArray(4) { sway }, litOf(p, dir, b.glow), b.leaf || tile.holes)
     }
 
-    /** Short grass or a flower: two crossed pictures; the tops sway in the wind. */
-    fun cross(x: Int, y: Int, z: Int, tile: Tile, jitter: Float) {
+    /** Short grass or a flower: two crossed pictures; the tops sway in the wind. [tall]: times its usual height. */
+    fun cross(x: Int, y: Int, z: Int, tile: Tile, jitter: Float, tall: Float = 1f) {
         val cx = x * 16f + 8 + (jitter - 0.5f) * 5; val cz = z * 16f + 8 + (jitter - 0.5f) * 4
-        val y0 = y * 16f; val y1 = y0 + 16
+        val y0 = y * 16f; val y1 = y0 + 16 * tall
         val r = 5.66f
         val uv = corners(Atlas.uv(tile))
         val sway = floatArrayOf(1.6f, 1.6f, 0f, 0f)
         val l = Lit(cx / 16f, y + 0.4f, cz / 16f, 0f, 0f, 0f, 0f, 0f, 0f, 0, plant = true)
         quad(arrayOf(floatArrayOf(cx - r, y1, cz - r), floatArrayOf(cx + r, y1, cz + r), floatArrayOf(cx + r, y0, cz + r), floatArrayOf(cx - r, y0, cz - r)), uv, 6, 0, sway, l, true)
         quad(arrayOf(floatArrayOf(cx - r, y1, cz + r), floatArrayOf(cx + r, y1, cz - r), floatArrayOf(cx + r, y0, cz - r), floatArrayOf(cx - r, y0, cz + r)), uv, 6, 0, sway, l, true)
+    }
+
+    /**
+     * Leaves standing out of the leaf block at (x, y, z): two crossed bunches a little bigger than the
+     * block, their edges cut ragged by the shader, so a tree is round and full and not a stack of cubes.
+     * [dir]: the open side they are lit from.
+     */
+    fun bunch(x: Int, y: Int, z: Int, tile: Tile, dir: Int, turn: Float) {
+        val d = FACES[dir]
+        val cx = x * 16f + 8 + d[0] * 2.5f; val cy = y * 16f + 8 + d[1] * 2.5f; val cz = z * 16f + 8 + d[2] * 2.5f
+        val uv = corners(Atlas.uv(tile)); val sway = FloatArray(4) { 0.8f }
+        val l = Lit(cx / 16f, cy / 16f, cz / 16f, 0f, 0f, 0f, 0f, 0f, 0f, dir, plant = true)
+        val lean = 3.5f * (turn - 0.5f)
+        for (k in 0..1) {
+            val a = (PI / 4 + k * PI / 2 + (turn - 0.5f) * 0.7).toFloat(); val s = sin(a) * 12.5f; val c = cos(a) * 12.5f
+            quad(arrayOf(floatArrayOf(cx - c + lean, cy + 11.5f, cz - s), floatArrayOf(cx + c + lean, cy + 11.5f, cz + s), floatArrayOf(cx + c - lean, cy - 11.5f, cz + s), floatArrayOf(cx - c - lean, cy - 11.5f, cz - s)), uv, dir, 16, sway, l, true)
+        }
     }
 
     /** Something lying flat on the block at height [h] (petals, fallen leaves, a lily pad), turned one of four ways. */

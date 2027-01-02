@@ -28,7 +28,7 @@ class MenuSceneTest {
 
     @Test fun autoGoesWithDarkAndLight() {
         prepare(Island.CHERRY, Sky.AUTO, dark = true); prepare(Island.CHERRY, Sky.AUTO, dark = false)
-        assertEquals(listOf("cherry_sunset", "cherry_day"), given)
+        assertEquals(listOf("cherry_night", "cherry_day"), given)
     }
 
     @Test fun theSamePictureIsNotMadeTwice() {

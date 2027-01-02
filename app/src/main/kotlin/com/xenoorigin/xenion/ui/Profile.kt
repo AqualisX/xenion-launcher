@@ -178,7 +178,8 @@ internal fun FriendCodeChip(code: String, label: String? = "Friend code", big: B
     ) {
         if (label != null) BasicText(label, style = Type.Small.copy(color = Xc.Text.copy(alpha = 0.78f)), maxLines = 1)
         BasicText(code, style = Type.Mono.copy(fontSize = if (big) 20.sp else 13.sp, letterSpacing = if (big) 2.sp else 1.sp), maxLines = 1, softWrap = false)
-        BasicText(if (copied) "Copied" else "Copy", style = Type.Small.copy(color = Xc.Accent, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        if (big || label != null) BasicText(if (copied) "Copied" else "Copy", style = Type.Small.copy(color = Xc.Accent, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        else PhosIcon(if (copied) Phos.CHECK else Phos.COPY, Xc.Accent, Modifier.size(14.dp))
     }
 }
 

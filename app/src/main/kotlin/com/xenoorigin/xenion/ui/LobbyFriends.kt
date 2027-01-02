@@ -118,8 +118,21 @@ internal fun FriendsInLobby(stage: LobbyStage, seats: List<Card?>) {
     }
 }
 
-/** Friends beside you as Home's camera sees them: nearer than when you're alone. */
-internal fun homeShot(together: Boolean, beside: Float = 0f) = if (together) com.xenoorigin.xenion.ui.world.LobbyCamera.PARTY.copy(shift = beside) else com.xenoorigin.xenion.ui.world.LobbyCamera.HOME
+/**
+ * Where Home and Friends look from. You stand a little off the middle, away from Play ([left]: it is on the left), and
+ * further over while the [friends] list is open. With something [open] in the other corner everyone moves back there.
+ */
+internal fun homeShot(together: Boolean, left: Boolean, friends: Boolean = false, open: Boolean = false): com.xenoorigin.xenion.ui.world.LobbyCamera.Shot {
+    val cam = com.xenoorigin.xenion.ui.world.LobbyCamera
+    val (shot, shift) = when {
+        friends -> (if (together) cam.PARTY else cam.HOME.copy(dist = 112f)) to -0.42f
+        open -> cam.PARTY.copy(dist = 205f) to 0.10f
+        together -> cam.PARTY to -0.20f
+        else -> cam.HOME to -0.16f
+    }
+    return shot.copy(shift = if (left) -shift else shift)
+}
+internal fun homeShot(vm: LauncherViewModel) = homeShot(vm.party.together, Xc.panelLeft, vm.tab == Tab.FRIENDS, vm.lobbyOpen)
 
 /** "Kim invites you", on top of every page until it is answered or runs out. */
 @Composable

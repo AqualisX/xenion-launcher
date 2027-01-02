@@ -200,7 +200,7 @@ class WorldTest {
         assertArrayEquals(Bake.light(s, some, Sky.DAY.light.sun, 1).rgba, Bake.light(s, some, Sky.DAY.light.sun, 3).rgba)
     }
 
-    @Test fun autoTimeFollowsTheMode() { assertEquals(Sky.SUNSET, Sky.AUTO.resolve(true)); assertEquals(Sky.DAY, Sky.AUTO.resolve(false)); assertEquals(Sky.NIGHT, Sky.NIGHT.resolve(false)) }
+    @Test fun autoTimeFollowsTheMode() { assertEquals(Sky.NIGHT, Sky.AUTO.resolve(true)); assertEquals(Sky.DAY, Sky.AUTO.resolve(false)); assertEquals(Sky.NIGHT, Sky.NIGHT.resolve(false)) }
 
     // ---------------------------------------------------------------- what drifts
 
@@ -229,7 +229,7 @@ class WorldTest {
     }
 
     @Test fun theCameraFliesSmoothly() {
-        val a = LobbyCamera.HOME; val b = LobbyCamera.CLOSE
+        val a = LobbyCamera.PARTY; val b = LobbyCamera.CLOSE
         assertEquals(a, LobbyCamera.between(a, b, 0f)); assertEquals(b, LobbyCamera.between(a, b, 1f))
         assertEquals(0f, LobbyCamera.ease(0f), 0f); assertEquals(1f, LobbyCamera.ease(1f), 0f); assertTrue(LobbyCamera.ease(0.1f) < 0.1f)
         val mid = LobbyCamera.between(a, b, 0.5f).dist
@@ -307,20 +307,14 @@ class WorldTest {
         assertTrue(b.mesh.count > 1500); assertTrue(b.blocks.values.any { it == Block.MAGMA } && b.blocks.values.any { it == Block.BLACKSTONE })
     }
 
-    @Test fun everyWorldCanBeSeenAndTouchedOnItsOwn() {
-        for (left in listOf(false, true)) for (aspect in listOf(1.6f, 2.1f, 2.4f)) {
-            val shot = Orrery.shot(left)
-            val at = (0 until Orrery.SLOTS).map { i -> val p = Orrery.place(i, aspect, left); LobbyCamera.onScreen(shot, aspect, p[0], p[1], p[2])!!.let { (x, y) -> x * aspect to y } }
-            for ((x, y) in at) { assertTrue("$x of $aspect", x in 0.09f..aspect - 0.09f); assertTrue("$y", y in 0.2f..0.8f) }
-            for (i in at.indices) for (j in 0 until i) assertTrue("$i and $j", kotlin.math.hypot(at[i].first - at[j].first, at[i].second - at[j].second) > 0.22f)
+    @Test fun inAWorldYouStandBesideItsName() {
+        val f = Islands.FEET; val s = LobbyCamera.CHOOSE
+        for (aspect in listOf(1.6f, 2.1f, 2.4f)) {
+            val (x, top) = LobbyCamera.onScreen(s, aspect, f[0], Islands.FEET_Y + 32f, f[2])!!
+            val (_, bottom) = LobbyCamera.onScreen(s, aspect, f[0], Islands.FEET_Y, f[2])!!
+            assertTrue("right of the middle: $x", x in 0.62f..0.85f)
+            assertTrue("under the buttons: $top", top > 0.2f); assertTrue("over the row of worlds: $bottom", bottom < 0.8f)
         }
-    }
-
-    @Test fun aWorldKeepsItsLookWhateverTheOrder() {
-        val ids = (1..20).map { "World $it" }
-        val a = Orrery.looks(ids)
-        assertEquals(a, Orrery.looks(ids.reversed()))
-        assertTrue("all of them are used", a.values.toSet().size == PlanetKind.entries.size)
     }
 
     @Test fun betweenTheModCardsYouStandInTheMiddle() {
@@ -337,7 +331,7 @@ class WorldTest {
     }
 
     @Test fun aLongerHopPullsTheCameraBackOnTheWay() {
-        val a = Orrery.shot(false); val b = a.copy(tx = a.tx + 640f)
+        val a = LobbyCamera.planet(0); val b = a.copy(tx = a.tx + 640f)
         assertTrue(LobbyCamera.between(a, b, 0.5f).dist > a.dist * 1.2f)
         assertEquals(a, LobbyCamera.between(a, b, 0f)); assertEquals(b, LobbyCamera.between(a, b, 1f))
     }

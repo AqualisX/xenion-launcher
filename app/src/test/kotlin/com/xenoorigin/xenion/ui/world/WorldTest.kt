@@ -296,7 +296,9 @@ class WorldTest {
     @Test fun thePickedPlanetIsBesideItsDetails() {
         for (i in 0..5) {
             val p = Planets.place(i); val (x, y) = LobbyCamera.onScreen(LobbyCamera.planet(i), 2f, p[0], p[1], p[2])!!
-            assertEquals(0.29f, x, 0.02f); assertEquals(0.5f, y, 0.02f)
+            assertEquals(0.29f, x, 0.02f)
+            // in the middle between the bar on top (to 60 of 420) and the row of games (from 336), so a little above the screen's middle
+            assertEquals("planet $i", 0.472f, y, 0.02f)
         }
     }
 

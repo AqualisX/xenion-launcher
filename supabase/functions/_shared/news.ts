@@ -9,6 +9,15 @@ const art = (commit: string, file: string) => `https://raw.githubusercontent.com
 export const ROOM_COVERS = Object.fromEntries(["download", "versions", "questions"].map((n) => [n, art("3b26a9472590dafc0f4bce34e824cac1edde1126", `${n}.jpg`)]));
 
 export const NEWS: Record<string, News> = {
+  "build-131": {
+    intro: "**Your games, easier to see**, and new icons everywhere.",
+    parts: [
+      ["Games page", ["All your games in one row, with their whole names", "One bright Launch button for the one you picked", "Your player and the planet stay in full view"]],
+      ["Look", ["New solid icons for the tabs, coins and Play", "A blue picture for each update"]],
+      ["Light mode", ["Space pages are dark glass now, so you can read them", "Clearer words and buttons in the Shop and Mods"]],
+    ],
+    cover: art("ddfa8f97f4ad3bec39cf32df26a8adf704d0ad5b", "fenix-3.1.5.jpg"),
+  },
   "build-130": {
     intro: "**New waypoints**, and blocks no longer break by themselves.",
     parts: [

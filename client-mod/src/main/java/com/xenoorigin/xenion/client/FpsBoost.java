@@ -26,6 +26,9 @@ public final class FpsBoost {
 
     public static boolean on() { return AqualisConfig.on("boost"); }
 
+    /** Mobs further off move in fewer steps (see FarPace). */
+    public static boolean farCalm() { return on() && !AqualisConfig.str("boost_far", "calm").equals("full"); }
+
     /** The launcher says the phone itself is running out of memory. */
     static void phoneTight() { phoneTightUntil = System.currentTimeMillis() + 15_000; }
 

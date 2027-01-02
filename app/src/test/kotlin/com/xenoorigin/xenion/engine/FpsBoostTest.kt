@@ -93,4 +93,23 @@ class FpsBoostTest {
         pick(c, 20) { if (it == 8) 26.5 else 20.0 + it }
         assertFalse(c.plain(7)); assertTrue(c.plain(8))
     }
+
+    private fun poses(distance: Double, fps: Int = 60): Int {
+        var last = 0L; var n = 0
+        for (f in 0 until fps) { val now = 1_000_000L + f * 1000L / fps; if (com.xenoorigin.xenion.shared.FarPace.due(7, distance * distance, last, now)) { last = now; n++ } }
+        return n
+    }
+
+    @Test fun mobsFarOffMoveInFewerSteps() {
+        assertEquals("close by nothing changes", 60, poses(10.0))
+        assertTrue("${poses(24.0)}", poses(24.0) in 14..18); assertTrue("${poses(40.0)}", poses(40.0) in 7..10)
+        assertEquals("a slow game gains no extra steps", 10, poses(24.0, fps = 10))
+    }
+
+    /** Otherwise every mob would be worked out in the same frame, and that frame would stutter. */
+    @Test fun theyDontAllMoveInTheSameFrame() {
+        val last = LongArray(100) { 1_000_000L }
+        val most = (1..120).maxOf { f -> val now = 1_000_000L + f * 16; (0 until 100).count { id -> com.xenoorigin.xenion.shared.FarPace.due(id, 1600.0, last[id], now).also { if (it) last[id] = now } } }
+        assertTrue("$most of 100 at once", most < 40)
+    }
 }

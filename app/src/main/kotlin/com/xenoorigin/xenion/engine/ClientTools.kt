@@ -188,9 +188,10 @@ object ClientTools {
         Tool("boost", "FPS Boost", "Lighter graphics. Draws a little less when the game gets slow or the memory is nearly full, and brings it back when there is room.", Group.PERFORMANCE, listOf(
             Setting("boost_target", "Keep at least", c("30", "30 FPS", "45", "45 FPS", "60", "60 FPS"), "45"),
             Setting("boost_crowd", "Many players", c("plain", "Far ones plain", "nearest", "Nearest 24", "off", "All in full"), "plain"),
+            Setting("boost_far", "Animals and mobs far off", c("calm", "Move in fewer steps", "nearest", "Nearest 32 animals", "full", "All in full"), "calm"),
             Setting("boost_focus", "Draw the world in", c("100", "The whole screen", "80", "The middle 80%", "65", "The middle 65%", "50", "The middle 50%"), "100"),
             Setting("boost_picture", "Softer picture if needed", ON_OFF, "off"),
-        ), note = "Your own settings come back when you turn it off. In a crowd, players further off lose their armour, items and names."),
+        ), note = "Your own settings come back when you turn it off. In a crowd, players further off lose their armour, items and names. Monsters are always drawn."),
         Tool("dynamic_fps", "Dynamic FPS", "Fewer frames in menus and while paused, to save battery and heat.", Group.PERFORMANCE),
         Tool("fps_cap", "FPS limit", "Caps frames per second so the phone stays cooler.", Group.PERFORMANCE, listOf(
             Setting("fps_cap_value", "Limit", c("30", "30", "45", "45", "60", "60", "90", "90", "120", "120"), "60"),
